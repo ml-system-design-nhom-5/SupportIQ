@@ -1,6 +1,6 @@
 # Glossary
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-23
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-29
 
 The canonical meaning of every domain term. Code, contracts, docs, and UI use these terms exactly. Add a term here in the same PR that introduces it.
 
@@ -33,7 +33,7 @@ The canonical meaning of every domain term. Code, contracts, docs, and UI use th
 | Intent distribution | Calibrated probabilities over all intents for one message. | — |
 | Intent override | An intent chosen by staff that replaces the model's prediction for drafting. Choosing the predicted intent itself confirms it (ESC-01). | — |
 | KB document version | One immutable version of a KB document, with an ID, a version, and an effective period (`effective_start_at`, `effective_end_at`). | — |
-| Keep-alive | The UptimeRobot monitor that sends `GET /health/ready` straight to the Render origin of `backend` every 5 minutes, so the free instance does not stop. Defined in [ADR-0016](decisions/0016-hosting-on-free-tiers.md#backend-on-render). The wake request is its fallback. | ping (ambiguous) |
+| Keep-alive | The UptimeRobot monitor that sends `HEAD /health/ready` straight to the Render origin of `backend` every 5 minutes, so the free instance does not stop. Defined in [ADR-0016](decisions/0016-hosting-on-free-tiers.md#backend-on-render), with the method of [ADR-0034](decisions/0034-head-requests-on-the-readiness-check.md). The wake request is its fallback. | ping (ambiguous) |
 | Knowledge base (KB) | The approved, versioned set of simulated policy and FAQ documents. | policy database, knowledge store |
 | Login name | The name an account signs in with: a role and a number, such as `staff-4`, never a person's name, so it is Internal data. An admin-created account gets `<role>-<number>` from `backend` ([account management design](design/account-management.md#login-names)). | username, user ID |
 | Manager | The role of support managers (Tier 2): they handle escalated tickets and tickets where authority is required, send any reply, and view reports ([ADR-0012](decisions/0012-roles-v1.md)). | supervisor |

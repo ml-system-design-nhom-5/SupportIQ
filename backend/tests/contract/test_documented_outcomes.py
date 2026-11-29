@@ -32,7 +32,13 @@ from tests.contract.calls import (
     valid_calls,
 )
 from tests.contract.documented import list_operations, validate_response
-from tests.contract.outcomes import OUTCOMES, UNPROCESSABLE, Condition, Outcome
+from tests.contract.outcomes import (
+    HEAD_OPERATIONS,
+    OUTCOMES,
+    UNPROCESSABLE,
+    Condition,
+    Outcome,
+)
 from tests.integration.ai_service_doubles import (
     FakeAiService,
     refuse_connection,
@@ -153,7 +159,11 @@ async def test_documented_outcome_matches_the_contract(
 
 @pytest.mark.parametrize(
     "outcome",
-    [outcome for outcome in OUTCOMES if outcome.status >= FIRST_ERROR_STATUS],
+    [
+        outcome
+        for outcome in OUTCOMES
+        if outcome.status >= FIRST_ERROR_STATUS and outcome.operation_id not in HEAD_OPERATIONS
+    ],
     ids=str,
 )
 async def test_every_error_is_a_problem_with_a_trace_id(
@@ -167,6 +177,27 @@ async def test_every_error_is_a_problem_with_a_trace_id(
     assert response.headers["content-type"] == PROBLEM_MEDIA_TYPE
     assert len(response.json()["trace_id"]) == TRACE_ID_LENGTH
     assert response.json()["status"] == outcome.status
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        outcome
+        for outcome in OUTCOMES
+        if outcome.status >= FIRST_ERROR_STATUS and outcome.operation_id in HEAD_OPERATIONS
+    ],
+    ids=str,
+)
+async def test_every_error_of_a_head_has_the_problem_header_and_no_body(
+    worker_database: WorkerDatabase, world: World, outcome: Outcome
+) -> None:
+    call = outcome.change(valid_calls(world)[outcome.operation_id], world)
+
+    async with client_under(outcome.condition, worker_database) as client:
+        response = await send(client, call, world)
+
+    assert response.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert response.content == b""
 
 
 async def test_refused_change_names_the_rule_and_a_rejected_body_does_not(

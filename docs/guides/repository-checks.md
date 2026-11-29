@@ -1,6 +1,6 @@
 # Repository checks and CI
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-25
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-29
 
 How to run the repository-wide checks locally, which GitHub Actions workflows run them, and the convention that every workflow file follows. Read it before you add hooks to `.pre-commit-config.yaml` or a workflow to `.github/workflows/`. The contract tooling itself is described in [contracts/README.md](../../contracts/README.md).
 
@@ -30,18 +30,18 @@ flowchart LR
     Result -->|"yes"| Green["Merge allowed"]
 ```
 
-`deploy.yml` is not a check. The project lead runs it by hand on `main`, and it deploys `backend` only after the jobs of `backend.yml` pass again on that commit ([deploy guide](../../deploy/README.md#setup-order), step 6):
+`deploy.yml` runs on each push to `main`, so after each merge, and by hand. It deploys nothing itself: it runs the jobs of `backend.yml` again on the commit, then migrates. Render deploys the commit with Auto-Deploy "After CI Checks Pass", only after every check of the commit passed, `deploy-migrate` included, and Pages deploys `main` on its own ([ADR-0035](../decisions/0035-automatic-deploy-after-a-merge-into-main.md); [deploy guide, Before the first automatic deploy](../../deploy/README.md#before-the-first-automatic-deploy)). Its jobs are not required checks of a pull request, because it never runs on one ([Branch protection](#branch-protection)):
 
 ```mermaid
 flowchart LR
-    Lead["Project lead:<br/>Run workflow on main"] --> Checks["deploy-checks, deploy-tests,<br/>deploy-image: the jobs of backend.yml"]
-    Lead -.->|"run on another ref"| Stop["deploy-migrate stops<br/>before it reads a secret"]
-    Checks -->|"a job fails"| None["Nothing migrated or deployed"]
-    Checks -->|"every job passes"| Migrate["deploy-migrate:<br/>backend migrate as the owner role"]
-    Migrate -->|"the migration fails"| Keep["The running release keeps serving"]
-    Migrate -->|"the database is at the new head"| Hook["deploy-render: the deploy hook<br/>with ref set to the commit"]
-    Hook -->|"Render answers 4xx or 5xx,<br/>or no answer in 30 s"| Failed["deploy-render fails;<br/>the lead redeploys by hand"]
-    Hook -->|"200, or 202 while another<br/>deploy of Render runs"| Render["Render builds and starts<br/>that commit"]
+    Merge["A merge into main,<br/>or a run by hand"] --> Checks["deploy-checks, deploy-tests,<br/>deploy-image: the jobs of backend.yml"]
+    Merge -.->|"run by hand on another ref"| Stop["deploy-migrate stops<br/>before it reads the secret"]
+    Checks -->|"a job fails"| Keep["Render does not deploy the commit;<br/>the running release keeps serving"]
+    Checks -->|"every job passes"| Migrate["deploy-migrate, environment production:<br/>backend migrate as the owner role"]
+    Migrate -->|"the migration fails"| Keep
+    Migrate -->|"the database is at the new head"| Wait["Render waits for every check<br/>of the commit"]
+    Wait -->|"a check of any workflow fails"| Keep
+    Wait -->|"every check passed"| Render["Render builds and starts<br/>that commit"]
 ```
 
 Each tool is justified here, as [WF-27](../rules/workflow.md#dependencies) requires. All of them have a permissive license ([WF-30](../rules/workflow.md#dependencies)), apart from the frontend licenses that [frontend/README.md](../../frontend/README.md#dependencies) says were approved, and shellcheck, which is GPL-3.0: the team approved it on 2026-11-18 as a development tool that runs only in pre-commit and is never shipped.
@@ -142,7 +142,17 @@ Every file in `.github/workflows/` follows these rules, including the `backend.y
          - main
    ```
 
-   The one exception is `deploy.yml`, which has only `on: workflow_dispatch:`. The project lead runs it on `main`, and its job `deploy-migrate` stops on any other ref before it reads a secret ([ADR-0016, Migrations and one-off commands](../decisions/0016-hosting-on-free-tiers.md#migrations-and-one-off-commands), items 2 and 3).
+   The one exception is `deploy.yml`, which runs on a push to `main` and by hand ([ADR-0035](../decisions/0035-automatic-deploy-after-a-merge-into-main.md), statement 1):
+
+   ```yaml
+   on:
+     push:
+       branches:
+         - main
+     workflow_dispatch:
+   ```
+
+   It never runs on a pull request, and its job `deploy-migrate` stops on any other ref before it reads the secret.
 
 3. **No path filters.** No `paths` or `paths-ignore`, and no job-level or step-level `if:` that skips a check, so a required check always runs and always reports.
 4. **Permissions.** `permissions: contents: read` at the top of the file. No job widens it. No workflow uses `pull_request_target`.
@@ -156,7 +166,7 @@ Every file in `.github/workflows/` follows these rules, including the `backend.y
      cancel-in-progress: true
    ```
 
-   The one exception is `deploy.yml`, so that one deploy runs at a time, whatever the ref, and a migration is never cancelled; a newer run waits until the running one ends:
+   The one exception is `deploy.yml`, so that one migration runs at a time, whatever the ref, and a migration is never cancelled; a newer run waits until the running one ends, and replaces a run that already waits ([GitHub: Control workflow concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)):
 
    ```yaml
    concurrency:
@@ -174,7 +184,7 @@ Every file in `.github/workflows/` follows these rules, including the `backend.y
     - the component's workflow runs its hooks with `pre-commit run <hook-id> --all-files`.
 
     The hooks of the release command in `eval/release/` sit in the `ai-service` section and call its own lockfile, because it follows the rule level of `ai-service` until `eval.yml` exists ([ADR-0021, CI](../decisions/0021-repository-layout-and-ai-ml-migration.md#ci), statement 7).
-13. **Secrets.** Only `deploy.yml` reads a repository secret, and each of its two only in the `env` of the one step that uses it: `DEPLOY_DATABASE_URL_OWNER` in the migration step and `RENDER_DEPLOY_HOOK_URL` in the step that calls the deploy hook ([ADR-0016, Migrations and one-off commands](../decisions/0016-hosting-on-free-tiers.md#migrations-and-one-off-commands), item 4). One exception: two steps read the token of the run, `github.token`, as `SUPPORTIQ_RELEASE_TOKEN`, only in the `env` of the step: the step of the pinned file in `ai-service-release-command` and the step that starts the local run with AI in `local-run-compose-ai`. The token is read-only (rule 4), and their commands send it only to `api.github.com`, for its rate limit ([ADR-0030, Download](../decisions/0030-release-archives-and-the-modal-function-of-ai-service.md#download), statement 2). No other step, job, workflow, or image build gets it. No workflow uses `secrets: inherit` or `environment:`: the repository is private on GitHub Free, which has no environment secrets.
+13. **Secrets.** Only `deploy.yml` reads a secret, `DEPLOY_DATABASE_URL_OWNER`, and only in the `env` of the migration step. It is a secret of the GitHub environment `production`, which GitHub limits to `main`, and only the job `deploy-migrate` names the environment, with `environment: production` ([ADR-0035](../decisions/0035-automatic-deploy-after-a-merge-into-main.md), statement 2). No workflow reads a repository secret. One exception: two steps read the token of the run, `github.token`, as `SUPPORTIQ_RELEASE_TOKEN`, only in the `env` of the step: the step of the pinned file in `ai-service-release-command` and the step that starts the local run with AI in `local-run-compose-ai`. The token is read-only (rule 4), and their commands send it only to `api.github.com`, for its rate limit ([ADR-0030, Download](../decisions/0030-release-archives-and-the-modal-function-of-ai-service.md#download), statement 2). No other step, job, workflow, or image build gets it. No workflow uses `secrets: inherit`, and no other job uses `environment:`.
 14. **The jobs of `backend.yml` in `deploy.yml`.** `deploy.yml` repeats the jobs of `backend.yml` line for line, as `deploy-checks`, `deploy-tests`, and `deploy-image`, up to the line `# ===== end of the jobs of backend.yml =====`, so a commit is deployed only after the same checks pass on it. A change to the jobs of `backend.yml` changes `deploy.yml` in the same commit.
 
 ### Who checks each rule
@@ -184,7 +194,7 @@ The `workflow-*` and `deploy-workflow-*` hooks are pygrep hooks, which come with
 | Rule | Checked by |
 |---|---|
 | 1. One workflow per area, `name: <area>` | Reviewers |
-| 2. Exactly the push and pull request triggers; only `workflow_dispatch` for `deploy.yml` | `workflow-triggers`; `deploy-workflow-trigger` for `deploy.yml` |
+| 2. Exactly the push and pull request triggers; a push to `main` and `workflow_dispatch` for `deploy.yml` | `workflow-triggers`; `deploy-workflow-trigger` for `deploy.yml` |
 | 3. No path filters, and no `if:` on a job or a step | `workflow-no-path-filters`, `workflow-no-if` |
 | 4. `permissions: contents: read` at the top, no job-level permissions, no `pull_request_target` | `workflow-permissions-read`, `workflow-no-job-permissions`, `workflow-no-pull-request-target` |
 | 5. Every `uses:` names a 40-character SHA and a `# v` comment; `actions/checkout` sets `persist-credentials: false` | `workflow-pinned-actions`, `workflow-checkout-credentials`. Reviewers check that the comment names the version of that SHA |
@@ -195,7 +205,7 @@ The `workflow-*` and `deploy-workflow-*` hooks are pygrep hooks, which come with
 | 10. No `continue-on-error`, no `\|\| true` or `\|\| :`, no retry actions or reruns | `workflow-no-continue-on-error`, `workflow-no-ignored-exit-code`, `workflow-no-retries`. Reviewers check other ways to ignore an exit code |
 | 11. Job names unique across workflows and prefixed with their area | Reviewers |
 | 12. Component hooks set `stages: [pre-commit]`, call the component's locked toolchain, and run with `pre-commit run <hook-id> --all-files` | Reviewers |
-| 13. Secrets only in `deploy.yml`, each only in the step that uses it, with that step's command; no `secrets: inherit` and no `environment:`; the token of the run only in its two steps | `workflow-secrets-only-in-deploy`, `workflow-no-inherited-secrets`, `workflow-run-token-elsewhere`, `workflow-run-token-line`, `workflow-run-token-step`, `deploy-workflow-secrets`, `deploy-workflow-secret-steps`. Reviewers check a token that an expression builds from `github`, such as `toJSON(github)` |
+| 13. The one secret only in `deploy.yml`, only in the step that uses it, with that step's command, and `environment: production` only on `deploy-migrate`; no `secrets: inherit`; the token of the run only in its two steps | `workflow-secrets-only-in-deploy`, `workflow-no-inherited-secrets`, `workflow-run-token-elsewhere`, `workflow-run-token-line`, `workflow-run-token-step`, `deploy-workflow-secrets`, `deploy-workflow-environment`, `deploy-workflow-secret-steps`. Reviewers check a token that an expression builds from `github`, such as `toJSON(github)` |
 | 14. `deploy.yml` repeats the jobs of `backend.yml` | `deploy-workflow-copies-backend` |
 
 ## Branch protection
@@ -203,14 +213,14 @@ The `workflow-*` and `deploy-workflow-*` hooks are pygrep hooks, which come with
 Set these on GitHub for `main` (Settings → Branches, or a ruleset), right after the join PR is merged ([ADR-0021, Merge procedure](../decisions/0021-repository-layout-and-ai-ml-migration.md#merge-procedure), statement 10):
 
 - Require a pull request before merging, with at least one approval ([WF-15](../rules/workflow.md#reviews)).
-- Require status checks to pass, with the branch up to date before merging. Required checks: `repository-checks`, `contract-checks`, `backend-checks`, `backend-tests`, `backend-image`, `ai-service-checks`, `ai-service-tests`, `ai-service-tests-torch`, `ai-service-release-command`, `ai-service-image`, `frontend-checks`, and `local-run-compose`, which the project lead made a required check on 2026-11-18. The `deploy-*` jobs are not required checks, because they run only when the project lead runs the deploy.
+- Require status checks to pass, with the branch up to date before merging. Required checks: `repository-checks`, `contract-checks`, `backend-checks`, `backend-tests`, `backend-image`, `ai-service-checks`, `ai-service-tests`, `ai-service-tests-torch`, `ai-service-release-command`, `ai-service-image`, `frontend-checks`, and `local-run-compose`, which the project lead made a required check on 2026-11-18. The `deploy-*` jobs are not required checks, because `deploy.yml` never runs on a pull request. On `main`, Render waits for them like for every other check ([ADR-0035](../decisions/0035-automatic-deploy-after-a-merge-into-main.md), statement 3).
 - Block force pushes and deletions ([WF-07](../rules/workflow.md#branches)).
 
 ## The first CI run
 
 GitHub Actions cannot run locally. On the first push, check:
 
-1. All six workflows that a push starts run, and the jobs `repository-checks`, `contract-checks`, `backend-checks`, `backend-tests`, `backend-image`, `ai-service-checks`, `ai-service-tests`, `ai-service-tests-torch`, `ai-service-release-command`, `ai-service-image`, `frontend-checks`, `local-run-compose`, and `local-run-compose-ai` appear. `deploy.yml` does not start on a push. A missing workflow means a trigger or syntax problem. `frontend-checks` installs Chromium with `playwright install --with-deps chromium`.
+1. All six workflows that a push starts run, and the jobs `repository-checks`, `contract-checks`, `backend-checks`, `backend-tests`, `backend-image`, `ai-service-checks`, `ai-service-tests`, `ai-service-tests-torch`, `ai-service-release-command`, `ai-service-image`, `frontend-checks`, `local-run-compose`, and `local-run-compose-ai` appear. `deploy.yml` starts only on a push to `main`. A missing workflow means a trigger or syntax problem. `frontend-checks` installs Chromium with `playwright install --with-deps chromium`.
 2. Every `uses:` step resolves. "Unable to resolve action" means a wrong commit SHA.
 3. `contract-checks` installs pnpm 12.16.1 and Node.js 24.22.2, and `pnpm install --frozen-lockfile` neither reports an outdated lockfile nor stops on an ignored build script.
 4. `repository-checks`, `contract-checks`, `backend-checks`, `ai-service-checks`, `ai-service-release-command`, and `frontend-checks` install pre-commit 4.7.0. The first `repository-checks` run downloads Go 1.27.3 and Node.js 24.22.2 for the hooks and saves the cache; the second run is faster.

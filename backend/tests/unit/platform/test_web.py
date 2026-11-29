@@ -142,8 +142,9 @@ def events() -> RecordingEventRecorder:
     return RecordingEventRecorder()
 
 
-async def send_get(
+async def send_request(
     events: RecordingEventRecorder,
+    method: str,
     path: str,
     *,
     readiness: CheckReadiness | None = None,
@@ -152,7 +153,17 @@ async def send_get(
     app = build_app(events, readiness or CheckReadiness((FakeReadinessProbe(),)))
     transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://backend.test") as client:
-        return await client.get(path, headers=headers)
+        return await client.request(method, path, headers=headers)
+
+
+async def send_get(
+    events: RecordingEventRecorder,
+    path: str,
+    *,
+    readiness: CheckReadiness | None = None,
+    headers: dict[str, str] | None = None,
+) -> httpx.Response:
+    return await send_request(events, "GET", path, readiness=readiness, headers=headers)
 
 
 async def test_domain_error_becomes_its_problem_details_body(
@@ -240,6 +251,46 @@ async def test_readiness_answers_503_and_logs_when_the_database_does_not_answer(
     assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
     assert response.json()["type"] == "urn:supportiq:problem:not-ready"
     assert unavailable.attributes == {"error_type": "DatabaseUnavailableError"}
+
+
+async def test_readiness_head_answers_204_when_every_dependency_answers(
+    events: RecordingEventRecorder,
+) -> None:
+    response = await send_request(events, "HEAD", "/health/ready")
+
+    assert response.status_code == HTTPStatus.NO_CONTENT
+
+
+async def test_readiness_head_answers_503_with_the_problem_header_and_logs_once(
+    events: RecordingEventRecorder,
+) -> None:
+    readiness = CheckReadiness((FakeReadinessProbe(DatabaseUnavailableError()),))
+
+    response = await send_request(events, "HEAD", "/health/ready", readiness=readiness)
+
+    (unavailable,) = events.of(EventName.DATABASE_CALL_FAILED)
+
+    assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+    assert response.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert unavailable.attributes == {"error_type": "DatabaseUnavailableError"}
+
+
+async def test_liveness_head_becomes_a_405_with_allow_get(
+    events: RecordingEventRecorder,
+) -> None:
+    response = await send_request(events, "HEAD", "/health/live")
+
+    assert response.status_code == HTTPStatus.METHOD_NOT_ALLOWED
+    assert response.headers["allow"] == "GET"
+
+
+async def test_allow_of_the_readiness_check_lists_get_and_head(
+    events: RecordingEventRecorder,
+) -> None:
+    response = await send_request(events, "DELETE", "/health/ready")
+
+    assert response.status_code == HTTPStatus.METHOD_NOT_ALLOWED
+    assert response.headers["allow"] == "GET, HEAD"
 
 
 async def test_a_not_ready_error_without_the_marker_is_logged_once(
