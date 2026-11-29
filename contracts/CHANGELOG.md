@@ -4,6 +4,18 @@ All notable changes to the contracts in this folder. The format follows [Keep a 
 
 ## `backend.openapi.yaml`
 
+### [1.4.0] - 2026-11-29
+
+Adds `HEAD` on the readiness check of [ADR-0034](../docs/decisions/0034-head-requests-on-the-readiness-check.md), because the keep-alive monitor of the demo sends only `HEAD` and got `405`, so it never ran the database check. The change is compatible (CON-19): one new operation. `/health/live` stays `GET` only.
+
+#### Added
+
+- `checkReadinessHead` (`HEAD /health/ready`), without a session: the check of `checkReadiness` with the same statuses, `204`, `500`, and `503`, and no body (RFC 9110, section 9.3.2). It has no example, because none of its responses has a body.
+
+#### Changed
+
+- `info.description` names version 1.4.0.
+
 ### [1.3.0] - 2026-11-16
 
 Adds the suggestion progress stream of [ADR-0022](../docs/decisions/0022-server-sent-events-for-suggestion-progress.md), so the console no longer polls the workspace while a suggestion part is `pending`. The change is compatible (CON-19): one new operation. Prism does not mock `text/event-stream`, so `frontend` tests the stream with a fake `EventSource` and the mock exercises the fallback (ADR-0022, statement 9).

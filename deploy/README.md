@@ -28,7 +28,7 @@ Keep each password in a keychain or a password manager. Never type it on a comma
 7. **Seed.** Run `uv run backend seed` in `backend/`, with the settings of [One-off commands against Supabase](#one-off-commands-against-supabase) and the four `SEED_PASSWORD_*` settings, one password per role.
 8. **Cloudflare Pages.** In Cloudflare, open Workers & Pages, choose Create, then the Pages tab, then "Import an existing Git repository", and select the repository: the Functions and `_routes.json` of `frontend/` need a Pages project, not a Worker. Enter the [Pages settings](#cloudflare-pages-settings) ([ADR-0016, `frontend` and the ingress on Cloudflare Pages](../docs/decisions/0016-hosting-on-free-tiers.md#frontend-and-the-ingress-on-cloudflare-pages)).
 9. **Grafana Cloud.** Create one free stack with 2 named Editors and 1 shared Viewer. Keep the Viewer's password in the team's password manager ([ADR-0016, Telemetry on Grafana Cloud](../docs/decisions/0016-hosting-on-free-tiers.md#telemetry-on-grafana-cloud)).
-10. **UptimeRobot.** Create one monitor that sends `GET /health/ready` straight to the Render URL every 5 minutes, not through the Pages Function ([ADR-0016, `backend` on Render](../docs/decisions/0016-hosting-on-free-tiers.md#backend-on-render), item 5). No monitor calls `ai-service` on Modal: it scales to zero ([Modal](#modal)).
+10. **UptimeRobot.** Create one monitor that sends `HEAD /health/ready` straight to the Render URL every 5 minutes, not through the Pages Function ([ADR-0016, `backend` on Render](../docs/decisions/0016-hosting-on-free-tiers.md#backend-on-render), item 5; [ADR-0034](../docs/decisions/0034-head-requests-on-the-readiness-check.md)): the free plan of UptimeRobot sends only `HEAD`. No monitor calls `ai-service` on Modal: it scales to zero ([Modal](#modal)).
 11. **Checks.** Work through the [first-deploy checklist](#first-deploy-checklist).
 
 ## TLS to PostgreSQL
@@ -274,7 +274,7 @@ Run these when the project is created, before the first deploy ([ADR-0016, Postg
 
 ## First-deploy checklist
 
-The checks of [ADR-0016, Validation](../docs/decisions/0016-hosting-on-free-tiers.md#validation), two of later decisions, and the two first-deploy checks of the [frontend README](../frontend/README.md#deploy-on-cloudflare-pages).
+The checks of [ADR-0016, Validation](../docs/decisions/0016-hosting-on-free-tiers.md#validation), three of later decisions, and the two first-deploy checks of the [frontend README](../frontend/README.md#deploy-on-cloudflare-pages).
 
 | Check | Result |
 |---|---|
@@ -290,6 +290,7 @@ The checks of [ADR-0016, Validation](../docs/decisions/0016-hosting-on-free-tier
 | `backend` starts with the named-entity model, and its memory and the p95 of pseudonymization fit the free instance ([ADR-0017](../docs/decisions/0017-named-entity-model-from-its-release-url.md#validation)) | `backend` started on the free instance on 2026-11-26 and served the run of [Runs by hand](#runs-by-hand), step 7. Its memory and the p95 of pseudonymization are not measured yet |
 | `backend` receives the `Host` of its own URL through the Function ([frontend README, Deploy on Cloudflare Pages](../frontend/README.md#deploy-on-cloudflare-pages)) | Passed on 2026-11-26: `GET /health/ready` through the Function answered `204`. Render routes each request by its `Host`, so the answer came from `backend` |
 | The Function does not buffer a response that streams ([frontend README, Deploy on Cloudflare Pages](../frontend/README.md#deploy-on-cloudflare-pages)) | Not run yet |
+| The keep-alive runs the readiness check: `curl --head` on `/health/ready` of the Render URL answers `204`, and the UptimeRobot monitor reports up ([ADR-0034, Validation](../docs/decisions/0034-head-requests-on-the-readiness-check.md#validation)) | Not run yet |
 
 ## Removal of the application of `main`
 

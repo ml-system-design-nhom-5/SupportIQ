@@ -105,7 +105,9 @@ ADMIN_OPERATIONS = (
     "resetAccountPassword",
 )
 SESSION_OPERATIONS = ("getCurrentSession", "changeOwnPassword", "deleteCurrentSession")
-HEALTH_OPERATIONS = ("checkLiveness", "checkReadiness")
+HEALTH_OPERATIONS = ("checkLiveness", "checkReadiness", "checkReadinessHead")
+# The operations whose responses have no body (RFC 9110, section 9.3.2).
+HEAD_OPERATIONS = ("checkReadinessHead",)
 OPERATIONS_WITH_A_SESSION = (
     *SESSION_OPERATIONS,
     *SHOP_OPERATIONS,
@@ -143,6 +145,7 @@ OK_STATUSES = {
     "resetAccountPassword": HTTPStatus.CREATED,
     "checkLiveness": HTTPStatus.NO_CONTENT,
     "checkReadiness": HTTPStatus.NO_CONTENT,
+    "checkReadinessHead": HTTPStatus.NO_CONTENT,
 }
 UNPROCESSABLE = HTTPStatus.UNPROCESSABLE_CONTENT
 OUTCOMES: tuple[Outcome, ...] = (

@@ -185,6 +185,7 @@ def _session_and_health_calls() -> Mapping[str, Call]:
         "deleteCurrentSession": Call("DELETE", CURRENT_SESSION, role="customer"),
         "checkLiveness": Call("GET", "/health/live"),
         "checkReadiness": Call("GET", "/health/ready"),
+        "checkReadinessHead": Call("HEAD", "/health/ready"),
     }
 
 
