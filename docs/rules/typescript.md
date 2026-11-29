@@ -1,6 +1,6 @@
 # TypeScript rules
 
-> **Status:** Active · **Owner:** frontend · **Last reviewed:** 2026-11-08
+> **Status:** Active · **Owner:** frontend · **Last reviewed:** 2026-11-29
 
 TypeScript and React rules for `frontend`. They build on [code.md](code.md) and [ui.md](ui.md); where several apply, all must hold.
 
@@ -35,7 +35,7 @@ TypeScript and React rules for `frontend`. They build on [code.md](code.md) and 
 | `verbatimModuleSyntax` | `true` |
 | `forceConsistentCasingInFileNames` | `true` |
 
-**TS-04.** ESLint complexity limits match [CODE-11](code.md#functions): `complexity: 8`, `max-depth: 3`, `max-params: 3` (use an options object beyond that), `max-lines-per-function: 40` for non-component functions, `max-lines: 300` per file.
+**TS-04.** ESLint limits match [CODE-11 and CODE-12](code.md#functions): `complexity: 10`, `max-depth: 4`, `max-params: 3` (TypeScript has no keyword-only parameters, so the rest go in an options object), `max-lines-per-function: 60` in `.ts` files and 200 in `.tsx` files ([TS-17](#react)), and `max-lines: 500` per file ([CODE-19](code.md#modules-and-classes)). `max-lines-per-function` is off in test and story files, where `describe` only groups tests that [TEST-02](testing.md#writing-tests) keeps small.
 
 ## Project layout
 
@@ -94,7 +94,7 @@ frontend/src/
 
 **TS-16.** Only function components. Class components are forbidden, except error boundaries in `app/`.
 
-**TS-17.** Component limits: a component SHOULD stay under 80 lines and MUST stay under 150 lines including JSX. More than seven props means the component must be split or composed with children.
+**TS-17.** Component limits: a component SHOULD stay under 100 lines and MUST stay under 200 lines including JSX. A component with more than ten props SHOULD be split or composed with children.
 
 **TS-18.** Components are either containers or presentational. Containers live in features, read data through hooks, and pass props down. Presentational components (all of `design-system/` and most of `features/*/components/`) receive only props and never fetch data.
 
@@ -124,7 +124,7 @@ frontend/src/
 
 ## Documentation
 
-**TS-30.** Exported functions, hooks, and components have TSDoc comments: a summary, parameters or props, and the return value.
+**TS-30.** What an `index.ts` exports ([CODE-20](code.md#modules-and-classes)) has a TSDoc comment with a one-line summary. Parameters, props, and the return value need not be described when their types already state them ([CODE-42](code.md#comments-and-docstrings)).
 
 ## Dependencies
 

@@ -245,7 +245,7 @@ def build_fake_candidate(base: Path, kb: bytes | None = None) -> Path:
 GUARDRAIL_CLASSNAME = "tests.integration.guardrails.test_fake"
 
 
-def junit_xml(  # noqa: PLR0913  # one keyword for each attribute that a test changes
+def junit_xml(  # one keyword for each attribute that a test changes
     tests: int = 2,
     failures: int = 0,
     errors: int = 0,

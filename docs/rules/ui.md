@@ -1,6 +1,6 @@
 # UI rules
 
-> **Status:** Active · **Owner:** frontend · **Last reviewed:** 2026-11-15
+> **Status:** Active · **Owner:** frontend · **Last reviewed:** 2026-11-29
 
 A strict design system and interaction rules, so every screen looks and behaves the same, staff can work quickly and safely, and developers can build and review UI with confidence. The console exists to help staff check the AI, not to make them trust it blindly. Design-system structure: [ADR-0008](../decisions/0008-ui-design-system.md). Shop scope: [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md). Roles: [ADR-0012](../decisions/0012-roles-v1.md).
 
@@ -27,7 +27,7 @@ flowchart TB
 
 **UI-03.** A new visual pattern is added to the design system first, with stories, and only then used in a feature.
 
-**UI-04.** Every design-system component has Storybook stories for every variant and every state, and passes automated accessibility checks.
+**UI-04.** Every design-system component has Storybook stories for every variant and every state, and passes automated accessibility checks. Several variants or states MAY share one story, such as a layout primitive (`Stack`, `Cluster`, `Grid`) that shows all its options in one story.
 
 ## Tokens
 
