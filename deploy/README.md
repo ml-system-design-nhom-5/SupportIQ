@@ -62,7 +62,7 @@ The logs then repeat the PostgREST error `3F000` (`pg_pgrst_no_exposed_schemas`)
 
 ## Render settings
 
-The service is built from the public Git URL of the repository, branch `main`, with Root Directory `backend`, Health Check Path `/health/live`, and Auto-Deploy off. Its workspace holds no other free service, because the keep-alive uses up to 744 of the 750 free hours a month ([Render: Free instances](https://render.com/docs/free)).
+The service is built from this repository through the Render GitHub App, branch `main`, with Root Directory `backend`, Health Check Path `/health/live`, and Auto-Deploy off. The Render account connects to GitHub through the GitHub account of the project lead, an owner of the organization, and the app has access to this repository only. Before, the service was built from the public Git URL of the repository. Its workspace holds no other free service, because the keep-alive uses up to 744 of the 750 free hours a month ([Render: Free instances](https://render.com/docs/free)).
 
 [backend/.env.example](../backend/.env.example) lists every setting with its meaning and default. Set these on Render; leave the others unset, so their defaults apply:
 
@@ -88,7 +88,8 @@ The Dockerfile installs with `uv sync --locked`, so the Render build uses `uv.lo
 | Build output directory | `dist`, the output of `vite build` |
 | `NODE_VERSION` | `24.22.2` |
 | Production branch | `main`, from the join with the AI and ML code on |
-| Preview deployments | Off |
+| Automatic production branch deployments | On, as the project lead checked on 2026-11-29 |
+| Preview deployments | Off: the preview branches changed from "All non-Production branches" to "None" on 2026-11-29 |
 | When the daily Functions limit is used up | Fail closed. Not found in the Pages dashboard on 2026-11-26 ([Open questions](#open-questions)) |
 | `VITE_BACKEND_WAKE_ORIGIN` | The Render origin ([backend wake-up design](../docs/design/backend-wake-up.md#rules)) |
 | `VITE_DEV_MODE` | Unset, so dev mode is off in the build ([console UI design](../docs/design/console-ui.md#frontend-settings)) |
@@ -238,6 +239,7 @@ After the merge, with the first run of the workflow `deploy` on `main`. `deploy.
 | Step | Run | Date | Result |
 |---|---|---|---|
 | 7 | `backend` on Render with `AI_SERVICE_BASE_URL` and `AI_SERVICE_TOKEN`: a ticket of a demo customer gets an analysis and a routing recommendation in the console. With `release-2026-11-18-02` it abstains or escalates without an LLM call | 2026-11-26 | Passed with `release-2026-11-23-01`. Render ran `fb8ca13`, and the Versions page of the admin area showed both. A seeded customer created a ticket through the Pages origin. In the console, a manager saw the analysis with the first three intents and the routing recommendation `abstain` with the reason codes `low_confidence` and `requires_authority`; the first intent was `cancel_order`, a sensitive intent of the routing configuration, at 32%. Nobody chose an intent, so no draft and no LLM call were made |
+| 8 | The draft path on the demo, through Pages, Render, and Modal: a ticket gets a draft in the console, and a reply based on it is sent | Not recorded | Passed, as the project lead found: a ticket got a draft, a reply was sent, and the whole flow worked. The commit, the `release_id`, and the counts are not recorded. No text of a message or a draft is recorded ([SEC-02](../docs/rules/security-and-privacy.md#data-classification)) |
 
 ### Measurements
 
@@ -340,7 +342,7 @@ Call the deploy hook with `ref` set to the previous commit. Every migration keep
 
 - `backend` has no setting for the OTLP authorization header yet ([ADR-0016, Follow-ups](../docs/decisions/0016-hosting-on-free-tiers.md#follow-ups)). Until it has, traces stay off on Render.
 - Which variable of Render fills `BACKEND_BUILD_VERSION` with the deployed commit. Until it is known, the setting is entered by hand, and a deploy of another commit shows a wrong build in the Versions page unless the setting changes first.
-- Whether Render follows the parameter `ref` of the deploy hook for a service built from a public Git URL. The first run of the workflow `deploy` deployed the tip of `main`, so it could not tell ([First-deploy checklist](#first-deploy-checklist)). A call of the hook with `ref` set to an earlier commit, as in [Roll back](#roll-back), shows it.
+- Whether Render follows the parameter `ref` of the deploy hook. The first run of the workflow `deploy` deployed the tip of `main`, so it could not tell ([First-deploy checklist](#first-deploy-checklist)). A call of the hook with `ref` set to an earlier commit, as in [Roll back](#roll-back), shows it.
 - Where the Pages dashboard sets the project to fail closed when the daily Functions limit is used up: the setting was not found on 2026-11-26 ([Cloudflare Pages settings](#cloudflare-pages-settings)).
 - [ADR-0016, Migrations and one-off commands](../docs/decisions/0016-hosting-on-free-tiers.md#migrations-and-one-off-commands), item 4, keeps the deploy secrets as repository secrets because the repository was private. It is public now, so GitHub Free offers environment secrets, which could limit both secrets to `main`.
 - Whether `backend` accepts only requests that come through the Function, and how the per-client rate limit is enforced ([ADR-0016, Open questions](../docs/decisions/0016-hosting-on-free-tiers.md#open-questions)).
