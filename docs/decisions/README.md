@@ -42,6 +42,7 @@ An architecture decision record (ADR) captures one significant decision: its con
 | [0032](0032-deleting-the-intent-policy-file-of-main.md) | Deleting `intent_policy.v2.json` of `main` | Accepted | 2026-11-25 |
 | [0033](0033-deleting-the-scripts-folder-of-main.md) | Deleting `scripts/` of `main` | Accepted | 2026-11-25 |
 | [0034](0034-head-requests-on-the-readiness-check.md) | HEAD requests on the readiness check of `backend` | Accepted | 2026-11-29 |
+| [0035](0035-automatic-deploy-after-a-merge-into-main.md) | Automatic deploy after a merge into `main` | Accepted | 2026-11-29 |
 
 Notes on the index:
 
@@ -67,6 +68,7 @@ Notes on the index:
 - [ADR-0032](0032-deleting-the-intent-policy-file-of-main.md) was accepted on 2026-11-25 by the project lead. It deletes `intent_policy.v2.json`, the only file of `apps/` that ADR-0031 kept, and replaces the passages of [ADR-0021](0021-repository-layout-and-ai-ml-migration.md), [ADR-0025](0025-routing-configuration-of-the-first-release.md), [ADR-0028](0028-repository-layout-for-the-pull-request-into-main.md), and [ADR-0031](0031-retiring-apps-and-the-evaluation-runners-of-main.md) that its section [Passages of other ADRs that this ADR replaces](0032-deleting-the-intent-policy-file-of-main.md#passages-of-other-adrs-that-this-adr-replaces) lists. The served routing values do not change, and the rest of those ADRs still holds.
 - [ADR-0033](0033-deleting-the-scripts-folder-of-main.md) was accepted on 2026-11-25 by the project lead. It deletes `scripts/clean_test_cache.ps1`, the last script of `main`, and replaces the passages of [ADR-0031](0031-retiring-apps-and-the-evaluation-runners-of-main.md) that its section [Passages of other ADRs that this ADR replaces](0033-deleting-the-scripts-folder-of-main.md#passages-of-other-adrs-that-this-adr-replaces) lists. The rest of ADR-0031 still holds.
 - [ADR-0034](0034-head-requests-on-the-readiness-check.md) was accepted on 2026-11-29 by the project lead. It replaces two passages of [ADR-0016](0016-hosting-on-free-tiers.md): the words "sends `GET /health/ready`" of `backend` on Render, statement 5, and "keep-alive: GET /health/ready" of the flowchart in Overview, which both become `HEAD /health/ready`. The rest of ADR-0016 still holds.
+- [ADR-0035](0035-automatic-deploy-after-a-merge-into-main.md) was accepted on 2026-11-29 by the project lead. It replaces the passages of [ADR-0016](0016-hosting-on-free-tiers.md) that its Decision lists: `backend` on Render, statement 2, and Migrations and one-off commands, items 3 and 4; in Secrets, where `DATABASE_URL_OWNER` lives and the row of the deploy hook URL; the deploy hook in both diagrams of Overview; and Consequences, Negative, the last item, with the words "before it calls the deploy hook" in Validation. A merge into `main` migrates in `deploy.yml`, and Render and Pages deploy with their own auto-deploy. The rest of ADR-0016 still holds.
 
 ## Lifecycle
 

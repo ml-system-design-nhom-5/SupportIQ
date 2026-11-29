@@ -210,6 +210,8 @@ repos:
         language: pygrep
         entry: '\bsecrets:\s*inherit\b|^\s+environment:'
         files: ^\.github/workflows/
+        # deploy.yml has its one environment, pinned by deploy-workflow-environment.
+        exclude: ^\.github/workflows/deploy\.yml$
       # The one exception of convention 13 beside deploy.yml: two steps read the token of the run. A
       # pattern sees text, not YAML: a token that an expression builds from `github`, such as
       # toJSON(github), stays with the reviewers.
@@ -233,11 +235,11 @@ repos:
         args: [--multiline, --negate]
         files: ^\.github/workflows/(ai-service|local-run)\.yml$
       # The exceptions of deploy.yml: its trigger (convention 2), its concurrency (convention 7),
-      # and the two steps that read its two secrets (convention 13).
+      # and its environment and the one step that reads its secret (convention 13; ADR-0035).
       - id: deploy-workflow-trigger
-        name: "Workflow convention 2, deploy.yml: only workflow_dispatch"
+        name: "Workflow convention 2, deploy.yml: a push to main and workflow_dispatch"
         language: pygrep
-        entry: '^on:\n  workflow_dispatch:\n\n+(?=[^\s#])'
+        entry: '^on:\n  push:\n    branches:\n      - main\n  workflow_dispatch:\n\n+(?=[^\s#])'
         args: [--multiline, --negate]
         files: ^\.github/workflows/deploy\.yml$
       - id: deploy-workflow-concurrency
@@ -246,20 +248,28 @@ repos:
         entry: '^concurrency:\n  group: deploy\n  cancel-in-progress: false\n'
         args: [--multiline, --negate]
         files: ^\.github/workflows/deploy\.yml$
-      # Fails on a line that reads a secret and is not one of the two allowed lines, and on an
-      # allowed line that appears twice.
+      # Fails on a line that reads a secret and is not the allowed line, and on an allowed line
+      # that appears twice.
       - id: deploy-workflow-secrets
-        name: "Workflow convention 13, deploy.yml: only the two secrets of the deploy"
+        name: "Workflow convention 13, deploy.yml: only the owner URL of the environment production"
         language: pygrep
-        entry: '^(?!          DATABASE_URL_OWNER: \$\{\{ secrets\.DEPLOY_DATABASE_URL_OWNER \}\}\n)(?!          RENDER_DEPLOY_HOOK_URL: \$\{\{ secrets\.RENDER_DEPLOY_HOOK_URL \}\}\n)[^\n]*secrets\.[A-Za-z_]|secrets\.DEPLOY_DATABASE_URL_OWNER\b.*secrets\.DEPLOY_DATABASE_URL_OWNER\b|secrets\.RENDER_DEPLOY_HOOK_URL\b.*secrets\.RENDER_DEPLOY_HOOK_URL\b'
+        entry: '^(?!          DATABASE_URL_OWNER: \$\{\{ secrets\.DEPLOY_DATABASE_URL_OWNER \}\}\n)[^\n]*secrets\.[A-Za-z_]|secrets\.DEPLOY_DATABASE_URL_OWNER\b.*secrets\.DEPLOY_DATABASE_URL_OWNER\b'
         args: [--multiline]
         files: ^\.github/workflows/deploy\.yml$
-      # Requires each secret in the env of the one step that uses it, with that step's command,
-      # so no other command of the step can read it and the hook call keeps its limits.
-      - id: deploy-workflow-secret-steps
-        name: "Workflow convention 13, deploy.yml: each secret only in the step that uses it"
+      # Fails on secrets: inherit, on an environment line that is not the allowed line, and on a
+      # second environment line, so only one job can reach the secrets of production.
+      - id: deploy-workflow-environment
+        name: "Workflow convention 13, deploy.yml: one environment, production"
         language: pygrep
-        entry: '^      - name: Apply the migrations on Supabase, as the owner role\n        working-directory: backend\n        env:\n          DATABASE_URL_OWNER: \$\{\{ secrets\.DEPLOY_DATABASE_URL_OWNER \}\}\n        run: uv run --locked --no-dev backend migrate\n.*^      - name: Call the Render deploy hook with ref set to the migrated commit\n        env:\n          RENDER_DEPLOY_HOOK_URL: \$\{\{ secrets\.RENDER_DEPLOY_HOOK_URL \}\}\n        run: >-\n          curl --fail --silent --show-error --max-time 30 --proto ''=https'' --request POST\n          "\$\{RENDER_DEPLOY_HOOK_URL\}&ref=\$\{GITHUB_SHA\}"\n'
+        entry: '\bsecrets:\s*inherit\b|^(?!    environment: production\n)[ \t]+environment:|^[ \t]+environment:.*^[ \t]+environment:'
+        args: [--multiline]
+        files: ^\.github/workflows/deploy\.yml$
+      # Requires the environment on the job deploy-migrate, and the secret in the env of the one
+      # step that uses it, with that step's command, so no other command can read it.
+      - id: deploy-workflow-secret-steps
+        name: "Workflow convention 13, deploy.yml: the secret only in deploy-migrate and its step"
+        language: pygrep
+        entry: '^  deploy-migrate:\n    name: deploy-migrate\n    needs: \[deploy-checks, deploy-tests, deploy-image\]\n    runs-on: ubuntu-24\.04\n    timeout-minutes: 10\n    environment: production\n.*^      - name: Apply the migrations on Supabase, as the owner role\n        working-directory: backend\n        env:\n          DATABASE_URL_OWNER: \$\{\{ secrets\.DEPLOY_DATABASE_URL_OWNER \}\}\n        run: uv run --locked --no-dev backend migrate\n'
         args: [--multiline, --negate]
         files: ^\.github/workflows/deploy\.yml$
       # The jobs of backend.yml, from `jobs:` to the end of the file, renamed to deploy-…, must

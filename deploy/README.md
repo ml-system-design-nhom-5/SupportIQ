@@ -20,16 +20,31 @@ Keep each password in a keychain or a password manager. Never type it on a comma
 1. **Supabase.** Create one free project in `ap-southeast-1` ([ADR-0016, PostgreSQL on Supabase](../docs/decisions/0016-hosting-on-free-tiers.md#postgresql-on-supabase)), with the Data API off. Turn on "Enforce SSL on incoming connections" ([TLS to PostgreSQL](#tls-to-postgresql)). Then create the owner role ([The owner role](#the-owner-role)). Run the [PostgreSQL checks](#postgresql-checks) and record their results.
 2. **The app role.** Run `uv run backend create-app-role` in `backend/` ([backend README, Commands](../backend/README.md#commands)), with the settings of [One-off commands against Supabase](#one-off-commands-against-supabase). `DATABASE_URL_APP` names the user `supportiq_app` here, without `.<project-ref>`: the command takes only the password from it and refuses any other user name. The URL on Render names `supportiq_app.<project-ref>` ([Render settings](#render-settings)).
 3. **Modal.** Set up the workspace and deploy `ai-service` ([Modal](#modal)). Keep the URL that `modal deploy` prints and the service token for the next step.
-4. **Render.** Create one free web service in Singapore, built from `backend/Dockerfile`. Set `PORT` to `8000`, turn auto-deploy off, and create a deploy hook ([ADR-0016, `backend` on Render](../docs/decisions/0016-hosting-on-free-tiers.md#backend-on-render)). Enter the [Render settings](#render-settings). Render deploys it once on creation, before any migration, so its logs show `suggestion_job.failed` until the first run of the workflow `deploy`.
-5. **GitHub.** Add two repository secrets, which only the deploy workflow reads ([ADR-0016, Migrations and one-off commands](../docs/decisions/0016-hosting-on-free-tiers.md#migrations-and-one-off-commands), item 4):
-   - `DEPLOY_DATABASE_URL_OWNER`: the session pooler URL of `supportiq_owner.<project-ref>`, port 5432, with the scheme `postgresql+asyncpg`, without a query ([TLS to PostgreSQL](#tls-to-postgresql));
-   - `RENDER_DEPLOY_HOOK_URL`: the deploy hook URL as Render shows it, with its `key`.
-6. **First deploy.** On GitHub, open Actions, select the workflow `deploy`, and run it on the branch `main`. It runs the jobs of `backend.yml` again, then `backend migrate` as the owner role, then calls the deploy hook with `ref` set to that commit. A failed job or a failed migration deploys nothing, and a run on another branch stops before the migration ([repository checks, What runs where](../docs/guides/repository-checks.md#what-runs-where)).
+4. **Render.** Create one free web service in Singapore from this repository through the Render GitHub App, built from `backend/Dockerfile`. Set `PORT` to `8000` and Auto-Deploy to Off until step 6, and enter the [Render settings](#render-settings), the Docker Command included ([ADR-0016, `backend` on Render](../docs/decisions/0016-hosting-on-free-tiers.md#backend-on-render); [ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md)). Render deploys it once on creation, before any migration, so its logs show `suggestion_job.failed` until the first run of the workflow `deploy`.
+5. **GitHub.** Under Settings, Environments, create the environment `production`, limited to the branch `main`, with no required reviewer. Add its one secret, which only the job `deploy-migrate` reads ([ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md), statement 2):
+   - `DEPLOY_DATABASE_URL_OWNER`: the session pooler URL of `supportiq_owner.<project-ref>`, port 5432, with the scheme `postgresql+asyncpg`, without a query ([TLS to PostgreSQL](#tls-to-postgresql)).
+6. **First deploy.** On GitHub, open Actions, select the workflow `deploy`, and run it on the branch `main`. It runs the jobs of `backend.yml` again, then `backend migrate` as the owner role. A failed job runs no migration, and a run on another branch stops before the migration ([repository checks, What runs where](../docs/guides/repository-checks.md#what-runs-where)). After it passes, open Manual Deploy on Render, click "Deploy latest commit", and set Auto-Deploy to "After CI Checks Pass". From then on, each merge into `main` migrates in `deploy.yml`, and Render deploys the merge commit only after every check of it passed ([ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md), statement 3).
 7. **Seed.** Run `uv run backend seed` in `backend/`, with the settings of [One-off commands against Supabase](#one-off-commands-against-supabase) and the four `SEED_PASSWORD_*` settings, one password per role.
 8. **Cloudflare Pages.** In Cloudflare, open Workers & Pages, choose Create, then the Pages tab, then "Import an existing Git repository", and select the repository: the Functions and `_routes.json` of `frontend/` need a Pages project, not a Worker. Enter the [Pages settings](#cloudflare-pages-settings) ([ADR-0016, `frontend` and the ingress on Cloudflare Pages](../docs/decisions/0016-hosting-on-free-tiers.md#frontend-and-the-ingress-on-cloudflare-pages)).
 9. **Grafana Cloud.** Create one free stack with 2 named Editors and 1 shared Viewer. Keep the Viewer's password in the team's password manager ([ADR-0016, Telemetry on Grafana Cloud](../docs/decisions/0016-hosting-on-free-tiers.md#telemetry-on-grafana-cloud)).
 10. **UptimeRobot.** Create one monitor that sends `HEAD /health/ready` straight to the Render URL every 5 minutes, not through the Pages Function ([ADR-0016, `backend` on Render](../docs/decisions/0016-hosting-on-free-tiers.md#backend-on-render), item 5; [ADR-0034](../docs/decisions/0034-head-requests-on-the-readiness-check.md)): the free plan of UptimeRobot sends only `HEAD`. No monitor calls `ai-service` on Modal: it scales to zero ([Modal](#modal)).
 11. **Checks.** Work through the [first-deploy checklist](#first-deploy-checklist).
+
+## Before the first automatic deploy
+
+The running deployment was set up with the deploy hook of [ADR-0016](../docs/decisions/0016-hosting-on-free-tiers.md#migrations-and-one-off-commands). Before the merge of the PR that brings [ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md), the project lead does these steps on the dashboards, in this order:
+
+1. **GitHub.** Create the environment `production` with its secret, as step 5 of [Setup order](#setup-order) says. GitHub never shows a secret again, so enter the value from the keychain. Then delete the repository secrets `DEPLOY_DATABASE_URL_OWNER` and `RENDER_DEPLOY_HOOK_URL`.
+2. **Render, the deploy hook.** Under Settings, Deploy Hook, click "Regenerate hook", and keep the new URL nowhere. The old URL then answers `404` ([Render: Deploy hooks](https://render.com/docs/deploy-hooks)). Render states no way to delete a hook.
+3. **Render, the Docker Command.** With Auto-Deploy still Off:
+   1. Set the Docker Command of [Render settings](#render-settings), and delete the setting `BACKEND_BUILD_VERSION`.
+   2. Check on the Deploys page of the service that the running deploy is the newest commit of `main`, so this deploy brings no migration. Then open Manual Deploy and click "Deploy latest commit".
+   3. Check that the deploy succeeds, and that the Versions page of the admin area names that commit with all 40 characters of its SHA.
+   4. If the deploy fails, Render keeps the previous deploy running: "Your service continues running its most recent successful deploy (if any), with zero downtime" ([Render: Deploys](https://render.com/docs/deploys)). Set the Docker Command again with the text after `-c` in single quotes, `/bin/sh -c 'BACKEND_BUILD_VERSION="${RENDER_GIT_COMMIT:?}" exec backend serve --host 0.0.0.0 --port 8000'`, and deploy again.
+   5. If that deploy fails too, clear the Docker Command, set `BACKEND_BUILD_VERSION` by hand again, and do not merge until a new decision.
+4. **Render, Auto-Deploy.** Right before the merge, set Auto-Deploy to "After CI Checks Pass". Then merge the PR, with no other merge into `main` in between. Until that merge, `deploy.yml` on `main` migrates only when someone runs it, so a commit that reached `main` with this setting on could deploy before its migration.
+
+The merge then checks the order of the migration and the deploy: the row of ADR-0035 in the [first-deploy checklist](#first-deploy-checklist). If Render starts the deploy before `deploy-migrate` ends, set Auto-Deploy to Off at once, and deploy by hand until a new decision ([ADR-0035, Validation](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md#validation)).
 
 ## TLS to PostgreSQL
 
@@ -62,7 +77,7 @@ The logs then repeat the PostgREST error `3F000` (`pg_pgrst_no_exposed_schemas`)
 
 ## Render settings
 
-The service is built from this repository through the Render GitHub App, branch `main`, with Root Directory `backend`, Health Check Path `/health/live`, and Auto-Deploy off. The Render account connects to GitHub through the GitHub account of the project lead, an owner of the organization, and the app has access to this repository only. Before, the service was built from the public Git URL of the repository. Its workspace holds no other free service, because the keep-alive uses up to 744 of the 750 free hours a month ([Render: Free instances](https://render.com/docs/free)).
+The service is built from this repository through the Render GitHub App, branch `main`, with Root Directory `backend`, Health Check Path `/health/live`, and Auto-Deploy "After CI Checks Pass" ([ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md), statement 3), which stays Off until step 4 of [Before the first automatic deploy](#before-the-first-automatic-deploy). The Render account connects to GitHub through the GitHub account of the project lead, an owner of the organization, and the app has access to this repository only. Before, the service was built from the public Git URL of the repository. Its workspace holds no other free service, because the keep-alive uses up to 744 of the 750 free hours a month ([Render: Free instances](https://render.com/docs/free)).
 
 [backend/.env.example](../backend/.env.example) lists every setting with its meaning and default. Set these on Render; leave the others unset, so their defaults apply:
 
@@ -70,12 +85,19 @@ The service is built from this repository through the Render GitHub App, branch 
 |---|---|
 | `DATABASE_URL_APP` | The session pooler URL of `supportiq_app.<project-ref>`, port 5432, without a query ([ADR-0016, PostgreSQL on Supabase](../docs/decisions/0016-hosting-on-free-tiers.md#postgresql-on-supabase), item 1; [TLS to PostgreSQL](#tls-to-postgresql)) |
 | `ALLOWED_ORIGINS` | Only the production origin of the Pages project ([ADR-0016, `frontend` and the ingress on Cloudflare Pages](../docs/decisions/0016-hosting-on-free-tiers.md#frontend-and-the-ingress-on-cloudflare-pages), item 9) |
-| `BACKEND_BUILD_VERSION` | The commit that Render deploys, entered by hand: change it before a deploy of another commit ([Open questions](#open-questions)) |
 | `AI_SERVICE_BASE_URL` | The URL of the web function that `modal deploy` prints ([Modal, Each deploy](#each-deploy)) |
 | `AI_SERVICE_TOKEN` | The `SERVICE_TOKEN` of the Modal Secret `supportiq-ai-service` ([Modal, Once](#once)) |
 | `TRACE_EXPORTER` | `none`, until `backend` has a setting for the OTLP authorization header ([Open questions](#open-questions)) |
 
 Never set `DATABASE_URL_OWNER` on Render ([ADR-0016, `backend` on Render](../docs/decisions/0016-hosting-on-free-tiers.md#backend-on-render), item 3).
+
+`BACKEND_BUILD_VERSION` is not set on Render. The Docker Command of the service sets it to `RENDER_GIT_COMMIT`, which Render sets to the commit of the deploy, at build time and at runtime ([Render: Environment variables](https://render.com/docs/environment-variables)), so the Versions page names the commit that runs ([ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md), statement 5). When `RENDER_GIT_COMMIT` is empty, the shell stops before `backend serve`, and the deploy fails instead of naming a wrong build. The command has the form of the example of [Render: Docker](https://render.com/docs/docker), with no quotes after `-c`; that page does not say how Render splits the field into arguments:
+
+```text
+/bin/sh -c BACKEND_BUILD_VERSION="${RENDER_GIT_COMMIT:?}" exec backend serve --host 0.0.0.0 --port 8000
+```
+
+It repeats the `CMD` of `backend/Dockerfile`. A PR that changes that `CMD` gives the new Docker Command in its description, and the project lead sets it on Render before the merge.
 
 The Dockerfile installs with `uv sync --locked`, so the Render build uses `uv.lock`, and it downloads the named-entity model from github.com ([ADR-0017](../docs/decisions/0017-named-entity-model-from-its-release-url.md#decision), items 1 and 2).
 
@@ -234,7 +256,7 @@ Steps 1 and 3, and step 2 without the token, run before the implementation PR of
 
 Before the PR, the path from `backend` to `ai-service` is proven by the local run with AI on the pinned release ([local run design](../docs/design/local-run.md)).
 
-After the merge, with the first run of the workflow `deploy` on `main`. `deploy.yml` runs only by hand, and its job `deploy-migrate` stops on any other ref, so no `backend` with this code reaches Render before the merge:
+After the merge, with the first run of the workflow `deploy` on `main`. `deploy.yml` then ran only by hand, and its job `deploy-migrate` stops on any other ref, so no `backend` with this code reached Render before the merge:
 
 | Step | Run | Date | Result |
 |---|---|---|---|
@@ -274,11 +296,12 @@ Run these when the project is created, before the first deploy ([ADR-0016, Postg
 
 ## First-deploy checklist
 
-The checks of [ADR-0016, Validation](../docs/decisions/0016-hosting-on-free-tiers.md#validation), three of later decisions, and the two first-deploy checks of the [frontend README](../frontend/README.md#deploy-on-cloudflare-pages).
+The checks of [ADR-0016, Validation](../docs/decisions/0016-hosting-on-free-tiers.md#validation), four of later decisions, and the two first-deploy checks of the [frontend README](../frontend/README.md#deploy-on-cloudflare-pages).
 
 | Check | Result |
 |---|---|
-| The workflow migrates before it calls the deploy hook, and Render shows the migrated commit as deployed | Passed on 2026-11-26: the five jobs of the workflow `deploy` on `main` passed, `deploy-migrate` before `deploy-render`, and Render deployed `fb8ca13` from the hook. `fb8ca13` was also the tip of `main`, so this run does not show that Render follows `ref` ([Open questions](#open-questions)) |
+| The workflow migrates before it calls the deploy hook, and Render shows the migrated commit as deployed | Passed on 2026-11-26: the five jobs of the workflow `deploy` on `main` passed, `deploy-migrate` before `deploy-render`, and Render deployed `fb8ca13` from the hook. `fb8ca13` was also the tip of `main`, so this run did not show whether Render follows `ref`. ADR-0035 removed the hook, and the next row checks the order without it |
+| At the first merge after [ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md#validation), Render starts the deploy after `deploy-migrate` ended, the Versions page names the merge commit, and Pages shows a production deployment of that commit | Not run yet |
 | A failed migration deploys nothing | Not run yet |
 | Sign-in sets the cookie on the Pages origin | Passed on 2026-11-26 by use: a customer, a manager, and an admin signed in through the Pages origin and used their pages. The cookie itself was not inspected |
 | A write with another `Origin` returns `403` | Not run yet |
@@ -337,15 +360,19 @@ Check that the Render free hours, the Functions requests, the database size, and
 
 ## Roll back
 
-Call the deploy hook with `ref` set to the previous commit. Every migration keeps the previous release working, so the database stays as it is ([ADR-0016, Migrations and one-off commands](../docs/decisions/0016-hosting-on-free-tiers.md#migrations-and-one-off-commands), item 5). `ai-service` on Modal rolls back on its own ([Roll back on Modal](#roll-back-on-modal)).
+Roll back in this order ([ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md)):
+
+1. **`frontend`.** In Workers & Pages, open the Pages project, then Deployments. In the three-dot menu of the previous production deployment, choose "Rollback to this deployment", and confirm. Any production deployment that built and is not deleted can be chosen; deployments older than 30 days are deleted, except the 100 most recent and the current one ([Cloudflare: Rollbacks](https://developers.cloudflare.com/pages/configuration/rollbacks/)).
+2. **`backend`.** In Render, open the Deploys page of the service, click Rollback on the previous successful deploy, then "Rollback to this deploy". "Triggering a rollback in the Render Dashboard automatically disables autodeploys for the service" ([Render: Rollbacks](https://render.com/docs/rollbacks)).
+3. **`main`.** Open a PR that reverts the commit. After its merge, once every check of the merge commit passed, set Auto-Deploy to "After CI Checks Pass" again under Settings, then open Manual Deploy and click "Deploy latest commit".
+
+Without steps 1 and 2, the revert PR alone rolls back once its checks pass, with the delay of a normal merge. Every migration keeps the previous release working, so the database stays as it is ([ADR-0016, Migrations and one-off commands](../docs/decisions/0016-hosting-on-free-tiers.md#migrations-and-one-off-commands), item 5). `ai-service` on Modal rolls back on its own ([Roll back on Modal](#roll-back-on-modal)).
 
 ## Open questions
 
 - `backend` has no setting for the OTLP authorization header yet ([ADR-0016, Follow-ups](../docs/decisions/0016-hosting-on-free-tiers.md#follow-ups)). Until it has, traces stay off on Render.
-- Which variable of Render fills `BACKEND_BUILD_VERSION` with the deployed commit. Until it is known, the setting is entered by hand, and a deploy of another commit shows a wrong build in the Versions page unless the setting changes first.
-- Whether Render follows the parameter `ref` of the deploy hook. The first run of the workflow `deploy` deployed the tip of `main`, so it could not tell ([First-deploy checklist](#first-deploy-checklist)). A call of the hook with `ref` set to an earlier commit, as in [Roll back](#roll-back), shows it.
+- Whether Render waits for a check that has not started yet, such as `deploy-migrate` while it waits for the jobs that it needs. The first merge after ADR-0035 answers it ([ADR-0035, Open questions](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md#open-questions); [First-deploy checklist](#first-deploy-checklist)).
 - Where the Pages dashboard sets the project to fail closed when the daily Functions limit is used up: the setting was not found on 2026-11-26 ([Cloudflare Pages settings](#cloudflare-pages-settings)).
-- [ADR-0016, Migrations and one-off commands](../docs/decisions/0016-hosting-on-free-tiers.md#migrations-and-one-off-commands), item 4, keeps the deploy secrets as repository secrets because the repository was private. It is public now, so GitHub Free offers environment secrets, which could limit both secrets to `main`.
 - Whether `backend` accepts only requests that come through the Function, and how the per-client rate limit is enforced ([ADR-0016, Open questions](../docs/decisions/0016-hosting-on-free-tiers.md#open-questions)).
 - Whether the free tier of Grafana Cloud offers the Singapore region at sign-up ([ADR-0016, Platforms](../docs/decisions/0016-hosting-on-free-tiers.md#platforms)).
 - How the latency of `createAnalysis` is measured from `backend`: `ai_service.called` holds no duration, and traces are off on Render ([release download and Modal deploy design, Open questions](../docs/design/release-download-and-modal-deploy.md#open-questions)).

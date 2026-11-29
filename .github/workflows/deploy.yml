@@ -1,18 +1,24 @@
-# Deploy of backend to the demo: the checks of backend on one commit, then `backend migrate` as
-# the owner role on Supabase, then the Render deploy hook with ref set to that commit
-# (ADR-0016, Migrations and one-off commands, items 2 to 5). A failed check or a failed
-# migration deploys nothing. The jobs deploy-checks, deploy-tests, and deploy-image repeat the
-# jobs of backend.yml line for line, under their own names, and the hook
-# deploy-workflow-copies-backend fails when the two differ. This is the only workflow that
-# holds secrets, the owner URL and the deploy hook URL (item 4). The project lead runs it by
-# hand on main, and deploy-migrate stops on any other ref. One deploy runs at a time, whatever
-# the ref, and it is never cancelled while it migrates: a newer run waits until the running one
-# ends. Its trigger and its concurrency depart from conventions 2 and 7 of
-# docs/guides/repository-checks.md, and its own hooks pin both; it follows every other rule of
-# that convention.
+# The migration of the demo database for each commit of main: the checks of backend on that
+# commit, then `backend migrate` as the owner role on Supabase (ADR-0016, Migrations and
+# one-off commands, items 2 and 5; ADR-0035). It deploys nothing: Render deploys the commit
+# with Auto-Deploy "After CI Checks Pass", so only after every check of the commit passed,
+# deploy-migrate included, and Pages deploys main on its own. A failed check or a failed
+# migration therefore deploys nothing on Render. The jobs deploy-checks, deploy-tests, and
+# deploy-image repeat the jobs of backend.yml line for line, under their own names, and the
+# hook deploy-workflow-copies-backend fails when the two differ. This is the only workflow that
+# holds a secret: the owner URL, a secret of the environment production, which only
+# deploy-migrate references and GitHub limits to main (ADR-0035, statement 2). It runs on each
+# push to main and by hand, and deploy-migrate stops on any other ref. One run goes at a time,
+# whatever the ref, and it is never canceled while it migrates: a newer run waits until the
+# running one ends, and replaces a run that already waits. Its trigger and its concurrency
+# depart from conventions 2 and 7 of docs/guides/repository-checks.md, and its own hooks pin
+# both; it follows every other rule of that convention.
 name: deploy
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -159,6 +165,7 @@ jobs:
     needs: [deploy-checks, deploy-tests, deploy-image]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    environment: production
     env:
       # TLS to Supabase that checks the server certificate against backend/certs (SEC-28;
       # deploy guide, TLS to PostgreSQL). It is the default too; set here so that no default
@@ -194,16 +201,3 @@ jobs:
         env:
           DATABASE_URL_OWNER: ${{ secrets.DEPLOY_DATABASE_URL_OWNER }}
         run: uv run --locked --no-dev backend migrate
-
-  deploy-render:
-    name: deploy-render
-    needs: deploy-migrate
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Call the Render deploy hook with ref set to the migrated commit
-        env:
-          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
-        run: >-
-          curl --fail --silent --show-error --max-time 30 --proto '=https' --request POST
-          "${RENDER_DEPLOY_HOOK_URL}&ref=${GITHUB_SHA}"
