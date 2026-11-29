@@ -1,0 +1,168 @@
+{
+  "schema_version": "supportiq_fit3_isolation_audit.v1",
+  "generated_at_utc": "2026-11-26T07:18:15.482857+00:00",
+  "frozen_model_preserved": true,
+  "model_version": "fit3-v1",
+  "frozen_fit3_hashes": {
+    "weights_sha256": "4e57d4122d90225f37cce21e895a372642347a0356853c16e7bd458237c2e55a",
+    "tokenizer_sha256": "41b9d12a4c559e4098f30173bc0f76d092c43d7b1f873e7027da45a256f30f87",
+    "config_sha256": "6fa1fa9cc6a94063a977b0adaf2c9c3b296cf296d4ad9dcc6f2c52ca3bac9cb2",
+    "calibration_manifest_sha256": "8cf5c810333dde4513c6b04ba0a1fedcd433cadc95a53a70ba67f8d14479159d"
+  },
+  "fit2_baseline_hashes": {
+    "weights_sha256": "f695b1fe514aba81aafc968823047d496b03474a0b47199c65eaac6bd93c6dfa",
+    "tokenizer_sha256": "41b9d12a4c559e4098f30173bc0f76d092c43d7b1f873e7027da45a256f30f87",
+    "config_sha256": "6fa1fa9cc6a94063a977b0adaf2c9c3b296cf296d4ad9dcc6f2c52ca3bac9cb2",
+    "calibration_manifest_sha256": "782c88db3fcd80615c3dceabbdb96ea2be7aa769119201f94229535becc7ae39"
+  },
+  "protocol_sha256": "266e40629541e90fa4c02138e56e162a164061a9212070d32edba7b2c221c935",
+  "frozen_provenance_sha256": "8b3457cb37b7a856e017ff1944ae64738f5457048abedd837d2d9a689d3505b0",
+  "base_prepare_and_lock_hashes": {
+    "boundary_split_manifest": "44eebb254c3b6d472dfda68d07c0d36efe5390113b04802890d5155033318387",
+    "full_train_split": "63fb43f2223bb89b67d7d7122e2c3f178298b00816024b011d938dc7f1264b74",
+    "full_cal_split": "89564f9cf90145ca108f5c2b75923dad513015112e408d83af9a7a8bf3f9c8ad",
+    "bitext_train_clean": "b1dbd18950607dfd4759e8ad87370aeac93554c1fde471147dc15463293251f0",
+    "bitext_train_noisy": "9409908f7289aff55013690c41931ed5addd60265dcfd3a1b1a48dcaeeda1377",
+    "bitext_cal": "54e9e86ae6ae076a9245fb5d3af60d1ce28c345fe492200824fe26078a83a3a9",
+    "bitext_test_6690": "c2279c30a6e7a9fde7488ea78d80a05fa560eb4ea9c02c746ffd87f6767c50b8",
+    "boundary_pos_train": "eced920cd34846d0365eb730be5343951a9677551628d03b117c1d99bc539ee9",
+    "boundary_pos_calibration": "59d36705bee63860dc21b5d35c849f4a60a33ea2e97036f42896666dafb6b68d",
+    "boundary_pos_evaluation": "0833c7b89d4a59ada66a2c20bff30a49992c5e066a08bb5954616f49047dc036",
+    "quarantine_records": "f6ebf1ac4b40f9c67640adf2ecc97794eba7dff9c30355011972feec9805ffba",
+    "semantic_audit_manifest": "55405c5cb4e26168f2835e85becf3614011a4fecb18ced1c46aaa8dc73f5adcd"
+  },
+  "bitext_lineage_hashes": {
+    "cleaned_sha256": "8BC10CFA056371BDECB3394BFD4C75EEE7E10022ACE5071833ECD140B2D75846",
+    "splits_sha256": "1D366E898F6BA68BE46C5CA0F9059E9862FAD1D7BAFE350D9CDD310DD3E0A04C"
+  },
+  "predeclared_rule": {
+    "min_token_len": 4,
+    "token_jaccard_threshold": 0.7
+  },
+  "reconstructed_counts": {
+    "fit_rows_total": 8832,
+    "fit_breakdown": {
+      "dom": 72,
+      "sel": 72,
+      "con": 37,
+      "ori": 9,
+      "b_dom": 119,
+      "dom_aug": 164,
+      "bitext_replay": 5341,
+      "bitext_extra": 2947,
+      "neg_anchor": 71
+    },
+    "fit_unique_groups": 6789,
+    "full_dev_total": 1829,
+    "dev_breakdown": {
+      "dom_dev": 164,
+      "dom_dev_noisy": 164,
+      "bit_dev": 1473,
+      "neg_dev": 28
+    },
+    "dev_unique_groups": 1270
+  },
+  "reconstructed_input_digests": {
+    "fit_rows_sha256": "285e98c9f6566a61727adefc5dc42852712a5d2ffe31c01a7d66a8d7c8957a29",
+    "dom_dev_sha256": "c1b7ab80aa2c0817e599d051431c95fadab8d1c5e583b341c9abecdbfb7c084d",
+    "dom_dev_noisy_sha256": "7f6ad3e27e44feaab798b85a190f5206d03e4bec621aa893783ed3c381dab36d",
+    "bit_dev_sha256": "d058321b1b20ed4ce559e215e92628abba0fedf8195dc16869aa597c11409ae6",
+    "neg_dev_sha256": "eac75e7fabcfcdb0c51b01ae183b2956ce7bf3a07bac46c96f496462143361c2",
+    "full_dev_sha256": "02bb07e05b3bf8ff92bf80c8edbbe21b301715ca1278c50d84a289cd02833710"
+  },
+  "legacy_vs_strict_post_aug_equivalence": {
+    "fit_rows_exact_match": true,
+    "full_dev_exact_match": true,
+    "legacy_fit_n": 8832,
+    "enforced_fit_n": 8832
+  },
+  "overlap_audit": {
+    "fit_all_vs_full_dev_incl_noisy": {
+      "src_rows": 8832,
+      "src_rows_lt_min_tokens": 17,
+      "exact_norm": 0,
+      "jaccard_ge_0_70": 0,
+      "groups": 0,
+      "parents": 0,
+      "sample_ids": 0,
+      "parent_vs_sample_ids": 0
+    },
+    "dom_fit_aug_vs_full_dev_incl_noisy": {
+      "src_rows": 164,
+      "src_rows_lt_min_tokens": 0,
+      "exact_norm": 0,
+      "jaccard_ge_0_70": 0
+    },
+    "neg_fit_vs_neg_dev": {
+      "src_rows": 71,
+      "src_rows_lt_min_tokens": 4,
+      "exact_norm": 0,
+      "jaccard_ge_0_70": 0
+    },
+    "fit_all_vs_held": {
+      "src_rows": 8832,
+      "src_rows_lt_min_tokens": 17,
+      "exact_norm": 0,
+      "jaccard_ge_0_70": 0,
+      "groups": 0,
+      "parents": 0,
+      "sample_ids": 0,
+      "parent_vs_sample_ids": 0
+    },
+    "dom_fit_aug_vs_held": {
+      "src_rows": 164,
+      "src_rows_lt_min_tokens": 0,
+      "exact_norm": 0,
+      "jaccard_ge_0_70": 0
+    },
+    "dom_dev_noisy_vs_held": {
+      "src_rows": 164,
+      "src_rows_lt_min_tokens": 0,
+      "exact_norm": 0,
+      "jaccard_ge_0_70": 0
+    },
+    "full_dev_incl_noisy_vs_held": {
+      "src_rows": 1829,
+      "src_rows_lt_min_tokens": 3,
+      "exact_norm": 0,
+      "jaccard_ge_0_70": 0,
+      "groups": 0,
+      "parents": 0,
+      "sample_ids": 0,
+      "parent_vs_sample_ids": 0
+    },
+    "all_lengths_lt4_diagnostic": {
+      "fit_all_vs_full_dev": {
+        "src_rows": 8832,
+        "src_rows_lt_min_tokens": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0_70": 0
+      },
+      "neg_fit_vs_neg_dev": {
+        "src_rows": 71,
+        "src_rows_lt_min_tokens": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0_70": 0
+      }
+    },
+    "post_aug_filter_drops": {
+      "fit_vs_full_dev": 0,
+      "fit_vs_held": 0
+    }
+  },
+  "overlap_assertions": {
+    "fit_vs_held_exact_norm": 0,
+    "fit_vs_held_jaccard_ge_0_70": 0,
+    "fit_vs_held_groups": 0,
+    "fit_vs_held_parents": 0,
+    "fit_vs_held_sample_ids": 0,
+    "fit_vs_full_dev_exact_norm": 0,
+    "fit_vs_full_dev_jaccard_ge_0_70": 0,
+    "fit_vs_full_dev_groups": 0,
+    "fit_vs_full_dev_parents": 0,
+    "fit_vs_full_dev_sample_ids": 0,
+    "dom_dev_noisy_vs_held_exact_norm": 0,
+    "dom_dev_noisy_vs_held_jaccard_ge_0_70": 0
+  },
+  "scope_and_exposure_disclosure": "Original commit b5b50c1 applied pre-augmentation Jaccard filtering per dev pool (dom_fit vs dom_dev, bit_fit vs bit_dev) and asserted exact norm/group/parent separation excluding dom_dev_noisy. This post-freeze reconstruction confirms 0 exact, 0 token-Jaccard>=0.70, 0 group, 0 parent, and 0 sample_id overlaps across all 8,832 fit rows (post-augmentation) vs all 1,829 dev rows (including dom_dev_noisy and neg_dev) and all held references, yielding the identical dataset selected under strict cross-pool enforcement. Formal M3/M4 acceptance still requires a fresh dual-annotated real-ticket holdout and fit3-v1 remains EXPERIMENTAL_DO_NOT_PROMOTE."
+}

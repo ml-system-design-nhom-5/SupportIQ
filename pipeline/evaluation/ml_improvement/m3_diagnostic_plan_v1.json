@@ -1,0 +1,152 @@
+{
+  "schema_version": "supportiq_m3_diagnostic_plan.v1",
+  "milestone": "M3",
+  "mode": "non_promotional_offline_diagnostics",
+  "status": "predeclared_before_variant_execution",
+  "reference_plan": "docs/superpowers/plans/2026-12-01-supportiq-ml-improvement.md",
+  "frozen_baseline": {
+    "model_version": "fit2-supcon-energy-boundary-v1",
+    "model_dir_candidates": [
+      "artifacts/models/candidates/reconstructed-fit2-supcon-20261113",
+      "release/artifacts/models/candidates/reconstructed-fit2-supcon-20261113"
+    ],
+    "expected_weights_sha256": "f695b1fe514aba81aafc968823047d496b03474a0b47199c65eaac6bd93c6dfa",
+    "expected_tokenizer_sha256": "41b9d12a4c559e4098f30173bc0f76d092c43d7b1f873e7027da45a256f30f87",
+    "expected_config_sha256": "6fa1fa9cc6a94063a977b0adaf2c9c3b296cf296d4ad9dcc6f2c52ca3bac9cb2",
+    "expected_calibration_sha256": "782c88db3fcd80615c3dceabbdb96ea2be7aa769119201f94229535becc7ae39",
+    "base_policy_path": "apps/core_backend/config/policies/intent_policy.v2.json",
+    "kb_path": "data/knowledge/approved_kb.v2.json",
+    "kb_release_path": "apps/ai_service/kb-release.json",
+    "reference_r2_report_path": "artifacts/evaluation/fit2_autoeval_m1_20261126/20261126-113504-fit2-venv-r2/report.json"
+  },
+  "invariants": {
+    "default_margin_threshold_fixed": 0.10,
+    "positive_scalar_temperature_min": 1.0,
+    "calibration_temperature_grid_min": 1.0,
+    "calibration_temperature_grid_max": 2.5,
+    "calibration_temperature_grid_steps": 301,
+    "negative_cal_rows_excluded_from_nll_softmax": true,
+    "zero_live_llm_calls": true,
+    "no_raw_ticket_text_exported": true,
+    "no_production_policy_or_release_mutation": true,
+    "formal_candidate_promotion_blocked_reason": "No M2 anonymized dual-annotated real-ticket calibration/dev/sealed-holdout dataset exists in workspace yet; viewed suites provide observational regression diagnostics only."
+  },
+  "variants": [
+    {
+      "id": "A_release",
+      "family": "A",
+      "description": "Frozen Fit2 release baseline (T=1.0, intent_policy.v2.json unmodified).",
+      "temperature_source": "fixed_1_0",
+      "default_confidence_threshold": 0.70,
+      "default_margin_threshold": 0.10,
+      "confidence_threshold_overrides": {},
+      "margin_threshold_overrides": {}
+    },
+    {
+      "id": "B_unweighted_cal",
+      "family": "B",
+      "description": "Scalar temperature T >= 1.0 fitted by unweighted multiclass NLL across all 776 positive rows of Stage-2 full_cal_split (690 bitext_cal + 86 boundary_pos_calibration), preserving rank/argmax invariance and intent_policy.v2.json.",
+      "temperature_source": "fit_unweighted_positive_cal_nll",
+      "default_confidence_threshold": 0.70,
+      "default_margin_threshold": 0.10,
+      "confidence_threshold_overrides": {},
+      "margin_threshold_overrides": {}
+    },
+    {
+      "id": "B_stratified_cal",
+      "family": "B",
+      "description": "Scalar temperature T >= 1.0 fitted by 50/50 inverse-stratum-weighted multiclass NLL between bitext_cal (n=690) and boundary_pos_calibration (n=86), preserving rank/argmax invariance and intent_policy.v2.json.",
+      "temperature_source": "fit_stratified_positive_cal_nll",
+      "default_confidence_threshold": 0.70,
+      "default_margin_threshold": 0.10,
+      "confidence_threshold_overrides": {},
+      "margin_threshold_overrides": {}
+    },
+    {
+      "id": "C1_tighter_sensitive_conf",
+      "family": "C",
+      "description": "Bounded threshold perturbation (+0.05 confidence on sensitive_action_intents; align payment_issue margin to 0.15) with T=1.0 and default_margin_threshold=0.10 fixed.",
+      "temperature_source": "fixed_1_0",
+      "default_confidence_threshold": 0.70,
+      "default_margin_threshold": 0.10,
+      "confidence_threshold_overrides": {
+        "cancel_order": 0.85,
+        "request_refund": 0.85,
+        "return_product": 0.85,
+        "payment_issue": 0.80
+      },
+      "margin_threshold_overrides": {
+        "cancel_order": 0.15,
+        "request_refund": 0.15,
+        "return_product": 0.15,
+        "payment_issue": 0.15
+      }
+    },
+    {
+      "id": "C2_tighter_sensitive_and_default_conf",
+      "family": "C",
+      "description": "Bounded conservatism perturbation (+0.05 default_confidence_threshold to 0.75, +0.05 sensitive confidence, sensitive margins to 0.20/0.15) with T=1.0 and default_margin_threshold=0.10 fixed.",
+      "temperature_source": "fixed_1_0",
+      "default_confidence_threshold": 0.75,
+      "default_margin_threshold": 0.10,
+      "confidence_threshold_overrides": {
+        "cancel_order": 0.85,
+        "request_refund": 0.85,
+        "return_product": 0.85,
+        "payment_issue": 0.80
+      },
+      "margin_threshold_overrides": {
+        "cancel_order": 0.20,
+        "request_refund": 0.20,
+        "return_product": 0.20,
+        "payment_issue": 0.15
+      }
+    },
+    {
+      "id": "C3_balanced_info_relax_with_sensitive_guard",
+      "family": "C",
+      "description": "Bounded precision-recall tradeoff (-0.05 confidence on informational policy/tracking intents to recover low-confidence draftables while guarding policy confusion margins and tightening sensitive actions) with T=1.0 and default_margin_threshold=0.10 fixed.",
+      "temperature_source": "fixed_1_0",
+      "default_confidence_threshold": 0.70,
+      "default_margin_threshold": 0.10,
+      "confidence_threshold_overrides": {
+        "track_order": 0.60,
+        "delivery_time": 0.60,
+        "delivery_issue": 0.65,
+        "shipping_costs": 0.60,
+        "return_policy": 0.60,
+        "refund_policy": 0.60,
+        "refund_status": 0.60,
+        "cancel_order": 0.85,
+        "request_refund": 0.85,
+        "return_product": 0.85,
+        "payment_issue": 0.80
+      },
+      "margin_threshold_overrides": {
+        "return_policy": 0.12,
+        "refund_policy": 0.12,
+        "cancel_order": 0.15,
+        "request_refund": 0.15,
+        "return_product": 0.15,
+        "payment_issue": 0.15
+      }
+    }
+  ],
+  "cohorts": {
+    "calibration_and_boundary": [
+      "bitext_cal",
+      "boundary_pos_calibration",
+      "boundary_neg_calibration",
+      "boundary_pos_evaluation",
+      "boundary_neg_evaluation"
+    ],
+    "viewed_autoeval_replay": [
+      "benchmark",
+      "system_v2_acceptance",
+      "final_acceptance",
+      "final_acceptance_supplement",
+      "ml_oos",
+      "ml_noise"
+    ]
+  }
+}

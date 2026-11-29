@@ -1,0 +1,427 @@
+{
+  "schema_version": "supportiq_fit3_provenance.v1",
+  "generated_at_utc": "2026-11-26T06:52:20.643394+00:00",
+  "protocol_path": "pipeline/evaluation/ml_improvement/fit3_protocol_v1.json",
+  "protocol_sha256": "266e40629541e90fa4c02138e56e162a164061a9212070d32edba7b2c221c935",
+  "model_version": "fit3-v1",
+  "display_name": "Fit3",
+  "fit2_baseline_verified": {
+    "weights_sha256": "f695b1fe514aba81aafc968823047d496b03474a0b47199c65eaac6bd93c6dfa",
+    "tokenizer_sha256": "41b9d12a4c559e4098f30173bc0f76d092c43d7b1f873e7027da45a256f30f87",
+    "config_sha256": "6fa1fa9cc6a94063a977b0adaf2c9c3b296cf296d4ad9dcc6f2c52ca3bac9cb2",
+    "calibration_manifest_sha256": "782c88db3fcd80615c3dceabbdb96ea2be7aa769119201f94229535becc7ae39"
+  },
+  "artifact_dir": "artifacts/models/candidates/fit3-v1",
+  "artifact_hashes": {
+    "weights_sha256": "4e57d4122d90225f37cce21e895a372642347a0356853c16e7bd458237c2e55a",
+    "tokenizer_sha256": "41b9d12a4c559e4098f30173bc0f76d092c43d7b1f873e7027da45a256f30f87",
+    "config_sha256": "6fa1fa9cc6a94063a977b0adaf2c9c3b296cf296d4ad9dcc6f2c52ca3bac9cb2",
+    "calibration_manifest_sha256": "8cf5c810333dde4513c6b04ba0a1fedcd433cadc95a53a70ba67f8d14479159d"
+  },
+  "reproducibility": {
+    "command": ".venv/Scripts/python.exe -m pipeline.training.fit3_closed_form",
+    "seed": 20261113,
+    "device_feature_extraction": "cuda",
+    "solver_dtype": "float64",
+    "hook_max_diff": 0.0,
+    "gradient_optimizer_steps": 0
+  },
+  "base_prepare_and_lock_splits": {
+    "counts": {
+      "domain_pos_train": 178,
+      "domain_neg_train": 99,
+      "bitext_train_clean": 7348,
+      "bitext_train_noisy": 3669,
+      "domain_pos_cal": 84,
+      "domain_neg_cal": 48,
+      "bitext_cal": 690,
+      "domain_pos_eval": 122,
+      "domain_neg_eval": 39,
+      "bitext_test_eval": 6690
+    },
+    "dataset_hashes": {
+      "boundary_split_manifest": "44eebb254c3b6d472dfda68d07c0d36efe5390113b04802890d5155033318387",
+      "full_train_split": "63fb43f2223bb89b67d7d7122e2c3f178298b00816024b011d938dc7f1264b74",
+      "full_cal_split": "89564f9cf90145ca108f5c2b75923dad513015112e408d83af9a7a8bf3f9c8ad",
+      "bitext_train_clean": "b1dbd18950607dfd4759e8ad87370aeac93554c1fde471147dc15463293251f0",
+      "bitext_train_noisy": "9409908f7289aff55013690c41931ed5addd60265dcfd3a1b1a48dcaeeda1377",
+      "bitext_cal": "54e9e86ae6ae076a9245fb5d3af60d1ce28c345fe492200824fe26078a83a3a9",
+      "bitext_test_6690": "c2279c30a6e7a9fde7488ea78d80a05fa560eb4ea9c02c746ffd87f6767c50b8",
+      "boundary_pos_train": "eced920cd34846d0365eb730be5343951a9677551628d03b117c1d99bc539ee9",
+      "boundary_pos_calibration": "59d36705bee63860dc21b5d35c849f4a60a33ea2e97036f42896666dafb6b68d",
+      "boundary_pos_evaluation": "0833c7b89d4a59ada66a2c20bff30a49992c5e066a08bb5954616f49047dc036",
+      "quarantine_records": "f6ebf1ac4b40f9c67640adf2ecc97794eba7dff9c30355011972feec9805ffba",
+      "semantic_audit_manifest": "55405c5cb4e26168f2835e85becf3614011a4fecb18ced1c46aaa8dc73f5adcd"
+    }
+  },
+  "fit_data_audit": {
+    "fit_rows_total": 8832,
+    "fit_breakdown": {
+      "dom": 72,
+      "sel": 72,
+      "con": 37,
+      "ori": 9,
+      "b_dom": 119,
+      "dom_aug": 164,
+      "bitext_replay": 5341,
+      "bitext_extra": 2947,
+      "neg_anchor": 71
+    },
+    "fit_target_intent_counts": {
+      "refund_policy": 539,
+      "request_refund": 358,
+      "refund_status": 290,
+      "return_policy": 426,
+      "return_product": 401,
+      "return_product_in_store": 181,
+      "return_product_online": 318,
+      "track_order": 383,
+      "track_delivery": 346,
+      "delivery_issue": 539,
+      "delivery_time": 359,
+      "order_history": 371
+    },
+    "fit_unique_groups": 6789,
+    "dev_rows_total": {
+      "dom_dev": 164,
+      "dom_dev_noisy": 164,
+      "bit_dev": 1473,
+      "neg_dev": 28
+    },
+    "dev_unique_groups": 1270,
+    "filter_drops": {
+      "dom": {},
+      "sel": {},
+      "con": {
+        "text_or_jaccard_held": 1
+      },
+      "ori": {},
+      "b_dom": {},
+      "bitext_replay": {
+        "text_or_jaccard_held": 4509
+      },
+      "bitext_extra": {
+        "text_or_jaccard_held": 3904,
+        "kb_contradiction": 63
+      },
+      "neg_anchors": {}
+    },
+    "overlap_assertions": {
+      "fit_vs_held_exact_norm": 0,
+      "fit_vs_held_groups": 0,
+      "fit_vs_held_parents": 0,
+      "fit_vs_dev_exact_norm": 0,
+      "fit_vs_dev_groups": 0,
+      "fit_vs_dev_parents": 0
+    },
+    "residual_construction_stats": {
+      "total": 8832,
+      "nonzero_target_rows": 213,
+      "zero_correction_anchors": 8619,
+      "ambiguous_bitext_anchors": 593,
+      "neg_anchors": 71
+    }
+  },
+  "tensor_freeze_verification": {
+    "encoder_and_pre_classifier_tensors_frozen": 102,
+    "encoder_and_pre_classifier_exact_match": true,
+    "non_target_classifier_rows_frozen": 34,
+    "non_target_classifier_rows_exact_match": true,
+    "updated_target_classes": [
+      "refund_policy",
+      "request_refund",
+      "refund_status",
+      "return_policy",
+      "return_product",
+      "return_product_in_store",
+      "return_product_online",
+      "track_order",
+      "track_delivery",
+      "delivery_issue",
+      "delivery_time",
+      "order_history"
+    ],
+    "max_abs_row_weight_delta": {
+      "add_product": 0.0,
+      "availability": 0.0,
+      "availability_in_store": 0.0,
+      "availability_online": 0.0,
+      "cancel_order": 0.0,
+      "change_account": 0.0,
+      "change_order": 0.0,
+      "close_account": 0.0,
+      "customer_service": 0.0,
+      "damaged_delivery": 0.0,
+      "delivery_issue": 0.536773,
+      "delivery_time": 0.434386,
+      "exchange_product": 0.0,
+      "exchange_product_in_store": 0.0,
+      "human_agent": 0.0,
+      "missing_item": 0.0,
+      "open_account": 0.0,
+      "order_history": 0.395133,
+      "pay": 0.0,
+      "payment_issue": 0.0,
+      "payment_methods": 0.0,
+      "product_information": 0.0,
+      "product_issue": 0.0,
+      "recover_password": 0.0,
+      "refund_policy": 0.647979,
+      "refund_status": 0.461219,
+      "remove_product": 0.0,
+      "request_invoice": 0.0,
+      "request_refund": 0.414714,
+      "request_right_to_rectification": 0.0,
+      "return_policy": 0.674012,
+      "return_product": 0.688332,
+      "return_product_in_store": 0.563902,
+      "return_product_online": 0.137316,
+      "sales_period": 0.0,
+      "shipping_costs": 0.0,
+      "store_location": 0.0,
+      "store_opening_hours": 0.0,
+      "submit_feedback": 0.0,
+      "submit_product_feedback": 0.0,
+      "submit_product_idea": 0.0,
+      "technical_issue": 0.0,
+      "track_delivery": 0.596686,
+      "track_order": 0.558604,
+      "use_app": 0.0,
+      "wrong_item": 0.0
+    }
+  },
+  "internal_dev_selection": {
+    "previous_exposure_note": "internal_dev is drawn strictly from historical training-lineage pools (Bitext train, Stage-1 dom/sel, Stage-2 boundary/closure, and post-Fit2 authored train contrast sets); it provides grouped hyperparameter selection without touching held cal/eval/benchmarks and does NOT replace an un-viewed M2 real-ticket holdout.",
+    "selected_alpha": 25.0,
+    "fit2_internal_dev": {
+      "dom_dev": {
+        "n": 164,
+        "n_target": 111,
+        "accuracy": 0.817073,
+        "target_accuracy": 0.747748,
+        "nll": 0.897076
+      },
+      "dom_dev_noisy": {
+        "n": 164,
+        "n_target": 111,
+        "accuracy": 0.804878,
+        "target_accuracy": 0.738739,
+        "nll": 0.946099
+      },
+      "bit_dev": {
+        "n": 1473,
+        "n_target": 777,
+        "accuracy": 0.996606,
+        "target_accuracy": 0.993565,
+        "nll": 0.03282
+      },
+      "neg_dev_max_sup12_prob": 0.019308
+    },
+    "fit3_internal_dev": {
+      "alpha": 25.0,
+      "score": 0.846847,
+      "constraints_ok": true,
+      "max_abs_dW": 0.688332,
+      "dom_dev": {
+        "n": 164,
+        "n_target": 111,
+        "accuracy": 0.890244,
+        "target_accuracy": 0.855856,
+        "nll": 0.587124
+      },
+      "dom_dev_noisy": {
+        "n": 164,
+        "n_target": 111,
+        "accuracy": 0.871951,
+        "target_accuracy": 0.837838,
+        "nll": 0.63475
+      },
+      "bit_dev": {
+        "n": 1473,
+        "n_target": 777,
+        "accuracy": 0.995248,
+        "target_accuracy": 0.990991,
+        "nll": 0.036363
+      },
+      "neg_dev_max_sup12_prob": 0.03586
+    },
+    "alpha_sweep": [
+      {
+        "alpha": 10.0,
+        "score": 0.846847,
+        "constraints_ok": true,
+        "max_abs_dW": 0.885676,
+        "dom_dev": {
+          "n": 164,
+          "n_target": 111,
+          "accuracy": 0.884146,
+          "target_accuracy": 0.855856,
+          "nll": 0.590161
+        },
+        "dom_dev_noisy": {
+          "n": 164,
+          "n_target": 111,
+          "accuracy": 0.871951,
+          "target_accuracy": 0.837838,
+          "nll": 0.639286
+        },
+        "bit_dev": {
+          "n": 1473,
+          "n_target": 777,
+          "accuracy": 0.995927,
+          "target_accuracy": 0.992278,
+          "nll": 0.03681
+        },
+        "neg_dev_max_sup12_prob": 0.038092
+      },
+      {
+        "alpha": 25.0,
+        "score": 0.846847,
+        "constraints_ok": true,
+        "max_abs_dW": 0.688332,
+        "dom_dev": {
+          "n": 164,
+          "n_target": 111,
+          "accuracy": 0.890244,
+          "target_accuracy": 0.855856,
+          "nll": 0.587124
+        },
+        "dom_dev_noisy": {
+          "n": 164,
+          "n_target": 111,
+          "accuracy": 0.871951,
+          "target_accuracy": 0.837838,
+          "nll": 0.63475
+        },
+        "bit_dev": {
+          "n": 1473,
+          "n_target": 777,
+          "accuracy": 0.995248,
+          "target_accuracy": 0.990991,
+          "nll": 0.036363
+        },
+        "neg_dev_max_sup12_prob": 0.03586
+      },
+      {
+        "alpha": 50.0,
+        "score": 0.837838,
+        "constraints_ok": true,
+        "max_abs_dW": 0.556799,
+        "dom_dev": {
+          "n": 164,
+          "n_target": 111,
+          "accuracy": 0.884146,
+          "target_accuracy": 0.846847,
+          "nll": 0.588445
+        },
+        "dom_dev_noisy": {
+          "n": 164,
+          "n_target": 111,
+          "accuracy": 0.865854,
+          "target_accuracy": 0.828829,
+          "nll": 0.636362
+        },
+        "bit_dev": {
+          "n": 1473,
+          "n_target": 777,
+          "accuracy": 0.995248,
+          "target_accuracy": 0.990991,
+          "nll": 0.035931
+        },
+        "neg_dev_max_sup12_prob": 0.033518
+      },
+      {
+        "alpha": 100.0,
+        "score": 0.837838,
+        "constraints_ok": true,
+        "max_abs_dW": 0.41988,
+        "dom_dev": {
+          "n": 164,
+          "n_target": 111,
+          "accuracy": 0.884146,
+          "target_accuracy": 0.846847,
+          "nll": 0.597389
+        },
+        "dom_dev_noisy": {
+          "n": 164,
+          "n_target": 111,
+          "accuracy": 0.865854,
+          "target_accuracy": 0.828829,
+          "nll": 0.646064
+        },
+        "bit_dev": {
+          "n": 1473,
+          "n_target": 777,
+          "accuracy": 0.995248,
+          "target_accuracy": 0.990991,
+          "nll": 0.035451
+        },
+        "neg_dev_max_sup12_prob": 0.030948
+      },
+      {
+        "alpha": 200.0,
+        "score": 0.833333,
+        "constraints_ok": true,
+        "max_abs_dW": 0.32406,
+        "dom_dev": {
+          "n": 164,
+          "n_target": 111,
+          "accuracy": 0.878049,
+          "target_accuracy": 0.837838,
+          "nll": 0.619284
+        },
+        "dom_dev_noisy": {
+          "n": 164,
+          "n_target": 111,
+          "accuracy": 0.865854,
+          "target_accuracy": 0.828829,
+          "nll": 0.668198
+        },
+        "bit_dev": {
+          "n": 1473,
+          "n_target": 777,
+          "accuracy": 0.995248,
+          "target_accuracy": 0.990991,
+          "nll": 0.034921
+        },
+        "neg_dev_max_sup12_prob": 0.028495
+      },
+      {
+        "alpha": 400.0,
+        "score": 0.797297,
+        "constraints_ok": true,
+        "max_abs_dW": 0.254856,
+        "dom_dev": {
+          "n": 164,
+          "n_target": 111,
+          "accuracy": 0.853659,
+          "target_accuracy": 0.801802,
+          "nll": 0.655911
+        },
+        "dom_dev_noisy": {
+          "n": 164,
+          "n_target": 111,
+          "accuracy": 0.841463,
+          "target_accuracy": 0.792793,
+          "nll": 0.704142
+        },
+        "bit_dev": {
+          "n": 1473,
+          "n_target": 777,
+          "accuracy": 0.995248,
+          "target_accuracy": 0.990991,
+          "nll": 0.034358
+        },
+        "neg_dev_max_sup12_prob": 0.02639
+      }
+    ]
+  },
+  "model_container_check": {
+    "model_version": "fit3-v1",
+    "model_checksum": "4e57d4122d90225f37cce21e895a372642347a0356853c16e7bd458237c2e55a",
+    "calibration_checksum": "8cf5c810333dde4513c6b04ba0a1fedcd433cadc95a53a70ba67f8d14479159d",
+    "temperature": 1.0,
+    "selective_rejector_enabled": false,
+    "verified": true
+  }
+}

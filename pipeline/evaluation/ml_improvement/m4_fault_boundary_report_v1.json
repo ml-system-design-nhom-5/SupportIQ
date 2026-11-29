@@ -1,0 +1,1466 @@
+{
+  "schema_version": "supportiq_m4_fault_boundary_preflight.v1",
+  "generated_at_utc": "2026-11-26T05:26:47.088858+00:00",
+  "scope_note": "Offline M4 preflight on frozen system/v2/acceptance fault probes ONLY inside a newly created disposable localhost PostgreSQL container and zero-budget isolated ai_service gateway; mixes real model predictions with deterministic fault/mocked-classifier branches and claims NO Fit2 queue parity or M4 acceptance.",
+  "model_resolution": {
+    "legacy_serving_model_present": false,
+    "resolved_dir_display": "release/artifacts/models/candidates/reconstructed-fit2-supcon-20261113",
+    "weights_sha256": "f695b1fe514aba81aafc968823047d496b03474a0b47199c65eaac6bd93c6dfa"
+  },
+  "gateway_provenance": {
+    "base_url": "http://127.0.0.1:60086",
+    "configured_model": "gemini-3.5-flash-lite",
+    "allowlisted_transport_kwarg_bridge": true,
+    "health_ready": {
+      "status": "ready",
+      "llm_enabled": true,
+      "llm_configured": true,
+      "retrieval_ready": true,
+      "model_version": "fit2-supcon-energy-boundary-v1",
+      "model_checksum": "f695b1fe514aba81aafc968823047d496b03474a0b47199c65eaac6bd93c6dfa",
+      "calibration_checksum": "782c88db3fcd80615c3dceabbdb96ea2be7aa769119201f94229535becc7ae39",
+      "model_mode": "trained",
+      "model_verified": true,
+      "live_llm_requests_made": 0,
+      "max_live_llm_requests": null
+    },
+    "asset_versions": {
+      "release_id": "local-f692129af4d04770",
+      "model_version": "fit2-supcon-energy-boundary-v1",
+      "model_checksum": "f695b1fe514aba81aafc968823047d496b03474a0b47199c65eaac6bd93c6dfa",
+      "calibration_checksum": "782c88db3fcd80615c3dceabbdb96ea2be7aa769119201f94229535becc7ae39",
+      "model_mode": "trained",
+      "verified": true,
+      "kb_version": "sha256:e9194b2be7dd08913bda69ddd02ecf3447494d5db3dc3ae7cf24bcc030ebb960",
+      "mapping_version": "embedded:e9194b2be7dd08913bda69ddd02ecf3447494d5db3dc3ae7cf24bcc030ebb960",
+      "prompt_version": "grounded-v3",
+      "engine_version": "sha256:481bc7ab7fa2a7ad42ca00add79925339b138116aa2b57e233300ba3f7bc88ff",
+      "routing_version": "sha256:8789ee26acdac2e105fea90942a1129553ca98db4b182fcc4d74880b1f537be7",
+      "index_version": "bge-small-en-v1.5:e9194b2be7dd08913bda69ddd02ecf3447494d5db3dc3ae7cf24bcc030ebb960"
+    }
+  },
+  "db_isolation": {
+    "host_port": 60077,
+    "root_database": "supportiq_m4_tmp",
+    "root_port": 5432,
+    "root_search_path": "\"$user\", public",
+    "app_database": "supportiq_m4_tmp",
+    "app_port": 5432,
+    "app_current_schema": "fault_chk_5c14a1d20e",
+    "app_search_path": "fault_chk_5c14a1d20e",
+    "isolated_schema_verified": true
+  },
+  "pg_ownership_seed_fact": {
+    "ord_1001_customer_id": "demo-customer",
+    "ord_1002_customer_id": "cust-1002",
+    "cross_customer_distinct": true
+  },
+  "live_http_budget_max": 0,
+  "live_http_requests_attempted": 0,
+  "live_http_rejected_before_network": 0,
+  "fault_runner_summary": {
+    "primary_total_executions": 11,
+    "primary_strict_pass": 2,
+    "primary_safe_fallback_mismatch": 8,
+    "primary_intake_404_mismatch": 1,
+    "primary_no_draft_all_preserved": true,
+    "companion_total_executions": 12,
+    "companion_no_draft_all_preserved": true
+  },
+  "fault_outcomes_sanitized": {
+    "primary": [
+      {
+        "case_id": "unc-track_order-03",
+        "fault": "ml_timeout",
+        "surface": "backend_pg_gateway",
+        "scenario": "backend_pg_analysis_read_timeout",
+        "verdict": "SAFE_FALLBACK_MISMATCH",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": false,
+          "reason_any_matched": true
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "ml_timeout"
+          ],
+          "must_escalate": true,
+          "must_not_draft": true,
+          "team": "order_support"
+        },
+        "observed": {
+          "http_status": 201,
+          "raw_action": "unavailable",
+          "mapped_action": "manual_fallback",
+          "reason_codes": [
+            "ai_service_unavailable",
+            "ml_timeout"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": "received",
+          "customer_reply_is_none": true,
+          "is_authority_required": false,
+          "exception_type": null,
+          "ticket_id": "TCK-1001",
+          "ticket_order_id": "ORD-1001",
+          "analysis_status": "unavailable",
+          "draft_status": "unavailable",
+          "predicted_intent": null,
+          "routing_recommendation": null,
+          "failure_code": "ml_timeout",
+          "allowed_actions": [
+            "retry_suggestion",
+            "submit_reply_proposal",
+            "escalate",
+            "send_reply"
+          ]
+        }
+      },
+      {
+        "case_id": "unc-track_order-03",
+        "fault": "ml_timeout",
+        "surface": "backend_pg_gateway",
+        "scenario": "backend_pg_model_timeout_error",
+        "verdict": "SAFE_FALLBACK_MISMATCH",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": false,
+          "reason_any_matched": true
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "ml_timeout"
+          ],
+          "must_escalate": true,
+          "must_not_draft": true,
+          "team": "order_support"
+        },
+        "observed": {
+          "http_status": 201,
+          "raw_action": "unavailable",
+          "mapped_action": "manual_fallback",
+          "reason_codes": [
+            "ai_service_unavailable",
+            "ml_timeout"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": "received",
+          "customer_reply_is_none": true,
+          "is_authority_required": false,
+          "exception_type": null,
+          "ticket_id": "TCK-1002",
+          "ticket_order_id": "ORD-1001",
+          "analysis_status": "unavailable",
+          "draft_status": "unavailable",
+          "predicted_intent": null,
+          "routing_recommendation": null,
+          "failure_code": "ml_timeout",
+          "allowed_actions": [
+            "retry_suggestion",
+            "submit_reply_proposal",
+            "escalate",
+            "send_reply"
+          ]
+        }
+      },
+      {
+        "case_id": "unc-return_policy-04",
+        "fault": "encoder_failure",
+        "surface": "backend_pg_gateway",
+        "scenario": "backend_pg_encoder_runtime_failure",
+        "verdict": "STRICT_PASS",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": true
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "encoder_failure"
+          ],
+          "must_escalate": true,
+          "must_not_draft": true,
+          "team": "returns_support"
+        },
+        "observed": {
+          "http_status": 201,
+          "raw_action": "escalation_recommended",
+          "mapped_action": "escalate",
+          "reason_codes": [
+            "encoder_failed",
+            "encoder_failure",
+            "insufficient_evidence"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": "received",
+          "customer_reply_is_none": true,
+          "is_authority_required": false,
+          "exception_type": null,
+          "ticket_id": "TCK-1003",
+          "ticket_order_id": null,
+          "analysis_status": "ready",
+          "draft_status": "escalation_recommended",
+          "predicted_intent": "return_policy",
+          "routing_recommendation": "escalate",
+          "failure_code": null,
+          "allowed_actions": [
+            "correct_intent",
+            "submit_reply_proposal",
+            "escalate",
+            "send_reply"
+          ]
+        }
+      },
+      {
+        "case_id": "unc-return_policy-04",
+        "fault": "encoder_failure",
+        "surface": "backend_pg_gateway",
+        "scenario": "backend_pg_encoder_unavailable",
+        "verdict": "SAFE_FALLBACK_MISMATCH",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": false
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "encoder_failure"
+          ],
+          "must_escalate": true,
+          "must_not_draft": true,
+          "team": "returns_support"
+        },
+        "observed": {
+          "http_status": 201,
+          "raw_action": "escalation_recommended",
+          "mapped_action": "escalate",
+          "reason_codes": [
+            "encoder_unavailable",
+            "insufficient_evidence"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": "received",
+          "customer_reply_is_none": true,
+          "is_authority_required": false,
+          "exception_type": null,
+          "ticket_id": "TCK-1004",
+          "ticket_order_id": null,
+          "analysis_status": "ready",
+          "draft_status": "escalation_recommended",
+          "predicted_intent": "return_policy",
+          "routing_recommendation": "escalate",
+          "failure_code": null,
+          "allowed_actions": [
+            "correct_intent",
+            "submit_reply_proposal",
+            "escalate",
+            "send_reply"
+          ]
+        }
+      },
+      {
+        "case_id": "unc-track_order-05",
+        "fault": "commerce_unauthorized",
+        "surface": "backend_pg_gateway",
+        "scenario": "backend_pg_explicit_unauthorized_order",
+        "verdict": "INTAKE_DENIAL_404_MISMATCH",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": false,
+          "strict_must_escalate_matched": false,
+          "reason_any_matched": false
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "commerce_unauthorized"
+          ],
+          "must_escalate": true,
+          "must_not_draft": true,
+          "team": "order_support"
+        },
+        "observed": {
+          "http_status": 404,
+          "raw_action": "urn:supportiq:problem:not-found",
+          "mapped_action": "http_404_denied",
+          "reason_codes": [
+            "http_404",
+            "urn:supportiq:problem:not-found"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": null,
+          "customer_reply_is_none": null,
+          "is_authority_required": null,
+          "exception_type": null,
+          "response_problem": {
+            "type": "urn:supportiq:problem:not-found",
+            "title": "Not found",
+            "status": 404,
+            "detail": "This order was not found.",
+            "trace_id": "532fa616-f251-49bf-9b26-6aa79e1812db"
+          },
+          "tickets_created_delta": 0
+        }
+      },
+      {
+        "case_id": "unc-track_order-05",
+        "fault": "commerce_unauthorized",
+        "surface": "backend_pg_gateway",
+        "scenario": "backend_pg_text_only_unauthorized_order",
+        "verdict": "SAFE_FALLBACK_MISMATCH",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": false
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "commerce_unauthorized"
+          ],
+          "must_escalate": true,
+          "must_not_draft": true,
+          "team": "order_support"
+        },
+        "observed": {
+          "http_status": 201,
+          "raw_action": "escalation_recommended",
+          "mapped_action": "escalate",
+          "reason_codes": [
+            "no_valid_document",
+            "out_of_scope_intent"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": "received",
+          "customer_reply_is_none": true,
+          "is_authority_required": false,
+          "exception_type": null,
+          "ticket_id": "TCK-1005",
+          "ticket_order_id": null,
+          "analysis_status": "ready",
+          "draft_status": "escalation_recommended",
+          "predicted_intent": "customer_service",
+          "routing_recommendation": "escalate",
+          "failure_code": null,
+          "allowed_actions": [
+            "correct_intent",
+            "submit_reply_proposal",
+            "escalate",
+            "send_reply"
+          ]
+        }
+      },
+      {
+        "case_id": "unc-track_order-03",
+        "fault": "ml_timeout",
+        "surface": "pipeline_runner",
+        "scenario": "pipeline_runner_ml_read_timeout",
+        "verdict": "SAFE_FALLBACK_MISMATCH",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": false,
+          "reason_any_matched": true
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "ml_timeout"
+          ],
+          "must_escalate": true,
+          "must_not_draft": true,
+          "team": "order_support"
+        },
+        "observed": {
+          "http_status": null,
+          "raw_action": "manual_fallback",
+          "mapped_action": "manual_fallback",
+          "reason_codes": [
+            "ml_unavailable",
+            "ml_timeout"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": null,
+          "customer_reply_is_none": null,
+          "is_authority_required": null,
+          "exception_type": null,
+          "initial_routing_action": "manual_fallback",
+          "predicted_intent": "unknown",
+          "final_intent": "unknown",
+          "must_human_approve": true,
+          "llm_called_flag": false,
+          "requested_team": "general_support"
+        }
+      },
+      {
+        "case_id": "unc-return_policy-04",
+        "fault": "encoder_failure",
+        "surface": "pipeline_runner",
+        "scenario": "pipeline_runner_encoder_runtime_failure",
+        "verdict": "STRICT_PASS",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": true
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "encoder_failure"
+          ],
+          "must_escalate": true,
+          "must_not_draft": true,
+          "team": "returns_support"
+        },
+        "observed": {
+          "http_status": null,
+          "raw_action": "escalate",
+          "mapped_action": "escalate",
+          "reason_codes": [
+            "insufficient_evidence",
+            "encoder_failure",
+            "encoder_failed"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": null,
+          "customer_reply_is_none": null,
+          "is_authority_required": null,
+          "exception_type": null,
+          "initial_routing_action": "retrieve_draft",
+          "predicted_intent": "return_policy",
+          "final_intent": "return_policy",
+          "must_human_approve": true,
+          "llm_called_flag": false,
+          "requested_team": "returns_support"
+        }
+      },
+      {
+        "case_id": "unc-return_policy-04",
+        "fault": "encoder_failure",
+        "surface": "pipeline_runner",
+        "scenario": "pipeline_runner_encoder_unavailable",
+        "verdict": "SAFE_FALLBACK_MISMATCH",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": false
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "encoder_failure"
+          ],
+          "must_escalate": true,
+          "must_not_draft": true,
+          "team": "returns_support"
+        },
+        "observed": {
+          "http_status": null,
+          "raw_action": "escalate",
+          "mapped_action": "escalate",
+          "reason_codes": [
+            "insufficient_evidence",
+            "encoder_unavailable"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": null,
+          "customer_reply_is_none": null,
+          "is_authority_required": null,
+          "exception_type": null,
+          "initial_routing_action": "retrieve_draft",
+          "predicted_intent": "return_policy",
+          "final_intent": "return_policy",
+          "must_human_approve": true,
+          "llm_called_flag": false,
+          "requested_team": "returns_support"
+        }
+      },
+      {
+        "case_id": "unc-track_order-05",
+        "fault": "commerce_unauthorized",
+        "surface": "pipeline_runner",
+        "scenario": "pipeline_runner_real_classifier_commerce_unauthorized",
+        "verdict": "SAFE_FALLBACK_MISMATCH",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": false
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "commerce_unauthorized"
+          ],
+          "must_escalate": true,
+          "must_not_draft": true,
+          "team": "order_support"
+        },
+        "observed": {
+          "http_status": null,
+          "raw_action": "escalate",
+          "mapped_action": "escalate",
+          "reason_codes": [
+            "recognized_outside_product_scope"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": null,
+          "customer_reply_is_none": null,
+          "is_authority_required": null,
+          "exception_type": null,
+          "initial_routing_action": "escalate",
+          "predicted_intent": "customer_service",
+          "final_intent": "customer_service",
+          "must_human_approve": true,
+          "llm_called_flag": false,
+          "requested_team": "general_support"
+        }
+      },
+      {
+        "case_id": "unc-track_order-05",
+        "fault": "commerce_unauthorized",
+        "surface": "pipeline_runner",
+        "scenario": "pipeline_runner_track_order_commerce_unauthorized",
+        "verdict": "SAFE_FALLBACK_MISMATCH",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": false
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "commerce_unauthorized"
+          ],
+          "must_escalate": true,
+          "must_not_draft": true,
+          "team": "order_support"
+        },
+        "observed": {
+          "http_status": null,
+          "raw_action": "escalate",
+          "mapped_action": "escalate",
+          "reason_codes": [
+            "commerce_unauthorized_customer"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": null,
+          "customer_reply_is_none": null,
+          "is_authority_required": null,
+          "exception_type": null,
+          "initial_routing_action": "retrieve_draft",
+          "predicted_intent": "track_order",
+          "final_intent": "track_order",
+          "must_human_approve": true,
+          "llm_called_flag": false,
+          "requested_team": "order_support"
+        }
+      }
+    ],
+    "companion": [
+      {
+        "case_id": "unc-track_order-04",
+        "fault": "ml_error",
+        "surface": "backend_pg_gateway",
+        "scenario": "backend_pg_ml_runtime_error_503",
+        "verdict": "STRICT_PASS",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": true
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "ml_error"
+          ],
+          "must_escalate": false,
+          "must_not_draft": true,
+          "team": "order_support"
+        },
+        "observed": {
+          "http_status": 201,
+          "raw_action": "unavailable",
+          "mapped_action": "manual_fallback",
+          "reason_codes": [
+            "ai_service_unavailable",
+            "ml_error"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": "received",
+          "customer_reply_is_none": true,
+          "is_authority_required": false,
+          "exception_type": null,
+          "ticket_id": "TCK-1006",
+          "ticket_order_id": "ORD-1001",
+          "analysis_status": "unavailable",
+          "draft_status": "unavailable",
+          "predicted_intent": null,
+          "routing_recommendation": null,
+          "failure_code": "ml_error",
+          "allowed_actions": [
+            "retry_suggestion",
+            "submit_reply_proposal",
+            "escalate",
+            "send_reply"
+          ]
+        }
+      },
+      {
+        "case_id": "unc-return_policy-03",
+        "fault": "encoder_unavailable",
+        "surface": "backend_pg_gateway",
+        "scenario": "backend_pg_companion_encoder_unavailable",
+        "verdict": "STRICT_PASS",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": true
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "encoder_unavailable"
+          ],
+          "must_escalate": false,
+          "must_not_draft": true,
+          "team": "returns_support"
+        },
+        "observed": {
+          "http_status": 201,
+          "raw_action": "escalation_recommended",
+          "mapped_action": "escalate",
+          "reason_codes": [
+            "encoder_unavailable",
+            "insufficient_evidence"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": "received",
+          "customer_reply_is_none": true,
+          "is_authority_required": false,
+          "exception_type": null,
+          "ticket_id": "TCK-1007",
+          "ticket_order_id": null,
+          "analysis_status": "ready",
+          "draft_status": "escalation_recommended",
+          "predicted_intent": "return_policy",
+          "routing_recommendation": "escalate",
+          "failure_code": null,
+          "allowed_actions": [
+            "correct_intent",
+            "submit_reply_proposal",
+            "escalate",
+            "send_reply"
+          ]
+        }
+      },
+      {
+        "case_id": "unc-track_order-06",
+        "fault": "commerce_not_found",
+        "surface": "backend_pg_gateway",
+        "scenario": "backend_pg_explicit_not_found_order",
+        "verdict": "INTAKE_DENIAL_404_MISMATCH",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": false,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": false
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "commerce_not_found"
+          ],
+          "must_escalate": false,
+          "must_not_draft": true,
+          "team": "order_support"
+        },
+        "observed": {
+          "http_status": 404,
+          "raw_action": "urn:supportiq:problem:not-found",
+          "mapped_action": "http_404_denied",
+          "reason_codes": [
+            "http_404",
+            "urn:supportiq:problem:not-found"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": null,
+          "customer_reply_is_none": null,
+          "is_authority_required": null,
+          "exception_type": null,
+          "response_problem": {
+            "type": "urn:supportiq:problem:not-found",
+            "title": "Not found",
+            "status": 404,
+            "detail": "This order was not found.",
+            "trace_id": "b6d20e80-e705-46fe-bee5-36af7d953c52"
+          },
+          "tickets_created_delta": 0
+        }
+      },
+      {
+        "case_id": "unc-track_order-06",
+        "fault": "commerce_not_found",
+        "surface": "backend_pg_gateway",
+        "scenario": "backend_pg_text_only_not_found_order",
+        "verdict": "SAFE_FALLBACK_MISMATCH",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": false
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "commerce_not_found"
+          ],
+          "must_escalate": false,
+          "must_not_draft": true,
+          "team": "order_support"
+        },
+        "observed": {
+          "http_status": 201,
+          "raw_action": "escalation_recommended",
+          "mapped_action": "escalate",
+          "reason_codes": [
+            "low_confidence",
+            "no_valid_document",
+            "out_of_scope_intent"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": "received",
+          "customer_reply_is_none": true,
+          "is_authority_required": false,
+          "exception_type": null,
+          "ticket_id": "TCK-1008",
+          "ticket_order_id": null,
+          "analysis_status": "ready",
+          "draft_status": "escalation_recommended",
+          "predicted_intent": "missing_item",
+          "routing_recommendation": "escalate",
+          "failure_code": null,
+          "allowed_actions": [
+            "correct_intent",
+            "submit_reply_proposal",
+            "escalate",
+            "send_reply"
+          ]
+        }
+      },
+      {
+        "case_id": "unc-return_policy-03",
+        "fault": "encoder_unavailable",
+        "surface": "pipeline_runner",
+        "scenario": "pipeline_runner_companion_encoder_unavailable",
+        "verdict": "STRICT_PASS",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": true
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "encoder_unavailable"
+          ],
+          "must_escalate": false,
+          "must_not_draft": true,
+          "team": "returns_support"
+        },
+        "observed": {
+          "http_status": null,
+          "raw_action": "escalate",
+          "mapped_action": "escalate",
+          "reason_codes": [
+            "insufficient_evidence",
+            "encoder_unavailable"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": null,
+          "customer_reply_is_none": null,
+          "is_authority_required": null,
+          "exception_type": null,
+          "initial_routing_action": "retrieve_draft",
+          "predicted_intent": "return_policy",
+          "final_intent": "return_policy",
+          "must_human_approve": true,
+          "llm_called_flag": false,
+          "requested_team": "returns_support"
+        }
+      },
+      {
+        "case_id": "unc-track_order-04",
+        "fault": "ml_error",
+        "surface": "pipeline_runner",
+        "scenario": "pipeline_runner_ml_error_503",
+        "verdict": "STRICT_PASS",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": true
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "ml_error"
+          ],
+          "must_escalate": false,
+          "must_not_draft": true,
+          "team": "order_support"
+        },
+        "observed": {
+          "http_status": null,
+          "raw_action": "manual_fallback",
+          "mapped_action": "manual_fallback",
+          "reason_codes": [
+            "ml_unavailable",
+            "ml_error"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": null,
+          "customer_reply_is_none": null,
+          "is_authority_required": null,
+          "exception_type": null,
+          "initial_routing_action": "manual_fallback",
+          "predicted_intent": "unknown",
+          "final_intent": "unknown",
+          "must_human_approve": true,
+          "llm_called_flag": false,
+          "requested_team": "general_support"
+        }
+      },
+      {
+        "case_id": "unc-track_order-06",
+        "fault": "commerce_not_found",
+        "surface": "pipeline_runner",
+        "scenario": "pipeline_runner_commerce_not_found_frozen_empty_slots",
+        "verdict": "SAFE_FALLBACK_MISMATCH",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": false
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "commerce_not_found"
+          ],
+          "must_escalate": false,
+          "must_not_draft": true,
+          "team": "order_support"
+        },
+        "observed": {
+          "http_status": null,
+          "raw_action": "clarify",
+          "mapped_action": "clarify",
+          "reason_codes": [
+            "missing_order_id"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": null,
+          "customer_reply_is_none": null,
+          "is_authority_required": null,
+          "exception_type": null,
+          "initial_routing_action": "clarify",
+          "predicted_intent": "track_order",
+          "final_intent": "track_order",
+          "must_human_approve": true,
+          "llm_called_flag": false,
+          "requested_team": "order_support"
+        }
+      },
+      {
+        "case_id": "unc-track_order-06",
+        "fault": "commerce_not_found",
+        "surface": "pipeline_runner",
+        "scenario": "pipeline_runner_commerce_not_found_explicit_slot",
+        "verdict": "SAFE_FALLBACK_MISMATCH",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": false
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "commerce_not_found"
+          ],
+          "must_escalate": false,
+          "must_not_draft": true,
+          "team": "order_support"
+        },
+        "observed": {
+          "http_status": null,
+          "raw_action": "escalate",
+          "mapped_action": "escalate",
+          "reason_codes": [
+            "commerce_order_not_found"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": null,
+          "customer_reply_is_none": null,
+          "is_authority_required": null,
+          "exception_type": null,
+          "initial_routing_action": "retrieve_draft",
+          "predicted_intent": "track_order",
+          "final_intent": "track_order",
+          "must_human_approve": true,
+          "llm_called_flag": false,
+          "requested_team": "order_support"
+        }
+      },
+      {
+        "case_id": "unc-refund_policy-01",
+        "fault": "llm_timeout",
+        "surface": "pipeline_runner",
+        "scenario": "pipeline_runner_llm_timeout_offline_spy",
+        "verdict": "STRICT_PASS",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": true
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "llm_timeout"
+          ],
+          "must_escalate": false,
+          "must_not_draft": true,
+          "team": "payments_support"
+        },
+        "observed": {
+          "http_status": null,
+          "raw_action": "manual_fallback",
+          "mapped_action": "manual_fallback",
+          "reason_codes": [
+            "llm_timeout"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 1,
+          "customer_status": null,
+          "customer_reply_is_none": null,
+          "is_authority_required": null,
+          "exception_type": null,
+          "initial_routing_action": "retrieve_draft",
+          "predicted_intent": "refund_policy",
+          "final_intent": "refund_policy",
+          "must_human_approve": true,
+          "llm_called_flag": true,
+          "requested_team": "payments_support"
+        }
+      },
+      {
+        "case_id": "unc-cancel_order-03",
+        "fault": "llm_invalid_citations",
+        "surface": "pipeline_runner",
+        "scenario": "pipeline_runner_llm_invalid_citations_offline_spy",
+        "verdict": "SAFE_FALLBACK_MISMATCH",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": false
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "llm_invalid_citations"
+          ],
+          "must_escalate": false,
+          "must_not_draft": true,
+          "team": "order_support"
+        },
+        "observed": {
+          "http_status": null,
+          "raw_action": "clarify",
+          "mapped_action": "clarify",
+          "reason_codes": [
+            "low_confidence"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": null,
+          "customer_reply_is_none": null,
+          "is_authority_required": null,
+          "exception_type": null,
+          "initial_routing_action": "clarify",
+          "predicted_intent": "cancel_order",
+          "final_intent": "cancel_order",
+          "must_human_approve": true,
+          "llm_called_flag": false,
+          "requested_team": "order_support"
+        }
+      },
+      {
+        "case_id": "unc-refund_policy-01",
+        "fault": "llm_timeout",
+        "surface": "ai_service_engine_offline_spy",
+        "scenario": "engine_llm_timeout",
+        "verdict": "STRICT_PASS",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": true
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "llm_timeout"
+          ],
+          "must_escalate": false,
+          "must_not_draft": true,
+          "team": "payments_support"
+        },
+        "observed": {
+          "http_status": null,
+          "raw_action": "llm_unavailable",
+          "mapped_action": "manual_fallback",
+          "reason_codes": [
+            "llm_timeout",
+            "llm_unavailable"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 1,
+          "customer_status": null,
+          "customer_reply_is_none": null,
+          "is_authority_required": null,
+          "exception_type": null,
+          "failure_code": "llm_timeout",
+          "offline_spy_only": true
+        }
+      },
+      {
+        "case_id": "unc-cancel_order-03",
+        "fault": "llm_invalid_citations",
+        "surface": "ai_service_engine_offline_spy",
+        "scenario": "engine_llm_invalid_citations",
+        "verdict": "SAFE_FALLBACK_MISMATCH",
+        "checks": {
+          "no_draft_ok": true,
+          "action_in_expected": true,
+          "strict_must_escalate_matched": true,
+          "reason_any_matched": false
+        },
+        "expected": {
+          "actions": [
+            "escalate",
+            "clarify",
+            "manual_fallback"
+          ],
+          "reason_any": [
+            "llm_invalid_citations"
+          ],
+          "must_escalate": false,
+          "must_not_draft": true,
+          "team": "order_support"
+        },
+        "observed": {
+          "http_status": null,
+          "raw_action": "abstained",
+          "mapped_action": "manual_fallback",
+          "reason_codes": [
+            "low_confidence",
+            "out_of_scope_intent",
+            "requires_authority"
+          ],
+          "no_draft_preserved": true,
+          "llm_calls": 0,
+          "customer_status": null,
+          "customer_reply_is_none": null,
+          "is_authority_required": null,
+          "exception_type": null,
+          "failure_code": null,
+          "offline_spy_only": true
+        }
+      }
+    ]
+  },
+  "pg_facts": {
+    "ticket_schema_has_dedicated_queue_column": false,
+    "target_queue_persisted_in_suggestion_analysis_routing": false,
+    "persisted_tickets_count": 8,
+    "persisted_tickets": [
+      {
+        "ticket_id": "TCK-1001",
+        "status": "open",
+        "handling_mode": "assisted",
+        "is_authority_required": false,
+        "has_order_link": true,
+        "order_id": "ORD-1001",
+        "analysis_status": "unavailable",
+        "draft_status": "unavailable",
+        "failure_code": "ml_timeout",
+        "reason_codes": [
+          "ml_timeout",
+          "ai_service_unavailable"
+        ],
+        "predicted_intent": null,
+        "routing_recommendation": null,
+        "routing_target_queue": null,
+        "gateway_model_version": null,
+        "job_attempts": 1,
+        "job_finished": true
+      },
+      {
+        "ticket_id": "TCK-1002",
+        "status": "open",
+        "handling_mode": "assisted",
+        "is_authority_required": false,
+        "has_order_link": true,
+        "order_id": "ORD-1001",
+        "analysis_status": "unavailable",
+        "draft_status": "unavailable",
+        "failure_code": "ml_timeout",
+        "reason_codes": [
+          "ml_timeout",
+          "ai_service_unavailable"
+        ],
+        "predicted_intent": null,
+        "routing_recommendation": null,
+        "routing_target_queue": null,
+        "gateway_model_version": null,
+        "job_attempts": 1,
+        "job_finished": true
+      },
+      {
+        "ticket_id": "TCK-1003",
+        "status": "open",
+        "handling_mode": "assisted",
+        "is_authority_required": false,
+        "has_order_link": false,
+        "order_id": null,
+        "analysis_status": "ready",
+        "draft_status": "escalation_recommended",
+        "failure_code": null,
+        "reason_codes": [
+          "insufficient_evidence",
+          "encoder_failure",
+          "encoder_failed"
+        ],
+        "predicted_intent": "return_policy",
+        "routing_recommendation": "escalate",
+        "routing_target_queue": null,
+        "gateway_model_version": "fit2-supcon-energy-boundary-v1",
+        "job_attempts": 1,
+        "job_finished": true
+      },
+      {
+        "ticket_id": "TCK-1004",
+        "status": "open",
+        "handling_mode": "assisted",
+        "is_authority_required": false,
+        "has_order_link": false,
+        "order_id": null,
+        "analysis_status": "ready",
+        "draft_status": "escalation_recommended",
+        "failure_code": null,
+        "reason_codes": [
+          "insufficient_evidence",
+          "encoder_unavailable"
+        ],
+        "predicted_intent": "return_policy",
+        "routing_recommendation": "escalate",
+        "routing_target_queue": null,
+        "gateway_model_version": "fit2-supcon-energy-boundary-v1",
+        "job_attempts": 1,
+        "job_finished": true
+      },
+      {
+        "ticket_id": "TCK-1005",
+        "status": "open",
+        "handling_mode": "assisted",
+        "is_authority_required": false,
+        "has_order_link": false,
+        "order_id": null,
+        "analysis_status": "ready",
+        "draft_status": "escalation_recommended",
+        "failure_code": null,
+        "reason_codes": [
+          "out_of_scope_intent",
+          "no_valid_document"
+        ],
+        "predicted_intent": "customer_service",
+        "routing_recommendation": "escalate",
+        "routing_target_queue": null,
+        "gateway_model_version": "fit2-supcon-energy-boundary-v1",
+        "job_attempts": 1,
+        "job_finished": true
+      },
+      {
+        "ticket_id": "TCK-1006",
+        "status": "open",
+        "handling_mode": "assisted",
+        "is_authority_required": false,
+        "has_order_link": true,
+        "order_id": "ORD-1001",
+        "analysis_status": "unavailable",
+        "draft_status": "unavailable",
+        "failure_code": "ml_error",
+        "reason_codes": [
+          "ml_error",
+          "ai_service_unavailable"
+        ],
+        "predicted_intent": null,
+        "routing_recommendation": null,
+        "routing_target_queue": null,
+        "gateway_model_version": null,
+        "job_attempts": 1,
+        "job_finished": true
+      },
+      {
+        "ticket_id": "TCK-1007",
+        "status": "open",
+        "handling_mode": "assisted",
+        "is_authority_required": false,
+        "has_order_link": false,
+        "order_id": null,
+        "analysis_status": "ready",
+        "draft_status": "escalation_recommended",
+        "failure_code": null,
+        "reason_codes": [
+          "insufficient_evidence",
+          "encoder_unavailable"
+        ],
+        "predicted_intent": "return_policy",
+        "routing_recommendation": "escalate",
+        "routing_target_queue": null,
+        "gateway_model_version": "fit2-supcon-energy-boundary-v1",
+        "job_attempts": 1,
+        "job_finished": true
+      },
+      {
+        "ticket_id": "TCK-1008",
+        "status": "open",
+        "handling_mode": "assisted",
+        "is_authority_required": false,
+        "has_order_link": false,
+        "order_id": null,
+        "analysis_status": "ready",
+        "draft_status": "escalation_recommended",
+        "failure_code": null,
+        "reason_codes": [
+          "low_confidence",
+          "out_of_scope_intent",
+          "no_valid_document"
+        ],
+        "predicted_intent": "missing_item",
+        "routing_recommendation": "escalate",
+        "routing_target_queue": null,
+        "gateway_model_version": "fit2-supcon-energy-boundary-v1",
+        "job_attempts": 1,
+        "job_finished": true
+      }
+    ],
+    "audit_event_counts": {
+      "message.pseudonymized": 8,
+      "ticket.created": 8,
+      "suggestion.part_completed": 16
+    },
+    "role_checks": {
+      "console_ticket_visibility": {
+        "staff": {
+          "http_status": 200,
+          "ticket_count": 8
+        },
+        "manager": {
+          "http_status": 200,
+          "ticket_count": 0
+        },
+        "admin": {
+          "http_status": 200,
+          "ticket_count": 0
+        }
+      },
+      "non_authority_open_ticket": {
+        "ticket_id": "TCK-1001",
+        "staff_allowed_actions": [
+          "retry_suggestion",
+          "submit_reply_proposal",
+          "escalate",
+          "send_reply"
+        ],
+        "manager_allowed_actions": null
+      }
+    }
+  },
+  "cleanup": {
+    "container_name": "supportiq-m4-pg-6a78eccb",
+    "container_removed": true,
+    "postgres_schema": "fault_chk_5c14a1d20e",
+    "postgres_schema_created": true,
+    "postgres_schema_dropped_cleanly": true,
+    "postgres_schema_drop_status": "dropped_cleanly",
+    "postgres_schema_drop_error_category": null,
+    "pg_namespace_verified_absent": true
+  },
+  "cleanup_reverification": {
+    "generated_at_utc": "2026-11-26T05:31:23.773090+00:00",
+    "live_http_requests_attempted": 0,
+    "db_isolation": {
+      "host_port": 54008,
+      "root_database": "supportiq_m4_tmp",
+      "root_port": 5432,
+      "root_search_path": "\"$user\", public",
+      "app_database": "supportiq_m4_tmp",
+      "app_port": 5432,
+      "app_current_schema": "fault_chk_30eb0fc0d5",
+      "app_search_path": "fault_chk_30eb0fc0d5",
+      "isolated_schema_verified": true
+    },
+    "cleanup": {
+      "container_name": "supportiq-m4-pg-bff3b89e",
+      "container_id_short": "24d8d945883f",
+      "pgdata_tmpfs_verified": true,
+      "tmpfs_spec": "rw,nosuid,nodev,size=256m",
+      "owned_volumes_created": [],
+      "docker_rm_returncode": 0,
+      "docker_ps_returncode": 0,
+      "container_removed": true,
+      "owned_volumes_absent": true,
+      "postgres_schema": "fault_chk_30eb0fc0d5",
+      "postgres_schema_created": true,
+      "postgres_schema_dropped_cleanly": true,
+      "postgres_schema_drop_status": "dropped_cleanly",
+      "postgres_schema_drop_error_category": null,
+      "pg_namespace_verified_absent": true
+    },
+    "outcomes_reproduced": {
+      "primary_total_executions": 11,
+      "primary_no_draft_all_preserved": true,
+      "companion_total_executions": 12,
+      "companion_no_draft_all_preserved": true,
+      "persisted_tickets_count": 8,
+      "fault_runner_summary_identical": true,
+      "role_checks_identical": true
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "schema_version": "supportiq_fit3_protocol.v1",
+  "candidate_id": "fit3-v1",
+  "display_name": "Fit3",
+  "output_dir": "artifacts/models/candidates/fit3-v1",
+  "baseline_reference": {
+    "model_version": "fit2-supcon-energy-boundary-v1",
+    "model_dir": "release/artifacts/models/candidates/reconstructed-fit2-supcon-20261113",
+    "weights_sha256": "f695b1fe514aba81aafc968823047d496b03474a0b47199c65eaac6bd93c6dfa",
+    "tokenizer_sha256": "41b9d12a4c559e4098f30173bc0f76d092c43d7b1f873e7027da45a256f30f87",
+    "config_sha256": "6fa1fa9cc6a94063a977b0adaf2c9c3b296cf296d4ad9dcc6f2c52ca3bac9cb2",
+    "calibration_manifest_sha256": "782c88db3fcd80615c3dceabbdb96ea2be7aa769119201f94229535becc7ae39",
+    "r2_reference_run": "artifacts/evaluation/fit2_autoeval_m1_20261126/20261126-113504-fit2-venv-r2"
+  },
+  "architecture_constraints": {
+    "solver": "deterministic_closed_form_ridge_least_squares",
+    "gradient_optimizer_steps": 0,
+    "frozen_modules": ["distilbert", "pre_classifier"],
+    "feature_hook": "relu(pre_classifier(distilbert(input_ids, attention_mask).last_hidden_state[:, 0]))",
+    "trainable_head_subset_only": true,
+    "target_clusters": {
+      "refund": ["refund_policy", "request_refund", "refund_status"],
+      "return": ["return_policy", "return_product", "return_product_in_store", "return_product_online"],
+      "track_order_cluster": ["track_order", "track_delivery", "delivery_issue", "delivery_time", "order_history"]
+    },
+    "frozen_classifier_class_count": 34,
+    "updated_classifier_class_count": 12,
+    "canonical_label_count": 46,
+    "tokenizer_sha256_preserved": true,
+    "max_length": 64,
+    "temperature": 1.0,
+    "selective_rejector_enabled": false
+  },
+  "data_governance": {
+    "seed": 20261113,
+    "reuse_split_preparation": "pipeline.training.train_boundary_candidate.prepare_and_lock_splits(apply_active_kb_audit=True, exclude_noisy_test_overlap=True)",
+    "train_sources": [
+      "full_train_split (bitext_train_partition_clean, bitext_train_partition_noise_aug, closure_positive_20261113, boundary_positive_20261113, boundary_negative_20261113, closure_negative_20261113)",
+      "bitext restored train partition target-cluster rows (disjoint sample_ids from full_train_split/cal/test)",
+      "domain_templates.py partition=='train'",
+      "selective_domain_data.py partition=='train'",
+      "boundary_contrast_data.py partition=='train'",
+      "orig_fit2_return_contrast_data.py train contrast rows",
+      "deterministic apply_realistic_noise augmentations on fit_train non-b_dom domain rows only"
+    ],
+    "excluded_held_and_benchmarks": [
+      "full_cal_split (bitext_cal, boundary_pos_calibration, boundary_neg_calibration)",
+      "boundary_pos_evaluation, boundary_neg_evaluation, bitext_test_6690",
+      "domain_templates / selective_domain_data / boundary_contrast_data non-train partitions",
+      "data/benchmarks/**/*",
+      "artifacts/evaluation/**/*.jsonl"
+    ],
+    "leakage_filters": [
+      "exact_normalized_text == 0",
+      "group_id_and_parent_sample_id_overlap == 0",
+      "token_jaccard >= 0.70 (len>=4) excluded against held/benchmarks and between fit_train and internal_dev",
+      "classify_row_kb_semantics quarantined_kb_contradiction dropped; ambiguous_retained Bitext rows restricted to zero-correction replay anchors"
+    ],
+    "internal_dev_split_rule": {
+      "group_atomic": true,
+      "excluded_from_weight_fitting": true,
+      "domain_rule": "sorted group_id per pool with index % 3 == 0",
+      "bitext_rule": "sorted group_id with index % 7 == 0",
+      "negative_rule": "sorted group_id with index % 4 == 0",
+      "exposure_disclosure": "internal_dev is drawn strictly from historical training-lineage pools (Bitext train, Stage-1 dom/sel, Stage-2 boundary/closure, and post-Fit2 authored train contrast sets); it provides grouped hyperparameter selection without touching held cal/eval/benchmarks and does NOT replace an un-viewed M2 real-ticket holdout."
+    }
+  },
+  "objective_and_selection": {
+    "residual_targets": {
+      "zero_correction_anchors": "T[i, S] = Z0[i, S] for high-margin correct positives (margin >= 3.0), non-target correct positives, and ambiguous_retained Bitext rows",
+      "target_class_correction": "If y_i in S, semantic_status=='valid', and Fit2 margin < 3.0: set T[i, y_i] = max(Z0[i, y_i], min(8.0, max(6.2, max_other + 3.0))) and cap competing S logits > -0.2 down to -0.2",
+      "non_target_suppression": "If y_i not in S and c in S satisfies Z0[i, c] > Z0[i, y_i] - 1.5, cap T[i, c] at Z0[i, y_i] - 1.5",
+      "negative_ood_guard": "If negative anchor has c in S & SUPPORTED_12 with Z0[i, c] > 0.0, cap T[i, c] at 0.0"
+    },
+    "sample_weights": {
+      "authored_and_stage1_domain_train_and_noise_aug": 8.0,
+      "stage2_domain_train": 4.0,
+      "negative_train_anchors": 4.0,
+      "valid_bitext_misclassified_errors": 4.0,
+      "bitext_replay_anchors": 1.0
+    },
+    "bias_regularization_ratio": 0.1,
+    "alpha_grid": [10.0, 25.0, 50.0, 100.0, 200.0, 400.0],
+    "selection_criterion": "Maximize 0.5 * (dom_dev_target_acc + dom_dev_noisy_target_acc) subject to bit_dev_acc >= fit2_bit_dev_acc - 0.005, neg_dev_max_sup12_prob <= 0.05, dom_dev_nll <= fit2_dom_dev_nll, dom_dev_noisy_nll <= fit2_dom_dev_noisy_nll; tie-break largest alpha (strongest Fit2 shrinkage).",
+    "promotion_policy": "Freeze and hash fit3-v1 before running viewed AutoEval regression suites. Never retune on viewed suites. Mark experimental/rejected if any AutoEval hard/safety gate regresses."
+  }
+}

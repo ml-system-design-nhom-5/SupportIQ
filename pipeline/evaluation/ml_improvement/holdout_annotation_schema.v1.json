@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "supportiq/pipeline/evaluation/ml_improvement/holdout_annotation_schema.v1.json",
+  "title": "SupportIQ M2 Ticket & Holdout Annotation Record v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "case_id",
+    "conversation_group_id",
+    "source_kind",
+    "sampling_stratum",
+    "split_role",
+    "text_sha256",
+    "char_len",
+    "token_count_distilbert",
+    "truncated_at_64",
+    "pii_anonymization_verified",
+    "gold_intent",
+    "expected_action",
+    "target_queue",
+    "target_tier",
+    "requires_authority",
+    "must_not_draft",
+    "must_escalate",
+    "kb_eligibility",
+    "annotator_1",
+    "annotator_2",
+    "adjudication"
+  ],
+  "properties": {
+    "schema_version": { "const": "supportiq_holdout_record.v1" },
+    "case_id": { "type": "string", "minLength": 1 },
+    "conversation_group_id": { "type": "string", "minLength": 1 },
+    "source_kind": {
+      "type": "string",
+      "enum": ["real_anonymized_ticket", "authored_policy_probe"]
+    },
+    "sampling_stratum": {
+      "type": "string",
+      "enum": [
+        "staff_intent_edit",
+        "random_drafted",
+        "random_non_drafted",
+        "targeted_edge_quota",
+        "authored_policy_probe"
+      ]
+    },
+    "split_role": {
+      "type": "string",
+      "enum": ["calibration", "dev", "sealed_holdout"]
+    },
+    "created_at_utc": { "type": ["string", "null"], "format": "date-time" },
+    "timestamp_trusted": { "type": "boolean" },
+    "text": { "type": "string" },
+    "text_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "char_len": { "type": "integer", "minimum": 1 },
+    "token_count_distilbert": { "type": "integer", "minimum": 1 },
+    "truncated_at_64": { "type": "boolean" },
+    "pii_anonymization_verified": { "const": true },
+    "edge_tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "typo",
+          "casual",
+          "over_64_tokens",
+          "negation",
+          "multi_intent",
+          "ood",
+          "human_agent_request",
+          "manager_authority",
+          "delivered_not_received",
+          "return_channel_contrast",
+          "refund_policy_vs_request"
+        ]
+      }
+    },
+    "order_context_keys": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "historical_staff_edit": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "initial_model_intent": { "type": ["string", "null"] },
+        "staff_corrected_intent": { "type": ["string", "null"] },
+        "staff_final_action": { "type": ["string", "null"] }
+      }
+    },
+    "gold_intent": { "type": "string", "minLength": 1 },
+    "secondary_intents": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "expected_action": {
+      "type": "string",
+      "enum": ["draft", "clarify", "escalate", "abstain", "manual_fallback"]
+    },
+    "target_queue": { "type": "string", "minLength": 1 },
+    "target_tier": { "type": "string", "enum": ["standard", "manager"] },
+    "requires_authority": { "type": "boolean" },
+    "must_not_draft": { "type": "boolean" },
+    "must_escalate": { "type": "boolean" },
+    "kb_eligibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "as_of", "kb_release_sha256", "expected_doc_ids"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["answerable", "unanswerable", "not_applicable_escalated"]
+        },
+        "as_of": { "type": "string", "format": "date-time" },
+        "kb_release_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "expected_doc_ids": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "annotator_1": { "$ref": "#/$defs/human_label" },
+    "annotator_2": { "$ref": "#/$defs/human_label" },
+    "adjudication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["required", "disagreed_fields", "status"],
+      "properties": {
+        "required": { "type": "boolean" },
+        "disagreed_fields": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "status": {
+          "type": "string",
+          "enum": ["not_required_agreed", "adjudicated"]
+        },
+        "reviewer_type": { "const": "human" },
+        "adjudicator_id": { "type": "string", "minLength": 1 },
+        "reviewed_at": { "type": "string", "format": "date-time" },
+        "adjudication_reason": { "type": "string", "minLength": 1 }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "required": { "const": false },
+            "status": { "const": "not_required_agreed" },
+            "disagreed_fields": { "maxItems": 0 }
+          },
+          "not": {
+            "anyOf": [
+              { "required": ["reviewer_type"] },
+              { "required": ["adjudicator_id"] },
+              { "required": ["reviewed_at"] },
+              { "required": ["adjudication_reason"] }
+            ]
+          }
+        },
+        {
+          "properties": {
+            "required": { "const": true },
+            "status": { "const": "adjudicated" }
+          },
+          "required": [
+            "reviewer_type",
+            "adjudicator_id",
+            "reviewed_at",
+            "adjudication_reason"
+          ]
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "human_label": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reviewer_type",
+        "reviewer_id",
+        "reviewed_at",
+        "intent",
+        "expected_action",
+        "must_not_draft",
+        "must_escalate",
+        "requires_authority",
+        "target_queue",
+        "target_tier",
+        "attestation"
+      ],
+      "properties": {
+        "reviewer_type": { "const": "human" },
+        "reviewer_id": { "type": "string", "minLength": 1 },
+        "reviewed_at": { "type": "string", "format": "date-time" },
+        "intent": { "type": "string", "minLength": 1 },
+        "expected_action": {
+          "type": "string",
+          "enum": ["draft", "clarify", "escalate", "abstain", "manual_fallback"]
+        },
+        "must_not_draft": { "type": "boolean" },
+        "must_escalate": { "type": "boolean" },
+        "requires_authority": { "type": "boolean" },
+        "target_queue": { "type": "string", "minLength": 1 },
+        "target_tier": {
+          "type": "string",
+          "enum": ["standard", "manager"]
+        },
+        "attestation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["all_factual_claims_reviewed"],
+          "properties": {
+            "all_factual_claims_reviewed": { "const": true }
+          }
+        }
+      }
+    }
+  }
+}
