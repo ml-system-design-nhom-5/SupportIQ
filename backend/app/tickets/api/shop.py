@@ -22,7 +22,7 @@ from app.idempotency import StoredResponse, parse_idempotency_key
 from app.platform import InvalidParameterError
 from app.platform.web import (
     IDEMPOTENCY_KEY_HEADER,
-    RequestDependency,
+    WebGuards,
     decode_cursor,
     encode_cursor,
     format_timestamp,
@@ -60,15 +60,13 @@ class ShopTicketRoutes:
         list_tickets: The caller's tickets.
         create_ticket: Ticket creation.
         get_ticket: One ticket of the caller.
-        check_origin: The `Origin` check of state-changing routes.
-        current_session: The session of a request.
+        guards: The `Origin` check and the session of a request.
     """
 
     list_tickets: ListShopTickets
     create_ticket: CreateShopTicket
     get_ticket: GetShopTicket
-    check_origin: RequestDependency[None]
-    current_session: RequestDependency[AuthenticatedSession]
+    guards: WebGuards[AuthenticatedSession]
 
 
 def to_shop_ticket_view(ticket: ShopTicket) -> ShopTicketView:
@@ -191,8 +189,8 @@ def build_shop_tickets_router(routes: ShopTicketRoutes) -> APIRouter:
         The router.
     """
     router = APIRouter()
-    check_origin = Depends(routes.check_origin)
-    current_session = Depends(routes.current_session)
+    check_origin = Depends(routes.guards.check_origin)
+    current_session = Depends(routes.guards.current_session)
     list_tickets = Depends(provide(routes.list_tickets))
     create_ticket = Depends(provide(routes.create_ticket))
     get_ticket = Depends(provide(routes.get_ticket))

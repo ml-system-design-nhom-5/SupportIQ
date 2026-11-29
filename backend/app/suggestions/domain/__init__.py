@@ -92,10 +92,7 @@ from app.suggestions.domain.progress import (
     StreamSettings,
     SuggestionProgress,
 )
-from app.suggestions.domain.requests import (
-    build_order_context,
-    build_suggestion_request,
-)
+from app.suggestions.domain.requests import build_suggestion_request
 from app.suggestions.domain.suggestions import (
     AnalysisState,
     CancelledPart,
@@ -195,7 +192,6 @@ __all__ = [
     "build_analysis_completion",
     "build_draft_completion",
     "build_embedded_analysis_completion",
-    "build_order_context",
     "build_part_audit_data",
     "build_suggestion_request",
     "build_unavailable_completion",

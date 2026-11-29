@@ -12,7 +12,6 @@ from app.platform import NonUtcTimestampError, format_timestamp
 JSON_MEDIA_TYPE = "application/json"
 
 __all__ = [
-    "JSON_MEDIA_TYPE",
     "NonUtcTimestampError",
     "format_optional_timestamp",
     "format_timestamp",

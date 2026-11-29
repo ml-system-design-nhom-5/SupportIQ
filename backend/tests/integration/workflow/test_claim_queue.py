@@ -15,7 +15,6 @@ from datetime import datetime, timedelta
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.composition_root.suggestions_wiring import build_claim_stores
 from app.platform import MILLISECONDS_PER_SECOND
 from app.platform.adapters.database import (
     SqlAlchemyTransactionRunner,
@@ -139,7 +138,7 @@ def build_loop(
     engine: AsyncEngine, runner: LedgerRunner, settings: QueueSettings, clock: FakeClock
 ) -> ClaimLoop:
     return ClaimLoop(
-        SqlAlchemyTransactionRunner(create_session_factory(engine), build_claim_stores),
+        SqlAlchemyTransactionRunner(create_session_factory(engine), PostgresSuggestionJobStore),
         runner,
         settings,
         clock,

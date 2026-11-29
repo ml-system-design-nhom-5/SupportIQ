@@ -15,11 +15,9 @@ from app.pseudonymization.application import (
     RestorePseudonyms,
 )
 from app.pseudonymization.domain import (
-    PSEUDONYMIZED_TEXT_MAX_LENGTH,
     AddressRuleDetector,
     Detector,
     DetectorError,
-    KnownValue,
     KnownValueDetector,
     LiteralPlaceholderDetector,
     MapTicketId,
@@ -30,11 +28,9 @@ from app.pseudonymization.domain import (
 )
 
 __all__ = [
-    "PSEUDONYMIZED_TEXT_MAX_LENGTH",
     "AddressRuleDetector",
     "Detector",
     "DetectorError",
-    "KnownValue",
     "KnownValueDetector",
     "LiteralPlaceholderDetector",
     "MapTicketId",

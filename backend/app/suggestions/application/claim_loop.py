@@ -28,17 +28,6 @@ from app.suggestions.domain import (
 )
 
 
-@dataclass(frozen=True, slots=True)
-class ClaimStores:
-    """The store of the claim transaction.
-
-    Attributes:
-        jobs: The suggestion jobs.
-    """
-
-    jobs: SuggestionJobStore
-
-
 class JobRunner(Protocol):
     """Run one claimed job to its end; `SuggestionJobRunner` is the one of the replicas."""
 
@@ -62,7 +51,7 @@ class ClaimLoop:
 
     def __init__(
         self,
-        transactions: TransactionRunner[ClaimStores],
+        transactions: TransactionRunner[SuggestionJobStore],
         runner: JobRunner,
         settings: QueueSettings,
         clock: Clock,
@@ -142,7 +131,7 @@ class ClaimLoop:
         now = self._clock.now()
         try:
             async with self._transactions.begin() as transaction:
-                job = await transaction.stores.jobs.claim_next(
+                job = await transaction.stores.claim_next(
                     now, now + timedelta(milliseconds=self._settings.lease_ms)
                 )
                 await transaction.commit()

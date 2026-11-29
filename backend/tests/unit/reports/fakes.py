@@ -13,7 +13,6 @@ from app.reports import (
     EndToEndLatency,
     Escalations,
     ExportDecisions,
-    ExportStores,
     GetConsoleReport,
     HandlingTime,
     LatencyPercentiles,
@@ -183,7 +182,7 @@ class ExportHarness:
     use_case: ExportDecisions
     source: FakeDecisionRecordSource
     destination: RecordingDecisionRecordFile
-    transactions: FakeTransactionRunner[ExportStores]
+    transactions: FakeTransactionRunner[FakeDecisionRecordSource]
     events: RecordingEventRecorder
 
 
@@ -215,7 +214,7 @@ def build_export_harness(
     source = FakeDecisionRecordSource(load_failure=load_failure)
     file = destination or RecordingDecisionRecordFile()
     events = RecordingEventRecorder()
-    transactions = FakeTransactionRunner(ExportStores(records=source), begin_failure=begin_failure)
+    transactions = FakeTransactionRunner(source, begin_failure=begin_failure)
     return ExportHarness(
         ExportDecisions(transactions, file, events), source, file, transactions, events
     )

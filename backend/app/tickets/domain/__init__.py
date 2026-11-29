@@ -21,7 +21,6 @@ from app.tickets.domain.decisions import (
     derive_decision,
     derive_escalation_decision,
     is_proposal_changed,
-    normalize_reply_text,
 )
 from app.tickets.domain.errors import TicketNotFoundError
 from app.tickets.domain.escalations import (
@@ -154,7 +153,6 @@ __all__ = [
     "derive_decision",
     "derive_escalation_decision",
     "is_proposal_changed",
-    "normalize_reply_text",
     "parse_sent_proposal",
     "validate_escalation_body",
     "validate_reply_body",

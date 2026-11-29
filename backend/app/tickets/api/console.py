@@ -18,7 +18,7 @@ from app.generated import CreateSuggestionRequest
 from app.idempotency import StoredResponse, parse_idempotency_key
 from app.platform.web import (
     IDEMPOTENCY_KEY_HEADER,
-    RequestDependency,
+    WebGuards,
     json_response,
     parse_json_body,
     parse_limit,
@@ -57,8 +57,7 @@ class ConsoleTicketRoutes:
         get_ticket: The workspace.
         record_view: The views.
         create_suggestion: Intent corrections and retries.
-        check_origin: The `Origin` check of state-changing routes.
-        current_session: The session of a request.
+        guards: The `Origin` check and the session of a request.
         views: The mappings of other features that the workspace reuses.
     """
 
@@ -66,8 +65,7 @@ class ConsoleTicketRoutes:
     get_ticket: GetConsoleTicket
     record_view: RecordTicketView
     create_suggestion: CreateSuggestion
-    check_origin: RequestDependency[None]
-    current_session: RequestDependency[AuthenticatedSession]
+    guards: WebGuards[AuthenticatedSession]
     views: ConsoleViewMappers
 
 
@@ -102,7 +100,7 @@ def build_console_tickets_router(routes: ConsoleTicketRoutes) -> APIRouter:
 
 
 def _add_read_routes(router: APIRouter, routes: ConsoleTicketRoutes) -> None:
-    current_session = Depends(routes.current_session)
+    current_session = Depends(routes.guards.current_session)
     list_tickets = Depends(provide(routes.list_tickets))
     get_ticket = Depends(provide(routes.get_ticket))
 
@@ -132,13 +130,13 @@ def _add_read_routes(router: APIRouter, routes: ConsoleTicketRoutes) -> None:
 
 
 def _add_view_route(router: APIRouter, routes: ConsoleTicketRoutes) -> None:
-    current_session = Depends(routes.current_session)
+    current_session = Depends(routes.guards.current_session)
     record_view = Depends(provide(routes.record_view))
 
     @router.post(
         "/v1/console/tickets/{ticket_id}/views",
         status_code=HTTPStatus.NO_CONTENT,
-        dependencies=[Depends(routes.check_origin)],
+        dependencies=[Depends(routes.guards.check_origin)],
     )
     async def handle_record_ticket_view(
         ticket_id: str,
@@ -153,13 +151,13 @@ def _add_view_route(router: APIRouter, routes: ConsoleTicketRoutes) -> None:
 
 
 def _add_suggestion_route(router: APIRouter, routes: ConsoleTicketRoutes) -> None:
-    current_session = Depends(routes.current_session)
+    current_session = Depends(routes.guards.current_session)
     create_suggestion = Depends(provide(routes.create_suggestion))
 
     @router.post(
         "/v1/console/tickets/{ticket_id}/suggestions",
         status_code=HTTPStatus.ACCEPTED,
-        dependencies=[Depends(routes.check_origin)],
+        dependencies=[Depends(routes.guards.check_origin)],
     )
     async def handle_create_suggestion(
         ticket_id: str,

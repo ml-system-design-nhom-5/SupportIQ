@@ -5,21 +5,8 @@ case runs, so a refused path reads and writes nothing. The records are read in o
 and written only after it, so a database failure writes nothing either.
 """
 
-from dataclasses import dataclass
-
 from app.platform import EventName, EventRecorder, TransactionRunner
 from app.reports.domain import DecisionRecordFile, DecisionRecordSource, ReportPeriod
-
-
-@dataclass(frozen=True, slots=True)
-class ExportStores:
-    """The stores of the export, in one read transaction.
-
-    Attributes:
-        records: The decision records.
-    """
-
-    records: DecisionRecordSource
 
 
 class ExportDecisions:
@@ -27,7 +14,7 @@ class ExportDecisions:
 
     def __init__(
         self,
-        transactions: TransactionRunner[ExportStores],
+        transactions: TransactionRunner[DecisionRecordSource],
         destination: DecisionRecordFile,
         events: EventRecorder,
     ) -> None:
@@ -53,6 +40,6 @@ class ExportDecisions:
             ExportWriteFailedError: The file could not be written.
         """
         async with self._transactions.begin() as transaction:
-            records = await transaction.stores.records.load_decision_records(period)
+            records = await transaction.stores.load_decision_records(period)
         await self._destination.save_decision_records(records)
         self._events.record(EventName.DECISIONS_EXPORTED)

@@ -8,9 +8,13 @@ value that was sent.
 A number with a zero fraction, such as `7.0` or `1e3`, is read as the integer it is. JSON
 Schema counts it as an integer, so this counts integers as the contract does and repairs no
 value; strict mode alone would refuse it for an integer field.
+
+The module also holds the request dependencies that the composition root passes to routers:
+`RequestDependency` and `WebGuards`.
 """
 
 from collections.abc import Awaitable, Callable, Iterable, Mapping
+from dataclasses import dataclass
 from typing import cast
 
 from fastapi import Request
@@ -26,6 +30,18 @@ _WHOLE_REQUEST = "request"
 # A FastAPI dependency that the composition root builds and passes to a router, such as the
 # session of a request, which `accounts` owns.
 type RequestDependency[ValueT] = Callable[[Request], Awaitable[ValueT]]
+
+
+@dataclass(frozen=True, slots=True)
+class WebGuards[SessionT]:
+    """Hold the `Origin` check and the session dependency that the routers get (ADR-0009).
+
+    `check_origin` goes in the `dependencies` of each state-changing route, so it runs before
+    authentication; `current_session` turns the session cookie into the session of a request.
+    """
+
+    check_origin: RequestDependency[None]
+    current_session: RequestDependency[SessionT]
 
 
 def locations_of(

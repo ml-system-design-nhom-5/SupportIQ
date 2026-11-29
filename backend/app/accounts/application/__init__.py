@@ -25,7 +25,6 @@ from app.accounts.application.password_reset import (
 )
 from app.accounts.application.sessions import (
     AuthenticateSession,
-    SignedIn,
     SignIn,
     SignInPorts,
     SignInRules,
@@ -53,5 +52,4 @@ __all__ = [
     "SignInRules",
     "SignInStores",
     "SignOut",
-    "SignedIn",
 ]
