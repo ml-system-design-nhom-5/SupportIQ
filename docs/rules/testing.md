@@ -1,6 +1,6 @@
 # Testing rules
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-12
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-29
 
 Tests are executable specifications. They catch hidden bugs early, protect the guardrails, and keep technical debt from accumulating unseen. A behavior without a test does not exist.
 
@@ -9,25 +9,25 @@ Tests are executable specifications. They catch hidden bugs early, protect the g
 | Layer | Purpose | Location | Tools | Rules |
 |---|---|---|---|---|
 | Unit | Domain and application logic: routing, abstention, validity checks, reranking, ticket state | `tests/unit/`, `*.test.ts` | pytest, Hypothesis, Vitest | No network, no database, no file system; fakes only |
-| Component (UI) | Design-system and feature components in every state | `*.test.tsx`, stories | Vitest, Testing Library, Storybook with axe | Interact like a user; select by role and label |
+| Component (UI) | Interactions of design-system and feature components; their variants and states are stories ([UI-04](ui.md#design-system-structure), [UI-23](ui.md#states)) | `*.test.tsx`, stories | Vitest, Testing Library, Storybook with axe | Interact like a user; select by role and label |
 | Adapter and integration | Database, retriever, LLM, and HTTP adapters | `tests/integration/` | pytest | Local instances or fakes; default CI never calls a real LLM |
 | Contract | Each component matches `contracts/` | `tests/contract/` | Schemathesis, Prism mocks | Every outcome of every operation ([contracts.md](contracts.md#contract-tests)) |
-| UI flow | Main flows of one component against its mock | `frontend/e2e/` | Playwright with axe | The production build against Prism |
-| End-to-end | Main staff and customer flows across all components | `e2e/` | Playwright with axe | Few tests, covering the main flow and the main failures |
+| UI flow | The Playwright tests that [TEST-01](#required-tests-per-change) allows; the scenarios of [TEST-27](#end-to-end-scenarios) stay here until `e2e/` exists | `frontend/e2e/` | Playwright with axe | The production build against Prism |
+| End-to-end | The scenarios of [TEST-27](#end-to-end-scenarios) across all components | `e2e/` | Playwright with axe | Few tests; no case that a lower layer shows ([TEST-01](#required-tests-per-change)) |
 | Evaluation | Macro-F1, Recall@3, groundedness, robustness, escalation | `eval/` | Python | Reproducible; reported against the baseline ([data-and-ml.md](data-and-ml.md#evaluation-and-reporting)) |
 
 ## Required tests per change
 
-**TEST-01.** Each kind of change requires these tests in the same PR:
+**TEST-01.** Each behavior is tested once, at the lowest layer that can show it: rules and mappings in unit tests of the domain or of `model/`, and interactions in component or handler tests. A Playwright test covers only a scenario of [TEST-27](#end-to-end-scenarios), an action count of [UI-41](ui.md#console-interaction), a guardrail test of [TEST-26](#guardrail-tests), or behavior that needs a real browser, such as focus and cookies. A higher layer checks only its own wiring and does not repeat the cases of a lower layer. Guardrail tests and contract tests may repeat a case on purpose. Playwright tests that already exist, or that an Approved design lists, are kept; they are moved or removed only in a separate PR ([WF-12](workflow.md#pull-requests)). Each kind of change requires these tests in the same PR:
 
 | Change | Required tests |
 |---|---|
-| New or changed domain rule | Unit tests for the normal case, every edge case in [Edge cases](#edge-cases), and every error; a property-based test when the rule has an invariant |
+| New or changed domain rule | Unit tests for the normal case, the cases of [Edge cases](#edge-cases) that apply to the rule, and every error; a property-based test when the rule has an invariant |
 | New or changed use case | Unit tests with fakes for every port outcome, including each port failure |
-| New or changed endpoint | Handler tests for every outcome, plus provider contract tests |
+| New or changed endpoint | A handler test for each status and problem type that the contract lists for the operation, without repeating the branches of the use case, plus provider contract tests |
 | New or changed adapter | Integration tests, including timeout, connection error, malformed response, and error mapping |
-| New or changed UI component | Component tests for every state and variant, a story per state, and an accessibility check |
-| New or changed user flow | An end-to-end test of the main path and its main failure |
+| New or changed UI component | Component tests for each interaction, and stories for every variant and state ([UI-04](ui.md#design-system-structure)), each with an accessibility check |
+| New or changed user flow | Component tests of its screens, and Playwright tests only for the cases listed above |
 | Bug fix | A regression test that fails before the fix and passes after it, in the same PR |
 | Change to AI behavior (model, threshold, prompt, routing, retrieval) | An evaluation run compared with the previous version and the baseline |
 
