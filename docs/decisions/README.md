@@ -83,7 +83,7 @@ stateDiagram-v2
 
 ## Process
 
-1. Copy the [ADR template](../templates/adr.md) to `NNNN-kebab-case-title.md` with the next free number.
+1. Copy the [ADR template](../templates/adr.md), or the [short ADR template](../templates/adr-short.md) when the [documentation handbook](../README.md#adrs) allows it, to `NNNN-kebab-case-title.md` with the next free number.
 2. Open a PR with status **Proposed**. Work that depends on the decision waits until it is accepted.
 3. Every member whose component is affected reviews it. When all of them approve, set the status to **Accepted**, set the date, and merge.
 4. Add the ADR to the index above in the same PR.
