@@ -6,7 +6,7 @@
 import { screen, within } from "@testing-library/react";
 
 import type { FrontendSettings } from "@/app/settings";
-import { VERSIONS_PATH } from "@/features/admin-versions";
+import { VERSIONS_PATH } from "@/features/admin";
 import { getAdminVersionsRoute, getCurrentSessionRoute } from "@/test/backend-routes";
 import {
   createFakeBackend,

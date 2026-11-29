@@ -7,14 +7,14 @@
 import { screen, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 
-import type { SuggestionContract } from "@/features/console-tickets/api/contract-types";
+import type { SuggestionContract } from "@/features/console/api/contract-types";
 import {
   type ComposerContext,
   type ComposerTicket,
   toComposerTicket,
-} from "@/features/console-tickets/model/composer-ticket";
-import { toTicketWorkspace } from "@/features/console-tickets/model/workspace";
-import { buildWorkspaceRegions } from "@/features/console-tickets/model/workspace-regions";
+} from "@/features/console/model/composer-ticket";
+import { toTicketWorkspace } from "@/features/console/model/workspace";
+import { buildWorkspaceRegions } from "@/features/console/model/workspace-regions";
 import type { PreferenceStorage } from "@/features/session";
 import {
   createEscalationRoute,

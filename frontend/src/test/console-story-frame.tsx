@@ -5,7 +5,7 @@
 import type { ReactNode } from "react";
 
 import { AppBar, ConsoleShell } from "@/design-system";
-import { ConsoleTicketsArea } from "@/features/console-tickets";
+import { ConsoleTicketsArea } from "@/features/console";
 
 /** Props of {@link ConsoleStoryFrame}. */
 type ConsoleStoryFrameProps = {
