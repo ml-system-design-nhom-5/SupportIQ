@@ -1,6 +1,6 @@
 # Python rules
 
-> **Status:** Active · **Owner:** backend and ai-service · **Last reviewed:** 2026-11-20
+> **Status:** Active · **Owner:** backend and ai-service · **Last reviewed:** 2026-11-29
 
 Python-specific rules for `backend`, `ai-service`, `ml`, `eval`, and Python scripts. They build on [code.md](code.md); where both apply, both must hold.
 
@@ -27,7 +27,7 @@ Python-specific rules for `backend`, `ai-service`, `ml`, `eval`, and Python scri
 | `E`, `W`, `F` | Style errors and undefined or unused names |
 | `I` | Import sorting |
 | `N` | Naming conventions |
-| `D` with `convention = "google"` | Docstrings |
+| `D` with `convention = "google"` | Docstring format. The missing-docstring checks `D100` to `D107` are off except `D104`, because ruff cannot tell the public API of [CODE-42](code.md#comments-and-docstrings) from other names; review checks it |
 | `ANN` | Complete annotations; no `Any` (`ANN401`) |
 | `B`, `PIE`, `RUF` | Likely bugs |
 | `S` | Security checks |
@@ -43,13 +43,13 @@ Python-specific rules for `backend`, `ai-service`, `ml`, `eval`, and Python scri
 | `ARG` | Unused arguments |
 | `TID` | Banned imports, no relative imports |
 
-**PY-05.** Complexity limits are configured to match [CODE-11](code.md#functions): `max-complexity = 8`, `max-args = 5`, `max-branches = 8`, `max-returns = 4`, `max-statements = 30`, and `max-nested-blocks = 3` where available.
+**PY-05.** Complexity limits are configured to match [CODE-11](code.md#functions): `max-complexity = 10`, `max-args = 7`, `max-branches = 12`, `max-returns = 6`, `max-statements = 50`, and `max-nested-blocks = 4` where available.
 
 ## Project layout
 
 **PY-06.** The package of `backend` and of `ai-service` is `app/` at the root of the component, and its feature modules sit inside it, never directly at the root or under `src/`, where `platform/` would hide the standard module `platform` ([ADR-0028, Package names](../decisions/0028-repository-layout-for-the-pull-request-into-main.md#package-names)). `eval/release/` keeps the `src` layout, `src/supportiq_release/`, because it installs `ai-service`, and a second package named `app` would share its environment. Package and module names are `snake_case`.
 
-**PY-07.** Tests live under `tests/unit/`, `tests/integration/`, and `tests/contract/`, mirroring the source tree.
+**PY-07.** Tests live under `tests/unit/`, `tests/integration/`, and `tests/contract/`. Inside each, the folders follow the feature folders of the source. A test file is named after the unit or the behavior it tests, not one file per source file, and a module without behavior of its own (re-exports, types, constants) needs no test file of its own.
 
 **PY-08.** Every package `__init__.py` declares `__all__` for its public API and contains no logic.
 
@@ -143,7 +143,7 @@ Python-specific rules for `backend`, `ai-service`, `ml`, `eval`, and Python scri
 
 ## Docstrings
 
-**PY-45.** Docstrings use the Google style. The summary line is in the imperative mood and ends with a period.
+**PY-45.** Docstrings use the Google style. The summary line is in the imperative mood and ends with a period. The `Args`, `Returns`, and `Raises` sections need not appear when they add nothing beyond the names and types, and an `Args` section that appears lists every parameter (`D417`).
 
 ## Dependencies
 

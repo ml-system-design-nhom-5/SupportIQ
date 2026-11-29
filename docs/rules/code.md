@@ -1,6 +1,6 @@
 # Code rules
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-10-23
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-29
 
 Language-independent rules for code that is easy to read, consistent, and easy to extend. Language-specific rules build on these: [python.md](python.md) and [typescript.md](typescript.md). Examples use Python; the same rules apply in TypeScript with its own casing.
 
@@ -68,13 +68,13 @@ def select_expired_documents(documents: Sequence[KbDocumentVersion], as_of: date
 
 | Measure | SHOULD | MUST |
 |---|---|---|
-| Body length (excluding docstring and blank lines) | ≤ 20 lines | ≤ 40 lines |
-| Cyclomatic complexity | ≤ 5 | ≤ 8 |
-| Nesting depth | ≤ 2 | ≤ 3 |
-| Parameters | ≤ 3 | ≤ 5 |
-| Return statements | ≤ 3 | ≤ 4 |
+| Body length (excluding docstring and blank lines) | ≤ 30 lines | ≤ 60 lines |
+| Cyclomatic complexity | ≤ 8 | ≤ 10 |
+| Nesting depth | ≤ 3 | ≤ 4 |
+| Parameters | ≤ 3 | ≤ 7, as [CODE-12](#functions) allows |
+| Return statements | ≤ 4 | ≤ 6 |
 
-React components follow the component limits in [typescript.md](typescript.md#react).
+React components follow the component limits in [typescript.md](typescript.md#react). TypeScript has no keyword-only parameters, so it applies CODE-12 with a parameter object beyond three parameters ([TS-04](typescript.md#toolchain)).
 
 **CODE-12.** Beyond three parameters, optional parameters are keyword-only, or the parameters are grouped into a named parameter object.
 
@@ -195,7 +195,7 @@ type DraftOutcome = DraftReady | DraftAbstained
 
 **CODE-41.** Comments explain why: intent, constraints, trade-offs, and links. A comment that explains what the next line does means the code needs better names.
 
-**CODE-42.** Every public module, class, and function has a docstring: a one-line summary in the imperative mood, details when needed, parameters, return value, raised errors, and guarantees. Format per language.
+**CODE-42.** The public API of a package or module, which is what `__all__` or `index.ts` exports ([CODE-20](#modules-and-classes)), has a docstring with a one-line summary in the imperative mood. Details, parameters, return value, raised errors, and guarantees need not be written when the names and types already state them. Names outside the public API need no docstring. Format per language.
 
 ```python
 def compute_rerank_score(
@@ -233,7 +233,7 @@ def compute_rerank_score(
 
 **CODE-49.** The formatter's output is final. Line length is 100 characters in every language.
 
-**CODE-50.** Every source file follows this order: module docstring, imports (sorted by the linter), constants, types, public functions and classes, private helpers.
+**CODE-50.** Every source file follows this order: module docstring (if any), imports (sorted by the linter), constants, types, public functions and classes, private helpers.
 
 **CODE-51.** Imports are absolute (Python) or use path aliases (TypeScript). Wildcard imports are forbidden.
 
@@ -257,7 +257,7 @@ def compute_rerank_score(
 - [ ] Errors are specific types with preserved causes.
 - [ ] No hidden I/O, global state, or import-time side effects.
 - [ ] No magic values; tunables are configuration with documented origin.
-- [ ] Docstrings exist for every public symbol; comments explain why.
+- [ ] Docstrings exist on the public API (CODE-42); comments explain why.
 - [ ] The change follows existing patterns, or migrates them.
 
 ## Smells that block review
