@@ -5,7 +5,11 @@ from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
 from app.platform.adapters.database_roles import app_role_password, apply_app_role
-from tests.integration.database import WorkerDatabase, create_owner_engine
+from tests.integration.database import (
+    WorkerDatabase,
+    app_role_change_lock,
+    create_owner_engine,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -21,11 +25,14 @@ async def test_app_role_can_log_in_and_has_no_other_attribute(
 ) -> None:
     owner_engine = create_owner_engine(worker_database)
 
-    await apply_app_role(owner_engine, app_role_password(worker_database.app_url))
-    async with owner_engine.connect() as connection:
-        attributes = (await connection.execute(ROLE_ATTRIBUTES)).one()
-        can_connect = await connection.scalar(CAN_CONNECT)
-    await owner_engine.dispose()
+    try:
+        async with app_role_change_lock(worker_database):
+            await apply_app_role(owner_engine, app_role_password(worker_database.app_url))
+        async with owner_engine.connect() as connection:
+            attributes = (await connection.execute(ROLE_ATTRIBUTES)).one()
+            can_connect = await connection.scalar(CAN_CONNECT)
+    finally:
+        await owner_engine.dispose()
 
     assert tuple(attributes) == (True, False, False, False, False, False, False)
     assert can_connect is True
