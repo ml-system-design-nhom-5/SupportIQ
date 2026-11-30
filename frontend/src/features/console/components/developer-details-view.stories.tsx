@@ -5,6 +5,7 @@ import { Stack } from "@/design-system";
 import { DeveloperDetailsView } from "@/features/console/components/developer-details-view";
 import { toDeveloperDetails } from "@/features/console/model/developer-details";
 import { readExampleSuggestion } from "@/test/console-screen";
+import { withFakeBackend } from "@/test/story-backend";
 
 /** A Grafana trace link, as a developer sets one up (UI-35). */
 const TRACE_HREF = "https://grafana.example/t/4bf92f3577b34da6a3ce929d0e0e4736";
@@ -23,6 +24,7 @@ const meta = {
   title: "Console/TicketWorkspace/DeveloperDetails",
   component: DeveloperDetailsView,
   decorators: [
+    withFakeBackend(() => undefined),
     (Story) => (
       <Stack as="section" label="AI details" gap="4">
         <Story />
@@ -31,7 +33,7 @@ const meta = {
   ],
   args: {
     details: readDetails("draft-ready"),
-    ticketId: "ticket-6b1f0c3e-2a4d-4e8f-9b7c-1d3e5f7a9b20",
+    ticketId: "",
   },
 } satisfies Meta<typeof DeveloperDetailsView>;
 
@@ -43,13 +45,13 @@ type Story = StoryObj<typeof meta>;
 type PlayContext = { readonly canvasElement: HTMLElement };
 
 /**
- * Open the panel, as a developer does.
+ * Open the developer details modal, as a developer does.
  *
  * @param context - The story context.
  * @param context.canvasElement - The element that holds the story.
  * @returns The queries of the story.
  */
-async function openPanel({ canvasElement }: PlayContext) {
+async function openModal({ canvasElement }: PlayContext) {
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByRole("button", { name: "Developer details" }));
   return canvas;
@@ -64,64 +66,71 @@ export const Closed: Story = {
     );
   },
 };
+
 /** Open on a ready draft: the trace with its Grafana link, and the three modal tabs. */
 export const Open: Story = {
-  args: { traceHref: TRACE_HREF, ticketId: "ticket-6b1f0c3e-2a4d-4e8f-9b7c-1d3e5f7a9b20" },
+  args: { traceHref: TRACE_HREF },
   play: async (context) => {
-    const canvas = await openPanel(context);
+    const canvas = await openModal(context);
+    const dialog = canvas.getByRole("dialog", { name: "Developer details" });
 
-    await expect(canvas.getByRole("dialog", { name: "Developer details" })).toBeInTheDocument();
-    await expect(canvas.getByRole("tab", { name: "Pipeline Trace" })).toBeInTheDocument();
-    await expect(canvas.getByRole("tab", { name: "Adaptive Masking" })).toBeInTheDocument();
-    await expect(canvas.getByRole("tab", { name: "LLM Judge" })).toBeInTheDocument();
+    await expect(dialog).toBeInTheDocument();
+    await expect(within(dialog).getByRole("link", { name: /^Open in Grafana/ })).toHaveAttribute(
+      "href",
+      TRACE_HREF,
+    );
+    await expect(within(dialog).getByRole("tab", { name: "Pipeline Trace" })).toBeInTheDocument();
+    await expect(within(dialog).getByRole("tab", { name: "Adaptive Masking" })).toBeInTheDocument();
+    await expect(within(dialog).getByRole("tab", { name: "LLM Judge" })).toBeInTheDocument();
   },
 };
+
 /** Without Grafana set up: the trace ID with its copy button only. */
 export const WithoutGrafanaLink: Story = {
   play: async (context) => {
-    const canvas = await openPanel(context);
+    const canvas = await openModal(context);
 
-    await expect(canvas.queryByRole("link")).toBeNull();
+    await expect(canvas.queryByRole("link", { name: /^Open in Grafana/ })).toBeNull();
   },
 };
-/** Both parts pending: only their raw status, with no reason codes, versions, or latencies. */
-export const PartsPending: Story = {
+
+/** Switching to the Adaptive Masking tab when no masking trace was recorded. */
+export const AdaptiveMaskingTab: Story = {
   args: {
     details: readDetails("suggestion-pending"),
-    ticketId: "ticket-6b1f0c3e-2a4d-4e8f-9b7c-1d3e5f7a9b20",
   },
   play: async (context) => {
-    const canvas = await openPanel(context);
+    const canvas = await openModal(context);
+    const dialog = canvas.getByRole("dialog", { name: "Developer details" });
 
-    const draft = canvas.getByRole("region", { name: "Draft" });
-    await expect(draft).toHaveTextContent("pending");
-    await expect(draft).not.toHaveTextContent("Reason codes");
-    await expect(draft).not.toHaveTextContent("Release");
+    await userEvent.click(within(dialog).getByRole("tab", { name: "Adaptive Masking" }));
+    await expect(within(dialog).getByRole("tabpanel")).toHaveTextContent("NOT EXECUTED");
   },
 };
-/** Both parts unavailable: the raw status and the reason code of each. */
-export const PartsUnavailable: Story = {
+
+/** Switching to the LLM Judge tab when no judge evaluation was recorded. */
+export const LlmJudgeTab: Story = {
   args: {
     details: readDetails("ai-service-unavailable"),
-    ticketId: "ticket-6b1f0c3e-2a4d-4e8f-9b7c-1d3e5f7a9b20",
   },
   play: async (context) => {
-    const canvas = await openPanel(context);
+    const canvas = await openModal(context);
+    const dialog = canvas.getByRole("dialog", { name: "Developer details" });
 
-    await expect(canvas.getByRole("region", { name: "Analysis" })).toHaveTextContent(
-      "ai_service_unavailable",
-    );
+    await userEvent.click(within(dialog).getByRole("tab", { name: "LLM Judge" }));
+    await expect(within(dialog).getByRole("tabpanel")).toHaveTextContent("NOT EXECUTED");
   },
 };
-/** A draft without an LLM call: the LLM time says so instead of 0 ms. */
-export const NoLlmCall: Story = {
+
+/** When no remote pipeline trace is available, the Pipeline Trace tab reports NOT AVAILABLE. */
+export const NoRemoteTrace: Story = {
   args: {
     details: readDetails("escalated"),
-    ticketId: "ticket-6b1f0c3e-2a4d-4e8f-9b7c-1d3e5f7a9b20",
   },
   play: async (context) => {
-    const canvas = await openPanel(context);
+    const canvas = await openModal(context);
+    const dialog = canvas.getByRole("dialog", { name: "Developer details" });
 
-    await expect(canvas.getByRole("region", { name: "Draft" })).toHaveTextContent("No LLM call");
+    await expect(within(dialog).getByRole("tabpanel")).toHaveTextContent("NOT AVAILABLE");
   },
 };

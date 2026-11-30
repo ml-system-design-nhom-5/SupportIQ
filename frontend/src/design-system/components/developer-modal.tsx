@@ -119,7 +119,8 @@ export function DeveloperModal({
           })}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6" role="tabpanel">
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable tabpanel needs keyboard focus (axe scrollable-region-focusable) */}
+        <div className="flex-1 overflow-y-auto p-6" role="tabpanel" tabIndex={0}>
           {children}
         </div>
       </div>

@@ -133,7 +133,9 @@ describe("The developer details of a suggestion (UI-35)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Developer details" });
     await user.click(within(dialog).getByRole("tab", { name: "Adaptive Masking" }));
 
-    expect(within(dialog).getByText(/Adaptive Masking/i)).toBeVisible();
+    expect(
+      within(within(dialog).getByRole("tabpanel")).getByText(/Adaptive masking/i),
+    ).toBeVisible();
   });
 
   it("link the trace to Grafana when a link is set up", async () => {
