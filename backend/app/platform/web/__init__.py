@@ -3,19 +3,11 @@
 Only the `api` layers of features and the composition root import it (ARCH-17).
 """
 
-from app.platform.web.exception_handling import (
-    UnhandledErrorMiddleware,
-    install_exception_handling,
-)
+from app.platform.web.exception_handling import install_exception_handling
 from app.platform.web.health import build_health_router
 from app.platform.web.pagination import (
     CURSOR_MAX_LENGTH,
-    PAGE_SIZE_DEFAULT,
-    PAGE_SIZE_MAXIMUM,
-    PAGE_SIZE_MINIMUM,
-    CursorFields,
     CursorTooLongError,
-    CursorValue,
     decode_cursor,
     encode_cursor,
     parse_limit,
@@ -28,11 +20,11 @@ from app.platform.web.request_logging import RequestLoggingMiddleware
 from app.platform.web.requests import (
     IDEMPOTENCY_KEY_HEADER,
     RequestDependency,
+    WebGuards,
     locations_of,
     parse_json_body,
 )
 from app.platform.web.responses import (
-    JSON_MEDIA_TYPE,
     NonUtcTimestampError,
     format_optional_timestamp,
     format_timestamp,
@@ -45,18 +37,12 @@ from app.platform.web.responses import (
 __all__ = [
     "CURSOR_MAX_LENGTH",
     "IDEMPOTENCY_KEY_HEADER",
-    "JSON_MEDIA_TYPE",
-    "PAGE_SIZE_DEFAULT",
-    "PAGE_SIZE_MAXIMUM",
-    "PAGE_SIZE_MINIMUM",
     "PROBLEM_MEDIA_TYPE",
-    "CursorFields",
     "CursorTooLongError",
-    "CursorValue",
     "NonUtcTimestampError",
     "RequestDependency",
     "RequestLoggingMiddleware",
-    "UnhandledErrorMiddleware",
+    "WebGuards",
     "build_health_router",
     "build_problem_response",
     "decode_cursor",

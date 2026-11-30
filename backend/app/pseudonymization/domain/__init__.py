@@ -31,7 +31,6 @@ from app.pseudonymization.domain.errors import (
     PseudonymizationError,
     PseudonymizationFailureReason,
     PseudonymizedTextTooLongError,
-    PseudonymLimitExceededError,
     StoredMapDiffersError,
 )
 from app.pseudonymization.domain.name_rules import (
@@ -59,7 +58,6 @@ from app.pseudonymization.domain.pseudonym_map import (
     PSEUDONYMIZED_TEXT_MAX_LENGTH,
     PseudonymEntry,
     PseudonymizedMessage,
-    RestoredText,
     build_pseudonymized_message,
     restore_pseudonyms,
 )
@@ -96,14 +94,12 @@ __all__ = [
     "PatternDetector",
     "PersonalDataLeftError",
     "PseudonymEntry",
-    "PseudonymLimitExceededError",
     "PseudonymMapStore",
     "PseudonymType",
     "PseudonymizationError",
     "PseudonymizationFailureReason",
     "PseudonymizedMessage",
     "PseudonymizedTextTooLongError",
-    "RestoredText",
     "StoredMapDiffersError",
     "TextSpan",
     "VietnameseNameDetector",

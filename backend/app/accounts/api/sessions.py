@@ -9,11 +9,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from app.accounts.api.dependencies import (
-    SESSION_COOKIE_NAME,
-    CurrentSession,
-    OriginCheck,
-)
+from app.accounts.api.dependencies import SESSION_COOKIE_NAME
 from app.accounts.application import ChangeOwnPassword, SignIn, SignOut
 from app.accounts.domain import (
     AuthenticatedSession,
@@ -32,6 +28,7 @@ from app.generated import Password as PasswordField
 from app.idempotency import StoredResponse, parse_idempotency_key
 from app.platform.web import (
     IDEMPOTENCY_KEY_HEADER,
+    WebGuards,
     json_response,
     parse_json_body,
     provide,
@@ -48,16 +45,14 @@ class SessionRoutes:
         sign_in: The sign-in use case.
         sign_out: The sign-out use case.
         change_own_password: The own password change.
-        check_origin: The `Origin` check of state-changing routes.
-        current_session: The session of a request.
+        guards: The `Origin` check and the session of a request.
         is_cookie_secure: The `session_cookie_secure` setting.
     """
 
     sign_in: SignIn
     sign_out: SignOut
     change_own_password: ChangeOwnPassword
-    check_origin: OriginCheck
-    current_session: CurrentSession
+    guards: WebGuards[AuthenticatedSession]
     is_cookie_secure: bool
 
 
@@ -111,8 +106,8 @@ def build_session_router(routes: SessionRoutes) -> APIRouter:
         The router.
     """
     router = APIRouter()
-    check_origin = Depends(routes.check_origin)
-    current_session = Depends(routes.current_session)
+    check_origin = Depends(routes.guards.check_origin)
+    current_session = Depends(routes.guards.current_session)
     sign_in = Depends(provide(routes.sign_in))
     sign_out = Depends(provide(routes.sign_out))
 
@@ -157,8 +152,8 @@ def build_session_router(routes: SessionRoutes) -> APIRouter:
 
 
 def _add_password_change_route(router: APIRouter, routes: SessionRoutes) -> None:
-    check_origin = Depends(routes.check_origin)
-    current_session = Depends(routes.current_session)
+    check_origin = Depends(routes.guards.check_origin)
+    current_session = Depends(routes.guards.current_session)
     change_own_password = Depends(provide(routes.change_own_password))
 
     # Every role may call it, so the route checks no role (ADR-0015, Own password).

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.accounts import (
     AccountChangePorts,
+    AuthenticatedSession,
     AuthenticateSession,
     Authorizer,
     ChangeAccount,
@@ -37,12 +38,7 @@ from app.accounts.api.admin import (
     build_admin_router,
     render_changed_account,
 )
-from app.accounts.api.dependencies import (
-    CurrentSession,
-    OriginCheck,
-    build_current_session,
-    build_origin_check,
-)
+from app.accounts.api.dependencies import build_current_session, build_origin_check
 from app.accounts.api.sessions import (
     SessionRoutes,
     build_session_router,
@@ -58,6 +54,7 @@ from app.composition_root.accounts_stores import (
 from app.composition_root.shared_ports import SharedPorts
 from app.platform.adapters.database import SqlAlchemyTransactionRunner
 from app.platform.settings import Settings
+from app.platform.web import WebGuards
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,14 +64,12 @@ class AccountsWiring:
     Attributes:
         routers: The routers of accounts.
         authorizer: The role checks of the use cases.
-        check_origin: The `Origin` check of state-changing routes.
-        current_session: The session of a request.
+        guards: The `Origin` check and the session of a request.
     """
 
     routers: tuple[APIRouter, ...]
     authorizer: Authorizer
-    check_origin: OriginCheck
-    current_session: CurrentSession
+    guards: WebGuards[AuthenticatedSession]
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,26 +139,26 @@ def wire_accounts(
         settings, session_factory, shared, Argon2Passwords(), Authorizer(shared.events)
     )
     session_transactions = resources.runner(PostgresSessionStore)
-    current_session = build_current_session(
-        AuthenticateSession(session_transactions, shared.clock, build_session_policy(settings))
+    guards = WebGuards(
+        check_origin=build_origin_check(OriginPolicy(frozenset(settings.allowed_origins))),
+        current_session=build_current_session(
+            AuthenticateSession(session_transactions, shared.clock, build_session_policy(settings))
+        ),
     )
-    check_origin = build_origin_check(OriginPolicy(frozenset(settings.allowed_origins)))
     session_router = build_session_router(
         SessionRoutes(
             sign_in=_build_sign_in(resources),
             sign_out=SignOut(session_transactions),
             change_own_password=_build_change_own_password(resources),
-            check_origin=check_origin,
-            current_session=current_session,
+            guards=guards,
             is_cookie_secure=settings.session_cookie_secure,
         )
     )
-    admin_router = build_admin_router(_build_admin_routes(resources, check_origin, current_session))
+    admin_router = build_admin_router(_build_admin_routes(resources, guards))
     return AccountsWiring(
         routers=(session_router, admin_router),
         authorizer=resources.authorizer,
-        check_origin=check_origin,
-        current_session=current_session,
+        guards=guards,
     )
 
 
@@ -203,7 +198,7 @@ def _build_change_own_password(resources: _AccountsResources) -> ChangeOwnPasswo
 
 
 def _build_admin_routes(
-    resources: _AccountsResources, check_origin: OriginCheck, current_session: CurrentSession
+    resources: _AccountsResources, guards: WebGuards[AuthenticatedSession]
 ) -> AdminRoutes:
     ports = _build_account_change_ports(resources)
     return AdminRoutes(
@@ -225,8 +220,7 @@ def _build_admin_routes(
             resources.passwords,
             render_changed_account,
         ),
-        check_origin=check_origin,
-        current_session=current_session,
+        guards=guards,
     )
 
 

@@ -47,6 +47,6 @@ def wire_reports(
     return build_console_reports_router(
         ConsoleReportRoutes(
             get_report=GetConsoleReport(transactions, ports),
-            current_session=accounts.current_session,
+            guards=accounts.guards,
         )
     )
