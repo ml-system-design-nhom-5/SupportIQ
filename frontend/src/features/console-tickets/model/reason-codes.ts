@@ -17,6 +17,7 @@ const knownReasonCodes: ReadonlySet<string> = new Set([
   "missing_information",
   "source_review_overdue",
   "grounding_failed",
+  "judge_flagged",
   "llm_unavailable",
   "llm_invalid_output",
   "budget_exceeded",
@@ -34,6 +35,7 @@ const warningTextByReasonCode: Readonly<Partial<Record<AiReasonCodeName, string>
   missing_information:
     "The request needs information that is in neither the message nor the order. See the note for staff.",
   requires_authority: "A manager decides this ticket. Check the reply with a manager in mind.",
+  judge_flagged: "The quality check flagged issues in this draft. Check the draft and its sources.",
 };
 
 /** The text of a warning that has no text of its own. */
@@ -100,7 +102,7 @@ export function toSuggestionWarning(warning: {
  * Tell whether a value is a reason code of the contract.
  *
  * @param value - An `AiReasonCode` from `backend`.
- * @returns True for one of the 16 codes.
+ * @returns True for one of the 17 codes.
  */
 function isKnownReasonCode(value: string): value is Exclude<AiReasonCodeName, "unknown"> {
   return knownReasonCodes.has(value);

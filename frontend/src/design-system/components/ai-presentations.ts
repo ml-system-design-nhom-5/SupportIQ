@@ -38,6 +38,7 @@ export const presentationByAiReasonCode: Readonly<Record<AiReasonCodeName, Statu
   missing_information: needsAttention("Missing information"),
   source_review_overdue: { tone: "warning", icon: Clock, label: "Source review overdue" },
   grounding_failed: aiFailure("Draft not supported by its sources"),
+  judge_flagged: needsAttention("Quality check flagged issues"),
   llm_unavailable: aiFailure("Drafting failed"),
   llm_invalid_output: aiFailure("Draft failed the checks"),
   budget_exceeded: aiFailure("Time limit reached"),
@@ -69,6 +70,7 @@ export type AiReasonCodeName =
   | "missing_information"
   | "source_review_overdue"
   | "grounding_failed"
+  | "judge_flagged"
   | "llm_unavailable"
   | "llm_invalid_output"
   | "budget_exceeded"

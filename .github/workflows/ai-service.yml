@@ -47,6 +47,8 @@ jobs:
       # The deploy group holds the Modal SDK, which pyright needs for modal_app.py (ADR-0030).
       - name: Install the Python of .python-version and the locked ai-service dependencies
         working-directory: ai-service
+        env:
+          CXXFLAGS: "-include cstdint"
         run: uv sync --locked --group deploy
       - name: Check the formatting (ruff format)
         run: pre-commit run ai-service-format --all-files --show-diff-on-failure
@@ -99,6 +101,8 @@ jobs:
       # The deploy group holds the Modal SDK, which the tests of modal_app.py import (ADR-0030).
       - name: Install the Python of .python-version and the locked dependencies, without torch
         working-directory: ai-service
+        env:
+          CXXFLAGS: "-include cstdint"
         run: uv sync --locked --group deploy
       - name: Run the tests with the fakes, without torch (ADR-0021, CI, statement 4)
         working-directory: ai-service
@@ -157,6 +161,8 @@ jobs:
           enable-cache: false
       - name: Install the Python of .python-version and the locked dependencies, with torch
         working-directory: ai-service
+        env:
+          CXXFLAGS: "-include cstdint"
         run: uv sync --locked --group torch --group deploy
       - name: Check that torch from the CPU index is installed
         working-directory: ai-service
@@ -215,6 +221,8 @@ jobs:
           uv tool dir --bin >> "$GITHUB_PATH"
       - name: Install the Python of .python-version and the locked release command dependencies
         working-directory: eval/release
+        env:
+          CXXFLAGS: "-include cstdint"
         run: uv sync --locked
       - name: Check the formatting (ruff format)
         run: pre-commit run eval-release-format --all-files --show-diff-on-failure

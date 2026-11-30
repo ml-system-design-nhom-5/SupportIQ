@@ -32,7 +32,7 @@ Dev mode ([UI-35](../rules/ui.md#developer-views)) replaces the previous inline 
 Three pieces of work exist in the working tree, each with its own draft design:
 
 1. `ai-service` emits `evaluation` (`JudgeEvaluation`) and `pipeline_trace` (`PipelineTrace`) inside `DraftOutcome`, and keeps both in the stored result. See [runtime LLM-as-a-Judge design](runtime-llm-evaluator.md) and [release_pipeline.py](../../ai-service/app/suggestions/application/release_pipeline.py).
-2. The masking pipeline writes one SQLite file per dataset run, `masking_records.sqlite`, with one row per example, and a `masking_dataset_summary.json` beside it. See [FastText adaptive span masking design](fasttext-adaptive-span-masking.md) and [export_masking_records.py](../../pipeline/training/export_masking_records.py). A real run exists at `artifacts/models/fasttext/06-11-2026-00/` with 44 601 rows.
+2. The masking pipeline writes one SQLite file per dataset run, `masking_records.sqlite`, with one row per example, and a `masking_dataset_summary.json` beside it. See [FastText adaptive span masking design](fasttext-adaptive-span-masking.md) and `pipeline/training/export_masking_records.py`. A real run exists at `artifacts/models/fasttext/06-11-2026-00/` with 44 601 rows.
 3. Dev mode in `frontend` renders `DeveloperDetailsView` from `SuggestionView` ([console-ui design](console-ui.md), [developer-details.ts](../../frontend/src/features/console-tickets/model/developer-details.ts)).
 
 Two defects in the working tree block the data path and must be fixed before any view can show real data:
@@ -151,7 +151,7 @@ This crosses [ARCH-03](../rules/architecture.md): components must not share a fi
 | A client sends a path-like dataset name | `422`; only names from the directory listing are accepted | Unit test |
 | The database is slow or the file is locked | Bounded timeout, `503` with a retryable problem type | Integration test with a locked file |
 
-The view is read-only throughout: it never sends a reply, approves a refund, changes an order, or edits a split or an artifact ([FR-04, FR-06](../product/requirements.md), [DATA-23, DATA-25](../rules/data-and-ml.md#splits-and-leakage)).
+The view is read-only throughout: it never sends a reply, approves a refund, changes an order, or edits a split or an artifact ([FR-04, FR-06](../product/requirements.md), [DATA-23](../rules/data-and-ml.md#splits-and-evaluation-protocol), [DATA-25](../rules/data-and-ml.md#leakage)).
 
 ### Alternatives considered
 
