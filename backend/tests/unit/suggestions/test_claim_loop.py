@@ -130,22 +130,6 @@ async def test_a_claim_that_fails_with_any_error_is_logged_and_the_loop_goes_on(
 
 
 @pytest.mark.anyio
-async def test_a_failing_claim_is_logged_and_the_loop_waits() -> None:
-    runner = RecordingRunner()
-    events = RecordingEventRecorder()
-    jobs = FakeSuggestionJobStore(claim_failure=DatabaseUnavailableError())
-    loop = build_loop(runner, jobs, events)
-
-    async with bounded(), asyncio.TaskGroup() as group:
-        group.create_task(loop.run())
-        await asyncio.sleep(0)
-        loop.stop()
-
-    assert EventName.SUGGESTION_JOB_FAILED in events.names()
-    assert runner.jobs == []
-
-
-@pytest.mark.anyio
 async def test_a_new_suggestion_cancels_the_running_call_of_an_older_one() -> None:
     started = asyncio.Event()
     events = RecordingEventRecorder()

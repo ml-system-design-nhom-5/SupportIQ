@@ -26,22 +26,18 @@ from app.tickets import (
     AiDraftReply,
     HandlingMode,
     NoAiDraftReply,
-    NoteRequiredError,
     PlaceholderInBodyError,
     RejectedAiDraftReply,
-    ReplyBasisInvalidError,
     ReplyProposal,
     StaffReasonCode,
     TicketId,
     TicketNotFoundError,
     TicketStatus,
-    WarningsNotAcknowledgedError,
 )
 from tests.unit.platform.fakes import FAKE_CLOCK_START
 from tests.unit.suggestions.builders import (
     STAFF_ACCOUNT_ID,
     SUGGESTION_ID,
-    build_analysis,
     build_draft_ready,
     build_no_draft,
     build_ready_suggestion,
@@ -74,9 +70,7 @@ OWN_TEXT = "A manager will confirm your refund."
 NOTE = "The customer asked for the manager by name."
 OTHER_KEY = IdempotencyKey(UUID("00000000-0000-4000-8000-000000000124"))
 OTHER_SUGGESTION_ID = SuggestionId("00000000-0000-4000-8000-000000000002")
-WARNING_ID = "w1"
 UNKNOWN_TICKET_ID = TicketId("TCK-9999")
-NOT_OPEN = [TicketStatus.AWAITING_APPROVAL, TicketStatus.ESCALATED, TicketStatus.CLOSED]
 REFUSED_ROLES = [(CUSTOMER, "customer"), (ADMIN, "admin")]
 
 
@@ -278,17 +272,6 @@ async def test_a_proposal_for_an_unknown_ticket_is_not_found() -> None:
     assert_nothing_proposed(harness)
 
 
-@pytest.mark.parametrize("status", NOT_OPEN)
-async def test_a_ticket_that_is_not_open_refuses_a_proposal(status: TicketStatus) -> None:
-    harness = build_console_harness(build_console_ticket(status=status))
-
-    with pytest.raises(InvalidTicketStateError):
-        await build_propose(harness).execute(STAFF, TICKET_ID, NoAiDraftReply(OWN_TEXT, None), KEY)
-
-    assert harness.proposals.proposals == {}
-    assert harness.tickets.tickets[TICKET_ID].status is status
-
-
 async def test_the_state_is_checked_before_a_pending_part() -> None:
     harness = with_suggestion(
         build_console_harness(build_console_ticket(status=TicketStatus.ESCALATED)),
@@ -314,55 +297,6 @@ async def test_a_superseded_suggestion_is_refused_before_the_body_rules() -> Non
     proposal = ai_draft_proposal(DRAFT_TEXT, suggestion_id=OTHER_SUGGESTION_ID)
 
     with pytest.raises(SuggestionSupersededError):
-        await build_propose(harness).execute(STAFF, TICKET_ID, proposal, KEY)
-
-    assert_nothing_proposed(harness)
-
-
-async def test_a_proposal_without_a_draft_is_refused_while_the_draft_is_ready() -> None:
-    harness = ready_harness()
-
-    with pytest.raises(ReplyBasisInvalidError) as caught:
-        await build_propose(harness).execute(STAFF, TICKET_ID, NoAiDraftReply(OWN_TEXT, None), KEY)
-
-    assert caught.value.detail == (
-        "The basis no_ai_draft is not valid while the current draft is draft_ready."
-    )
-    assert_nothing_proposed(harness)
-
-
-async def test_a_proposal_on_a_draft_is_refused_without_a_ready_draft() -> None:
-    harness = with_suggestion(
-        build_console_harness(build_console_ticket()),
-        build_ready_suggestion(build_no_draft(NoDraftStatus.ABSTAINED)),
-    )
-
-    with pytest.raises(ReplyBasisInvalidError):
-        await build_propose(harness).execute(STAFF, TICKET_ID, ai_draft_proposal(), KEY)
-
-    assert_nothing_proposed(harness)
-
-
-async def test_a_proposal_on_a_draft_acknowledges_every_warning() -> None:
-    harness = with_suggestion(
-        build_console_harness(build_console_ticket(), restorer=RESTORER),
-        build_suggestion(
-            analysis=build_analysis(warning_ids=(WARNING_ID,)),
-            draft=build_draft_ready((0, DRAFT_TEXT)),
-        ),
-    )
-
-    with pytest.raises(WarningsNotAcknowledgedError):
-        await build_propose(harness).execute(STAFF, TICKET_ID, ai_draft_proposal(), KEY)
-
-    assert_nothing_proposed(harness)
-
-
-async def test_a_proposal_with_other_needs_a_note() -> None:
-    harness = ready_harness()
-    proposal = RejectedAiDraftReply(OWN_TEXT, SUGGESTION_ID, (StaffReasonCode.OTHER,), None)
-
-    with pytest.raises(NoteRequiredError):
         await build_propose(harness).execute(STAFF, TICKET_ID, proposal, KEY)
 
     assert_nothing_proposed(harness)

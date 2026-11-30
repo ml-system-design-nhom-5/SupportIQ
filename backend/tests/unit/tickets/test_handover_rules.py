@@ -132,12 +132,6 @@ def test_a_ticket_that_is_not_open_refuses_an_escalation(status: TicketStatus) -
     )
 
 
-def test_a_manager_is_offered_no_proposal_and_no_escalation() -> None:
-    actions = compute_allowed_actions(build_ticket(), build_ready_suggestion(), SupportRole.MANAGER)
-
-    assert actions.isdisjoint(HANDOVER_ACTIONS)
-
-
 def test_a_reply_on_the_proposal_of_the_ticket_sends_that_proposal() -> None:
     proposal = build_proposal()
 

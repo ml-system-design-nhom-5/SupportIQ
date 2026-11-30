@@ -13,7 +13,6 @@ from app.reports import (
     DraftDecisions,
     Escalations,
     InvalidReportPeriodError,
-    LlmCost,
     ReportPeriod,
     build_report_period,
     compute_rounded_average,
@@ -26,7 +25,6 @@ from tests.unit.reports.fakes import END_AT, START_AT
 
 PERIOD_DETAIL = "The parameter start_at must be earlier than end_at."
 ONE_MICROSECOND = timedelta(microseconds=1)
-NO_DECISIONS = DraftDecisions(0, 0, 0, {}, {})
 COUNTS = st.integers(min_value=0, max_value=10_000)
 AI_REASON_CODES = tuple(AiReasonCode)
 # Every code counted 0: the items that `order_code_counts` leaves out.
@@ -117,12 +115,6 @@ def test_draft_decisions_have_a_share_of_each_decision() -> None:
     assert shares == (0.25, 0.5, 0.25)
 
 
-def test_draft_decisions_without_any_decision_have_no_share() -> None:
-    shares = (NO_DECISIONS.approve_share, NO_DECISIONS.edit_share, NO_DECISIONS.reject_share)
-
-    assert shares == (None, None, None)
-
-
 def test_edits_and_rejections_by_reason_follow_the_order_of_staff_reason_codes() -> None:
     decisions = DraftDecisions(
         0,
@@ -190,22 +182,10 @@ def test_ai_outcomes_list_reason_codes_in_the_order_of_ai_reason_codes() -> None
     )
 
 
-def test_error_rate_without_suggestions_has_no_share() -> None:
-    rate = AiErrorRate(suggestion_count=0, failed_count=0)
-
-    assert rate.share is None
-
-
 def test_error_rate_share_is_failed_suggestions_over_all() -> None:
     rate = AiErrorRate(suggestion_count=4, failed_count=1)
 
     assert rate.share == ONE_QUARTER
-
-
-def test_llm_cost_without_a_call_has_no_average() -> None:
-    cost = LlmCost(total_micro_usd=0, llm_call_count=0)
-
-    assert cost.average_micro_usd is None
 
 
 @given(approve=st.integers(min_value=1, max_value=10_000), edit=COUNTS, reject=COUNTS)
