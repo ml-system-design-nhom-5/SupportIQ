@@ -16,7 +16,7 @@ from fastapi.sse import EventSourceResponse
 
 from app.accounts import AuthenticatedSession
 from app.generated import AnalysisStatus, DraftStatus, SuggestionProgressEvent
-from app.platform.web import RequestDependency, provide
+from app.platform.web import WebGuards, provide
 from app.suggestions.application import WatchSuggestionProgress
 from app.suggestions.domain import SuggestionProgress, SuggestionTicketId
 
@@ -33,11 +33,11 @@ class SuggestionEventsRoutes:
 
     Attributes:
         watch_progress: The stream.
-        current_session: The session of a request.
+        guards: The `Origin` check and the session of a request.
     """
 
     watch_progress: WatchSuggestionProgress
-    current_session: RequestDependency[AuthenticatedSession]
+    guards: WebGuards[AuthenticatedSession]
 
 
 def to_event_frame(progress: SuggestionProgress) -> bytes:
@@ -67,7 +67,7 @@ def build_suggestion_events_router(routes: SuggestionEventsRoutes) -> APIRouter:
         The router.
     """
     router = APIRouter()
-    current_session = Depends(routes.current_session)
+    current_session = Depends(routes.guards.current_session)
     watch_progress = Depends(provide(routes.watch_progress))
 
     @router.get(SUGGESTION_EVENTS_PATH, status_code=HTTPStatus.OK)
