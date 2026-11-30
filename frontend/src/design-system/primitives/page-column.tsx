@@ -23,10 +23,10 @@ const pageColumnVariants = cva("flex flex-col", {
  * The area whose column applies. `console` is a console screen without the inbox, inside the
  * console shell.
  */
-export type PageColumnArea = "shop" | "admin" | "console";
+type PageColumnArea = "shop" | "admin" | "console";
 
 /** Props of {@link PageColumn}. */
-export type PageColumnProps = {
+type PageColumnProps = {
   readonly area: PageColumnArea;
   readonly children: ReactNode;
 };

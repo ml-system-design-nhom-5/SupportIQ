@@ -5,7 +5,7 @@
 import type { ReactNode } from "react";
 
 /** Props of {@link Cluster}. */
-export type ClusterProps = {
+type ClusterProps = {
   readonly children: ReactNode;
 };
 

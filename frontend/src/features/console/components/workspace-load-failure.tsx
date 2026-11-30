@@ -5,7 +5,12 @@
  * ID.
  */
 import { CenteredContent } from "@/design-system";
-import { describeFailure, FailureState, type RequestFailure } from "@/features/backend-requests";
+import {
+  describeFailure,
+  FailureState,
+  optionalField,
+  type RequestFailure,
+} from "@/features/backend-requests";
 import { ConsolePermissionDenied } from "@/features/session";
 
 /** Props of {@link WorkspaceLoadFailure}. */
@@ -23,7 +28,7 @@ type WorkspaceLoadFailureProps = {
  */
 export function WorkspaceLoadFailure({ failure, isRetrying, onRetry }: WorkspaceLoadFailureProps) {
   const { category, traceId } = describeFailure(failure);
-  const traceIdProps = traceId === undefined ? {} : { traceId };
+  const traceIdProps = optionalField("traceId", traceId);
   return (
     <CenteredContent>
       <title>Ticket · Console · SupportIQ</title>

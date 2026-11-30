@@ -8,7 +8,7 @@ import { buildVersionBlock, type VersionsInUse } from "@/features/admin/model/ve
 import { DevModeDetailsPanel } from "@/features/session";
 
 /** Props of {@link VersionsDeveloperDetails}. */
-export type VersionsDeveloperDetailsProps = {
+type VersionsDeveloperDetailsProps = {
   readonly versions: VersionsInUse;
 };
 

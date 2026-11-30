@@ -22,7 +22,7 @@ export type SourceListItem = {
 };
 
 /** Props of {@link SourceList}. */
-export type SourceListProps = {
+type SourceListProps = {
   readonly sources: readonly SourceListItem[];
   /** Opens a source; receives its key and the title button, which the focus returns to. */
   readonly onOpen: (key: string, opener: HTMLElement) => void;

@@ -69,7 +69,7 @@ export type RowActionHandlers = {
 };
 
 /** Props of {@link AccountsTable}. */
-export type AccountsTableProps = RowActionHandlers & {
+type AccountsTableProps = RowActionHandlers & {
   readonly accounts: readonly Account[];
   /** The `account_id` of the signed-in admin, which marks the caller's own row. */
   readonly callerAccountId: string | undefined;

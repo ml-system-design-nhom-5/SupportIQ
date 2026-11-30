@@ -200,7 +200,7 @@ export type ShopTicketStatusName = "received" | "replied";
 export type InternalRoleName = "staff" | "manager" | "admin" | "unknown";
 
 /** Whether an internal account can sign in. */
-export type AccountStatusName = "active" | "deactivated";
+type AccountStatusName = "active" | "deactivated";
 
 /**
  * Whether `backend` could read the versions of `ai-service` (`AiServiceStatus` of the contract; an

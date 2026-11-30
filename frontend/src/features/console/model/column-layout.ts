@@ -11,7 +11,7 @@ import { parseJson, readField } from "@/features/console/model/json-text";
 const PREFERENCE_KEY_PREFIX = "supportiq.console-columns.";
 
 /** The columns that the person can resize and collapse. */
-export type ColumnLayout = {
+type ColumnLayout = {
   readonly inbox: ColumnState;
   readonly aiDetails: ColumnState;
 };

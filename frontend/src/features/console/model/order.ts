@@ -14,6 +14,7 @@ import {
   presentationByShipmentStatus,
 } from "@/design-system";
 import {
+  optionalField,
   requireMembers,
   toMoney,
   toOrderStatus,
@@ -58,7 +59,7 @@ export type TicketOrder = Order & {
 };
 
 /** One fact of the order popover, such as "Order: Delivered · Placed 2 Oct 2026". */
-export type OrderFact = {
+type OrderFact = {
   readonly term: string;
   readonly value: string;
   readonly detail?: string;
@@ -82,10 +83,8 @@ export function toTicketOrder(order: ConsoleOrderContract): TicketOrder {
     }),
     shippingCost: toMoney(order.shipping_cost),
     shippingAddress: order.shipping_address,
-    ...(shipment?.estimated_delivery_at === undefined
-      ? {}
-      : { estimatedDeliveryAt: shipment.estimated_delivery_at }),
-    ...(shipment?.delivered_at === undefined ? {} : { deliveredAt: shipment.delivered_at }),
+    ...optionalField("estimatedDeliveryAt", shipment?.estimated_delivery_at),
+    ...optionalField("deliveredAt", shipment?.delivered_at),
     ...(refund === undefined ? {} : { refundRequestedAt: refund.refund_requested_at }),
   };
 }

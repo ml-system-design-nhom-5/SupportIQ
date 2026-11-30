@@ -5,7 +5,7 @@
 import type { ReactNode } from "react";
 
 /** Props of {@link InboxMessage}. */
-export type InboxMessageProps = {
+type InboxMessageProps = {
   readonly children: ReactNode;
 };
 

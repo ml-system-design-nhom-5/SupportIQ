@@ -11,7 +11,7 @@ import { collectPageItems, FailureBanner, getRequestFailure } from "@/features/b
 import { useSignedInAccountId } from "@/features/session";
 
 /** Props of {@link AccountList}. */
-export type AccountListProps = RowActionHandlers & {
+type AccountListProps = RowActionHandlers & {
   readonly query: AccountListQuery;
 };
 

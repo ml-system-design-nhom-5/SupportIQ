@@ -6,7 +6,7 @@ import { formatDateTime, formatRelativeTime } from "@/design-system/format/date-
 import { Tooltip } from "@/design-system/primitives/tooltip";
 
 /** Props of {@link RelativeTime}. */
-export type RelativeTimeProps = {
+type RelativeTimeProps = {
   /** An RFC 3339 timestamp (CON-17). */
   readonly timestamp: string;
 };

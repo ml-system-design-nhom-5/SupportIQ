@@ -32,7 +32,7 @@ const TICKET_MIN_WIDTH =
   consoleColumnSizes.middleMinWidth + aiDetails.minWidth + separatorWidth + workspacePadding;
 
 /** Props of {@link InboxLayout}. */
-export type InboxLayoutProps = {
+type InboxLayoutProps = {
   readonly inbox: ReactNode;
   /** The width of the inbox, whether it is collapsed, and the handler of their changes. */
   readonly inboxColumn: ResizableColumn;

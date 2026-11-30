@@ -6,10 +6,11 @@ import { RotateCcw, TriangleAlert } from "lucide-react";
 
 import { Button, type ButtonSize, StateMessage } from "@/design-system";
 import { describeFailure } from "@/features/backend-requests/model/describe-failure";
+import { optionalField } from "@/features/backend-requests/model/optional-field";
 import type { RequestFailure } from "@/features/backend-requests/model/request-failure";
 
 /** Props of {@link FailureState}. */
-export type FailureStateProps = {
+type FailureStateProps = {
   /** What could not be loaded, for example "Your orders could not be loaded". */
   readonly title: string;
   readonly failure: RequestFailure;
@@ -44,7 +45,7 @@ export function FailureState({
       headingLevel={headingLevel}
       title={title}
       description={description.message}
-      {...(description.traceId === undefined ? {} : { traceId: description.traceId })}
+      {...optionalField("traceId", description.traceId)}
       actions={
         <Button leadingIcon={RotateCcw} size={actionSize} isPending={isRetrying} onClick={onRetry}>
           {isRetrying ? "Trying again…" : "Try again"}

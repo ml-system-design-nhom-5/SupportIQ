@@ -27,7 +27,7 @@ const figureColumns: readonly DataTableColumn<FigureColumn>[] = [
 type FigureColumn = "figure" | "value" | "target";
 
 /** One figure of a {@link FigureTable}, already formatted for display. */
-export type FigureTableRow = {
+type FigureTableRow = {
   /** Stable within the table; it is also the key of the row (TS-24). */
   readonly id: string;
   /** What the figure is, in business language, such as "Created, assisted". */
@@ -39,7 +39,7 @@ export type FigureTableRow = {
 };
 
 /** Props of {@link FigureTable}. */
-export type FigureTableProps = {
+type FigureTableProps = {
   readonly icon: LucideIcon;
   /** The heading of the panel and the name of its table, such as "Tickets". */
   readonly title: string;

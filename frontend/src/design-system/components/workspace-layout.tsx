@@ -21,7 +21,7 @@ import { consoleColumnSizes } from "@/design-system/tokens/column-sizes";
 const { aiDetails, railWidth } = consoleColumnSizes;
 
 /** Props of {@link WorkspaceLayout}. */
-export type WorkspaceLayoutProps = {
+type WorkspaceLayoutProps = {
   readonly header: ReactNode;
   /** The banners, such as Authority required; absent when there are none. */
   readonly banners?: ReactNode;

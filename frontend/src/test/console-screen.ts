@@ -7,6 +7,7 @@
 import { screen, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 
+import { optionalField } from "@/features/backend-requests";
 import type { SuggestionContract } from "@/features/console/api/contract-types";
 import {
   type ComposerContext,
@@ -184,9 +185,7 @@ export function openConsole(path: string, answers: ConsoleAnswers = {}) {
     path,
     backend: createConsoleBackend(answers),
     settings: answers.settings ?? testSettings,
-    ...(answers.preferenceStorage === undefined
-      ? {}
-      : { preferenceStorage: answers.preferenceStorage }),
+    ...optionalField("preferenceStorage", answers.preferenceStorage),
   });
 }
 

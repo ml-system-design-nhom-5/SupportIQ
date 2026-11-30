@@ -11,7 +11,7 @@ import { canReadReports, REPORTS_PATH } from "@/features/console";
 import { type AccountRole, rootPathByArea } from "@/features/session";
 
 /** Props of {@link ConsoleNavigation}. */
-export type ConsoleNavigationProps = {
+type ConsoleNavigationProps = {
   readonly role: AccountRole;
 };
 

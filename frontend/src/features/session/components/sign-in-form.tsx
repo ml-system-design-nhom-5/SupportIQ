@@ -32,7 +32,7 @@ export type SignInFailure =
   | { readonly kind: "request_failure"; readonly failure: RequestFailure };
 
 /** Props of {@link SignInForm}. */
-export type SignInFormProps = {
+type SignInFormProps = {
   /** True while the credentials are sent; Sign in ignores activation, so they are sent once. */
   readonly isPending: boolean;
   readonly failure?: SignInFailure;

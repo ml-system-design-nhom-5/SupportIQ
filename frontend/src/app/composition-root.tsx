@@ -25,6 +25,7 @@ import {
   idempotentWriteMutationKey,
   isRetryableFailure,
   isUnauthenticatedError,
+  optionalField,
   shouldRetryRequest,
   type WakeBackend,
 } from "@/features/backend-requests";
@@ -60,7 +61,7 @@ export type AppDependencies = {
 };
 
 /** What the composition root needs from its caller. */
-export type AppDependencyOptions = {
+type AppDependencyOptions = {
   readonly settings: FrontendSettings;
   /** The origin of `backend`: the page's origin in the browser. */
   readonly baseUrl: string;
@@ -82,7 +83,7 @@ export type AppDependencyOptions = {
 };
 
 /** Props of {@link AppProviders}. */
-export type AppProvidersProps = {
+type AppProvidersProps = {
   readonly dependencies: AppDependencies;
   readonly children: ReactNode;
 };
@@ -118,7 +119,7 @@ export function createAppDependencies(options: AppDependencyOptions): AppDepende
     randomBytes: options.randomBytes,
     devMode: {
       isAvailable: isDevModeAvailable,
-      ...(grafanaTraceUrl === undefined ? {} : { grafanaTraceUrl }),
+      ...optionalField("grafanaTraceUrl", grafanaTraceUrl),
       preferences: createDevModePreferences(options.preferenceStorage),
       frontendDetails: buildFrontendDetails(options.settings),
     },
@@ -140,7 +141,7 @@ function buildFrontendDetails(settings: FrontendSettings): FrontendDetails {
     { title: "AI pipeline", href: settings.grafanaAiPipelineUrl },
   ].flatMap(({ title, href }) => (href === undefined ? [] : [{ title, href }]));
   return {
-    ...(frontendBuildVersion === undefined ? {} : { buildVersion: frontendBuildVersion }),
+    ...optionalField("buildVersion", frontendBuildVersion),
     settings: settings.viteSettings,
     dashboards,
   };

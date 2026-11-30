@@ -7,7 +7,7 @@
  * console, sees the state of the console area with Sign out.
  */
 import { CenteredContent } from "@/design-system";
-import { describeFailure, type RequestFailure } from "@/features/backend-requests";
+import { describeFailure, optionalField, type RequestFailure } from "@/features/backend-requests";
 import {
   AreaPermissionDenied,
   ConsolePermissionDenied,
@@ -30,7 +30,7 @@ type ReportsPermissionDeniedProps = {
 export function ReportsPermissionDenied({ failure }: ReportsPermissionDeniedProps) {
   const role = useSignedInRole();
   const traceId = failure === undefined ? undefined : describeFailure(failure).traceId;
-  const traceIdProps = traceId === undefined ? {} : { traceId };
+  const traceIdProps = optionalField("traceId", traceId);
   const isConsoleAccount = role === undefined || getRoleArea(role) === "console";
   return (
     <CenteredContent>

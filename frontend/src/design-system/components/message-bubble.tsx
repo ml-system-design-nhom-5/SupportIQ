@@ -20,10 +20,10 @@ const bubbleVariants = cva("flex max-w-9/10 flex-col gap-1 rounded-lg px-4 py-3 
 });
 
 /** Who wrote the message. */
-export type MessageAuthor = "customer" | "support";
+type MessageAuthor = "customer" | "support";
 
 /** Props of {@link MessageBubble}. */
-export type MessageBubbleProps = {
+type MessageBubbleProps = {
   readonly author: MessageAuthor;
   /** The author label and the time, for example "You · 3 weeks ago". */
   readonly header: ReactNode;

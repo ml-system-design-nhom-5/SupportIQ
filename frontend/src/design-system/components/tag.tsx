@@ -10,7 +10,7 @@ import type { StatusTone } from "@/design-system/components/status-presentations
 import { Icon } from "@/design-system/primitives/icon";
 
 /** Props of {@link Tag}. */
-export type TagProps = {
+type TagProps = {
   readonly tone: StatusTone;
   readonly icon?: LucideIcon;
   readonly children: string;

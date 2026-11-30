@@ -17,7 +17,7 @@ import type { Session } from "@/features/session/model/session";
 import { buildSignInPath } from "@/features/session/model/sign-in-paths";
 
 /** Props of {@link RequireSession}. */
-export type RequireSessionProps = {
+type RequireSessionProps = {
   /** Renders the area for the signed-in account. */
   readonly children: (session: Session) => ReactNode;
 };

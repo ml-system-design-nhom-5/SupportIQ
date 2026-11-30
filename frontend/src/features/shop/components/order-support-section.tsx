@@ -15,6 +15,7 @@ import {
   getRequestFailure,
   isWriteOutcomeUnknown,
   MESSAGE_MAX_LENGTH,
+  optionalField,
   type RequestFailure,
   useCreateIdempotencyKey,
 } from "@/features/backend-requests";
@@ -23,7 +24,7 @@ import { useOrderTickets } from "@/features/shop/api/use-ticket-lists";
 import { OrderTickets } from "@/features/shop/components/order-tickets";
 
 /** Props of {@link OrderSupportSection}. */
-export type OrderSupportSectionProps = {
+type OrderSupportSectionProps = {
   readonly orderId: string;
   /** The element ID of the message box, which "Contact support" on the order page focuses. */
   readonly messageBoxId: string;
@@ -110,7 +111,7 @@ function SendFailureBanner({ failure }: { readonly failure: RequestFailure }) {
     <StatusBanner
       tone="danger"
       lead="Your message may have arrived."
-      {...(traceId === undefined ? {} : { traceId })}
+      {...optionalField("traceId", traceId)}
     >
       We could not confirm it. Sending the same text again is safe: support gets it once.
     </StatusBanner>

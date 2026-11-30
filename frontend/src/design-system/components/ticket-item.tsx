@@ -12,14 +12,14 @@ import { StatusBadge } from "@/design-system/components/status-badge";
 import type { StatusPresentation } from "@/design-system/components/status-presentations";
 
 /** The reply that staff sent. */
-export type TicketItemReply = {
+type TicketItemReply = {
   readonly body: string;
   /** When staff sent it, as an RFC 3339 timestamp. */
   readonly sentAt: string;
 };
 
 /** Props of {@link TicketItem}. */
-export type TicketItemProps = {
+type TicketItemProps = {
   /** The element ID that a link from Support scrolls to. */
   readonly anchorId: string;
   readonly ticketId: string;

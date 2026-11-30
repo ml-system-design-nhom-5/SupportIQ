@@ -16,7 +16,7 @@ import { Icon } from "@/design-system/primitives/icon";
 import { Popover } from "@/design-system/primitives/popover";
 
 /** Props of {@link OrderChip}. */
-export type OrderChipProps = {
+type OrderChipProps = {
   readonly orderId: string;
   /** The statuses of the order, for example "Delivered · Refund under review". */
   readonly summary: string;
@@ -54,6 +54,7 @@ export function OrderChip({
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       width={hasOtherOrders ? "wide" : "narrow"}
+      // TODO(#69): inline, because design-system cannot import optionalField (TS-06).
       {...(returnFocus === undefined ? {} : { returnFocus })}
       trigger={
         <button

@@ -10,6 +10,7 @@ import {
   InvalidSettingError,
   parseBackendWakeOrigin,
 } from "@/app/build-settings";
+import { optionalField } from "@/features/backend-requests";
 import { type ShownSetting, TRACE_ID_SLOT } from "@/features/session";
 
 /** The backend contract, section Timeouts: frontend stops waiting after 10 000 ms. */
@@ -77,7 +78,7 @@ export type FrontendSettings = {
 };
 
 /** The variables that Vite exposes to the page. Only `VITE_` variables reach it. */
-export type FrontendEnvironment = Readonly<Record<string, string | boolean | undefined>>;
+type FrontendEnvironment = Readonly<Record<string, string | boolean | undefined>>;
 
 /** The value of one variable, or undefined when it is not set. */
 type RawSetting = FrontendEnvironment[string];
@@ -157,10 +158,10 @@ function readDevModeSettings(read: ReadSetting, isDevServer: boolean) {
   const aiPipelineUrl = read("VITE_GRAFANA_AI_PIPELINE_URL", grafanaUrlSetting(false));
   return {
     isDevModeAvailable,
-    ...(grafanaTraceUrl === undefined ? {} : { grafanaTraceUrl }),
-    ...(frontendBuildVersion === undefined ? {} : { frontendBuildVersion }),
-    ...(systemOverviewUrl === undefined ? {} : { grafanaSystemOverviewUrl: systemOverviewUrl }),
-    ...(aiPipelineUrl === undefined ? {} : { grafanaAiPipelineUrl: aiPipelineUrl }),
+    ...optionalField("grafanaTraceUrl", grafanaTraceUrl),
+    ...optionalField("frontendBuildVersion", frontendBuildVersion),
+    ...optionalField("grafanaSystemOverviewUrl", systemOverviewUrl),
+    ...optionalField("grafanaAiPipelineUrl", aiPipelineUrl),
   };
 }
 
@@ -173,7 +174,7 @@ function readDevModeSettings(read: ReadSetting, isDevServer: boolean) {
 function readWakeSettings(read: ReadSetting) {
   const backendWakeOrigin = read(BACKEND_WAKE_ORIGIN_SETTING, parseBackendWakeOrigin);
   return {
-    ...(backendWakeOrigin === undefined ? {} : { backendWakeOrigin }),
+    ...optionalField("backendWakeOrigin", backendWakeOrigin),
     backendWakeTimeoutMs: read(
       "VITE_BACKEND_WAKE_TIMEOUT_MS",
       integerSetting(DEFAULT_BACKEND_WAKE_TIMEOUT_MS, 1),

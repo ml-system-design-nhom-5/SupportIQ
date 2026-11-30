@@ -12,7 +12,7 @@ export const CHIP_CLASSES =
   "inline-flex h-6 items-center rounded-sm border border-border bg-background px-2 text-sm whitespace-nowrap text-text";
 
 /** Props of {@link Chip}. */
-export type ChipProps = {
+type ChipProps = {
   readonly children: string;
 };
 

@@ -31,7 +31,7 @@ const cellVariants = cva("px-4 align-middle", {
  * `comfortable` is the table of the admin area, in a panel of its own; `compact` sits inside a
  * console panel, below its header.
  */
-export type DataTableDensity = "comfortable" | "compact";
+type DataTableDensity = "comfortable" | "compact";
 
 /** One column of a {@link DataTable}. */
 export type DataTableColumn<Key extends string> = {
@@ -49,7 +49,7 @@ export type DataTableRow<Key extends string> = {
 };
 
 /** Props of {@link DataTable}. */
-export type DataTableProps<Key extends string> = {
+type DataTableProps<Key extends string> = {
   /** The accessible name of the table. */
   readonly caption: string;
   readonly columns: readonly DataTableColumn<Key>[];

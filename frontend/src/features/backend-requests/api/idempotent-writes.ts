@@ -28,7 +28,7 @@ export const idempotentWriteMutationKey = ["idempotent-write"] as const;
 export const IdempotencyKeyFactoryContext = createContext<(() => string) | null>(null);
 
 /** The key of the write of one form: one key for one set of field values. */
-export type FormIdempotencyKey = {
+type FormIdempotencyKey = {
   /** Returns the key of the current field values, and creates it at their first submission. */
   readonly getOrCreateKey: () => string;
   /** Forgets the key because a field changed, so the next submission gets a new one. */

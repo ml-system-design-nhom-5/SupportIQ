@@ -15,7 +15,7 @@ import {
 import type { FrontendDetails } from "@/features/session/model/dev-mode";
 
 /** Props of {@link FrontendDetailsView}. */
-export type FrontendDetailsViewProps = {
+type FrontendDetailsViewProps = {
   readonly details: FrontendDetails;
 };
 

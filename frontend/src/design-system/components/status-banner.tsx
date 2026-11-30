@@ -41,10 +41,10 @@ const iconByTone: Readonly<Record<StatusBannerTone, LucideIcon>> = {
 };
 
 /** The tone of a banner: a color role of UI-06. */
-export type StatusBannerTone = "success" | "info" | "warning" | "danger";
+type StatusBannerTone = "success" | "info" | "warning" | "danger";
 
 /** Props of {@link StatusBanner}. */
-export type StatusBannerProps = {
+type StatusBannerProps = {
   readonly tone: StatusBannerTone;
   /** The icon of a status presentation, such as Authority required; the tone's icon otherwise. */
   readonly icon?: LucideIcon;

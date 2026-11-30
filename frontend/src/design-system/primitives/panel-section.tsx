@@ -25,10 +25,10 @@ const panelSectionVariants = cva("border-border panel-divider:border-t", {
 });
 
 /** `content` pads like the card body of the designs; `centered` centers a state message. */
-export type PanelSectionLayout = "content" | "centered";
+type PanelSectionLayout = "content" | "centered";
 
 /** Props of {@link PanelSection}. */
-export type PanelSectionProps = {
+type PanelSectionProps = {
   readonly layout?: PanelSectionLayout;
   readonly children: ReactNode;
 };

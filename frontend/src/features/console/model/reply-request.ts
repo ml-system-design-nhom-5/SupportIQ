@@ -5,6 +5,7 @@
  * basis `reply_proposal`. `backend` checks every rule again and refuses with `403`, `409`, or
  * `422` (FR-04, FR-06, SEC-38). Nothing here sends: only a staff click sends.
  */
+import { optionalField } from "@/features/backend-requests";
 import type {
   CreateReplyProposalRequestContract,
   SendReplyRequestContract,
@@ -62,7 +63,7 @@ export function buildReplyProposalRequest(
     return {
       basis: "no_ai_draft",
       body,
-      ...(ticket.suggestionId === undefined ? {} : { suggestion_id: ticket.suggestionId }),
+      ...optionalField("suggestion_id", ticket.suggestionId),
     };
   }
   return state.draftMode === "rejecting"

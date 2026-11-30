@@ -16,7 +16,7 @@ import {
   StatusBadge,
   Text,
 } from "@/design-system";
-import { assertNever } from "@/features/backend-requests";
+import { assertNever, optionalField } from "@/features/backend-requests";
 import { RecommendationPanel } from "@/features/console/components/recommendation-panel";
 import { SidebarLoading } from "@/features/console/components/sidebar-loading";
 import { SourcesPanel } from "@/features/console/components/sources-panel";
@@ -75,7 +75,7 @@ export function AiSidebar({ state, sources, onOpenSource }: AiSidebarProps) {
           <RecommendationPanel
             recommendation={state.recommendation}
             reasonCodes={state.analysis.reasonCodes}
-            {...(state.draftFailure === undefined ? {} : { draftFailure: state.draftFailure })}
+            {...optionalField("draftFailure", state.draftFailure)}
           />
           {state.staffNote === undefined ? null : <StaffNotePanel note={state.staffNote} />}
           <SourcesPanel sources={sources} onOpenSource={onOpenSource} />

@@ -13,7 +13,7 @@ export type RadioOption<Value extends string> = {
 };
 
 /** Props of {@link RadioGroup}. */
-export type RadioGroupProps<Value extends string> = {
+type RadioGroupProps<Value extends string> = {
   /** The `name` of the radio buttons, unique in the form. */
   readonly name: string;
   /** Names the group, as the label of a field does. */

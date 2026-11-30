@@ -22,7 +22,7 @@ const SHOWN_ALTERNATIVE_COUNT = 2;
 export type ChoosableIntentLabel = Exclude<IntentLabel, "unknown">;
 
 /** An intent that staff can choose, with its name. */
-export type ChoosableIntent = {
+type ChoosableIntent = {
   readonly label: ChoosableIntentLabel;
   readonly name: string;
 };

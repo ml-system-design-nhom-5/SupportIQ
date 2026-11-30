@@ -13,7 +13,7 @@ import { cn } from "@/design-system/primitives/class-names";
 import { FOCUS_RING_CLASSES } from "@/design-system/primitives/focus-ring";
 
 /** One order of the list. */
-export type CustomerOrderOption = {
+type CustomerOrderOption = {
   readonly orderId: string;
   /** The order and refund statuses. */
   readonly summary: string;
@@ -21,7 +21,7 @@ export type CustomerOrderOption = {
 };
 
 /** Props of {@link CustomerOrders}. */
-export type CustomerOrdersProps = {
+type CustomerOrdersProps = {
   readonly orders: readonly CustomerOrderOption[];
   readonly selectedOrderId: string;
   readonly onSelect: (orderId: string) => void;

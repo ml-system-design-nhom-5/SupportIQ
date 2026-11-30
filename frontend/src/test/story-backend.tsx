@@ -6,6 +6,7 @@ import type { Decorator } from "@storybook/react-vite";
 import { type ReactNode, useState } from "react";
 
 import { AppProviders } from "@/app/composition-root";
+import { optionalField } from "@/features/backend-requests";
 import { createFakeBackend, type FakeBackend } from "@/test/fake-backend";
 import type { FakeEventSources } from "@/test/fake-event-source";
 import { createTestDependencies } from "@/test/render-app";
@@ -48,7 +49,7 @@ function FakeBackendProvider({ configure, eventSources, children }: FakeBackendP
   const [dependencies] = useState(() => {
     const backend = createFakeBackend();
     configure(backend);
-    return createTestDependencies(backend, eventSources === undefined ? {} : { eventSources });
+    return createTestDependencies(backend, optionalField("eventSources", eventSources));
   });
   return <AppProviders dependencies={dependencies}>{children}</AppProviders>;
 }
