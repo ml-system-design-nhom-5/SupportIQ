@@ -1,6 +1,6 @@
 # TypeScript rules
 
-> **Status:** Active · **Owner:** frontend · **Last reviewed:** 2026-11-29
+> **Status:** Active · **Owner:** frontend · **Last reviewed:** 2026-11-30
 
 TypeScript and React rules for `frontend`. They build on [code.md](code.md) and [ui.md](ui.md); where several apply, all must hold.
 
@@ -50,7 +50,7 @@ frontend/src/
 │   ├── primitives/
 │   └── components/
 ├── features/
-│   └── <feature>/       # for example console-inbox, ticket-workspace, shop-orders
+│   └── <feature>/       # for example admin, console, shop
 │       ├── api/         # query and mutation hooks over the generated client
 │       ├── components/  # feature components
 │       ├── model/       # view models and pure mapping functions

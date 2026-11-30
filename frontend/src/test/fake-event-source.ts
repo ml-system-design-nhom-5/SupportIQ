@@ -3,7 +3,7 @@
  * 9), so a test opens the suggestion progress stream here: it sends the events, and ends the stream
  * the way the browser reports it.
  */
-import type { SuggestionEventSource } from "@/features/console-tickets";
+import type { SuggestionEventSource } from "@/features/console";
 
 /** The `readyState` values of `EventSource` (HTML). */
 const readyStates = { connecting: 0, open: 1, closed: 2 } as const;

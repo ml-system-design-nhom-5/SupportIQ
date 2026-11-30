@@ -4,7 +4,7 @@
  */
 import { Outlet } from "react-router";
 
-import { ConsoleTicketsArea } from "@/features/console-tickets";
+import { ConsoleTicketsArea } from "@/features/console";
 
 /**
  * Render the inbox around the current ticket screen.

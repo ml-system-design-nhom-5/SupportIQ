@@ -1,11 +1,9 @@
 /**
- * The route element of the Order screen: it reads the order ID from the address and composes the
- * order with Support for this order, so the two features never import each other (TS-06,
- * ARCH-18).
+ * The route element of the Order screen: it reads the order ID from the address and passes
+ * Support for this order into the Order screen.
  */
 import { useRouteParam } from "@/app/routes/route-params";
-import { OrderPage } from "@/features/shop-orders";
-import { OrderSupportSection } from "@/features/shop-support";
+import { OrderPage, OrderSupportSection } from "@/features/shop";
 
 /**
  * Render the Order screen of the order in the address. The key starts a new screen for another

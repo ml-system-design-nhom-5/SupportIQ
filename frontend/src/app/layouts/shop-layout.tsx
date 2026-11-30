@@ -9,9 +9,7 @@ import { Outlet } from "react-router";
 
 import { AppBar, NavItem, PageColumn } from "@/design-system";
 import { RequireSession, type Session, SessionAccountMenu } from "@/features/session";
-import { PRODUCTS_PATH, SHOP_NAME } from "@/features/shop-catalog";
-import { ORDERS_PATH } from "@/features/shop-orders";
-import { SUPPORT_PATH } from "@/features/shop-support";
+import { ORDERS_PATH, PRODUCTS_PATH, SHOP_NAME, SUPPORT_PATH } from "@/features/shop";
 
 /**
  * Render the shop shell around the current shop screen.

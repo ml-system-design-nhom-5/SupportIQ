@@ -7,7 +7,7 @@ import { ChartColumn, Inbox } from "lucide-react";
 import { useMatch } from "react-router";
 
 import { NavItem } from "@/design-system";
-import { canReadReports, REPORTS_PATH } from "@/features/console-reports";
+import { canReadReports, REPORTS_PATH } from "@/features/console";
 import { type AccountRole, rootPathByArea } from "@/features/session";
 
 /** Props of {@link ConsoleNavigation}. */
