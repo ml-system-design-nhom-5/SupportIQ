@@ -9,6 +9,7 @@ TEST_ORIGIN = "http://shop.test"
 TEST_AI_SERVICE_URL = "http://ai-service.test"
 TEST_AI_SERVICE_TOKEN = "ai-service-test-token"
 TEST_BUILD_VERSION = "build-test"
+TEST_OTLP_AUTHORIZATION = "Basic otlp-test-credential"
 
 
 class SettingsWithoutEnvironment(Settings):

@@ -22,7 +22,9 @@ from tests.integration.application import RunningBackend, build_settings
 from tests.integration.database import WorkerDatabase
 from tests.unit.platform.fakes import FakeClock, RecordingEventRecorder
 
-READ_METHOD = "GET"
+HEAD_METHOD = "HEAD"
+# The safe methods of RFC 9110, section 9.2.1, that the contract uses: they change nothing.
+READ_METHODS = frozenset({"GET", HEAD_METHOD})
 EVERY_WRITE_OF_THE_CONTRACT = {
     ("POST", "/v1/sessions"),
     ("DELETE", "/v1/sessions/current"),
@@ -41,6 +43,7 @@ EVERY_WRITE_OF_THE_CONTRACT = {
 EVERY_READ_OF_THE_CONTRACT = {
     ("GET", "/health/live"),
     ("GET", "/health/ready"),
+    ("HEAD", "/health/ready"),
     ("GET", "/v1/sessions/current"),
     ("GET", "/v1/shop/products"),
     ("GET", "/v1/shop/products/{product_id}"),
@@ -57,6 +60,9 @@ EVERY_READ_OF_THE_CONTRACT = {
     ("GET", "/v1/admin/versions"),
 }
 EVERY_OPERATION = sorted(EVERY_READ_OF_THE_CONTRACT | EVERY_WRITE_OF_THE_CONTRACT)
+# A response to `HEAD` has no body (RFC 9110, section 9.3.2), so its problem cannot be read.
+OPERATIONS_WITH_A_BODY = [operation for operation in EVERY_OPERATION if operation[0] != HEAD_METHOD]
+HEAD_OPERATIONS = [operation for operation in EVERY_OPERATION if operation[0] == HEAD_METHOD]
 COMMERCE_PATHS = ("/v1/shop/products", "/v1/shop/orders")
 REPLY_ROUTE = ("POST", "/v1/console/tickets/{ticket_id}/replies")
 SOURCE_ROOT = Path(__file__).parents[2] / "app"
@@ -94,7 +100,9 @@ def test_the_contract_lists_no_write_beyond_sessions_tickets_and_internal_accoun
     contract: BaseSchema,
 ) -> None:
     writes = {
-        operation for operation in documented_operations(contract) if operation[0] != READ_METHOD
+        operation
+        for operation in documented_operations(contract)
+        if operation[0] not in READ_METHODS
     }
 
     assert writes == EVERY_WRITE_OF_THE_CONTRACT
@@ -104,7 +112,7 @@ def test_no_write_reaches_a_commerce_resource(contract: BaseSchema) -> None:
     commerce_writes = {
         path
         for method, path in documented_operations(contract)
-        if method != READ_METHOD and path.startswith(COMMERCE_PATHS)
+        if method not in READ_METHODS and path.startswith(COMMERCE_PATHS)
     }
 
     assert commerce_writes == set()
@@ -142,7 +150,7 @@ def test_the_table_of_operations_matches_the_contract(contract: BaseSchema) -> N
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize(("method", "path"), EVERY_OPERATION)
+@pytest.mark.parametrize(("method", "path"), OPERATIONS_WITH_A_BODY)
 async def test_a_trailing_slash_gets_the_not_found_problem_and_no_redirect(
     backend: RunningBackend, method: str, path: str
 ) -> None:
@@ -150,4 +158,15 @@ async def test_a_trailing_slash_gets_the_not_found_problem_and_no_redirect(
 
     assert response.status_code == HTTPStatus.NOT_FOUND
     assert response.json()["type"] == "urn:supportiq:problem:not-found"
+    assert "location" not in response.headers
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("method", "path"), HEAD_OPERATIONS)
+async def test_a_trailing_slash_of_a_head_gets_not_found_and_no_redirect(
+    backend: RunningBackend, method: str, path: str
+) -> None:
+    response = await backend.client.request(method, f"{PATH_PARAMETER.sub(ANY_IDENTIFIER, path)}/")
+
+    assert response.status_code == HTTPStatus.NOT_FOUND
     assert "location" not in response.headers

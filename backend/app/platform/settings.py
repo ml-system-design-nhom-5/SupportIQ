@@ -26,6 +26,12 @@ DEFAULT_DATABASE_CA_FILE = Path("certs/supabase-root-ca.crt")
 # An origin as browsers send it: a lowercase scheme and host, an optional port, and no path
 # (RFC 6454). Comparison with the `Origin` header is exact.
 _ORIGIN_PATTERN = re.compile(r"^https?://([a-z0-9.-]+|\[[0-9a-f:]+\])(:[0-9]{1,5})?$")
+# An authorization header that `requests` sends as it is: a scheme and its credentials, visible
+# ASCII words with one space between them, such as `Basic <base64>`. `requests` repeats a
+# refused value in its error, which a log line could then carry (SEC-09). A single word, such as
+# `Basic%20<base64>` copied from a URL-encoded variable, would fail every export.
+_HEADER_VALUE_PATTERN = re.compile(r"^[!-~]+( [!-~]+)+$")
+_HTTPS_SCHEME = "https"
 # The bounds of a password in `CreateSessionRequest` of the contract, so that a seeded
 # account can always sign in.
 _PASSWORD_MIN_LENGTH = 1
@@ -70,7 +76,11 @@ class TraceExporter(StrEnum):
 class Settings(BaseSettings):
     """Every setting of backend, read from environment variables of the same name."""
 
-    model_config = SettingsConfigDict(case_sensitive=False, extra="forbid", frozen=True)
+    # Without `hide_input_in_errors`, the text of a validation error repeats the refused value,
+    # which can be a secret (PY-44).
+    model_config = SettingsConfigDict(
+        case_sensitive=False, extra="forbid", frozen=True, hide_input_in_errors=True
+    )
 
     database_url_app: SecretStr
     database_url_owner: SecretStr | None = None
@@ -112,6 +122,9 @@ class Settings(BaseSettings):
     graceful_shutdown_timeout_ms: Annotated[PositiveInt, Field(multiple_of=1_000)] = 15_000
     trace_exporter: TraceExporter = TraceExporter.NONE
     otlp_traces_endpoint: HttpUrl | None = None
+    # The whole value of the `Authorization` header of every export, such as `Basic <base64>`
+    # for Grafana Cloud (ADR-0016, Telemetry on Grafana Cloud, statement 4).
+    otlp_authorization_header: SecretStr | None = None
     otlp_export_timeout_ms: PositiveInt = 10_000
     # Read-only root of offline training artifacts, such as the FastText adaptive-span-masking
     # runs. backend only reads it, never writes it, and never follows a client-supplied path.
@@ -150,10 +163,25 @@ class Settings(BaseSettings):
             raise _ORIGIN_RULE.error()
         return origins
 
+    @field_validator("otlp_authorization_header")
+    @classmethod
+    def _require_header_value(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and not _HEADER_VALUE_PATTERN.fullmatch(value.get_secret_value()):
+            raise _HEADER_VALUE_RULE.error()
+        return value
+
     @model_validator(mode="after")
     def _check_related_settings(self) -> Self:
         if self.trace_exporter is TraceExporter.OTLP and self.otlp_traces_endpoint is None:
             raise _OTLP_ENDPOINT_RULE.error()
+        # The header is a credential, so it never crosses the network in clear text (SEC-28).
+        sends_credential_without_tls = (
+            self.otlp_authorization_header is not None
+            and self.otlp_traces_endpoint is not None
+            and self.otlp_traces_endpoint.scheme != _HTTPS_SCHEME
+        )
+        if sends_credential_without_tls:
+            raise _OTLP_ENDPOINT_TLS_RULE.error()
         if self.session_touch_interval_ms >= self.session_idle_timeout_ms:
             raise _TOUCH_INTERVAL_RULE.error()
         # A lease shorter than the draft call would let a second worker claim a running job
@@ -184,9 +212,18 @@ _ORIGIN_LIST_RULE = _SettingRule("origin_list_format", "The value must be a JSON
 _ORIGIN_RULE = _SettingRule(
     "origin_format", "Each allowed origin is a lowercase scheme, host, and optional port"
 )
+_HEADER_VALUE_RULE = _SettingRule(
+    "header_value_format",
+    "The value must be a scheme and credentials: visible ASCII words separated by single spaces",
+)
 # Rules across settings name the setting in their context, because their error has no field.
 _OTLP_ENDPOINT_RULE = _SettingRule(
     "setting_required", "Required when trace_exporter is otlp", "otlp_traces_endpoint"
+)
+_OTLP_ENDPOINT_TLS_RULE = _SettingRule(
+    "setting_requires_https",
+    "Must use https when otlp_authorization_header is set",
+    "otlp_traces_endpoint",
 )
 _TOUCH_INTERVAL_RULE = _SettingRule(
     "setting_too_large",

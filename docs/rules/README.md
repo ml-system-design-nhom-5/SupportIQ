@@ -1,6 +1,6 @@
 # Engineering rules
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-11
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-29
 
 These rules make the codebase clean, consistent, easy to understand, and easy to extend for the life of the project. They apply to all code in the repository (`frontend`, `backend`, `ai-service`, `ml`, `eval`, `contracts`, scripts, and configuration) and to every contributor, human or AI agent. Documentation rules are in the [documentation handbook](../README.md).
 
@@ -74,6 +74,7 @@ When two rules conflict, follow the higher one and open a PR that removes the co
 |---|---|---|
 | Formatting | ruff format, Prettier | pre-commit, CI |
 | Linting and complexity limits | ruff, ESLint | pre-commit, CI |
+| Docstrings and TSDoc | ruff (`D`) checks the format of docstrings. Their presence on the public API ([CODE-42](code.md#comments-and-docstrings)) and TSDoc are checked in review ([review checklist for code](code.md#review-checklist-for-code)) | pre-commit, CI, review |
 | Types | pyright (strict), tsc (strict) | CI |
 | Layer and feature boundaries | import-linter, dependency-cruiser | CI |
 | Tests and coverage | pytest, Vitest, Playwright | CI |
@@ -87,7 +88,7 @@ Framework-level tool choices come from [ADR-0003](../decisions/0003-tech-stack.m
 
 ## Suppressions
 
-**RULE-04.** A suppression MUST be inline, name the exact rule code, and give a reason on the same line, for example `# noqa: PLR0913  # mirrors the contract's six fields, #42`.
+**RULE-04.** A suppression MUST be inline, name the exact rule code, and give a reason on the same line, for example `# noqa: PLR0913  # mirrors the contract's eight fields, #42`.
 
 **RULE-05.** File-level or project-level disabling of a linter or type-checker rule MUST NOT happen without a PR that changes the shared configuration and explains why. Blanket suppressions (`# type: ignore`, `eslint-disable` without a rule name) are forbidden.
 

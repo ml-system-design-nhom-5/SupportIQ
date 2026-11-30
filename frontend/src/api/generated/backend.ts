@@ -552,7 +552,11 @@ export interface paths {
         post?: never;
         delete?: never;
         options?: never;
-        head?: never;
+        /**
+         * Check that backend can serve requests, without a body
+         * @description The readiness check of `checkReadiness` for a client that sends `HEAD`, such as the keep-alive monitor (ADR-0034): the same check and the same status, with the header fields of the `GET` response and no body (RFC 9110, section 9.3.2). Callable without a session.
+         */
+        head: operations["checkReadinessHead"];
         patch?: never;
         trace?: never;
     };
@@ -3122,6 +3126,41 @@ export interface operations {
             };
             500: components["responses"]["InternalError"];
             503: components["responses"]["NotReady"];
+        };
+    };
+    checkReadinessHead: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The W3C Trace Context header (ADR-0004, decision 6; LOG-05). Absent means that `backend` starts a new trace, which is the normal case because `frontend` exports no telemetry in v1 (LOG-04). `backend` also ignores a value that is not a valid `traceparent` and starts a new trace, as the W3C specification requires, so this header never causes `422`. Data class: Internal. */
+                traceparent?: components["parameters"]["Traceparent"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The instance is ready. There is no body. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `internal-error`, as `checkReadiness` answers it. There is no body. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `not-ready`, as `checkReadiness` answers it: the settings are invalid, or the database did not answer within its timeout. There is no body. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
 }

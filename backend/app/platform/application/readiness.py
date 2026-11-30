@@ -1,4 +1,4 @@
-"""The readiness use case behind `GET /health/ready` (ERR-18)."""
+"""The readiness use case behind `GET` and `HEAD` on `/health/ready` (ERR-18)."""
 
 from app.platform.domain import ReadinessProbe
 

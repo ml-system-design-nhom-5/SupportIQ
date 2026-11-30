@@ -108,25 +108,28 @@ select = [
     "E", "W", "F", "I", "N", "D", "ANN", "B", "PIE", "RUF", "S", "ASYNC", "DTZ", "T20",
     "ERA", "C90", "PL", "PT", "PTH", "RET", "SIM", "C4", "TRY", "EM", "ARG", "TID",
 ]
+# Docstrings are required only on the public API, which ruff cannot tell from other names, so
+# review checks their presence and ruff checks their format. D104 keeps one docstring per
+# package (CODE-42, PY-04).
+ignore = ["D100", "D101", "D102", "D103", "D105", "D106", "D107"]
 
 [tool.ruff.lint.per-file-ignores]
-# Tests: `assert` is the pytest assertion (PY-29); test names state the behavior, so a
-# docstring per test function would repeat the name (TEST-03); the credentials are synthetic
-# test values, never secrets (TEST-18).
-"tests/**" = ["S101", "D103", "S105", "S106"]
+# Tests: `assert` is the pytest assertion (PY-29); the credentials are synthetic test values,
+# never secrets (TEST-18).
+"tests/**" = ["S101", "S105", "S106"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
 [tool.ruff.lint.mccabe]
-max-complexity = 8
+max-complexity = 10
 
 [tool.ruff.lint.pylint]
-max-args = 5
-max-branches = 8
-max-returns = 4
-max-statements = 30
-max-nested-blocks = 3
+max-args = 7
+max-branches = 12
+max-returns = 6
+max-statements = 50
+max-nested-blocks = 4
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"

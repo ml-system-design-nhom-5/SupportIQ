@@ -126,6 +126,7 @@ The keywords MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY are used as defined in 
 Write an ADR when a decision is hard to reverse, affects more than one component, or chooses between options with different quality trade-offs.
 
 - Use the [ADR template](templates/adr.md). Process and index: [decisions/README.md](decisions/README.md).
+- You MAY use the [short ADR template](templates/adr-short.md) when the decision is easy to reverse, affects one component, and needs an ADR only because it chooses between options with different quality trade-offs. It has the same required parts, each in one to three lines. A decision about a guardrail, security, privacy, or a new framework-level dependency ([WF-29](rules/workflow.md#dependencies)) always uses the full template.
 - One decision per ADR. Numbers are sequential and never reused.
 - An ADR MUST state the context and constraints, ranked decision drivers, at least two considered options, the decision as verifiable statements, positive and negative consequences, and how the decision is validated or when to revisit it.
 - Accepted ADRs are not edited except for typos, broken links, and the status change to Superseded. To change a decision, write a new ADR.

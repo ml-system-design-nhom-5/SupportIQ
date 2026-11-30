@@ -4,21 +4,51 @@ This guide sets up the demo on the free plans that [ADR-0016](../docs/decisions/
 
 This guide holds no real value: no URL, project reference, token, or password. Each secret lives only in the settings of the platform that uses it ([ADR-0016, Secrets](../docs/decisions/0016-hosting-on-free-tiers.md#secrets)).
 
+| Part | Platform |
+|---|---|
+| `frontend` and the ingress | Cloudflare Pages |
+| `backend` | Render, one free web service |
+| PostgreSQL | Supabase, one free project |
+| `ai-service` | Modal |
+| Keep-alive | UptimeRobot |
+| Telemetry | Grafana Cloud, not set up yet |
+
+Keep each password in a keychain or a password manager. Never type it on a command line, and never paste output that holds one into a chat or a file ([SEC-09](../docs/rules/security-and-privacy.md#secrets), [SEC-34](../docs/rules/security-and-privacy.md#incidents)).
+
 ## Setup order
 
-1. **Supabase.** Create one free project in `ap-southeast-1` ([ADR-0016, PostgreSQL on Supabase](../docs/decisions/0016-hosting-on-free-tiers.md#postgresql-on-supabase)). Turn on "Enforce SSL on incoming connections" ([TLS to PostgreSQL](#tls-to-postgresql)). Run the [PostgreSQL checks](#postgresql-checks) and record their results.
-2. **The app role.** In `backend/.env` on your machine, set `DATABASE_URL_OWNER` and `DATABASE_URL_APP` to the session pooler URLs of the two roles, without a query, and set `DATABASE_TLS` to `verify-full`, because `.env.example` sets `disable` for the local cluster ([TLS to PostgreSQL](#tls-to-postgresql)). Run `uv run backend create-app-role` in `backend/` ([backend README, Commands](../backend/README.md#commands)).
+1. **Supabase.** Create one free project in `ap-southeast-1` ([ADR-0016, PostgreSQL on Supabase](../docs/decisions/0016-hosting-on-free-tiers.md#postgresql-on-supabase)), with the Data API off. Turn on "Enforce SSL on incoming connections" ([TLS to PostgreSQL](#tls-to-postgresql)). Then create the owner role ([The owner role](#the-owner-role)). Run the [PostgreSQL checks](#postgresql-checks) and record their results.
+2. **The app role.** Run `uv run backend create-app-role` in `backend/` ([backend README, Commands](../backend/README.md#commands)), with the settings of [One-off commands against Supabase](#one-off-commands-against-supabase). `DATABASE_URL_APP` names the user `supportiq_app` here, without `.<project-ref>`: the command takes only the password from it and refuses any other user name. The URL on Render names `supportiq_app.<project-ref>` ([Render settings](#render-settings)).
 3. **Modal.** Set up the workspace and deploy `ai-service` ([Modal](#modal)). Keep the URL that `modal deploy` prints and the service token for the next step.
-4. **Render.** Create one free web service in Singapore, built from `backend/Dockerfile`. Set `PORT` to `8000`, turn auto-deploy off, and create a deploy hook ([ADR-0016, `backend` on Render](../docs/decisions/0016-hosting-on-free-tiers.md#backend-on-render)). Enter the [Render settings](#render-settings).
-5. **GitHub.** Add two repository secrets, which only the deploy workflow reads ([ADR-0016, Migrations and one-off commands](../docs/decisions/0016-hosting-on-free-tiers.md#migrations-and-one-off-commands), item 4):
-   - `DEPLOY_DATABASE_URL_OWNER`: the session pooler URL of `supportiq_owner.<project-ref>`, port 5432, with the scheme `postgresql+asyncpg`, without a query ([TLS to PostgreSQL](#tls-to-postgresql));
-   - `RENDER_DEPLOY_HOOK_URL`: the deploy hook URL as Render shows it, with its `key`.
-6. **First deploy.** On GitHub, open Actions, select the workflow `deploy`, and run it on the branch `main`. It runs the jobs of `backend.yml` again, then `backend migrate` as the owner role, then calls the deploy hook with `ref` set to that commit. A failed job or a failed migration deploys nothing, and a run on another branch stops before the migration ([repository checks, What runs where](../docs/guides/repository-checks.md#what-runs-where)).
-7. **Seed.** In `backend/.env` on your machine, set the four `SEED_PASSWORD_*` settings. Run `uv run backend seed` in `backend/`.
-8. **Cloudflare Pages.** Create one Pages project and enter the [Pages settings](#cloudflare-pages-settings) ([ADR-0016, `frontend` and the ingress on Cloudflare Pages](../docs/decisions/0016-hosting-on-free-tiers.md#frontend-and-the-ingress-on-cloudflare-pages)).
-9. **Grafana Cloud.** Create one free stack with 2 named Editors and 1 shared Viewer. Keep the Viewer's password in the team's password manager ([ADR-0016, Telemetry on Grafana Cloud](../docs/decisions/0016-hosting-on-free-tiers.md#telemetry-on-grafana-cloud)).
-10. **UptimeRobot.** Create one monitor that sends `GET /health/ready` straight to the Render URL every 5 minutes, not through the Pages Function ([ADR-0016, `backend` on Render](../docs/decisions/0016-hosting-on-free-tiers.md#backend-on-render), item 5). No monitor calls `ai-service` on Modal: it scales to zero ([Modal](#modal)).
+4. **Render.** Create one free web service in Singapore from this repository through the Render GitHub App, built from `backend/Dockerfile`. Set `PORT` to `8000` and Auto-Deploy to Off until step 6, and enter the [Render settings](#render-settings), the Docker Command included ([ADR-0016, `backend` on Render](../docs/decisions/0016-hosting-on-free-tiers.md#backend-on-render); [ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md)). Render deploys it once on creation, before any migration, so its logs show `suggestion_job.failed` until the first run of the workflow `deploy`.
+5. **GitHub.** Under Settings, Environments, create the environment `production`, limited to the branch `main`, with no required reviewer. Add its one secret, which only the job `deploy-migrate` reads ([ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md), statement 2):
+   - `DEPLOY_DATABASE_URL_OWNER`: the session pooler URL of `supportiq_owner.<project-ref>`, port 5432, with the scheme `postgresql+asyncpg`, without a query ([TLS to PostgreSQL](#tls-to-postgresql)).
+6. **First deploy.** On GitHub, open Actions, select the workflow `deploy`, and run it on the branch `main`. It runs the jobs of `backend.yml` again, then `backend migrate` as the owner role. A failed job runs no migration, and a run on another branch stops before the migration ([repository checks, What runs where](../docs/guides/repository-checks.md#what-runs-where)). After it passes, open Manual Deploy on Render, click "Deploy latest commit", and set Auto-Deploy to "After CI Checks Pass". From then on, each merge into `main` migrates in `deploy.yml`, and Render deploys the merge commit only after every check of it passed ([ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md), statement 3).
+7. **Seed.** Run `uv run backend seed` in `backend/`, with the settings of [One-off commands against Supabase](#one-off-commands-against-supabase) and the four `SEED_PASSWORD_*` settings, one password per role.
+8. **Cloudflare Pages.** In Cloudflare, open Workers & Pages, choose Create, then the Pages tab, then "Import an existing Git repository", and select the repository: the Functions and `_routes.json` of `frontend/` need a Pages project, not a Worker. Enter the [Pages settings](#cloudflare-pages-settings) ([ADR-0016, `frontend` and the ingress on Cloudflare Pages](../docs/decisions/0016-hosting-on-free-tiers.md#frontend-and-the-ingress-on-cloudflare-pages)).
+9. **Grafana Cloud.** Create one free stack with 2 named Editors and 1 shared Viewer. Keep the Viewer's password in the team's password manager ([ADR-0016, Telemetry on Grafana Cloud](../docs/decisions/0016-hosting-on-free-tiers.md#telemetry-on-grafana-cloud)). Then send the traces of `backend` to it:
+   1. At sign-up, choose Singapore (`ap-southeast-1`) if the free tier offers it, and record the answer in [Open questions](#open-questions). A stack cannot move to another region ([ADR-0016, Context](../docs/decisions/0016-hosting-on-free-tiers.md#context)).
+   2. In the stack, open OpenTelemetry, then Configure. Keep the OTLP endpoint and the Instance ID, and generate a token there ([Grafana: Send data with OTLP](https://grafana.com/docs/grafana-cloud/send-data/otlp/send-data-otlp/) and [Grafana: Grafana Alloy](https://grafana.com/docs/opentelemetry/collector/grafana-alloy/), read on 2026-11-29). The access policy of the token needs the scope `traces:write` and no other ([SEC-13](../docs/rules/security-and-privacy.md#secrets); [Grafana: Access policies](https://grafana.com/docs/grafana-cloud/security-and-account-management/authentication-and-permissions/access-policies/)).
+   3. Once the running deploy of `backend` has the setting `OTLP_AUTHORIZATION_HEADER`, set `TRACE_EXPORTER`, `OTLP_TRACES_ENDPOINT`, and `OTLP_AUTHORIZATION_HEADER` on Render ([Render settings](#render-settings)), and save them with "Save and deploy": "Render deploys your service's existing build with the new environment variables" ([Render: Environment variables](https://render.com/docs/configure-environment-variables), read on 2026-11-30). No other commit is deployed, so no commit skips its checks ([ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md), statement 3).
+   4. Send one request through the Pages Function, and check that its trace is visible in Grafana Cloud: the row of the [first-deploy checklist](#first-deploy-checklist).
+10. **UptimeRobot.** Create one monitor that sends `HEAD /health/ready` straight to the Render URL every 5 minutes, not through the Pages Function ([ADR-0016, `backend` on Render](../docs/decisions/0016-hosting-on-free-tiers.md#backend-on-render), item 5; [ADR-0034](../docs/decisions/0034-head-requests-on-the-readiness-check.md)): the free plan of UptimeRobot sends only `HEAD`. No monitor calls `ai-service` on Modal: it scales to zero ([Modal](#modal)).
 11. **Checks.** Work through the [first-deploy checklist](#first-deploy-checklist).
+
+## Before the first automatic deploy
+
+The running deployment was set up with the deploy hook of [ADR-0016](../docs/decisions/0016-hosting-on-free-tiers.md#migrations-and-one-off-commands). Before the merge of the PR that brings [ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md), the project lead does these steps on the dashboards, in this order:
+
+1. **GitHub.** Create the environment `production` with its secret, as step 5 of [Setup order](#setup-order) says. GitHub never shows a secret again, so enter the value from the keychain. Then delete the repository secrets `DEPLOY_DATABASE_URL_OWNER` and `RENDER_DEPLOY_HOOK_URL`.
+2. **Render, the deploy hook.** Under Settings, Deploy Hook, click "Regenerate hook", and keep the new URL nowhere. The old URL then answers `404` ([Render: Deploy hooks](https://render.com/docs/deploy-hooks)). Render states no way to delete a hook.
+3. **Render, the Docker Command.** With Auto-Deploy still Off:
+   1. Set the Docker Command of [Render settings](#render-settings), and delete the setting `BACKEND_BUILD_VERSION`.
+   2. Check on the Deploys page of the service that the running deploy is the newest commit of `main`, so this deploy brings no migration. Then open Manual Deploy and click "Deploy latest commit".
+   3. Check that the deploy succeeds, and that the Versions page of the admin area names that commit with all 40 characters of its SHA.
+   4. If the deploy fails, Render keeps the previous deploy running: "Your service continues running its most recent successful deploy (if any), with zero downtime" ([Render: Deploys](https://render.com/docs/deploys)). Set the Docker Command again with the text after `-c` in single quotes, `/bin/sh -c 'BACKEND_BUILD_VERSION="${RENDER_GIT_COMMIT:?}" exec backend serve --host 0.0.0.0 --port 8000'`, and deploy again.
+   5. If that deploy fails too, clear the Docker Command, set `BACKEND_BUILD_VERSION` by hand again, and do not merge until a new decision.
+4. **Render, Auto-Deploy.** Right before the merge, set Auto-Deploy to "After CI Checks Pass". Then merge the PR, with no other merge into `main` in between. Until that merge, `deploy.yml` on `main` migrates only when someone runs it, so a commit that reached `main` with this setting on could deploy before its migration.
+
+The merge then checks the order of the migration and the deploy: the row of ADR-0035 in the [first-deploy checklist](#first-deploy-checklist). If Render starts the deploy before `deploy-migrate` ends, set Auto-Deploy to Off at once, and deploy by hand until a new decision ([ADR-0035, Validation](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md#validation)).
 
 ## TLS to PostgreSQL
 
@@ -29,7 +59,29 @@ Every connection to Supabase leaves the host that opens it, so it uses TLS ([SEC
 3. With `verify-full`, `backend` requires a server certificate signed by the root authority of Supabase and checks that it names the host of the URL. The authority is `backend/certs/supabase-root-ca.crt`, the default of `DATABASE_CA_FILE`, relative to the working directory, so Render, the deploy workflow, and your machine set no authority ([backend README, TLS to the database](../backend/README.md#tls-to-the-database)). The image copies it, and the deploy workflow runs from the checkout of `backend/`. If Supabase replaces its authority, download the new one from Database Settings, SSL Configuration, and replace the file and its record in the backend README together.
 4. No URL of the database holds a query: not `DATABASE_URL_APP` on Render, not the secret `DEPLOY_DATABASE_URL_OWNER`, and not the two URLs in `backend/.env`. A URL entered before this rule may still end with `?ssl=require`: remove the query on Render and in the secret before the next deploy. `backend` refuses any query at startup with a `settings.invalid` line that names the setting, never its value.
 
+## The owner role
+
+Create it once as `postgres` with `psql`, with a password of its own ([SEC-13](../docs/rules/security-and-privacy.md#secrets)):
+
+```sql
+CREATE ROLE supportiq_owner LOGIN CREATEROLE;
+\password supportiq_owner
+GRANT CONNECT ON DATABASE postgres TO supportiq_owner WITH GRANT OPTION;
+GRANT USAGE ON SCHEMA public TO supportiq_owner WITH GRANT OPTION;
+GRANT CREATE ON SCHEMA public TO supportiq_owner;
+```
+
+## One-off commands against Supabase
+
+Set the settings in the environment of the command, not in `backend/.env`: `DATABASE_TLS=verify-full`, `DATABASE_URL_OWNER`, and the dummy values of the job `deploy-migrate` in [`deploy.yml`](../.github/workflows/deploy.yml) for the rest. `backend reset` against the running service needs `DATABASE_LOCK_TIMEOUT_MS=30000`: with the default 3,000 ms it failed on 2026-11-26.
+
+## Supabase logs with the Data API off
+
+The logs then repeat the PostgREST error `3F000` (`pg_pgrst_no_exposed_schemas`), which does not affect `backend`. [Supabase's fix](https://supabase.com/docs/guides/troubleshooting/schema-pg_pgrst_no_exposed_schemas-does-not-exist) stopped it on 2026-11-26.
+
 ## Render settings
+
+The service is built from this repository through the Render GitHub App, branch `main`, with Root Directory `backend`, Health Check Path `/health/live`, and Auto-Deploy "After CI Checks Pass" ([ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md), statement 3), which stays Off until step 4 of [Before the first automatic deploy](#before-the-first-automatic-deploy). The Render account connects to GitHub through the GitHub account of the project lead, an owner of the organization, and the app has access to this repository only. Before, the service was built from the public Git URL of the repository. Its workspace holds no other free service, because the keep-alive uses up to 744 of the 750 free hours a month ([Render: Free instances](https://render.com/docs/free)).
 
 [backend/.env.example](../backend/.env.example) lists every setting with its meaning and default. Set these on Render; leave the others unset, so their defaults apply:
 
@@ -37,14 +89,21 @@ Every connection to Supabase leaves the host that opens it, so it uses TLS ([SEC
 |---|---|
 | `DATABASE_URL_APP` | The session pooler URL of `supportiq_app.<project-ref>`, port 5432, without a query ([ADR-0016, PostgreSQL on Supabase](../docs/decisions/0016-hosting-on-free-tiers.md#postgresql-on-supabase), item 1; [TLS to PostgreSQL](#tls-to-postgresql)) |
 | `ALLOWED_ORIGINS` | Only the production origin of the Pages project ([ADR-0016, `frontend` and the ingress on Cloudflare Pages](../docs/decisions/0016-hosting-on-free-tiers.md#frontend-and-the-ingress-on-cloudflare-pages), item 9) |
-| `BACKEND_BUILD_VERSION` | The commit that Render deploys ([Open questions](#open-questions)) |
 | `AI_SERVICE_BASE_URL` | The URL of the web function that `modal deploy` prints ([Modal, Each deploy](#each-deploy)) |
 | `AI_SERVICE_TOKEN` | The `SERVICE_TOKEN` of the Modal Secret `supportiq-ai-service` ([Modal, Once](#once)) |
 | `TRACE_EXPORTER` | `otlp` for sending traces to Grafana Cloud, or `none` |
 | `OTLP_TRACES_ENDPOINT` | The OTLP HTTP traces endpoint of Grafana Cloud (e.g. `https://otlp-gateway-prod-*.grafana.net/otlp/v1/traces`) |
 | `OTLP_HEADERS` | The authorization header for Grafana Cloud (`Authorization=Basic ...`) |
 
-Never set `DATABASE_URL_OWNER` on Render ([ADR-0016, `backend` on Render](../docs/decisions/0016-hosting-on-free-tiers.md#backend-on-render), item 3).
+Never set `DATABASE_URL_OWNER` on Render ([ADR-0016, `backend` on Render](../docs/decisions/0016-hosting-on-free-tiers.md#backend-on-render), item 3). Never set an `OTEL_EXPORTER_OTLP_*` variable there either: the OTLP exporter reads those variables itself, outside the settings of `backend` and their checks ([ARCH-33](../docs/rules/architecture.md#configuration)).
+
+`BACKEND_BUILD_VERSION` is not set on Render. The Docker Command of the service sets it to `RENDER_GIT_COMMIT`, which Render sets to the commit of the deploy, at build time and at runtime ([Render: Environment variables](https://render.com/docs/environment-variables)), so the Versions page names the commit that runs ([ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md), statement 5). When `RENDER_GIT_COMMIT` is empty, the shell stops before `backend serve`, and the deploy fails instead of naming a wrong build. The command has the form of the example of [Render: Docker](https://render.com/docs/docker), with no quotes after `-c`; that page does not say how Render splits the field into arguments:
+
+```text
+/bin/sh -c BACKEND_BUILD_VERSION="${RENDER_GIT_COMMIT:?}" exec backend serve --host 0.0.0.0 --port 8000
+```
+
+It repeats the `CMD` of `backend/Dockerfile`. A PR that changes that `CMD` gives the new Docker Command in its description, and the project lead sets it on Render before the merge.
 
 The Dockerfile installs with `uv sync --locked`, so the Render build uses `uv.lock`, and it downloads the named-entity model from github.com ([ADR-0017](../docs/decisions/0017-named-entity-model-from-its-release-url.md#decision), items 1 and 2).
 
@@ -57,8 +116,9 @@ The Dockerfile installs with `uv sync --locked`, so the Render build uses `uv.lo
 | Build output directory | `dist`, the output of `vite build` |
 | `NODE_VERSION` | `24.22.2` |
 | Production branch | `main`, from the join with the AI and ML code on |
-| Preview deployments | Off |
-| When the daily Functions limit is used up | Fail closed |
+| Automatic production branch deployments | On, as the project lead checked on 2026-11-29 |
+| Preview deployments | Off: the preview branches changed from "All non-Production branches" to "None" on 2026-11-29 |
+| When the daily Functions limit is used up | Fail closed. Not found in the Pages dashboard on 2026-11-26 ([Open questions](#open-questions)) |
 | `VITE_BACKEND_WAKE_ORIGIN` | The Render origin ([backend wake-up design](../docs/design/backend-wake-up.md#rules)) |
 | `VITE_DEV_MODE` | Unset, so dev mode is off in the build ([console UI design](../docs/design/console-ui.md#frontend-settings)) |
 | The `backend` URL of the Pages Function | `SUPPORTIQ_BACKEND_URL`, set to the Render origin ([frontend README, Deploy on Cloudflare Pages](../frontend/README.md#deploy-on-cloudflare-pages)). The Function is [`frontend/functions/`](../frontend/functions/) with its code in [`frontend/ingress/`](../frontend/ingress/), and its routes are [`frontend/public/_routes.json`](../frontend/public/_routes.json) |
@@ -81,7 +141,7 @@ The app `supportiq-ai` of the trial stays until the whole flow works on `support
    uv run --locked --group deploy modal setup
    ```
 
-2. **Spend limit.** On the Usage & Billing page of the Modal workspace, set a spend limit before the first deploy. The project lead chooses the amount. When the limit is reached, Modal stops the function, and `backend` falls back to manual handling ([ADR-0030, The Modal function](../docs/decisions/0030-release-archives-and-the-modal-function-of-ai-service.md#the-modal-function), statement 8; [Modal: Budgets](https://modal.com/docs/guide/budgets)). Anyone can keep a container warm through the open health checks, and one container kept warm all month costs about $79, beyond the $30 credit (statement 7).
+2. **Spend limit.** On the Usage & Billing page of the Modal workspace, set a spend limit before the first deploy. The project lead chooses the amount. When the limit is reached, Modal stops the function, and `backend` falls back to manual handling ([ADR-0030, The Modal function](../docs/decisions/0030-release-archives-and-the-modal-function-of-ai-service.md#the-modal-function), statement 8; [Modal: Budgets](https://modal.com/docs/guide/budgets)). Anyone can keep a container warm through the open health checks, and one container kept warm all month costs about $79, beyond the $30 credit (statement 7). Set the spend limit, which caps the charges after credits, not the usage limit. Without a payment method the workspace got only $1 of the credit. On 2026-11-26 the spend limit was set to $0 before the first deploy.
 3. **Gemini API key.** Create a new key for this deployment only ([SEC-13](../docs/rules/security-and-privacy.md#secrets)), in a Google Cloud project with an active billing account. Only then is its use a Paid Service, whose prompts and responses Google does not use to improve its products ([SEC-07](../docs/rules/security-and-privacy.md#data-sent-to-llm-providers); ADR-0030, statement 9). No command tells a paid key from a free one, so check it by eye when you create it ([AI Studio: Billing](https://aistudio.google.com/docs/billing), read on 2026-11-23):
    - in AI Studio, the Projects page shows a paid tier (Tier 1, Tier 2, or Tier 3), not Free, in the column "Billing Tier" for the key's project; or the API keys page shows "Paid" under "Plan";
    - a project on the Free tier gets billing through the button "Set up billing" in that column;
@@ -128,6 +188,13 @@ SUPPORTIQ_RELEASE_FOLDER="$release_folder" uv run --locked --project ai-service 
 - Only `pyproject.toml`, `uv.lock`, `README.md`, and `app/` of `ai-service/` go into the build context, so a local `ai-service/.env` never reaches Modal.
 - `modal deploy` prints the URL of the web function. Enter it in the Render setting `AI_SERVICE_BASE_URL` ([Render settings](#render-settings)). On the first setup, keep it for [Setup order](#setup-order), step 4.
 - To deploy another release, pass `--release <release_id>` to `download-release`. To change the model or its prices, change [`llm-prices.env`](llm-prices.env) with its source and the date the page was read, commit it, and deploy again. The local run reads the same file.
+
+### The image builder of Modal
+
+Two differences from Docker, found on 2026-11-26 ([Runs by hand](#runs-by-hand), step 6):
+
+1. It refuses a tag with a digest in `COPY --from`, so uv comes from a stage of its own.
+2. It sets `UV_INDEX_URL` to its own mirror, which `uv sync --locked` refuses, so both `uv sync` lines unset it.
 
 ### Publish a release
 
@@ -182,24 +249,25 @@ The download folders are recorded with the home folder written as `$HOME`.
 
 These runs are recorded here without any value of a secret ([release download and Modal deploy design, Testing and evaluation](../docs/design/release-download-and-modal-deploy.md#testing-and-evaluation)).
 
-Steps 1 and 3, and step 2 without the token, run before the implementation PR of [#41](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/41) is ready. The project lead decided on 2026-11-25 that the download with a token (step 2) and steps 4, 5, and 6 follow the merge, before step 7, because the redeploy to Modal and Render comes after the merge. [#41](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/41) stays open until they are recorded. Until then, three things are unproven, because none is recorded: a Modal deploy of this app, the refusal of a deploy without the Secret, and the paid tier of the Gemini key. No real key of a deployment is used before step 5 is recorded:
+Steps 1 and 3, and step 2 without the token, run before the implementation PR of [#41](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/41) is ready. The project lead decided on 2026-11-25 that the download with a token (step 2) and steps 4, 5, and 6 follow the merge, before step 7, because the redeploy to Modal and Render comes after the merge. [#41](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/41) stays open until they are recorded. Steps 4, 5, and 6 ran on 2026-11-26, after the merge of #55 as `fb8ca13`. The project lead decided on 2026-11-26 not to run the download with a token: the repository is public, and the unit tests in `eval/release/tests/unit/distribution/test_github_releases.py` cover the token path. Each run of steps 4 and 6 that Modal refused or that failed left an app record `supportiq-ai-service` in the state `stopped` with 0 tasks:
 
 | Step | Run | Date | Result |
 |---|---|---|---|
 | 1 | `pack-release --pin` of the published folder of `release-2026-11-18-02`, twice, with the same SHA-256 of the archive both times ([Publish a release](#publish-a-release)) | 2026-11-23 | Passed: the same SHA-256 both times |
-| 2 | The upload, then `download-release --release release-2026-11-18-02 --yes` into an empty cache, once anonymously and once with a token, and a second run that is a cache hit | 2026-11-23 | The upload, the anonymous download, and the cache hit passed. The download with a token is not run yet |
+| 2 | The upload, then `download-release --release release-2026-11-18-02 --yes` into an empty cache, once anonymously and once with a token, and a second run that is a cache hit | 2026-11-23 | The upload, the anonymous download, and the cache hit passed. The download with a token is not run, by the project lead's decision of 2026-11-26 |
 | 3 | `check-pinned-release --remote` | 2026-11-23 | Passed, exit status 0 |
-| 4 | `modal deploy` with a relative `SUPPORTIQ_RELEASE_FOLDER` deploys nothing. Then `modal deploy` without the Secret: record what Modal does, refuse the deploy or fail the container with `settings.invalid` in its logs, which also answers when Modal checks the required keys | | Not run yet |
-| 5 | The tier of the Gemini key's project is a paid tier, checked by eye in AI Studio ([Once](#once), step 3): "paid tier checked" | | Not run yet |
-| 6 | `modal deploy` with the Secret and the downloaded folder: Modal builds `ai-service/Dockerfile` and runs its runtime next to `/opt/venv`; `GET /health/live` and `GET /health/ready` answer `204` without a token, and `POST /v1/analyses` without a token answers `401` ([ADR-0018, Validation](../docs/decisions/0018-hosting-of-ai-service-on-modal.md#validation)) | | Not run yet |
+| 4 | `modal deploy` with a relative `SUPPORTIQ_RELEASE_FOLDER` deploys nothing. Then `modal deploy` without the Secret: record what Modal does, refuse the deploy or fail the container with `settings.invalid` in its logs, which also answers when Modal checks the required keys | 2026-11-26 | Passed. With a relative path to the cached folder of `release-2026-11-23-01`, the deploy stopped on the deploying machine with `DeployRefusedError: The deploy is refused: release_folder_not_an_absolute_path. (SUPPORTIQ_RELEASE_FOLDER)`, exit status 1, and Modal received nothing. With the absolute path and no Secret, Modal refused the deploy after about 9 s, before any build: `Error: Secret 'supportiq-ai-service' not found in environment 'main'.`, exit status 1. So Modal checks the Secret at deploy, not at container start |
+| 5 | The tier of the Gemini key's project is a paid tier, checked by eye in AI Studio ([Once](#once), step 3): "paid tier checked" | 2026-11-26 | Paid tier checked: Tier 1, by the project lead in AI Studio |
+| 6 | `modal deploy` with the Secret and the downloaded folder: Modal builds `ai-service/Dockerfile` and runs its runtime next to `/opt/venv`; `GET /health/live` and `GET /health/ready` answer `204` without a token, and `POST /v1/analyses` without a token answers `401` ([ADR-0018, Validation](../docs/decisions/0018-hosting-of-ai-service-on-modal.md#validation)) | 2026-11-26 | Passed on the fourth try, after two changes to `ai-service/Dockerfile` ([The image builder of Modal](#the-image-builder-of-modal)): exit status 0, "App deployed in 97.858s", `release-2026-11-23-01`. The two-stage build installed 47 packages with torch 2.15.0+cpu, and Modal skipped `USER` and `EXPOSE` as [ADR-0030, Context](../docs/decisions/0030-release-archives-and-the-modal-function-of-ai-service.md#context), fact 4 expects. With `curl` from the deploying machine, right after the deploy: `GET /health/ready` `204` in 25.58 s, the first request; `GET /health/live` `204` in 0.83 s; `POST /v1/analyses` without a token `401` |
 
 Before the PR, the path from `backend` to `ai-service` is proven by the local run with AI on the pinned release ([local run design](../docs/design/local-run.md)).
 
-After the merge, with the first run of the workflow `deploy` on `main`. `deploy.yml` runs only by hand, and its job `deploy-migrate` stops on any other ref, so no `backend` with this code reaches Render before the merge:
+After the merge, with the first run of the workflow `deploy` on `main`. `deploy.yml` then ran only by hand, and its job `deploy-migrate` stops on any other ref, so no `backend` with this code reached Render before the merge:
 
 | Step | Run | Date | Result |
 |---|---|---|---|
-| 7 | `backend` on Render with `AI_SERVICE_BASE_URL` and `AI_SERVICE_TOKEN`: a ticket of a demo customer gets an analysis and a routing recommendation in the console. With `release-2026-11-18-02` it abstains or escalates without an LLM call | | Not run yet |
+| 7 | `backend` on Render with `AI_SERVICE_BASE_URL` and `AI_SERVICE_TOKEN`: a ticket of a demo customer gets an analysis and a routing recommendation in the console. With `release-2026-11-18-02` it abstains or escalates without an LLM call | 2026-11-26 | Passed with `release-2026-11-23-01`. Render ran `fb8ca13`, and the Versions page of the admin area showed both. A seeded customer created a ticket through the Pages origin. In the console, a manager saw the analysis with the first three intents and the routing recommendation `abstain` with the reason codes `low_confidence` and `requires_authority`; the first intent was `cancel_order`, a sensitive intent of the routing configuration, at 32%. Nobody chose an intent, so no draft and no LLM call were made |
+| 8 | The draft path on the demo, through Pages, Render, and Modal: a ticket gets a draft in the console, and a reply based on it is sent | Not recorded | Passed, as the project lead found: a ticket got a draft, a reply was sent, and the whole flow worked. The commit, the `release_id`, and the counts are not recorded. No text of a message or a draft is recorded ([SEC-02](../docs/rules/security-and-privacy.md#data-classification)) |
 
 ### Measurements
 
@@ -207,7 +275,7 @@ The measurements of [ADR-0018, Validation](../docs/decisions/0018-hosting-of-ai-
 
 | Measurement | How | Date | `release_id` | Value |
 |---|---|---|---|---|
-| Cold start | The time of the first `GET /health/ready` after more than 20 minutes without a request, with `curl` from the deploying machine, and `duration_ms` of `model.loaded` in the Modal logs | | | Not measured yet |
+| Cold start | The time of the first `GET /health/ready` after more than 20 minutes without a request, with `curl` from the deploying machine, and `duration_ms` of `model.loaded` in the Modal logs | 2026-11-26 | `release-2026-11-23-01` | Not measured yet by this method. The first `GET /health/ready` after each of the first two deploys took 25.58 s and 15.17 s, both cold starts; `model.loaded` was not read. Both exceed the analysis timeout of `backend`, 3,000 ms, so the first suggestion after a cold start is marked unavailable and staff handle the ticket manually or retry ([ADR-0018, Consequences](../docs/decisions/0018-hosting-of-ai-service-on-modal.md#consequences)) |
 | Latency of `createAnalysis` | `analysis_ms` of the responses and the duration of `request.completed` in the Modal logs. This is not the path from Render ([Open questions](#open-questions)) | | | Not measured yet |
 | Memory in use | As Modal reports it for the container | | | Not measured yet |
 
@@ -219,35 +287,39 @@ Download the previous release with `download-release --release <release_id>` and
 
 ## PostgreSQL checks
 
-Run these when the project is created, before the first deploy ([ADR-0016, PostgreSQL on Supabase](../docs/decisions/0016-hosting-on-free-tiers.md#postgresql-on-supabase), item 3).
+Run these when the project is created, before the first deploy ([ADR-0016, PostgreSQL on Supabase](../docs/decisions/0016-hosting-on-free-tiers.md#postgresql-on-supabase), item 3). The results below are of the project created on 2026-11-26; the two of 2026-11-17 are of the trial project.
 
 | Check | Result |
 |---|---|
-| Both roles log in through the session pooler | Not run yet |
-| A connection without TLS is refused, after "Enforce SSL on incoming connections" is on | Not run yet |
-| `psql` with `sslmode=verify-full` and the root authority of `backend/certs/` reaches the session pooler (`select 1`) | Passed on 2026-11-17 |
-| The TLS handshake of Python with the root authority of `backend/certs/` passes for the session pooler: Python checks certificates more strictly than `psql` | Passed on 2026-11-17 |
-| `backend migrate` with `DATABASE_TLS=verify-full` reaches the session pooler | Not run yet |
-| The pool of `backend`, 5 connections plus 10 overflow, fits the pool size of `supportiq_app`, 15 by default | Not run yet |
-| The PostgreSQL major version is 17, the version that CI tests | Not run yet |
-| The keep-alive keeps the project out of the pause after 1 week without activity | Not run yet |
+| Both roles log in through the session pooler | Passed on 2026-11-26: `psql` as `supportiq_owner.<project-ref>` and `supportiq_app.<project-ref>`, with `sslmode=verify-full`. `supportiq_app` has no `INHERIT`, `CREATEROLE`, `CREATEDB`, `SUPERUSER`, `REPLICATION`, or `BYPASSRLS` |
+| A connection without TLS is refused, after "Enforce SSL on incoming connections" is on | Passed on 2026-11-26: `FATAL: (ESSLREQUIRED) SSL connection is required` |
+| `psql` with `sslmode=verify-full` and the root authority of `backend/certs/` reaches the session pooler (`select 1`) | Passed on 2026-11-17, and again on 2026-11-26. The root authority that Supabase offers for download had the SHA-256 of `backend/certs/supabase-root-ca.crt` on 2026-11-26 |
+| The TLS handshake of Python with the root authority of `backend/certs/` passes for the session pooler: Python checks certificates more strictly than `psql` | Passed on 2026-11-17, and again on 2026-11-26: `create-app-role` and `seed` ran with `DATABASE_TLS=verify-full` |
+| `backend migrate` with `DATABASE_TLS=verify-full` reaches the session pooler | Passed on 2026-11-26: the job `deploy-migrate` of the first run of the workflow `deploy` |
+| The pool of `backend`, 5 connections plus 10 overflow, fits the pool size of `supportiq_app`, 15 by default | Passed on 2026-11-26: Pool Size 15 in the settings of the session pooler |
+| The PostgreSQL major version is 17, the version that CI tests | Passed on 2026-11-26: 17.12 |
+| The keep-alive keeps the project out of the pause after 1 week without activity | Not run yet: the keep-alive started on 2026-11-26 |
 
 ## First-deploy checklist
 
-The checks of [ADR-0016, Validation](../docs/decisions/0016-hosting-on-free-tiers.md#validation), and two of later decisions.
+The checks of [ADR-0016, Validation](../docs/decisions/0016-hosting-on-free-tiers.md#validation), four of later decisions, and the two first-deploy checks of the [frontend README](../frontend/README.md#deploy-on-cloudflare-pages).
 
 | Check | Result |
 |---|---|
-| The workflow migrates before it calls the deploy hook, and Render shows the migrated commit as deployed | Not run yet |
+| The workflow migrates before it calls the deploy hook, and Render shows the migrated commit as deployed | Passed on 2026-11-26: the five jobs of the workflow `deploy` on `main` passed, `deploy-migrate` before `deploy-render`, and Render deployed `fb8ca13` from the hook. `fb8ca13` was also the tip of `main`, so this run did not show whether Render follows `ref`. ADR-0035 removed the hook, and the next row checks the order without it |
+| At the first merge after [ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md#validation), Render starts the deploy after `deploy-migrate` ended, the Versions page names the merge commit, and Pages shows a production deployment of that commit | Not run yet |
 | A failed migration deploys nothing | Not run yet |
-| Sign-in sets the cookie on the Pages origin | Not run yet |
+| Sign-in sets the cookie on the Pages origin | Passed on 2026-11-26 by use: a customer, a manager, and an admin signed in through the Pages origin and used their pages. The cookie itself was not inspected |
 | A write with another `Origin` returns `403` | Not run yet |
 | A trace of one request is visible in Grafana Cloud | Not run yet |
 | The measurement of ADR-0016, Context, repeated through the Function of this deployment | Not run yet |
 | With the keep-alive paused for 17 minutes, opening the app sends the wake request, and sign-in succeeds once `backend` runs ([backend wake-up design](../docs/design/backend-wake-up.md#testing-and-evaluation)) | Not run yet |
 | The NFR-08 load test against the deployed demo, with the sign-in latency on the free instance | Not run yet |
 | The suggestion progress stream stays open through the Function beyond 10 000 ms ([ADR-0022](../docs/decisions/0022-server-sent-events-for-suggestion-progress.md#decision), statement 8) | Not run yet |
-| `backend` starts with the named-entity model, and its memory and the p95 of pseudonymization fit the free instance ([ADR-0017](../docs/decisions/0017-named-entity-model-from-its-release-url.md#validation)) | Not run yet |
+| `backend` starts with the named-entity model, and its memory and the p95 of pseudonymization fit the free instance ([ADR-0017](../docs/decisions/0017-named-entity-model-from-its-release-url.md#validation)) | `backend` started on the free instance on 2026-11-26 and served the run of [Runs by hand](#runs-by-hand), step 7. Its memory and the p95 of pseudonymization are not measured yet |
+| `backend` receives the `Host` of its own URL through the Function ([frontend README, Deploy on Cloudflare Pages](../frontend/README.md#deploy-on-cloudflare-pages)) | Passed on 2026-11-26: `GET /health/ready` through the Function answered `204`. Render routes each request by its `Host`, so the answer came from `backend` |
+| The Function does not buffer a response that streams ([frontend README, Deploy on Cloudflare Pages](../frontend/README.md#deploy-on-cloudflare-pages)) | Not run yet |
+| The keep-alive runs the readiness check: `curl --head` on `/health/ready` of the Render URL answers `204`, and the UptimeRobot monitor reports up ([ADR-0034, Validation](../docs/decisions/0034-head-requests-on-the-readiness-check.md#validation)) | Not run yet |
 
 ## Removal of the application of `main`
 
@@ -290,18 +362,23 @@ Each row below is run by hand with the real AI, because CI never calls an LLM (A
 
 ## Every month
 
-Check that the Render free hours, the Functions requests, the database size, and the Grafana Cloud usage stay within the free limits ([ADR-0016, Validation](../docs/decisions/0016-hosting-on-free-tiers.md#validation)). Check that the Modal usage stays within the $30 credit and the spend limit, and the Gemini usage of the billing project ([Modal](#modal)).
+Check that the Render free hours, the Functions requests, the database size, and the Grafana Cloud usage stay within the free limits ([ADR-0016, Validation](../docs/decisions/0016-hosting-on-free-tiers.md#validation)). Check that the Modal usage stays within the $30 credit and the spend limit, and the Gemini usage of the billing project ([Modal](#modal)). The workspace keeps its payment method, because without one the credit was $1 ([Once](#once), step 2).
 
 ## Roll back
 
-Call the deploy hook with `ref` set to the previous commit. Every migration keeps the previous release working, so the database stays as it is ([ADR-0016, Migrations and one-off commands](../docs/decisions/0016-hosting-on-free-tiers.md#migrations-and-one-off-commands), item 5). `ai-service` on Modal rolls back on its own ([Roll back on Modal](#roll-back-on-modal)).
+Roll back in this order ([ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md)):
+
+1. **`frontend`.** In Workers & Pages, open the Pages project, then Deployments. In the three-dot menu of the previous production deployment, choose "Rollback to this deployment", and confirm. Any production deployment that built and is not deleted can be chosen; deployments older than 30 days are deleted, except the 100 most recent and the current one ([Cloudflare: Rollbacks](https://developers.cloudflare.com/pages/configuration/rollbacks/)).
+2. **`backend`.** In Render, open the Deploys page of the service, click Rollback on the previous successful deploy, then "Rollback to this deploy". "Triggering a rollback in the Render Dashboard automatically disables autodeploys for the service" ([Render: Rollbacks](https://render.com/docs/rollbacks)).
+3. **`main`.** Open a PR that reverts the commit. After its merge, once every check of the merge commit passed, set Auto-Deploy to "After CI Checks Pass" again under Settings, then open Manual Deploy and click "Deploy latest commit".
+
+Without steps 1 and 2, the revert PR alone rolls back once its checks pass, with the delay of a normal merge. Every migration keeps the previous release working, so the database stays as it is ([ADR-0016, Migrations and one-off commands](../docs/decisions/0016-hosting-on-free-tiers.md#migrations-and-one-off-commands), item 5). `ai-service` on Modal rolls back on its own ([Roll back on Modal](#roll-back-on-modal)).
 
 ## Open questions
 
-- `backend` has no setting for the OTLP authorization header yet ([ADR-0016, Follow-ups](../docs/decisions/0016-hosting-on-free-tiers.md#follow-ups)). Until it has, traces stay off on Render.
-- Which variable of Render fills `BACKEND_BUILD_VERSION` with the deployed commit.
+- Whether Render waits for a check that has not started yet, such as `deploy-migrate` while it waits for the jobs that it needs. The first merge after ADR-0035 answers it ([ADR-0035, Open questions](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md#open-questions); [First-deploy checklist](#first-deploy-checklist)).
+- Where the Pages dashboard sets the project to fail closed when the daily Functions limit is used up: the setting was not found on 2026-11-26 ([Cloudflare Pages settings](#cloudflare-pages-settings)).
 - Whether `backend` accepts only requests that come through the Function, and how the per-client rate limit is enforced ([ADR-0016, Open questions](../docs/decisions/0016-hosting-on-free-tiers.md#open-questions)).
 - Whether the free tier of Grafana Cloud offers the Singapore region at sign-up ([ADR-0016, Platforms](../docs/decisions/0016-hosting-on-free-tiers.md#platforms)).
-- Two facts of the Modal build that only the first `modal deploy` proves: that Modal builds the two-stage `ai-service/Dockerfile`, and that its runtime works next to `/opt/venv` ([Runs by hand](#runs-by-hand), step 6). If either fails, the fallback image of the [release download and Modal deploy design, Alternatives considered](../docs/design/release-download-and-modal-deploy.md#alternatives-considered) needs the project lead's approval.
 - How the latency of `createAnalysis` is measured from `backend`: `ai_service.called` holds no duration, and traces are off on Render ([release download and Modal deploy design, Open questions](../docs/design/release-download-and-modal-deploy.md#open-questions)).
-- How `min_containers` is turned on for a demo day, which waits for the measured cold start ([ADR-0018, Platform and scaling](../docs/decisions/0018-hosting-of-ai-service-on-modal.md#platform-and-scaling), statement 2): a deploy with another value, or the Modal dashboard.
+- How `min_containers` is turned on for a demo day, which waits for the measured cold start ([ADR-0018, Platform and scaling](../docs/decisions/0018-hosting-of-ai-service-on-modal.md#platform-and-scaling), statement 2): a deploy with another value, or the Modal dashboard. The two cold starts observed on 2026-11-26, 25.58 s and 15.17 s, already exceed the analysis timeout of 3,000 ms ([Measurements](#measurements)).

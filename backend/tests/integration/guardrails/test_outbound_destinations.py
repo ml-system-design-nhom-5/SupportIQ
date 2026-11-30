@@ -115,8 +115,10 @@ async def test_each_outbound_client_takes_its_destination_from_the_settings(
 ) -> None:
     endpoints: list[str] = []
 
-    def record_exporter(endpoint: str, *, timeout_ms: int) -> SpanExporter:
-        del timeout_ms
+    def record_exporter(
+        endpoint: str, *, timeout_ms: int, authorization: str | None
+    ) -> SpanExporter:
+        del timeout_ms, authorization
         endpoints.append(endpoint)
         return InMemorySpanExporter()
 

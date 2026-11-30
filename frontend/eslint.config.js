@@ -46,13 +46,13 @@ const restrictedTailwindClasses = [
   { pattern: String.raw`^!.*|.*!$`, message: "UI-05: the important modifier is forbidden." },
 ];
 
-/** TS-04 and CODE-11: the MUST limits. */
+/** TS-04, CODE-11, and CODE-12: the MUST limits. */
 const sizeLimits = {
-  complexity: ["error", 8],
-  "max-depth": ["error", 3],
+  complexity: ["error", 10],
+  "max-depth": ["error", 4],
   "max-params": ["error", 3],
-  "max-lines": ["error", { max: 300, skipBlankLines: true, skipComments: true }],
-  "max-lines-per-function": ["error", { max: 40, skipBlankLines: true, skipComments: true }],
+  "max-lines": ["error", { max: 500, skipBlankLines: true, skipComments: true }],
+  "max-lines-per-function": ["error", { max: 60, skipBlankLines: true, skipComments: true }],
 };
 
 export default defineConfig(
@@ -177,10 +177,19 @@ export default defineConfig(
     },
   },
   {
-    // TS-17: a component MUST stay under 150 lines. Other functions keep the 40-line limit.
+    // TS-17: a component MUST stay under 200 lines, so every function in a .tsx file may reach
+    // 200. A function in a .ts file keeps the 60-line limit of TS-04.
     files: ["src/**/*.tsx", ".storybook/**/*.tsx"],
     rules: {
-      "max-lines-per-function": ["error", { max: 150, skipBlankLines: true, skipComments: true }],
+      "max-lines-per-function": ["error", { max: 200, skipBlankLines: true, skipComments: true }],
+    },
+  },
+  {
+    // TS-04: no function length limit in test and story files, where `describe` only groups
+    // tests that TEST-02 keeps small. This block follows the .tsx block, so it wins there.
+    files: ["**/*.test.{ts,tsx}", "**/*.spec.ts", "**/*.stories.tsx"],
+    rules: {
+      "max-lines-per-function": "off",
     },
   },
   {
@@ -203,16 +212,6 @@ export default defineConfig(
     files: ["src/design-system/tokens/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": ["error", ...languageRestrictions, ...classComponentRestrictions],
-    },
-  },
-  {
-    // RULE-05: the barrel of the design system is its only public API (CODE-20, UI-01). It holds
-    // re-exports and nothing else, one `export type` and one `export` per module as every index.ts
-    // does, so it grows with each component and has no logic to split. Only this one file may
-    // pass the 300-line limit of TS-04; every other file, in the design system too, keeps it.
-    files: ["src/design-system/index.ts"],
-    rules: {
-      "max-lines": "off",
     },
   },
 );
