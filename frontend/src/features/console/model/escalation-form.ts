@@ -3,6 +3,7 @@
  * code, and a note, required with `other`. The dialog checks it when staff press Escalate ticket;
  * `backend` checks it again and refuses with `422`.
  */
+import { optionalField } from "@/features/backend-requests";
 import type { CreateEscalationRequestContract } from "@/features/console/api/contract-types";
 import {
   describeStaffNoteProblem,
@@ -38,7 +39,7 @@ export function findEscalationErrors(form: EscalationForm): EscalationErrors {
   const noteError = findNoteError(form);
   return {
     ...(form.reasonCodes.size === 0 ? { reasons: "Choose at least one reason." } : {}),
-    ...(noteError === undefined ? {} : { note: noteError }),
+    ...optionalField("note", noteError),
   };
 }
 
@@ -57,7 +58,7 @@ export function buildEscalationRequest(
   return {
     staff_reason_codes: staffReasonCodes.filter((code) => form.reasonCodes.has(code)),
     ...(form.note.trim() === "" ? {} : { note: form.note }),
-    ...(suggestionId === undefined ? {} : { suggestion_id: suggestionId }),
+    ...optionalField("suggestion_id", suggestionId),
   };
 }
 

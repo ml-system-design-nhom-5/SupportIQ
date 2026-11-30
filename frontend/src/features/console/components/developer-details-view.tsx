@@ -15,6 +15,7 @@ import {
   Stack,
   TraceId,
 } from "@/design-system";
+import { optionalField } from "@/features/backend-requests";
 import {
   buildDetailLines,
   type DetailLine,
@@ -22,7 +23,7 @@ import {
 } from "@/features/console/model/developer-details";
 
 /** Props of {@link DeveloperDetailsView}. */
-export type DeveloperDetailsViewProps = {
+type DeveloperDetailsViewProps = {
   readonly details: DeveloperDetails;
   /** The link to the trace in Grafana; absent when no Grafana is set up. */
   readonly traceHref?: string;
@@ -42,7 +43,7 @@ export function DeveloperDetailsView({ details, traceHref }: DeveloperDetailsVie
   return (
     <DisclosurePanel title="Developer details" icon={Code}>
       <Stack gap="3">
-        <TraceId traceId={details.traceId} {...(traceHref === undefined ? {} : { traceHref })} />
+        <TraceId traceId={details.traceId} {...optionalField("traceHref", traceHref)} />
         <DescriptionList
           items={[
             { term: "Suggestion", description: <Identifier>{details.suggestionId}</Identifier> },

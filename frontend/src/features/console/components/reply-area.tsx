@@ -33,7 +33,7 @@ import { describeSuggestionFailure } from "@/features/console/model/suggestion-f
 import type { ReplyAreaState } from "@/features/console/model/workspace-state";
 
 /** What the reply area needs of the requests to the AI: Try AI again and the outdated draft. */
-export type AiRequests = Pick<
+type AiRequests = Pick<
   SuggestionRequests,
   "retry" | "isSending" | "retryFailure" | "outdatedDraft"
 > & {

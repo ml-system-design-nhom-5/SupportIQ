@@ -4,7 +4,7 @@
  * `escalated`. Both are mapped once from the workspace (TS-09). Their text is Confidential: shown,
  * never logged.
  */
-import { requireMembers } from "@/features/backend-requests";
+import { optionalField, requireMembers } from "@/features/backend-requests";
 import type {
   EscalationContract,
   ReplyProposalBasisContract,
@@ -24,7 +24,7 @@ const proposalBases = [
 ] as const satisfies readonly ReplyProposalBasisContract[];
 
 /** The staff member who submitted a proposal or escalated a ticket. */
-export type HandoffAuthor = {
+type HandoffAuthor = {
   readonly accountId: string;
   readonly displayName: string;
 };
@@ -83,7 +83,7 @@ export function toReplyProposal(proposal: ReplyProposalContract): ReplyProposal 
     body: proposal.body,
     basis: toProposalBasis(proposal.basis),
     reasonCodes: toStaffReasonCodes(proposal.staff_reason_codes),
-    ...(proposal.note === undefined ? {} : { note: proposal.note }),
+    ...optionalField("note", proposal.note),
     proposedBy: toHandoffAuthor(proposal.proposed_by),
     createdAt: proposal.created_at,
   };
@@ -109,7 +109,7 @@ export function toTicketEscalation(escalation: EscalationContract): TicketEscala
   requireMembers(escalation, ["staff_reason_codes", "escalated_by", "escalated_at"]);
   return {
     reasonCodes: toStaffReasonCodes(escalation.staff_reason_codes),
-    ...(escalation.note === undefined ? {} : { note: escalation.note }),
+    ...optionalField("note", escalation.note),
     escalatedBy: toHandoffAuthor(escalation.escalated_by),
     escalatedAt: escalation.escalated_at,
   };

@@ -19,7 +19,7 @@ export const textLinkVariants = cva(
 export type TextLinkEmphasis = "default" | "strong";
 
 /** Props of {@link TextLink}. */
-export type TextLinkProps = {
+type TextLinkProps = {
   /** The app path to open. */
   readonly to: string;
   readonly emphasis?: TextLinkEmphasis;

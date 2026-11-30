@@ -21,7 +21,7 @@ export type ToggleChipOption<Value extends string> = {
 };
 
 /** Props of {@link ToggleChipGroup}. */
-export type ToggleChipGroupProps<Value extends string> = {
+type ToggleChipGroupProps<Value extends string> = {
   /** The question that the chips answer; it names the group. */
   readonly label: string;
   /** The chips, in the order shown. */

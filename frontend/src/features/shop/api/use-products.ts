@@ -6,7 +6,7 @@ import type { InfiniteData } from "@tanstack/react-query";
 import { useInfiniteQuery, type UseInfiniteQueryResult } from "@tanstack/react-query";
 
 import { useBackendClient } from "@/api/client";
-import { requestData } from "@/features/backend-requests";
+import { optionalField, requestData } from "@/features/backend-requests";
 import { shopQueryKeys } from "@/features/shop/api/shop-query-keys";
 import { type ProductPage, toProductPage } from "@/features/shop/model/product";
 
@@ -26,7 +26,7 @@ export function useProducts(): UseInfiniteQueryResult<
       requestData(
         () =>
           client.GET("/v1/shop/products", {
-            params: { query: pageParam === undefined ? {} : { cursor: pageParam } },
+            params: { query: optionalField("cursor", pageParam) },
             signal,
           }),
         toProductPage,

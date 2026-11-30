@@ -14,6 +14,7 @@ import {
   type SourceListItem,
   Text,
 } from "@/design-system";
+import { optionalField } from "@/features/backend-requests";
 import type { Source } from "@/features/console/model/sources";
 
 /** Props of {@link SourcesPanel}. */
@@ -70,7 +71,7 @@ export function SourcesPanel({ sources, onOpenSource }: SourcesPanelProps) {
 function toSourceListItem(source: Source): SourceListItem {
   return {
     key: source.key,
-    ...(source.number === undefined ? {} : { number: source.number }),
+    ...optionalField("number", source.number),
     title: source.title,
     documentId: source.documentId,
     version: source.version,

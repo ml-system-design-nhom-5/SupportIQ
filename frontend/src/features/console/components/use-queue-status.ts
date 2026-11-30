@@ -14,7 +14,7 @@ import {
 import { useSignedInRole } from "@/features/session";
 
 /** The queue of the address, the queues of the role, and the function that changes the queue. */
-export type QueueStatusState = {
+type QueueStatusState = {
   readonly status: QueueStatus;
   readonly statuses: readonly QueueStatus[];
   readonly changeStatus: (status: QueueStatus) => void;

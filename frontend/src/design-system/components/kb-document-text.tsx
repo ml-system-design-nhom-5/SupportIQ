@@ -7,7 +7,7 @@
 const TEXT_CLASSES = "text-sm wrap-break-word whitespace-pre-wrap text-text";
 
 /** Props of {@link KbDocumentText}. */
-export type KbDocumentTextProps = {
+type KbDocumentTextProps = {
   readonly body: string;
   /** The passage to highlight; absent, or not found in the body, highlights nothing. */
   readonly highlight?: string;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { optionalField } from "@/features/backend-requests";
 import type { AnalysisPart } from "@/features/console/model/analysis";
 import type { DraftPart } from "@/features/console/model/draft";
 import { type TicketWorkspace, toTicketWorkspace } from "@/features/console/model/workspace";
@@ -180,7 +181,7 @@ describe("getReplyAreaState of a ticket handed to a manager", () => {
     const { suggestion } = readWorkspace("draft-ready");
     const workspace = {
       ...readWorkspace("escalated"),
-      ...(suggestion === undefined ? {} : { suggestion }),
+      ...optionalField("suggestion", suggestion),
     };
 
     expect(getReplyAreaState(workspace).kind).toBe("draft");

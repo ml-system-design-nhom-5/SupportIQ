@@ -9,7 +9,7 @@ import { TraceId } from "@/design-system/components/trace-id";
 import { Icon } from "@/design-system/primitives/icon";
 
 /** Props of {@link StateMessage}. */
-export type StateMessageProps = {
+type StateMessageProps = {
   readonly icon: LucideIcon;
   /** The heading level: 1 when the state replaces the whole screen. */
   readonly headingLevel: 1 | 2;

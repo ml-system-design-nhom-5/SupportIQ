@@ -39,7 +39,7 @@ export type ReportSection = {
 };
 
 /** A figure without a target: its ID, what it is, and its value with its unit. */
-export type UntargetedFigure = Omit<ReportFigure, "target">;
+type UntargetedFigure = Omit<ReportFigure, "target">;
 
 /**
  * Build a figure for which the requirements give no target.

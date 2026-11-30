@@ -8,7 +8,7 @@ import { useState } from "react";
 export type CopyOutcome = "idle" | "copied" | "failed";
 
 /** The copy function and the outcome of the last copy. */
-export type ClipboardCopy = {
+type ClipboardCopy = {
   readonly copyOutcome: CopyOutcome;
   /** Copies the text; a refusal of the browser becomes the `failed` outcome. */
   readonly copy: (text: string) => Promise<void>;

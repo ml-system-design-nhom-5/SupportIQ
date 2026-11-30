@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { IconButton } from "@/design-system/primitives/icon-button";
 
 /** Props of {@link InboxPanel}. */
-export type InboxPanelProps = {
+type InboxPanelProps = {
   /** The dropdown that selects the queue. */
   readonly statusSelect: ReactNode;
   /** The order of the queue, for example "Oldest first". */

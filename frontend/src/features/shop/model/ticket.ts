@@ -11,7 +11,7 @@ import type {
 } from "@/features/shop/api/contract-types";
 
 /** The reply that staff sent. Confidential: shown, never logged. */
-export type ShopReply = {
+type ShopReply = {
   readonly body: string;
   readonly sentAt: string;
 };

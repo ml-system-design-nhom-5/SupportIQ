@@ -18,6 +18,7 @@ import {
   presentationByDocumentValidity,
   Stack,
 } from "@/design-system";
+import { optionalField } from "@/features/backend-requests";
 import type { ReadyDraft } from "@/features/console/model/draft";
 import {
   buildDraftParagraphs,
@@ -105,7 +106,7 @@ function SegmentMarkers({
   readonly segment: DraftViewSegment;
   readonly context: MarkerContext;
 }) {
-  const orderIdProps = context.orderId === undefined ? {} : { orderId: context.orderId };
+  const orderIdProps = optionalField("orderId", context.orderId);
   return (
     <>
       {segment.kbMarkers.map((marker) => {

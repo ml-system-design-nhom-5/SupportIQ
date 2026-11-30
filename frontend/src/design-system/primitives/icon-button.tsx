@@ -9,7 +9,7 @@ import { FOCUS_RING_CLASSES } from "@/design-system/primitives/focus-ring";
 import { Icon } from "@/design-system/primitives/icon";
 
 /** Props of {@link IconButton}. */
-export type IconButtonProps = {
+type IconButtonProps = {
   readonly label: string;
   readonly icon: LucideIcon;
   /** Whether the column that the button controls is open; absent for other buttons. */

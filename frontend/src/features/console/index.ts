@@ -9,11 +9,9 @@ export type {
   SuggestionEventSource,
 } from "@/features/console/api/suggestion-events";
 export { EventSourceContext } from "@/features/console/api/suggestion-events";
-export type { ConsoleTicketsAreaProps } from "@/features/console/components/console-tickets-area";
 export { ConsoleTicketsArea } from "@/features/console/components/console-tickets-area";
 export { NoTicketSelected } from "@/features/console/components/no-ticket-selected";
 export { ReportsPage } from "@/features/console/components/reports-page";
-export type { TicketWorkspacePageProps } from "@/features/console/components/ticket-workspace-page";
 export { TicketWorkspacePage } from "@/features/console/components/ticket-workspace-page";
 export { TICKET_ID_PARAMETER, TICKET_ROUTE } from "@/features/console/model/console-paths";
 export { canReadReports } from "@/features/console/model/reports-access";

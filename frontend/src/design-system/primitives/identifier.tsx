@@ -8,10 +8,10 @@ const identifierVariants = cva("font-mono", {
 });
 
 /** `inherit` keeps the size of the text around it; `xs` is the size in a secondary line. */
-export type IdentifierSize = "inherit" | "xs";
+type IdentifierSize = "inherit" | "xs";
 
 /** Props of {@link Identifier}. */
-export type IdentifierProps = {
+type IdentifierProps = {
   /** The opaque identifier (CON-15). */
   readonly children: string;
   readonly size?: IdentifierSize;

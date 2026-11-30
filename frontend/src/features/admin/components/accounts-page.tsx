@@ -29,6 +29,7 @@ import type { AccountNotice } from "@/features/admin/model/account-notice";
 import {
   describeFailure,
   getRequestFailure,
+  optionalField,
   type RequestFailure,
   useCreateIdempotencyKey,
 } from "@/features/backend-requests";
@@ -312,5 +313,5 @@ function AccountFormDialog({ dialog, onNotice, onCancel }: AccountFormDialogProp
  */
 function ChangePermissionDenied({ failure }: { readonly failure: RequestFailure }) {
   const { traceId } = describeFailure(failure);
-  return <AreaPermissionDenied area="admin" {...(traceId === undefined ? {} : { traceId })} />;
+  return <AreaPermissionDenied area="admin" {...optionalField("traceId", traceId)} />;
 }

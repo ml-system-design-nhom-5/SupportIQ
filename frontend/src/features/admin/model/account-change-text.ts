@@ -53,7 +53,7 @@ const resultByChangeKind: Readonly<Record<AccountChangeKind, string>> = {
 };
 
 /** The confirmation dialog of a change. */
-export type AccountChangeConfirmation = {
+type AccountChangeConfirmation = {
   readonly title: string;
   readonly description: string;
   readonly confirmLabel: string;

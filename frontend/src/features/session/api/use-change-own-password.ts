@@ -20,7 +20,7 @@ import { type Session, toSession } from "@/features/session/model/session";
 const changeOwnPasswordKey = buildIdempotentWriteKey("changeOwnPassword");
 
 /** One submission of the form. */
-export type OwnPasswordChange = PasswordChange & {
+type OwnPasswordChange = PasswordChange & {
   /** Stays while the fields stay the same (account management design, Shared behavior). */
   readonly idempotencyKey: string;
 };

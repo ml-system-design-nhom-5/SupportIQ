@@ -6,7 +6,7 @@ import { RotateCcw, TriangleAlert } from "lucide-react";
 import { useRouteError } from "react-router";
 
 import { Button, StateMessage } from "@/design-system";
-import { describeFailure, getRequestFailure } from "@/features/backend-requests";
+import { describeFailure, getRequestFailure, optionalField } from "@/features/backend-requests";
 
 const FALLBACK_DESCRIPTION = "Something went wrong. Reload the page to try again.";
 
@@ -24,7 +24,7 @@ export function ScreenErrorBoundary() {
       headingLevel={1}
       title="This page could not be shown"
       description={description?.message ?? FALLBACK_DESCRIPTION}
-      {...(description?.traceId === undefined ? {} : { traceId: description.traceId })}
+      {...optionalField("traceId", description?.traceId)}
       actions={
         <Button
           leadingIcon={RotateCcw}

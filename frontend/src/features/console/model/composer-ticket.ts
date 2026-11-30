@@ -5,6 +5,7 @@
  * the reply proposal (FR-06). The UI decides no permission itself (UI-40).
  */
 import type { ConsoleTicketStatusName } from "@/design-system";
+import { optionalField } from "@/features/backend-requests";
 import type { SuggestionWarning } from "@/features/console/model/reason-codes";
 import type {
   ComposedTextOwner,
@@ -29,10 +30,10 @@ export type ComposerDraft =
  * `manual_handling`: the AI could not help, or the ticket is in `manual` mode (UI-26).
  * `escalation_recommended`: the AI recommends an escalation (ESC-03).
  */
-export type ComposerSituation = "manual_handling" | "escalation_recommended";
+type ComposerSituation = "manual_handling" | "escalation_recommended";
 
 /** A write of the reply area that is sending and hands the ticket to a manager. */
-export type HandoverWrite = "submit_reply_proposal" | "escalate";
+type HandoverWrite = "submit_reply_proposal" | "escalate";
 
 /** What the composer needs to know of the ticket, derived from the workspace. */
 export type ComposerTicket = {
@@ -61,7 +62,7 @@ export type ComposerTicket = {
 };
 
 /** What the composer reads of the regions of the workspace. */
-export type ComposerRegions = {
+type ComposerRegions = {
   readonly reply: ReplyAreaState;
   /** The warnings of the analysis; empty without a ready analysis. */
   readonly warnings: readonly SuggestionWarning[];
@@ -104,9 +105,9 @@ export function toComposerTicket(
     isAuthorityRequired: workspace.isAuthorityRequired,
     isSuggestionRunning: isSuggestionRequested || hasPendingPart(workspace),
     isIntentChoiceNeeded: reply.kind === "choose_intent",
-    ...(suggestionId === undefined ? {} : { suggestionId }),
+    ...optionalField("suggestionId", suggestionId),
     ...toComposerDraft(reply, suggestionId),
-    ...(situation === undefined ? {} : { situation }),
+    ...optionalField("situation", situation),
     warningIds: reply.kind === "draft" ? regions.warnings.map((warning) => warning.warningId) : [],
   };
 }

@@ -9,6 +9,7 @@ import {
   describeFailure,
   type FailureCategory,
   isWriteOutcomeUnknown,
+  optionalField,
   type RequestFailure,
 } from "@/features/backend-requests";
 import type { FailureView } from "@/features/console/model/failure-view";
@@ -67,6 +68,6 @@ export function describeSuggestionFailure(
     message: oldScreenCategories.has(description.category)
       ? OLD_SCREEN_MESSAGE
       : description.message,
-    ...(description.traceId === undefined ? {} : { traceId: description.traceId }),
+    ...optionalField("traceId", description.traceId),
   };
 }

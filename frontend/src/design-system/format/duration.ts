@@ -25,7 +25,7 @@ const roundingByMode: Readonly<Record<DurationRounding, (value: number) => numbe
  * so a figure just above the target never shows as the target itself ("12.1 s", not "12 s", for
  * 12 040 ms next to "At most 12 s").
  */
-export type DurationRounding = "nearest" | "up";
+type DurationRounding = "nearest" | "up";
 
 /**
  * Format a duration: seconds with one decimal under a minute, otherwise minutes and whole seconds.

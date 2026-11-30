@@ -23,10 +23,10 @@ const brandVariants = cva("flex items-center gap-2 font-semibold whitespace-nowr
 });
 
 /** `shop` has a 16 px body and wraps at phone width; `console` is the desktop bar of 48 px. */
-export type AppBarVariant = "shop" | "console";
+type AppBarVariant = "shop" | "console";
 
 /** Props of {@link AppBar}. */
-export type AppBarProps = {
+type AppBarProps = {
   readonly variant: AppBarVariant;
   /** The product or shop name, for example "SupportIQ" or "Demo Shop". */
   readonly brandName: string;

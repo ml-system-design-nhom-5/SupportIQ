@@ -6,7 +6,7 @@
 import type { ReactNode } from "react";
 
 /** Props of {@link ConsoleShell}. */
-export type ConsoleShellProps = {
+type ConsoleShellProps = {
   readonly appBar: ReactNode;
   /** The screen: the inbox with the selected ticket, or a page of its own. */
   readonly children: ReactNode;

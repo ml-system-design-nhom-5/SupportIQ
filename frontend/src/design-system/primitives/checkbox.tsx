@@ -10,7 +10,7 @@ import { Text } from "@/design-system/primitives/text";
 export const CHECKBOX_INPUT_CLASSES = cn("size-4 shrink-0 accent-primary", FOCUS_RING_CLASSES);
 
 /** Props of {@link Checkbox}. */
-export type CheckboxProps = {
+type CheckboxProps = {
   readonly id: string;
   readonly label: string;
   /** What the choice means, under the label. */

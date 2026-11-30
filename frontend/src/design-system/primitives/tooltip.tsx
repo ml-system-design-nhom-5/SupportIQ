@@ -24,10 +24,10 @@ const contentVariants = cva("z-30 shadow-md", {
 });
 
 /** `label` is a short line of text; `card` holds a few facts, such as the source of a citation. */
-export type TooltipHintVariant = "label" | "card";
+type TooltipHintVariant = "label" | "card";
 
 /** Props of {@link TooltipHint}. */
-export type TooltipHintProps = {
+type TooltipHintProps = {
   readonly variant: TooltipHintVariant;
   readonly isOpen: boolean;
   readonly onOpenChange: (isOpen: boolean) => void;
@@ -38,7 +38,7 @@ export type TooltipHintProps = {
 };
 
 /** Props of {@link Tooltip}. */
-export type TooltipProps = {
+type TooltipProps = {
   /** The hint. */
   readonly content: string;
   /** The visible trigger content. It becomes a button, so it can be focused and tapped. */

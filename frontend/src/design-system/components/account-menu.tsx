@@ -23,7 +23,7 @@ const SEPARATOR_CLASSES = "my-1 border-t border-border";
 export type AccountMenuVariant = "shop" | "console";
 
 /** The dev mode switch of the person (UI-35): whether it is on, and what changes it. */
-export type AccountMenuDevMode = {
+type AccountMenuDevMode = {
   readonly isOn: boolean;
   /** Called with the new state when the person chooses the item. */
   readonly onChange: (isOn: boolean) => void;

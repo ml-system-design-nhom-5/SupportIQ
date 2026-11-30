@@ -35,7 +35,7 @@ export type FormDialogText = Pick<ConfirmDialogText, "descriptionTone"> & {
 };
 
 /** Props of {@link FormDialog}. */
-export type FormDialogProps = {
+type FormDialogProps = {
   readonly text: FormDialogText;
   readonly returnFocus: DialogReturnFocus;
   /** `danger` makes the submit button a `danger` button, for a change that is hard to undo. */
@@ -108,6 +108,7 @@ export function FormDialog({
               <Button
                 type="submit"
                 variant={tone === "danger" ? "danger" : "primary"}
+                // TODO(#69): inline, because design-system cannot import optionalField (TS-06).
                 {...(text.submitIcon === undefined ? {} : { leadingIcon: text.submitIcon })}
                 isPending={isPending}
               >

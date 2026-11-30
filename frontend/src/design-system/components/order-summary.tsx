@@ -22,7 +22,7 @@ export type OrderSummaryStatus = {
 };
 
 /** One line of the order. */
-export type OrderSummaryLine = {
+type OrderSummaryLine = {
   /** A stable key for the line (TS-24). */
   readonly key: string;
   readonly productName: string;
@@ -32,7 +32,7 @@ export type OrderSummaryLine = {
 };
 
 /** Props of {@link OrderSummary}. */
-export type OrderSummaryProps = {
+type OrderSummaryProps = {
   readonly statuses: readonly OrderSummaryStatus[];
   readonly lines: readonly OrderSummaryLine[];
   readonly total: Money;

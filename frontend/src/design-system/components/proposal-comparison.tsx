@@ -36,7 +36,7 @@ export type ProposalComparisonProposal = {
 };
 
 /** Props of {@link ProposalComparison}. */
-export type ProposalComparisonProps = {
+type ProposalComparisonProps = {
   readonly proposal: ProposalComparisonProposal;
   /**
    * The AI draft of the ticket with its citation markers, such as a {@link DraftText}; absent for a
