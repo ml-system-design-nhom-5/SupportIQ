@@ -31,7 +31,7 @@ flowchart LR
 | `contracts` | OpenAPI schemas and example payload | [`backend.openapi.yaml`](../../contracts/backend.openapi.yaml), [`ready.json`](../../contracts/examples/getSuggestionDeveloperDetails/ready.json) |
 | `backend` DB migration | Creates `adaptive_masking_executions` table, indexes, and `supportiq_app` grants | [`r0004_adaptive_masking.py`](../../backend/app/migrations/versions/r0004_adaptive_masking.py) |
 | `backend` store & API | `PostgresSuggestionStore.load_developer_details()` and `GetSuggestionDeveloperDetails` | [`suggestion_store.py`](../../backend/app/suggestions/adapters/suggestion_store.py), [`console.py`](../../backend/app/tickets/api/console.py) |
-| `frontend` UI | `useDeveloperDetails`, `DeveloperDetailsModal`, and tab components | [`developer-details-modal.tsx`](../../frontend/src/features/console-tickets/components/developer-details-modal.tsx), [`use-developer-details.ts`](../../frontend/src/features/console-tickets/api/use-developer-details.ts) |
+| `frontend` UI | `useDeveloperDetails`, `DeveloperDetailsModal`, and tab components | [`developer-details-modal.tsx`](../../frontend/src/features/console/components/developer-details-modal.tsx), [`use-developer-details.ts`](../../frontend/src/features/console/api/use-developer-details.ts) |
 
 ## Execution flow
 
@@ -102,4 +102,4 @@ No new environment variables are introduced specifically for trace assembly or d
 ## Extension and maintenance
 
 - **Adding a new trace stage:** Add the timing field to `StageTimings` and the stage dictionary to `build_pipeline_trace()` in [`trace_builder.py`](../../ai-service/app/suggestions/application/trace_builder.py), then update [`TraceStage.yaml`](../../contracts/schemas/TraceStage.yaml) / [`PipelineTrace.yaml`](../../contracts/schemas/PipelineTrace.yaml) via the contract-first process before regenerating models (`uv run datamodel-codegen`, `pnpm run generate`).
-- **Adding a new modal tab:** Add the tab entry in [`developer-details-modal.tsx`](../../frontend/src/features/console-tickets/components/developer-details-modal.tsx) and keep `frontend` feature boundaries intact (`depcruise`).
+- **Adding a new modal tab:** Add the tab entry in [`developer-details-modal.tsx`](../../frontend/src/features/console/components/developer-details-modal.tsx) and keep `frontend` feature boundaries intact (`depcruise`).

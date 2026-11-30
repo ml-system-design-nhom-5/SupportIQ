@@ -33,7 +33,7 @@ Three pieces of work exist in the working tree, each with its own draft design:
 
 1. `ai-service` emits `evaluation` (`JudgeEvaluation`) and `pipeline_trace` (`PipelineTrace`) inside `DraftOutcome`, and keeps both in the stored result. See [runtime LLM-as-a-Judge design](runtime-llm-evaluator.md) and [release_pipeline.py](../../ai-service/app/suggestions/application/release_pipeline.py).
 2. The masking pipeline writes one SQLite file per dataset run, `masking_records.sqlite`, with one row per example, and a `masking_dataset_summary.json` beside it. See [FastText adaptive span masking design](fasttext-adaptive-span-masking.md) and `pipeline/training/export_masking_records.py`. A real run exists at `artifacts/models/fasttext/06-11-2026-00/` with 44 601 rows.
-3. Dev mode in `frontend` renders `DeveloperDetailsView` from `SuggestionView` ([console-ui design](console-ui.md), [developer-details.ts](../../frontend/src/features/console-tickets/model/developer-details.ts)).
+3. Dev mode in `frontend` renders `DeveloperDetailsView` from `SuggestionView` ([console-ui design](console-ui.md), [developer-details.ts](../../frontend/src/features/console/model/developer-details.ts)).
 
 Two defects in the working tree block the data path and must be fixed before any view can show real data:
 

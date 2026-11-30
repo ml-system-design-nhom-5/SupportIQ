@@ -34,7 +34,7 @@ export function DeveloperDetailsPanel({ suggestion, ticketId }: DeveloperDetails
       details={details}
       ticketId={ticketId}
       suggestionId={details.suggestionId}
-      {...(traceHref === undefined ? {} : { traceHref })}
+      {...optionalField("traceHref", traceHref)}
     />
   );
 }
