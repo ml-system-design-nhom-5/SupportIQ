@@ -52,9 +52,6 @@ class Authorizer:
             principal: The caller.
             operation: The operation, for the event.
 
-        Returns:
-            The caller as a member of support.
-
         Raises:
             ForbiddenRoleError: The caller is a customer or an admin.
         """
@@ -90,9 +87,6 @@ class Authorizer:
                 that `require_support` returned.
             operation: The operation, for the event.
 
-        Returns:
-            The caller as a manager.
-
         Raises:
             ForbiddenRoleError: The caller is not a manager.
         """
@@ -111,9 +105,6 @@ class Authorizer:
         Args:
             principal: The caller.
             operation: The operation, for the event.
-
-        Returns:
-            The caller as an admin.
 
         Raises:
             ForbiddenRoleError: The caller is not an admin.

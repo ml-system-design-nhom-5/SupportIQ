@@ -104,9 +104,6 @@ class HttpAiService:
     async def analyze(self, request: SuggestionRequest) -> ReceivedAnalysis:
         """Run the pipeline up to routing (`createAnalysis`).
 
-        Args:
-            request: The request.
-
         Returns:
             The analysis as received.
 
@@ -121,9 +118,6 @@ class HttpAiService:
 
     async def draft(self, request: SuggestionRequest) -> ReceivedDraftOutcome:
         """Run the whole pipeline (`createDraft`).
-
-        Args:
-            request: The request.
 
         Returns:
             The draft outcome as received.
@@ -142,9 +136,6 @@ class HttpAiService:
 
         Reads are not retried (backend ticket workflow design, The `ai-service` client).
 
-        Returns:
-            The versions.
-
         Raises:
             AiServiceUnavailableError: A timeout, a connection error, or a `5xx`.
             AiServiceContractError: A `4xx`, or a response outside the contract.
@@ -160,10 +151,6 @@ class HttpAiService:
         """Read one version of a KB document in full (`getKbDocumentVersion`).
 
         Reads are not retried (backend ticket workflow design, The `ai-service` client).
-
-        Args:
-            document_id: The KB document.
-            version: The version of the document.
 
         Returns:
             The document version, or None when the loaded KB has no such version (`404`).

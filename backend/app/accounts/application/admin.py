@@ -64,11 +64,8 @@ class AccountChangeStores:
     """The stores of one account change, all in one transaction.
 
     Attributes:
-        lock: The advisory lock of account changes.
         accounts: The internal accounts.
         sessions: Deletes the sessions of the changed account.
-        audit_log: The audit log.
-        idempotency: The idempotency records.
     """
 
     lock: AccountChangeLock
@@ -83,12 +80,8 @@ class AccountChangePorts:
     """The ports of an account change besides its stores.
 
     Attributes:
-        guard: The idempotency guard.
-        authorizer: The role checks.
-        clock: The clock.
         ids: Generates the IDs of audit log entries.
         traces: Tells the trace of the request, for the audit log.
-        events: Where events are recorded.
     """
 
     guard: IdempotencyGuard
@@ -128,13 +121,6 @@ class ChangeAccount:
     def require_admin(self, principal: Principal, operation: OperationId) -> AdminPrincipal:
         """Check the role of the caller before the request is parsed.
 
-        Args:
-            principal: The caller.
-            operation: The operation.
-
-        Returns:
-            The caller as an admin.
-
         Raises:
             ForbiddenRoleError: The caller is not an admin.
         """
@@ -144,14 +130,6 @@ class ChangeAccount:
         self, admin: AdminPrincipal, change: AccountChange, key: IdempotencyKey
     ) -> StoredResponse:
         """Apply one change, or return the response of its first request.
-
-        Args:
-            admin: The caller.
-            change: The change.
-            key: The `Idempotency-Key`.
-
-        Returns:
-            The response of the change.
 
         Raises:
             SessionRequiredError: The caller is no longer an active admin.
@@ -222,23 +200,11 @@ class ListAdminAccounts:
     def __init__(
         self, transactions: TransactionRunner[InternalAccountStore], authorizer: Authorizer
     ) -> None:
-        """Keep the dependencies.
-
-        Args:
-            transactions: Opens the transaction of the read.
-            authorizer: The role checks.
-        """
         self._transactions = transactions
         self._authorizer = authorizer
 
     def require_admin(self, principal: Principal) -> AdminPrincipal:
         """Check the role of the caller before the request is parsed.
-
-        Args:
-            principal: The caller.
-
-        Returns:
-            The caller as an admin.
 
         Raises:
             ForbiddenRoleError: The caller is not an admin.
@@ -255,9 +221,6 @@ class ListAdminAccounts:
                 further.
             after: The last account of the previous page, from the cursor.
             limit: The maximum number of accounts.
-
-        Returns:
-            The page.
 
         Raises:
             InvalidCursorError: The cursor names no internal account.

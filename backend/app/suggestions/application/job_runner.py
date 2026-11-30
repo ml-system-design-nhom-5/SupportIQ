@@ -71,11 +71,7 @@ class JobStores:
 
     Attributes:
         jobs: The jobs and the parts they complete.
-        suggestions: The suggestions.
-        tickets: The ticket rows.
-        authority: The authority flag.
         orders: The commerce orders, read-only.
-        audit: The audit log.
     """
 
     jobs: SuggestionJobStore
@@ -92,11 +88,7 @@ class JobRunnerPorts:
 
     Attributes:
         pseudonymizer: The first function of pseudonymization.
-        ai_service: The client of ai-service.
-        clock: The clock.
         ids: Generates the IDs of audit log entries.
-        traces: Tells the trace of the job.
-        events: Where events are recorded.
         steps: Runs the job in its span.
         progress: The suggestion progress streams of this replica.
     """
@@ -141,9 +133,6 @@ class SuggestionJobRunner:
 
     async def run(self, job: ClaimedJob) -> None:
         """Run a job to its end, or leave it to its lease after a storage error.
-
-        Args:
-            job: The claimed job.
 
         Raises:
             DatabaseUnavailableError: A storage error; the job is claimed again after its

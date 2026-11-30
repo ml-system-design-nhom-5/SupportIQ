@@ -45,8 +45,5 @@ def format_pseudonym(pseudonym_type: PseudonymType, number: int) -> str:
     Args:
         pseudonym_type: The type.
         number: The number, from 1 to `PSEUDONYM_NUMBER_MAXIMUM`.
-
-    Returns:
-        The pseudonym.
     """
     return f"[{pseudonym_type.value}_{number}]"

@@ -68,13 +68,6 @@ def locations_of(
 async def parse_json_body[ModelT: BaseModel](request: Request, model: type[ModelT]) -> ModelT:
     """Parse the request body into a generated contract model, strictly.
 
-    Args:
-        request: The request.
-        model: The generated request model.
-
-    Returns:
-        The parsed body.
-
     Raises:
         RequestContractError: The body is not valid JSON or does not match the contract.
     """

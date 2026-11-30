@@ -41,18 +41,11 @@ class ConsoleStores:
     """The stores of the console use cases, all in one transaction.
 
     Attributes:
-        tickets: The tickets and their messages.
         ticket_states: The state of a locked ticket: its handling clock, queue, and closing.
-        replies: The replies and staff decisions.
-        proposals: The reply proposals.
-        escalations: The escalations.
-        suggestions: The suggestions.
         links: The ticket rows that suggestions reads and links.
         records: The customers' commerce records, read-only.
         staff: The display names of staff and managers.
         restorer: Restores pseudonyms in AI text, in this transaction.
-        idempotency: The idempotency records.
-        audit: The audit log.
     """
 
     tickets: ConsoleTicketStore
@@ -74,14 +67,7 @@ class ConsolePorts:
     """The ports of the console use cases besides their stores.
 
     Attributes:
-        authorizer: The role checks.
-        guard: The idempotency guard.
-        clock: The clock.
         ids: Generates the IDs of new records.
-        traces: Tells the trace of the request.
-        events: Where events are recorded.
-        steps: Runs a step in its span.
-        starter: Starts suggestions.
         ai_service: The client of ai-service, for the KB version of a first view.
     """
 
@@ -100,10 +86,6 @@ async def load_current_suggestion(
     suggestions: SuggestionStore, ticket: ConsoleTicket
 ) -> Suggestion | None:
     """Load the current suggestion of a ticket in assisted mode.
-
-    Args:
-        suggestions: The suggestion store of the transaction.
-        ticket: The ticket.
 
     Returns:
         The suggestion, or None in manual mode or before the first one.

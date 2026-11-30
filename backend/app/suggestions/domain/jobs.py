@@ -36,8 +36,6 @@ class ClaimedJob:
     """A job that this replica claimed, with the attempt that its results must match.
 
     Attributes:
-        suggestion_id: The suggestion of the job.
-        ticket_id: Its ticket.
         attempt_number: The attempt of this claim, from 1.
     """
 
@@ -51,7 +49,6 @@ class LockedJob:
     """A job row locked in the transaction that stores a result (ERR-22).
 
     Attributes:
-        state: The state of the job.
         attempt_number: The attempt of the latest claim.
     """
 
@@ -60,9 +57,6 @@ class LockedJob:
 
     def is_held_by(self, job: ClaimedJob) -> bool:
         """Tell whether a claim may still store results.
-
-        Args:
-            job: The claim.
 
         Returns:
             True when the job still runs under the same attempt.

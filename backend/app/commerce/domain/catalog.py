@@ -70,10 +70,7 @@ class Product:
     """A product of the read-only catalog. Public.
 
     Attributes:
-        product_id: The identifier.
-        name: The name.
         description: The description, as plain text.
-        category: The name of its category.
         price: The price of one unit.
     """
 
@@ -90,7 +87,6 @@ class ProductPosition:
 
     Attributes:
         name: The name of the last product of a page.
-        product_id: Its identifier.
     """
 
     name: str
@@ -102,7 +98,6 @@ class ProductPage:
     """One page of the catalog.
 
     Attributes:
-        items: The products of the page.
         next_position: The last product of the page when more follow.
     """
 
@@ -112,13 +107,7 @@ class ProductPage:
 
 @dataclass(frozen=True, slots=True, repr=False)
 class OrderLine:
-    """One line of an order.
-
-    Attributes:
-        product_id: The catalog product.
-        product_name: Its name.
-        quantity: The number of units.
-    """
+    """One line of an order."""
 
     product_id: ProductId
     product_name: str
@@ -130,7 +119,6 @@ class Shipment:
     """The shipment of an order.
 
     Attributes:
-        status: The status.
         estimated_delivery_at: The estimate, when the commerce data holds one.
         delivered_at: The delivery time, exactly when the status is `delivered`.
     """
@@ -145,7 +133,6 @@ class Refund:
     """The refund of an order.
 
     Attributes:
-        status: The status.
         amount: The amount requested.
         requested_at: When it was requested.
     """
@@ -162,11 +149,8 @@ class Order:
     It holds no shipping address and no transaction ID (contract `ShopOrderView`).
 
     Attributes:
-        order_id: The identifier.
-        status: The status.
         placed_at: When it was placed.
         order_total: The total paid, shipping included.
-        shipping_cost: The shipping cost.
         lines: The lines, by line number.
         shipment: The shipment; `not_shipped` when no record exists yet.
         refund: The refund, when one was requested.
@@ -187,7 +171,6 @@ class OrderPage:
     """One page of a customer's orders.
 
     Attributes:
-        items: The orders of the page.
         next_position: The position of the next item when more follow. A position is exact,
             because orders are read-only and the seed is deterministic.
     """

@@ -62,7 +62,6 @@ class AccountsWiring:
     """What the other features and the application need from accounts.
 
     Attributes:
-        routers: The routers of accounts.
         authorizer: The role checks of the use cases.
         guards: The `Origin` check and the session of a request.
     """
@@ -89,14 +88,7 @@ class _AccountsResources:
 
 
 def build_session_policy(settings: Settings) -> SessionPolicy:
-    """Collect the session settings (ADR-0009, statement 6).
-
-    Args:
-        settings: The validated settings.
-
-    Returns:
-        The session policy.
-    """
+    """Collect the session settings (ADR-0009, statement 6)."""
     return SessionPolicy(
         idle_timeout=timedelta(milliseconds=settings.session_idle_timeout_ms),
         absolute_lifetime=timedelta(milliseconds=settings.session_absolute_lifetime_ms),
@@ -105,14 +97,7 @@ def build_session_policy(settings: Settings) -> SessionPolicy:
 
 
 def build_throttle_policy(settings: Settings) -> ThrottlePolicy:
-    """Collect the sign-in throttle settings (ADR-0009, statement 8).
-
-    Args:
-        settings: The validated settings.
-
-    Returns:
-        The throttle policy.
-    """
+    """Collect the sign-in throttle settings (ADR-0009, statement 8)."""
     return ThrottlePolicy(
         failure_limit=settings.sign_in_failure_limit,
         failure_window=timedelta(milliseconds=settings.sign_in_failure_window_ms),

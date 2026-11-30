@@ -42,8 +42,6 @@ class SessionRoutes:
     """What the session routes need from the composition root.
 
     Attributes:
-        sign_in: The sign-in use case.
-        sign_out: The sign-out use case.
         change_own_password: The own password change.
         guards: The `Origin` check and the session of a request.
         is_cookie_secure: The `session_cookie_secure` setting.
@@ -57,14 +55,6 @@ class SessionRoutes:
 
 
 def to_session_view(account: SessionAccount) -> SessionView:
-    """Map the account of a session to the contract.
-
-    Args:
-        account: The account.
-
-    Returns:
-        The contract model.
-    """
     return SessionView(
         account_id=account.account_id,
         display_name=account.display_name,
@@ -75,9 +65,6 @@ def to_session_view(account: SessionAccount) -> SessionView:
 def render_changed_password(account: SessionAccount) -> StoredResponse:
     """Write the `201` response of an own password change, the one that every repeat returns.
 
-    Args:
-        account: The caller's account.
-
     Returns:
         The status and the exact body text, which holds no password.
     """
@@ -86,9 +73,6 @@ def render_changed_password(account: SessionAccount) -> StoredResponse:
 
 def to_password(field: PasswordField) -> Password:
     """Map a password field of the contract to the domain, exactly as it was sent.
-
-    Args:
-        field: The field of a request body.
 
     Returns:
         The password.
@@ -101,9 +85,6 @@ def build_session_router(routes: SessionRoutes) -> APIRouter:
 
     Args:
         routes: The use cases and dependencies.
-
-    Returns:
-        The router.
     """
     router = APIRouter()
     check_origin = Depends(routes.guards.check_origin)

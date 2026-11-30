@@ -88,12 +88,6 @@ class SendReply:
     def authorize(self, principal: Principal) -> SupportPrincipal:
         """Allow only staff and managers, before the request is parsed.
 
-        Args:
-            principal: The caller.
-
-        Returns:
-            The caller as a member of support.
-
         Raises:
             ForbiddenRoleError: The caller is a customer or an admin.
         """

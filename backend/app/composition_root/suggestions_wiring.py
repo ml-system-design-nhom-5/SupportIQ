@@ -81,10 +81,7 @@ class SuggestionsWiring:
 
     Attributes:
         ai_client: The one HTTP client of ai-service, closed at shutdown (ARCH-24).
-        ai_service: The `AiService` port.
         claim_loop: The claim loop of this replica, run by the lifespan.
-        starter: Starts suggestions.
-        create_suggestion: The use case of `createSuggestion`.
         routers: The routers of the console's KB document read, of the suggestion progress
             stream, and of the versions in use.
     """
@@ -98,14 +95,7 @@ class SuggestionsWiring:
 
 
 def to_queue_settings(settings: Settings) -> QueueSettings:
-    """Collect the settings of the suggestion job queue (ADR-0011, item 7).
-
-    Args:
-        settings: The validated settings.
-
-    Returns:
-        The queue settings.
-    """
+    """Collect the settings of the suggestion job queue (ADR-0011, item 7)."""
     return QueueSettings(
         workers_per_replica=settings.suggestion_workers_per_replica,
         lease_ms=settings.suggestion_job_lease_ms,
@@ -115,14 +105,6 @@ def to_queue_settings(settings: Settings) -> QueueSettings:
 
 
 def build_pseudonymization_stores(session: AsyncSession) -> PseudonymizationStores:
-    """Build the stores of one pseudonymization run on one session.
-
-    Args:
-        session: The session of the transaction.
-
-    Returns:
-        The stores.
-    """
     return PseudonymizationStores(
         pseudonyms=PostgresPseudonymMapStore(session),
         records=PostgresCustomerRecords(session),
@@ -131,14 +113,7 @@ def build_pseudonymization_stores(session: AsyncSession) -> PseudonymizationStor
 
 
 def build_job_stores(session: AsyncSession) -> JobStores:
-    """Build the stores of the transactions of a job on one session.
-
-    Args:
-        session: The session of the transaction.
-
-    Returns:
-        The stores.
-    """
+    """Build the stores of the transactions of a job on one session."""
     links = PostgresTicketLinks(session)
     return JobStores(
         jobs=PostgresSuggestionJobStore(session),
@@ -165,14 +140,6 @@ def build_progress_stores(session: AsyncSession) -> ProgressStores:
 
 
 def build_create_suggestion_stores(session: AsyncSession) -> CreateSuggestionStores:
-    """Build the stores of `createSuggestion` on one session.
-
-    Args:
-        session: The session of the transaction.
-
-    Returns:
-        The stores.
-    """
     return CreateSuggestionStores(
         suggestions=PostgresSuggestionStore(session),
         links=PostgresTicketLinks(session),
@@ -198,9 +165,6 @@ def wire_suggestions(
         shared: The shared ports.
         accounts: The role checks and the session dependency.
         ai_service_transport: The transport of the ai-service client; None for the network.
-
-    Returns:
-        The wiring.
     """
     ai_client = create_ai_service_client(
         str(settings.ai_service_base_url),
@@ -342,9 +306,6 @@ def load_named_entity_detector() -> SpacyNamedEntityDetector:
     The model adds about 40 MiB (backend ticket workflow design, Choice 1), so every app of a
     process, such as those that the tests create, shares one detector, which only reads it.
 
-    Returns:
-        The detector.
-
     Raises:
         NamedEntityModelMissingError: The model is not installed (ERR-17).
     """
@@ -357,9 +318,6 @@ def build_detectors() -> tuple[Detector, ...]:
     Step 4 holds the named-entity model and the two rule detectors of ADR-0029, statements 2
     and 3. The trial of the named-entity detector and the replay of the re-measurement use the
     same detectors, so they measure what backend runs.
-
-    Returns:
-        The detectors.
 
     Raises:
         NamedEntityModelMissingError: The model is not installed (ERR-17).

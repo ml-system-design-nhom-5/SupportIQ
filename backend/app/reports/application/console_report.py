@@ -30,7 +30,6 @@ class ReportStores:
 
     Attributes:
         tickets: The figures of tickets, decisions, and escalations.
-        ai: The figures of the AI parts.
     """
 
     tickets: TicketFigures
@@ -42,7 +41,6 @@ class ReportPorts:
     """The ports of the report besides its stores.
 
     Attributes:
-        authorizer: The role check.
         events: Where `report.built` is recorded.
         steps: Runs the build in the span `build_report`.
     """
@@ -56,23 +54,11 @@ class GetConsoleReport:
     """Build the report of one period (`getConsoleReport`). It changes nothing."""
 
     def __init__(self, transactions: TransactionRunner[ReportStores], ports: ReportPorts) -> None:
-        """Keep the dependencies.
-
-        Args:
-            transactions: Opens the read transaction.
-            ports: The ports.
-        """
         self._transactions = transactions
         self._ports = ports
 
     def authorize(self, principal: Principal) -> SupportPrincipal:
         """Allow only managers, before the request is parsed.
-
-        Args:
-            principal: The caller.
-
-        Returns:
-            The caller as a manager.
 
         Raises:
             ForbiddenRoleError: The caller is not a manager.
@@ -85,9 +71,6 @@ class GetConsoleReport:
         Args:
             manager: The caller, from `authorize`.
             period: The period.
-
-        Returns:
-            The report.
 
         Raises:
             DatabaseUnavailableError: The database is not available or a timeout fired.

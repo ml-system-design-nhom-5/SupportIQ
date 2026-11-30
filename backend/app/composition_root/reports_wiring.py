@@ -16,14 +16,7 @@ from app.reports.api.console_reports import (
 
 
 def build_report_stores(session: AsyncSession) -> ReportStores:
-    """Build the stores of the report on one session, so every figure reads one transaction.
-
-    Args:
-        session: The session of the transaction.
-
-    Returns:
-        The stores.
-    """
+    """Build the stores of the report on one session, so every figure reads one transaction."""
     return ReportStores(tickets=PostgresTicketFigures(session), ai=PostgresAiFigures(session))
 
 

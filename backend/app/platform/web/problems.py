@@ -20,7 +20,6 @@ class ProblemDescription:
     """The HTTP status and the fixed title of one problem type.
 
     Attributes:
-        status: The HTTP status of the response.
         title: The title, the same for every occurrence of the type.
     """
 

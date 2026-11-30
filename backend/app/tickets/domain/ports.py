@@ -26,9 +26,6 @@ class TicketStore(Protocol):
     async def insert_shop_ticket(self, record: ShopTicketRecord) -> TicketId:
         """Insert an `open` ticket from the shop and its customer message.
 
-        Args:
-            record: What the ticket holds.
-
         Returns:
             The identifier that the database gave the ticket.
         """
@@ -63,9 +60,6 @@ class TicketStore(Protocol):
             order_id: Only the tickets about this order, or None for every ticket.
             after: The last ticket of the previous page, or None for the first page.
             limit: The maximum number of tickets.
-
-        Returns:
-            The tickets.
         """
         ...
 
@@ -107,9 +101,6 @@ class ConsoleTicketStore(Protocol):
             status: The queue.
             after: The last ticket of the previous page, or None for the first page.
             limit: The maximum number of tickets.
-
-        Returns:
-            The tickets.
         """
         ...
 
@@ -149,18 +140,11 @@ class ReplyStore(Protocol):
     """Insert replies and staff decisions once, and read replies back (ERR-16)."""
 
     async def insert_reply(self, reply: SentReply) -> None:
-        """Insert the one reply of a ticket; a second one is impossible.
-
-        Args:
-            reply: The reply.
-        """
+        """Insert the one reply of a ticket; a second one is impossible."""
         ...
 
     async def load_reply(self, ticket_id: TicketId) -> SentReply | None:
         """Load the reply of a ticket.
-
-        Args:
-            ticket_id: The ticket.
 
         Returns:
             The reply, or None before it is sent.
@@ -168,11 +152,7 @@ class ReplyStore(Protocol):
         ...
 
     async def insert_decision(self, decision: RecordedDecision) -> None:
-        """Insert a staff decision; it holds no text (ADR-0006).
-
-        Args:
-            decision: The decision.
-        """
+        """Insert a staff decision; it holds no text (ADR-0006)."""
         ...
 
 
@@ -180,18 +160,11 @@ class ReplyProposalStore(Protocol):
     """Insert the reply proposal of a ticket once, and read it back."""
 
     async def insert_proposal(self, proposal: ReplyProposal) -> None:
-        """Insert a proposal; it is never updated.
-
-        Args:
-            proposal: The proposal.
-        """
+        """Insert a proposal; it is never updated."""
         ...
 
     async def load_proposal(self, ticket_id: TicketId) -> ReplyProposal | None:
         """Load the proposal of a ticket.
-
-        Args:
-            ticket_id: The ticket.
 
         Returns:
             The proposal, or None before staff submit one.
@@ -203,18 +176,11 @@ class EscalationStore(Protocol):
     """Insert the escalation of a ticket once, and read it back."""
 
     async def insert_escalation(self, escalation: Escalation) -> None:
-        """Insert the one escalation of a ticket; it is never updated.
-
-        Args:
-            escalation: The escalation.
-        """
+        """Insert the one escalation of a ticket; it is never updated."""
         ...
 
     async def load_escalation(self, ticket_id: TicketId) -> Escalation | None:
         """Load the escalation of a ticket.
-
-        Args:
-            ticket_id: The ticket.
 
         Returns:
             The escalation, or None before staff escalate.

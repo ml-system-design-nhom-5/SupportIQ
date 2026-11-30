@@ -66,8 +66,6 @@ class Detection:
     Attributes:
         start: The index of the first character.
         end: The index after the last character.
-        pseudonym_type: The type of the value.
-        source: The step that found it.
     """
 
     start: int
@@ -83,9 +81,6 @@ class Detection:
     def overlaps(self, other: Detection) -> bool:
         """Tell whether two spans share at least one character.
 
-        Args:
-            other: The other detection.
-
         Returns:
             True when the spans overlap.
         """
@@ -97,7 +92,6 @@ class KnownValue:
     """A personal value that backend holds for the ticket. Confidential.
 
     Attributes:
-        pseudonym_type: The type of the value.
         text: The value as stored.
     """
 
@@ -135,7 +129,6 @@ class FoldedText:
     """A text in lowercase without diacritics, with the origin of every character.
 
     Attributes:
-        text: The folded text.
         origins: For each character of `text`, the index of the character it came from.
     """
 
@@ -148,18 +141,12 @@ class FoldedText:
         Args:
             start: The first index in the folded text.
             end: The index after the last one, greater than `start`.
-
-        Returns:
-            The span in the original text.
         """
         return self.origins[start], self.origins[end - 1] + 1
 
 
 def fold_text(text: str) -> FoldedText:
     """Fold a text for comparisons that ignore case and diacritics.
-
-    Args:
-        text: The text.
 
     Returns:
         The folded text with the origin of each of its characters.
@@ -174,14 +161,7 @@ def fold_text(text: str) -> FoldedText:
 
 
 def fold_value(text: str) -> str:
-    """Return a text in lowercase without diacritics, so "Bùi Thị An" equals "bui thi an".
-
-    Args:
-        text: The text.
-
-    Returns:
-        The folded text.
-    """
+    """Return a text in lowercase without diacritics, so "Bùi Thị An" equals "bui thi an"."""
     decomposed = unicodedata.normalize("NFD", text.translate(_LETTER_FOLDS))
     return "".join(
         character for character in decomposed if not unicodedata.combining(character)

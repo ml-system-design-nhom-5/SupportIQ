@@ -40,7 +40,6 @@ class ConsoleKbDocumentRoutes:
     """What the route of the console's KB document read needs from the composition root.
 
     Attributes:
-        get_document_version: The read.
         guards: The `Origin` check and the session of a request.
     """
 
@@ -50,12 +49,6 @@ class ConsoleKbDocumentRoutes:
 
 def parse_kb_document_id(raw: str) -> KbDocumentId:
     """Read the `document_id` path parameter (contract `KbDocumentIdPath`).
-
-    Args:
-        raw: The path parameter.
-
-    Returns:
-        The KB document.
 
     Raises:
         KbDocumentVersionNotFoundError: It does not match the pattern of `KbDocumentId`, so
@@ -67,12 +60,6 @@ def parse_kb_document_id(raw: str) -> KbDocumentId:
 def parse_kb_document_version_tag(raw: str) -> KbDocumentVersionTag:
     """Read the `version` path parameter (contract `KbDocumentVersionPath`).
 
-    Args:
-        raw: The path parameter.
-
-    Returns:
-        The version of the document.
-
     Raises:
         KbDocumentVersionNotFoundError: It does not match the pattern of
             `KbDocumentVersionTag`, so it names no version; the operation documents no `422`.
@@ -82,9 +69,6 @@ def parse_kb_document_version_tag(raw: str) -> KbDocumentVersionTag:
 
 def to_kb_document_version_view(document: KbDocumentVersion) -> ContractKbDocumentVersion:
     """Map a KB document version to the contract, without changing any value.
-
-    Args:
-        document: The document version.
 
     Returns:
         The contract model; `effective_end_at` and `last_reviewed_at` are absent when the
@@ -109,9 +93,6 @@ def build_console_kb_documents_router(routes: ConsoleKbDocumentRoutes) -> APIRou
 
     Args:
         routes: The use case and the session dependency.
-
-    Returns:
-        The router.
     """
     router = APIRouter()
     current_session = Depends(routes.guards.current_session)

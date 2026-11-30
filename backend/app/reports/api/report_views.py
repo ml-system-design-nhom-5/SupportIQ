@@ -70,14 +70,6 @@ from app.tickets import StaffReasonCode
 
 
 def to_console_report(report: ConsoleReport) -> ContractConsoleReport:
-    """Map a report to the contract.
-
-    Args:
-        report: The report.
-
-    Returns:
-        The contract model.
-    """
     return ContractConsoleReport(
         period=Period(
             start_at=format_timestamp(report.period.start_at),

@@ -34,9 +34,6 @@ class PasswordStore(Protocol):
         The row lock queues a change behind a reset or another change of the same account and
         blocks no other account (account management design, Locks).
 
-        Args:
-            account_id: The account of the session.
-
         Returns:
             The account, or None when no account has this ID.
         """

@@ -65,9 +65,6 @@ class ShopCommerceRoutes:
     """What the read routes of the shop need from the composition root.
 
     Attributes:
-        list_products: The catalog list.
-        get_product: One product.
-        list_orders: The caller's orders.
         get_order: One order of the caller.
         guards: The `Origin` check and the session of a request.
     """
@@ -80,26 +77,10 @@ class ShopCommerceRoutes:
 
 
 def to_money(money: Money) -> ContractMoney:
-    """Map money to the contract.
-
-    Args:
-        money: The amount.
-
-    Returns:
-        The contract model.
-    """
     return ContractMoney(amount_minor=money.amount_minor, currency=money.currency)
 
 
 def to_product_view(product: Product) -> ShopProductView:
-    """Map a product to the contract.
-
-    Args:
-        product: The product.
-
-    Returns:
-        The contract model.
-    """
     return ShopProductView(
         product_id=product.product_id,
         name=product.name,
@@ -110,14 +91,7 @@ def to_product_view(product: Product) -> ShopProductView:
 
 
 def to_shipment_view(shipment: Shipment) -> ShopShipmentView:
-    """Map a shipment to the contract; absent dates stay absent.
-
-    Args:
-        shipment: The shipment.
-
-    Returns:
-        The contract model.
-    """
+    """Map a shipment to the contract; absent dates stay absent."""
     estimate = shipment.estimated_delivery_at
     delivered = shipment.delivered_at
     return ShopShipmentView(
@@ -128,14 +102,6 @@ def to_shipment_view(shipment: Shipment) -> ShopShipmentView:
 
 
 def to_refund_view(refund: Refund) -> ShopRefundView:
-    """Map a refund to the contract.
-
-    Args:
-        refund: The refund.
-
-    Returns:
-        The contract model.
-    """
     return ShopRefundView(
         refund_status=ContractRefundStatus(refund.status.value),
         refund_amount=to_money(refund.amount),
@@ -148,9 +114,6 @@ def to_order_view(order: Order) -> ShopOrderView:
 
     Args:
         order: The order.
-
-    Returns:
-        The contract model.
     """
     return ShopOrderView(
         order_id=order.order_id,
@@ -174,9 +137,6 @@ def to_order_view(order: Order) -> ShopOrderView:
 def to_product_page(page: ProductPage) -> ShopProductPage:
     """Map a page of products to the contract.
 
-    Args:
-        page: The page.
-
     Returns:
         The contract model; `next_cursor` is absent on the last page.
     """
@@ -196,9 +156,6 @@ def to_product_page(page: ProductPage) -> ShopProductPage:
 
 def to_order_page(page: OrderPage) -> ShopOrderPage:
     """Map a page of orders to the contract.
-
-    Args:
-        page: The page.
 
     Returns:
         The contract model; the cursor holds a position and no value of an order.
@@ -256,9 +213,6 @@ def build_shop_commerce_router(routes: ShopCommerceRoutes) -> APIRouter:
 
     Args:
         routes: The use cases and the session dependency.
-
-    Returns:
-        The router.
     """
     router = APIRouter()
     _add_catalog_routes(router, routes)

@@ -57,12 +57,6 @@ class CursorFields:
     def text(self, name: str) -> str:
         """Return a non-empty text field.
 
-        Args:
-            name: The name of the field.
-
-        Returns:
-            The value.
-
         Raises:
             InvalidCursorError: The field is missing, empty, not text, or not storable.
         """
@@ -73,9 +67,6 @@ class CursorFields:
 
     def timestamp(self, name: str) -> datetime:
         """Return a field that holds a time in UTC, as `format_timestamp` writes it.
-
-        Args:
-            name: The name of the field.
 
         Returns:
             The time, with the precision of the database.
@@ -93,12 +84,6 @@ class CursorFields:
 
     def natural_number(self, name: str) -> int:
         """Return a field that is an integer of at least zero.
-
-        Args:
-            name: The name of the field.
-
-        Returns:
-            The value.
 
         Raises:
             InvalidCursorError: The field is missing, not an integer, or out of range.
@@ -138,9 +123,6 @@ def encode_cursor(operation_id: str, fields: Mapping[str, CursorValue]) -> str:
     Args:
         operation_id: The operation that returns the cursor, such as `listShopProducts`.
         fields: The position of the last item, in Public or Internal values only.
-
-    Returns:
-        The cursor.
 
     Raises:
         CursorTooLongError: The cursor would be longer than the contract allows.

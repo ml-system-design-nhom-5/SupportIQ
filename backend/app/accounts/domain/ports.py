@@ -39,9 +39,6 @@ class Authenticator(Protocol):
         Args:
             token: The value of the session cookie, or None when absent.
 
-        Returns:
-            The valid session with its principal.
-
         Raises:
             SessionRequiredError: The session is missing, unknown, expired, or idle.
             DatabaseUnavailableError: The database is not available or a timeout fired.
@@ -50,8 +47,6 @@ class Authenticator(Protocol):
 
 
 class AccountStore(Protocol):
-    """Read accounts for sign-in."""
-
     async def load_for_sign_in(self, login_name: LoginName) -> SignInAccount | None:
         """Load an account and hold it until the transaction ends.
 
@@ -105,9 +100,6 @@ class InternalAccountStore(Protocol):
         Args:
             after: The account before the page, or None for the first page.
             limit: The maximum number of accounts.
-
-        Returns:
-            The accounts of the page.
         """
         ...
 
@@ -132,9 +124,6 @@ class NewAccountStore(Protocol):
     async def save_new(self, account: NewInternalAccount) -> None:
         """Insert a new account with the hash of its password.
 
-        Args:
-            account: The account.
-
         Raises:
             LoginNameTakenError: An account already has its login name.
         """
@@ -157,11 +146,7 @@ class SessionRevoker(Protocol):
     """Delete the sessions of an account in the transaction of its change (SEC-42)."""
 
     async def delete_sessions_of(self, account_id: AccountId) -> None:
-        """Delete every session of an account.
-
-        Args:
-            account_id: The account.
-        """
+        """Delete every session of an account."""
         ...
 
     async def delete_other_sessions_of(self, account_id: AccountId, kept: SessionIdHash) -> None:
@@ -177,13 +162,7 @@ class SessionRevoker(Protocol):
 class SessionStore(Protocol):
     """Keep sessions by the hash of their identifier."""
 
-    async def save(self, session: NewSession) -> None:
-        """Store a new session.
-
-        Args:
-            session: The session.
-        """
-        ...
+    async def save(self, session: NewSession) -> None: ...
 
     async def load(self, session_id_hash: SessionIdHash) -> StoredSession | None:
         """Load a session with the current state of its account.
@@ -232,9 +211,6 @@ class SignInFailureStore(Protocol):
         Args:
             login_name_hash: The hash of the normalized login name.
             since: Failures at or before this time no longer count.
-
-        Returns:
-            The number of failures.
         """
         ...
 
@@ -290,9 +266,6 @@ class StaffDirectory(Protocol):
         self, account_ids: frozenset[AccountId]
     ) -> Mapping[AccountId, DisplayName]:
         """Load the display names of internal accounts in one query.
-
-        Args:
-            account_ids: The accounts.
 
         Returns:
             The display name of each known internal account. Confidential.

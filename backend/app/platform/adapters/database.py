@@ -149,9 +149,6 @@ def create_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSessi
 
     Args:
         engine: The engine from `create_database_engine`.
-
-    Returns:
-        The session factory.
     """
     return async_sessionmaker(engine, expire_on_commit=False, autoflush=False)
 
@@ -181,18 +178,11 @@ class SqlAlchemyTransaction[StoresT]:
     """One open session with its stores; `commit` is the only way to keep its changes."""
 
     def __init__(self, session: AsyncSession, stores: StoresT) -> None:
-        """Bind the stores to the session.
-
-        Args:
-            session: The open session.
-            stores: The stores built on this session.
-        """
         self._session = session
         self._stores = stores
 
     @property
     def stores(self) -> StoresT:
-        """Return the stores bound to this transaction."""
         return self._stores
 
     async def commit(self) -> None:
@@ -221,9 +211,6 @@ class SqlAlchemyTransactionRunner[StoresT]:
     @asynccontextmanager
     async def begin(self) -> AsyncGenerator[Transaction[StoresT]]:
         """Open a transaction; leaving it without `commit` rolls it back.
-
-        Yields:
-            The transaction with its stores.
 
         Raises:
             DatabaseUnavailableError: No connection was obtained within the pool timeout or
@@ -264,9 +251,6 @@ async def begin_transaction(engine: AsyncEngine) -> AsyncGenerator[AsyncConnecti
 
     The commands use this instead of `engine.begin()`, which lets a failed connection attempt
     leave the adapters as a third-party exception (ARCH-28).
-
-    Args:
-        engine: The engine of the command.
 
     Yields:
         The connection, in a transaction that commits when the block ends.

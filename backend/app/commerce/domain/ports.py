@@ -21,9 +21,6 @@ class CommerceGateway(Protocol):
         Args:
             after: The last product of the previous page, or None for the first page.
             limit: The maximum number of products.
-
-        Returns:
-            The products.
         """
         ...
 
@@ -47,9 +44,6 @@ class CommerceGateway(Protocol):
             customer_id: The customer; no other customer's order is ever returned (SEC-17).
             position: The position of the first order to load, from 0.
             limit: The maximum number of orders.
-
-        Returns:
-            The orders.
         """
         ...
 

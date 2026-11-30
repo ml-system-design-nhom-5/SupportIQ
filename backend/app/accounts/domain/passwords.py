@@ -75,9 +75,7 @@ class OwnPasswordReplacement:
 
     Attributes:
         account_id: The account, which is also the actor.
-        login_name: Its login name.
         password_hash: The hash of the new password. Confidential.
-        current_session: The session of the request.
         is_signed_out_elsewhere: Whether every other session of the account ends.
     """
 
@@ -95,7 +93,6 @@ class AdminPasswordReplacement:
     Attributes:
         admin_id: The admin, who is the actor.
         account_id: The `staff` or `manager` account.
-        login_name: Its login name.
         password_hash: The hash of the new password. Confidential.
         is_signed_out_everywhere: Whether every session of the account ends.
     """

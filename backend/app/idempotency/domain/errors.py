@@ -16,7 +16,6 @@ class IdempotencyKeyReusedError(BackendError):
     code: ClassVar[ErrorCode] = ErrorCode.IDEMPOTENCY_KEY_REUSED
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__("The Idempotency-Key was already used with a different request.")
 
 
@@ -24,7 +23,6 @@ class InvalidIdempotencyKeyError(InvalidRequestError):
     """The `Idempotency-Key` header is absent or is not a lowercase UUID (contract, 422)."""
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__("The header Idempotency-Key is missing or is not a lowercase UUID.")
 
 

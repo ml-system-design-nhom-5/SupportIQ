@@ -31,9 +31,6 @@ class AppRoleUrlError(BackendError):
 def app_role_password(database_url_app: str) -> str:
     """Return the password of `supportiq_app` from the URL of the replicas.
 
-    Args:
-        database_url_app: The `database_url_app` setting.
-
     Returns:
         The password.
 

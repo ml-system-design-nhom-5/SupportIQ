@@ -63,7 +63,6 @@ class DatabaseUnavailableError(BackendError):
     code: ClassVar[ErrorCode] = ErrorCode.NOT_READY
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__("The database is not available.")
 
 
@@ -91,7 +90,6 @@ class ResourceNotFoundError(BackendError):
     code: ClassVar[ErrorCode] = ErrorCode.NOT_FOUND
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__("The resource was not found.")
 
 
@@ -134,7 +132,6 @@ class InvalidCursorError(InvalidRequestError):
     """The `cursor` parameter is malformed, empty, or was returned by another operation."""
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__("The parameter cursor is not a cursor of this operation.")
 
 

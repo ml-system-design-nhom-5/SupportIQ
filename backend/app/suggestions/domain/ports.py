@@ -42,9 +42,6 @@ class NewSuggestion:
     """A suggestion to insert with its two pending parts and its queued job.
 
     Attributes:
-        suggestion_id: The identifier.
-        ticket_id: The ticket.
-        trigger: Why it is created.
         intent_override: The intent that staff chose, when they chose one.
         requested_by: The account that asked; absent for `ticket_created`.
         created_at: When it is created.
@@ -65,10 +62,8 @@ class TicketMessage:
     """What a job needs of its ticket. The message is Confidential.
 
     Attributes:
-        ticket_id: The ticket.
         message: The customer's message, as written.
         created_at: When the customer asked; every suggestion uses it as `as_of`.
-        customer_id: The customer.
         order_id: The ticket's order; absent for an imported ticket without one.
     """
 
@@ -85,7 +80,6 @@ class TicketForSuggestion:
 
     Attributes:
         current_suggestion_id: The current suggestion, when there is one.
-        is_open: Whether the ticket is `open`.
         is_assisted: Whether its handling mode is `assisted`.
         status_name: The ticket status, for the detail of a refusal.
     """
@@ -135,9 +129,6 @@ class SuggestionTickets(Protocol):
     async def load_ticket_message(self, ticket_id: SuggestionTicketId) -> TicketMessage | None:
         """Load what a job needs of its ticket.
 
-        Args:
-            ticket_id: The ticket.
-
         Returns:
             The message and its context, or None when the ticket is unknown.
         """
@@ -167,25 +158,15 @@ class SuggestionStore(Protocol):
         Args:
             ticket_id: The ticket, locked by the transaction.
             completed_at: When the parts were cancelled.
-
-        Returns:
-            The suggestions that had a pending part.
         """
         ...
 
     async def insert_suggestion(self, suggestion: NewSuggestion) -> None:
-        """Insert a suggestion, its two pending parts, and its queued job.
-
-        Args:
-            suggestion: The suggestion.
-        """
+        """Insert a suggestion, its two pending parts, and its queued job."""
         ...
 
     async def load_suggestion(self, suggestion_id: SuggestionId) -> Suggestion | None:
         """Load one suggestion with both parts.
-
-        Args:
-            suggestion_id: The suggestion.
 
         Returns:
             The suggestion, or None when it is unknown.
@@ -214,9 +195,6 @@ class SuggestionStore(Protocol):
         self, suggestion_ids: frozenset[SuggestionId]
     ) -> Mapping[SuggestionId, Suggestion]:
         """Load several suggestions in a fixed number of queries.
-
-        Args:
-            suggestion_ids: The suggestions.
 
         Returns:
             Each known suggestion by its ID.
@@ -249,9 +227,6 @@ class SuggestionJobStore(Protocol):
     async def lock_job(self, suggestion_id: SuggestionId) -> LockedJob | None:
         """Lock a job row for the rest of the transaction.
 
-        Args:
-            suggestion_id: The suggestion of the job.
-
         Returns:
             The job, or None when it is unknown.
 
@@ -265,19 +240,11 @@ class SuggestionJobStore(Protocol):
 
         A later attempt sends the same request, because pseudonymization reuses the stored map
         and commerce data is read-only, so keeping the first one loses nothing.
-
-        Args:
-            suggestion_id: The suggestion.
-            request: The request.
         """
         ...
 
     async def complete_part(self, suggestion_id: SuggestionId, completion: PartCompletion) -> bool:
         """Write the final state of a part that is still `pending`.
-
-        Args:
-            suggestion_id: The suggestion.
-            completion: What to write.
 
         Returns:
             True when the part was pending and is now final; false when it was already final.
@@ -285,12 +252,7 @@ class SuggestionJobStore(Protocol):
         ...
 
     async def finish_job(self, suggestion_id: SuggestionId, now: datetime) -> None:
-        """Set a job `done`.
-
-        Args:
-            suggestion_id: The suggestion of the job.
-            now: The current time.
-        """
+        """Set a job `done`."""
         ...
 
 
@@ -299,9 +261,6 @@ class AiService(Protocol):
 
     async def analyze(self, request: SuggestionRequest) -> ReceivedAnalysis:
         """Run the pipeline up to routing (`createAnalysis`).
-
-        Args:
-            request: The request.
 
         Returns:
             The analysis as received.
@@ -315,9 +274,6 @@ class AiService(Protocol):
     async def draft(self, request: SuggestionRequest) -> ReceivedDraftOutcome:
         """Run the whole pipeline (`createDraft`).
 
-        Args:
-            request: The request.
-
         Returns:
             The draft outcome as received.
 
@@ -330,9 +286,6 @@ class AiService(Protocol):
     async def fetch_asset_versions(self) -> AssetVersions:
         """Read the versions of the release that ai-service serves (`getAssetVersions`).
 
-        Returns:
-            The versions.
-
         Raises:
             AiServiceUnavailableError: A timeout, a connection error, or a `5xx`.
             AiServiceContractError: A `4xx`, or a response outside the contract.
@@ -343,10 +296,6 @@ class AiService(Protocol):
         self, document_id: KbDocumentId, version: KbDocumentVersionTag
     ) -> KbDocumentVersion | None:
         """Read one version of a KB document in full (`getKbDocumentVersion`).
-
-        Args:
-            document_id: The KB document.
-            version: The version of the document.
 
         Returns:
             The document version, or None when the loaded KB has no such version (`404`).
@@ -363,9 +312,6 @@ class MessagePseudonymizer(Protocol):
 
     async def pseudonymize(self, message: MessageToPseudonymize) -> str:
         """Return the pseudonymized text of a ticket's message.
-
-        Args:
-            message: The message and its records.
 
         Returns:
             The pseudonymized text.

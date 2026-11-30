@@ -77,9 +77,6 @@ def to_request_body(request: SuggestionRequest) -> str:
     The same text is sent and stored in `suggestions.request`, so the record is exactly what
     left backend (backend ticket workflow design, Tables).
 
-    Args:
-        request: The request.
-
     Returns:
         The JSON text, without absent fields (CON-08).
     """
@@ -103,9 +100,6 @@ def to_request_body(request: SuggestionRequest) -> str:
 def parse_analysis_response(body: bytes) -> ReceivedAnalysis:
     """Parse the `200` body of `createAnalysis`.
 
-    Args:
-        body: The response body.
-
     Returns:
         The analysis and the body as received.
 
@@ -118,9 +112,6 @@ def parse_analysis_response(body: bytes) -> ReceivedAnalysis:
 
 def parse_draft_response(body: bytes) -> ReceivedDraftOutcome:
     """Parse the `200` body of `createDraft`.
-
-    Args:
-        body: The response body.
 
     Returns:
         The draft outcome, the body, and the body of its embedded analysis.
@@ -140,12 +131,6 @@ def parse_draft_response(body: bytes) -> ReceivedDraftOutcome:
 def parse_asset_versions_response(body: bytes) -> AssetVersions:
     """Parse the `200` body of `getAssetVersions`.
 
-    Args:
-        body: The response body.
-
-    Returns:
-        The versions.
-
     Raises:
         AiServiceContractError: The body does not match the contract.
     """
@@ -156,14 +141,6 @@ def parse_kb_document_version_response(
     body: bytes, document_id: KbDocumentId, version: KbDocumentVersionTag
 ) -> KbDocumentVersion:
     """Parse the `200` body of `getKbDocumentVersion`.
-
-    Args:
-        body: The response body.
-        document_id: The KB document that the path named.
-        version: The version that the path named.
-
-    Returns:
-        The document version.
 
     Raises:
         AiServiceContractError: The body does not match the contract, or it holds another
@@ -192,9 +169,6 @@ def parse_stored_analysis(result: object) -> Analysis:
     Args:
         result: The JSON value of `suggestion_parts.result`.
 
-    Returns:
-        The analysis.
-
     Raises:
         AiServiceContractError: The stored value no longer matches the contract: a defect.
     """
@@ -206,9 +180,6 @@ def parse_stored_draft_outcome(result: object) -> DraftOutcome:
 
     Args:
         result: The JSON value of `suggestion_parts.result`.
-
-    Returns:
-        The draft outcome.
 
     Raises:
         AiServiceContractError: The stored value no longer matches the contract: a defect.

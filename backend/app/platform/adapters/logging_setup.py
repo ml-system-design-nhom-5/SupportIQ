@@ -132,9 +132,6 @@ class JsonLogFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         """Return the record as one JSON line.
 
-        Args:
-            record: The record to format.
-
         Returns:
             The JSON line, without a line break.
         """

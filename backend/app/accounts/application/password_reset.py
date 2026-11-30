@@ -40,8 +40,6 @@ class PasswordResetStores:
     Attributes:
         lock: The advisory lock of account changes, which every admin change takes.
         accounts: The internal accounts, for the reload of the caller and the target.
-        idempotency: The idempotency records.
-        replacement: The stores that the replacement writes.
     """
 
     lock: AccountChangeLock
@@ -84,12 +82,6 @@ class ResetAccountPassword:
     def require_admin(self, principal: Principal) -> AdminPrincipal:
         """Check the role of the caller before the request is parsed.
 
-        Args:
-            principal: The caller.
-
-        Returns:
-            The caller as an admin.
-
         Raises:
             ForbiddenRoleError: The caller is not an admin.
         """
@@ -104,9 +96,6 @@ class ResetAccountPassword:
             admin: The caller.
             reset: The account, the password, and the sign-out choice.
             key: The `Idempotency-Key`.
-
-        Returns:
-            The response of the reset.
 
         Raises:
             SessionRequiredError: The caller is no longer an active admin.

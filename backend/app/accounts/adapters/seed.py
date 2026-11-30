@@ -21,7 +21,6 @@ class SeedLoginNameError(ValueError):
     """A login name of the seed file is not in its normalized form."""
 
     def __init__(self) -> None:
-        """Build the error."""
         super().__init__("Seed login names are normalized, such as `staff-1`")
 
 

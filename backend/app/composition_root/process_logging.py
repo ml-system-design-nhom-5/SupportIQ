@@ -18,11 +18,7 @@ from app.platform.adapters.logging_setup import (
 
 
 def build_event_recorder() -> EventRecorder:
-    """Send every log record of the process to standard output as JSON lines (LOG-02).
-
-    Returns:
-        The event recorder of the process.
-    """
+    """Send every log record of the process to standard output as JSON lines (LOG-02)."""
     return StandardLibraryEventRecorder(configure_logging(sys.stdout, build_redactor()))
 
 

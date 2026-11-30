@@ -70,9 +70,6 @@ class CreateReplyProposal:
     def authorize(self, principal: Principal) -> SupportPrincipal:
         """Allow only staff, before the request is parsed; a manager sends replies instead.
 
-        Args:
-            principal: The caller.
-
         Returns:
             The caller as a staff member.
 

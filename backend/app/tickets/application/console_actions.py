@@ -73,9 +73,6 @@ def begin_action(
 def join_reason_codes(codes: Iterable[StaffReasonCode]) -> str:
     """Join staff reason codes into one scalar value, in their order.
 
-    Args:
-        codes: The codes.
-
     Returns:
         The values, separated by commas; empty without a code.
     """
@@ -161,10 +158,6 @@ async def save_decision(
 async def load_display_name(stores: ConsoleStores, account_id: AccountId) -> DisplayName:
     """Load the display name of the staff member or manager who acts.
 
-    Args:
-        stores: The stores of the action's transaction.
-        account_id: The account of the caller.
-
     Returns:
         The name; the session of the caller makes the account present.
     """
@@ -175,13 +168,7 @@ async def load_display_name(stores: ConsoleStores, account_id: AccountId) -> Dis
 def record_decision_event(
     ports: ConsolePorts, ticket_id: TicketId, decision: StaffDecision
 ) -> None:
-    """Record `decision.recorded`, after the commit of the action.
-
-    Args:
-        ports: The ports of the use case.
-        ticket_id: The ticket.
-        decision: What was decided.
-    """
+    """Record `decision.recorded`, after the commit of the action."""
     attributes: dict[str, EventAttributeValue] = {
         "ticket_id": ticket_id,
         "decision_type": decision.decision_type.value,

@@ -37,11 +37,7 @@ class PostgresEscalationStore:
         self._session = session
 
     async def insert_escalation(self, escalation: Escalation) -> None:
-        """Insert the one escalation of a ticket; the unique `ticket_id` refuses a second one.
-
-        Args:
-            escalation: The escalation.
-        """
+        """Insert the one escalation of a ticket; the unique `ticket_id` refuses a second one."""
         request = escalation.request
         await self._session.execute(
             insert(EscalationRow).values(
@@ -57,9 +53,6 @@ class PostgresEscalationStore:
 
     async def load_escalation(self, ticket_id: TicketId) -> Escalation | None:
         """Load the escalation of a ticket.
-
-        Args:
-            ticket_id: The ticket.
 
         Returns:
             The escalation, or None before staff escalate.

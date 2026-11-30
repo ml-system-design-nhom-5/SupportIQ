@@ -55,9 +55,6 @@ class ConsoleActionRoutes:
     """What the routes of the console's staff actions need from the composition root.
 
     Attributes:
-        create_proposal: Reply proposals.
-        send_reply: Replies.
-        create_escalation: Escalations.
         guards: The `Origin` check and the session of a request.
     """
 
@@ -70,9 +67,6 @@ class ConsoleActionRoutes:
 def render_sent_reply(record: ReplyRecord) -> StoredResponse:
     """Write the `201` response of `sendReply`, the one that every repeat returns.
 
-    Args:
-        record: The reply and its sender's name.
-
     Returns:
         The status and the exact body text.
     """
@@ -81,9 +75,6 @@ def render_sent_reply(record: ReplyRecord) -> StoredResponse:
 
 def render_created_proposal(record: ProposalRecord) -> StoredResponse:
     """Write the `201` response of `createReplyProposal`, the one that every repeat returns.
-
-    Args:
-        record: The proposal and its proposer's name.
 
     Returns:
         The status and the exact body text.
@@ -108,9 +99,6 @@ def build_console_actions_router(routes: ConsoleActionRoutes) -> APIRouter:
 
     Args:
         routes: The use cases and dependencies.
-
-    Returns:
-        The router.
     """
     router = APIRouter()
     _add_proposal_route(router, routes)

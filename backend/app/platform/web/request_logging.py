@@ -31,25 +31,11 @@ class RequestLoggingMiddleware:
     """Record one `request.completed` event for every HTTP request."""
 
     def __init__(self, app: ASGIApp, events: EventRecorder, clock: Clock) -> None:
-        """Wrap the application.
-
-        Args:
-            app: The inner application.
-            events: Where the event is recorded.
-            clock: The clock that measures the duration.
-        """
         self._app = app
         self._events = events
         self._clock = clock
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        """Run the request and record its outcome.
-
-        Args:
-            scope: The ASGI scope.
-            receive: The ASGI receive channel.
-            send: The ASGI send channel.
-        """
         if scope["type"] != "http":
             await self._app(scope, receive, send)
             return

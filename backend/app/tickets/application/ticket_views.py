@@ -51,23 +51,11 @@ class RecordTicketView:
     """Record that a person opened a ticket (`recordTicketView`)."""
 
     def __init__(self, transactions: TransactionRunner[ConsoleStores], ports: ConsolePorts) -> None:
-        """Keep the dependencies.
-
-        Args:
-            transactions: Opens the transaction of the view.
-            ports: The ports.
-        """
         self._transactions = transactions
         self._ports = ports
 
     def authorize(self, principal: Principal) -> SupportPrincipal:
         """Allow only staff and managers, before the request is parsed.
-
-        Args:
-            principal: The caller.
-
-        Returns:
-            The caller as a member of support.
 
         Raises:
             ForbiddenRoleError: The caller is a customer or an admin.
@@ -82,11 +70,6 @@ class RecordTicketView:
         The KB version of a first view is read from ai-service before any transaction, so no
         transaction waits for ai-service. When ai-service does not answer in time, the view is
         still recorded and no `kb_version_changed` suggestion starts.
-
-        Args:
-            support: The caller.
-            ticket_id: The ticket.
-            key: The `Idempotency-Key`.
 
         Returns:
             The `204` of the view, or the response of the first request with this key.

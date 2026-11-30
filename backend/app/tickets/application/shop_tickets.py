@@ -55,11 +55,8 @@ class ShopTicketStores:
     """The stores of the ticket use cases, all in one transaction.
 
     Attributes:
-        tickets: The tickets of the shop.
         orders: Tells whose orders are whose. It stays read-only.
-        idempotency: The idempotency records.
         suggestions: The suggestions, for the first one of an assisted ticket.
-        links: The ticket rows that suggestions links.
     """
 
     tickets: TicketStore
@@ -74,11 +71,7 @@ class CreateShopTicketPorts:
     """The ports of ticket creation besides its stores.
 
     Attributes:
-        guard: The idempotency guard.
-        authorizer: The role checks.
-        clock: The clock.
         ids: Generates the IDs of customer messages.
-        events: Where events are recorded.
         steps: Runs the creation in its span (LOG-20).
         starter: Starts the first suggestion of an assisted ticket.
     """
@@ -124,12 +117,6 @@ class CreateShopTicket:
 
     def authorize(self, principal: Principal) -> CustomerPrincipal:
         """Allow only a customer, before the request is parsed.
-
-        Args:
-            principal: The caller.
-
-        Returns:
-            The caller as a customer.
 
         Raises:
             ForbiddenRoleError: The caller is not a customer.
@@ -219,23 +206,11 @@ class ListShopTickets:
     def __init__(
         self, transactions: TransactionRunner[ShopTicketStores], authorizer: Authorizer
     ) -> None:
-        """Keep the dependencies.
-
-        Args:
-            transactions: Opens the transaction of the read.
-            authorizer: The role checks.
-        """
         self._transactions = transactions
         self._authorizer = authorizer
 
     def authorize(self, principal: Principal) -> CustomerPrincipal:
         """Allow only a customer, before the request is parsed.
-
-        Args:
-            principal: The caller.
-
-        Returns:
-            The caller as a customer.
 
         Raises:
             ForbiddenRoleError: The caller is not a customer.
@@ -256,9 +231,6 @@ class ListShopTickets:
             order_id: Only the tickets about this order, or None for every ticket.
             after: The last ticket of the previous page, or None for the first page.
             limit: The maximum number of tickets.
-
-        Returns:
-            The page.
 
         Raises:
             OrderNotFoundError: The order is unknown or another customer's.
@@ -285,24 +257,11 @@ class GetShopTicket:
     def __init__(
         self, transactions: TransactionRunner[ShopTicketStores], authorizer: Authorizer
     ) -> None:
-        """Keep the dependencies.
-
-        Args:
-            transactions: Opens the transaction of the read.
-            authorizer: The role checks.
-        """
         self._transactions = transactions
         self._authorizer = authorizer
 
     async def execute(self, principal: Principal, ticket_id: TicketId) -> ShopTicket:
         """Load one ticket of the caller.
-
-        Args:
-            principal: The caller.
-            ticket_id: The identifier.
-
-        Returns:
-            The ticket.
 
         Raises:
             ForbiddenRoleError: The caller is not a customer.

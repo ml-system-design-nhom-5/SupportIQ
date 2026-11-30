@@ -38,7 +38,6 @@ class Escalation:
     """An escalation as stored and as the console shows it; inserted once, never updated.
 
     Attributes:
-        escalation_id: The identifier.
         ticket_id: The ticket, `escalated` from then on until a manager sends its reply.
         request: Why staff escalated.
         escalated_by: The staff member who escalated.
@@ -54,9 +53,6 @@ class Escalation:
 
 def validate_escalation_body(request: EscalationRequest) -> None:
     """Run step 8 of the check order of `createEscalation`: the body rules.
-
-    Args:
-        request: The body of the request.
 
     Raises:
         NoteRequiredError: `other` without a note, so the reason would not be recorded.

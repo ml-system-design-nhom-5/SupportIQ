@@ -6,8 +6,7 @@ from sqlalchemy import DateTime, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
-class PseudonymizationTables(DeclarativeBase):
-    """The declarative base of the table that pseudonymization owns."""
+class PseudonymizationTables(DeclarativeBase): ...
 
 
 class PseudonymMapEntryRow(PseudonymizationTables):

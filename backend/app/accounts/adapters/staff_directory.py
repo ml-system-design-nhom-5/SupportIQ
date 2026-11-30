@@ -26,9 +26,6 @@ class PostgresStaffDirectory:
     ) -> Mapping[AccountId, DisplayName]:
         """Load the display names of internal accounts in one query.
 
-        Args:
-            account_ids: The accounts.
-
         Returns:
             The display name of each known internal account. Customer accounts are left out.
         """
