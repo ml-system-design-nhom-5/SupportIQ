@@ -10,8 +10,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.composition_root.runtime import database_ca_file, database_timeouts
 from app.platform import EventRecorder, InvalidParameterError
 from app.platform.adapters.database import (
@@ -22,7 +20,6 @@ from app.platform.adapters.database import (
 from app.platform.settings import Settings
 from app.reports import (
     ExportDecisions,
-    ExportStores,
     InvalidReportPeriodError,
     ReportPeriod,
     build_report_period,
@@ -107,18 +104,6 @@ def to_export_decisions_arguments(
     return ExportDecisionsArguments(period=period, output=Path(namespace.output))
 
 
-def build_export_stores(session: AsyncSession) -> ExportStores:
-    """Build the stores of the export on one session.
-
-    Args:
-        session: The session of the transaction.
-
-    Returns:
-        The stores.
-    """
-    return ExportStores(records=PostgresDecisionRecordSource(session))
-
-
 async def export_decisions(
     settings: Settings,
     events: EventRecorder,
@@ -148,7 +133,7 @@ async def export_decisions(
     )
     try:
         transactions = SqlAlchemyTransactionRunner(
-            create_session_factory(engine), build_export_stores
+            create_session_factory(engine), PostgresDecisionRecordSource
         )
         await ExportDecisions(transactions, destination, events).execute(arguments.period)
     finally:

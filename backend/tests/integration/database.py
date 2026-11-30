@@ -11,6 +11,8 @@ and `DATABASE_URL_APP`, the same as the settings of backend.
 """
 
 import re
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 
 from pydantic import SecretStr
@@ -25,6 +27,11 @@ from app.platform.adapters.migrations import upgrade_database
 
 MAINTENANCE_DATABASE = "postgres"
 TEST_DATABASE_PREFIX = "supportiq_test_"
+# The role `supportiq_app` belongs to the whole cluster, so two workers that change it at once
+# fail with "tuple concurrently updated". This transaction-level advisory lock in the
+# maintenance database, which every worker shares, lets one change run at a time. Any fixed
+# number works; this one spells "ROLE" in ASCII.
+_TAKE_APP_ROLE_LOCK = text("SELECT pg_advisory_xact_lock(:key)").bindparams(key=0x524F4C45)
 _WORKER_ID_PATTERN = re.compile(r"gw[0-9]+|master")
 # The tables of the migrated schema, the expected value of the schema and seed tests.
 BACKEND_TABLE_NAMES = (
@@ -162,6 +169,25 @@ def _drop_statement(database: WorkerDatabase) -> str:
 
 def _create_statement(database: WorkerDatabase) -> str:
     return f'CREATE DATABASE "{database.name}"'
+
+
+@asynccontextmanager
+async def app_role_change_lock(database: WorkerDatabase) -> AsyncGenerator[None]:
+    """Hold the lock that lets one worker at a time change the role `supportiq_app`.
+
+    Args:
+        database: The database of the worker; the lock is taken in the maintenance database.
+
+    Yields:
+        Nothing; the lock is released when the block ends, also on an error.
+    """
+    engine = create_async_engine(database.maintenance_url)
+    try:
+        async with engine.begin() as connection:
+            await connection.execute(_TAKE_APP_ROLE_LOCK)
+            yield
+    finally:
+        await engine.dispose()
 
 
 def create_owner_engine(database: WorkerDatabase) -> AsyncEngine:

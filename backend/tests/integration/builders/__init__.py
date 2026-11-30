@@ -12,7 +12,6 @@ point that every test uses.
 
 from tests.integration.builders.accounts import UNUSABLE_PASSWORD_HASH, AccountSpec
 from tests.integration.builders.commerce import (
-    CURRENCY,
     LineSpec,
     OrderSpec,
     RefundSpec,
@@ -28,7 +27,6 @@ from tests.integration.builders.suggestions import (
 from tests.integration.builders.tickets import TicketSpec
 
 __all__ = [
-    "CURRENCY",
     "FAILED_SUGGESTION",
     "SUGGESTION_TRACE_ID",
     "UNUSABLE_PASSWORD_HASH",

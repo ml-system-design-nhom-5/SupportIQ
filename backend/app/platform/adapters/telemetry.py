@@ -84,6 +84,7 @@ ALLOWED_EXCEPTION_ATTRIBUTES = frozenset({"exception.type"})
 _NO_NAMES: frozenset[str] = frozenset()
 _STEP_TRACER_NAME = "app.steps"
 _HEXADECIMAL_BASE = 16
+_AUTHORIZATION_HEADER = "Authorization"
 
 
 class OpenTelemetryTraceContext:
@@ -258,17 +259,24 @@ def redact_span(span: ReadableSpan) -> ReadableSpan:
     )
 
 
-def create_otlp_span_exporter(endpoint: str, *, timeout_ms: int) -> SpanExporter:
+def create_otlp_span_exporter(
+    endpoint: str, *, timeout_ms: int, authorization: str | None
+) -> SpanExporter:
     """Create the OTLP/HTTP exporter of finished spans.
 
     Args:
         endpoint: The traces endpoint of the collector, such as `http://collector:4318/v1/traces`.
         timeout_ms: The longest wait for one export (ERR-09).
+        authorization: The value of the `Authorization` header of every export, a secret, or
+            None to send no such header.
 
     Returns:
         The exporter.
     """
-    return OTLPSpanExporter(endpoint=endpoint, timeout=timeout_ms / MILLISECONDS_PER_SECOND)
+    headers = None if authorization is None else {_AUTHORIZATION_HEADER: authorization}
+    return OTLPSpanExporter(
+        endpoint=endpoint, timeout=timeout_ms / MILLISECONDS_PER_SECOND, headers=headers
+    )
 
 
 def create_tracer_provider(exporter: SpanExporter | None) -> TracerProvider:

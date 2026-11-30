@@ -18,7 +18,7 @@ from app.generated import KbDocumentId as ContractKbDocumentId
 from app.generated import KbDocumentVersion as ContractKbDocumentVersion
 from app.generated import KbDocumentVersionTag as ContractKbDocumentVersionTag
 from app.platform.web import (
-    RequestDependency,
+    WebGuards,
     format_optional_timestamp,
     format_timestamp,
     json_response,
@@ -41,11 +41,11 @@ class ConsoleKbDocumentRoutes:
 
     Attributes:
         get_document_version: The read.
-        current_session: The session of a request.
+        guards: The `Origin` check and the session of a request.
     """
 
     get_document_version: GetConsoleKbDocumentVersion
-    current_session: RequestDependency[AuthenticatedSession]
+    guards: WebGuards[AuthenticatedSession]
 
 
 def parse_kb_document_id(raw: str) -> KbDocumentId:
@@ -114,7 +114,7 @@ def build_console_kb_documents_router(routes: ConsoleKbDocumentRoutes) -> APIRou
         The router.
     """
     router = APIRouter()
-    current_session = Depends(routes.current_session)
+    current_session = Depends(routes.guards.current_session)
     get_document_version = Depends(provide(routes.get_document_version))
 
     @router.get(KB_DOCUMENT_VERSION_PATH, status_code=HTTPStatus.OK)

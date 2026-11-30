@@ -36,7 +36,6 @@ from app.pseudonymization.adapters.pseudonym_map_store import (
 from app.suggestions import (
     AiServiceReadPorts,
     ClaimLoop,
-    ClaimStores,
     CreateSuggestion,
     CreateSuggestionPorts,
     CreateSuggestionStores,
@@ -165,18 +164,6 @@ def build_progress_stores(session: AsyncSession) -> ProgressStores:
     )
 
 
-def build_claim_stores(session: AsyncSession) -> ClaimStores:
-    """Build the store of a claim transaction on one session.
-
-    Args:
-        session: The session of the transaction.
-
-    Returns:
-        The stores.
-    """
-    return ClaimStores(jobs=PostgresSuggestionJobStore(session))
-
-
 def build_create_suggestion_stores(session: AsyncSession) -> CreateSuggestionStores:
     """Build the stores of `createSuggestion` on one session.
 
@@ -266,9 +253,7 @@ def wire_suggestions(
         routers=(
             *_build_read_routers(settings, shared, accounts, ai_service),
             build_suggestion_events_router(
-                SuggestionEventsRoutes(
-                    watch_progress=watch_progress, current_session=accounts.current_session
-                )
+                SuggestionEventsRoutes(watch_progress=watch_progress, guards=accounts.guards)
             ),
         ),
     )
@@ -296,7 +281,7 @@ def _build_claim_loop(
         queue_settings,
     )
     return ClaimLoop(
-        SqlAlchemyTransactionRunner(session_factory, build_claim_stores),
+        SqlAlchemyTransactionRunner(session_factory, PostgresSuggestionJobStore),
         runner,
         queue_settings,
         shared.clock,
@@ -338,13 +323,13 @@ def _build_read_routers(
         build_console_kb_documents_router(
             ConsoleKbDocumentRoutes(
                 get_document_version=GetConsoleKbDocumentVersion(ports),
-                current_session=accounts.current_session,
+                guards=accounts.guards,
             )
         ),
         build_admin_versions_router(
             AdminVersionsRoutes(
                 get_versions=GetAdminVersions(ports, settings.backend_build_version),
-                current_session=accounts.current_session,
+                guards=accounts.guards,
             )
         ),
     )

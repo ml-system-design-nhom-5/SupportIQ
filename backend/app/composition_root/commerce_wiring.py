@@ -34,6 +34,6 @@ def wire_commerce(
             get_product=GetShopProduct(transactions, accounts.authorizer),
             list_orders=ListShopOrders(transactions, accounts.authorizer),
             get_order=GetShopOrder(transactions, accounts.authorizer),
-            current_session=accounts.current_session,
+            guards=accounts.guards,
         )
     )

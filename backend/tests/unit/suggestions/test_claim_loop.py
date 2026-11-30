@@ -13,7 +13,6 @@ from app.platform import (
 from app.suggestions import (
     ClaimedJob,
     ClaimLoop,
-    ClaimStores,
     JobState,
     QueueSettings,
     SuggestionId,
@@ -50,7 +49,7 @@ def build_loop(
     runner: RecordingRunner, jobs: FakeSuggestionJobStore, events: RecordingEventRecorder
 ) -> ClaimLoop:
     loop = ClaimLoop(
-        FakeTransactionRunner(ClaimStores(jobs)),
+        FakeTransactionRunner(jobs),
         runner,
         SETTINGS,
         FakeClock(),
@@ -168,7 +167,7 @@ async def test_a_new_suggestion_cancels_the_running_call_of_an_older_one() -> No
 
     runner = BlockingRunner()
     loop = ClaimLoop(
-        FakeTransactionRunner(ClaimStores(queued_jobs())),
+        FakeTransactionRunner(queued_jobs()),
         runner,
         SETTINGS,
         FakeClock(),
@@ -212,9 +211,7 @@ async def test_a_job_claimed_again_after_its_lease_cancels_its_earlier_attempt()
                 cancelled.append(job.attempt_number)
                 raise
 
-    loop = ClaimLoop(
-        FakeTransactionRunner(ClaimStores(jobs)), SlowRunner(), SETTINGS, FakeClock(), events
-    )
+    loop = ClaimLoop(FakeTransactionRunner(jobs), SlowRunner(), SETTINGS, FakeClock(), events)
 
     async with bounded(), asyncio.TaskGroup() as group:
         group.create_task(loop.run())
@@ -253,9 +250,7 @@ async def test_a_cancelled_earlier_attempt_keeps_the_running_entry_of_the_new_at
                     first_cancelled.set()
                 raise
 
-    loop = ClaimLoop(
-        FakeTransactionRunner(ClaimStores(jobs)), ReclaimedRunner(), SETTINGS, FakeClock(), events
-    )
+    loop = ClaimLoop(FakeTransactionRunner(jobs), ReclaimedRunner(), SETTINGS, FakeClock(), events)
 
     async with bounded(), asyncio.TaskGroup() as group:
         group.create_task(loop.run())

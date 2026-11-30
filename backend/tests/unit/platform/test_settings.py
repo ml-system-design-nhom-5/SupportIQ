@@ -24,6 +24,7 @@ from tests.unit.platform.settings_builders import (
     TEST_APP_URL,
     TEST_BUILD_VERSION,
     TEST_ORIGIN,
+    TEST_OTLP_AUTHORIZATION,
     SettingsWithoutEnvironment,
     build_test_settings,
 )
@@ -39,6 +40,7 @@ REQUIRED_VALUES: dict[str, object] = {
 SEED_PASSWORD = "seed-test-password"
 IDLE_TIMEOUT_MS = 60_000
 DRAFT_TIMEOUT_MS = 11_000
+HTTPS_TRACES_ENDPOINT = "https://otlp.test/otlp/v1/traces"
 build_settings = build_test_settings
 
 
@@ -91,6 +93,7 @@ def names_of_invalid_settings(**values: object) -> tuple[str, ...]:
         ("seed_password_admin", None),
         ("trace_exporter", TraceExporter.NONE),
         ("otlp_traces_endpoint", None),
+        ("otlp_authorization_header", None),
         ("otlp_export_timeout_ms", 10_000),
         ("ai_service_analysis_timeout_ms", 3_000),
         ("ai_service_draft_timeout_ms", 11_000),
@@ -190,6 +193,15 @@ def test_the_service_token_stays_out_of_the_repr_of_the_settings() -> None:
         ("seed_password_staff", "x" * 129),
         ("trace_exporter", "zipkin"),
         ("otlp_traces_endpoint", "not a url"),
+        ("otlp_authorization_header", ""),
+        ("otlp_authorization_header", " "),
+        ("otlp_authorization_header", f" {TEST_OTLP_AUTHORIZATION}"),
+        ("otlp_authorization_header", f"{TEST_OTLP_AUTHORIZATION} "),
+        ("otlp_authorization_header", "Basic  otlp-test-credential"),
+        ("otlp_authorization_header", "Basic\totlp-test-credential"),
+        ("otlp_authorization_header", f"{TEST_OTLP_AUTHORIZATION}\r\nX-Other: value"),
+        ("otlp_authorization_header", "Basic otlp-tëst-credential"),
+        ("otlp_authorization_header", "Basic%20otlp-test-credential"),
         ("otlp_export_timeout_ms", 0),
     ],
 )
@@ -238,6 +250,49 @@ def test_settings_accept_the_otlp_exporter_with_an_endpoint() -> None:
     assert str(settings.otlp_traces_endpoint) == "http://collector:4318/v1/traces"
 
 
+def test_settings_accept_an_otlp_authorization_header_with_an_https_endpoint() -> None:
+    settings = build_settings(
+        trace_exporter="otlp",
+        otlp_traces_endpoint=HTTPS_TRACES_ENDPOINT,
+        otlp_authorization_header=TEST_OTLP_AUTHORIZATION,
+    )
+
+    assert settings.otlp_authorization_header == SecretStr(TEST_OTLP_AUTHORIZATION)
+
+
+def test_settings_refuse_an_otlp_authorization_header_with_an_http_endpoint() -> None:
+    names = names_of_invalid_settings(
+        **(
+            REQUIRED_VALUES
+            | {
+                "trace_exporter": "otlp",
+                "otlp_traces_endpoint": "http://otlp.test/otlp/v1/traces",
+                "otlp_authorization_header": TEST_OTLP_AUTHORIZATION,
+            }
+        )
+    )
+
+    assert names == ("otlp_traces_endpoint",)
+
+
+def test_loading_names_a_malformed_otlp_authorization_header_and_never_shows_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    use_only_this_environment(
+        monkeypatch, ENVIRONMENT | {"OTLP_AUTHORIZATION_HEADER": f"{TEST_OTLP_AUTHORIZATION}\n"}
+    )
+    events = RecordingEventRecorder()
+
+    with pytest.raises(SettingsInvalidError) as caught:
+        load_settings(events)
+
+    assert events.of(EventName.SETTINGS_INVALID)[0].attributes == {
+        "setting_names": "otlp_authorization_header"
+    }
+    assert TEST_OTLP_AUTHORIZATION not in f"{caught.value} {caught.value!r}"
+    assert TEST_OTLP_AUTHORIZATION not in f"{caught.value.__cause__} {caught.value.__cause__!r}"
+
+
 def test_settings_refuse_a_touch_interval_equal_to_the_idle_timeout() -> None:
     names = names_of_invalid_settings(
         **(
@@ -272,12 +327,14 @@ def test_settings_never_show_a_secret_in_their_repr() -> None:
     settings = build_settings(
         database_url_owner=APP_URL.replace("supportiq_app", "supportiq_owner"),
         seed_password_admin=SEED_PASSWORD,
+        otlp_authorization_header=TEST_OTLP_AUTHORIZATION,
     )
 
     text = repr(settings)
 
     assert "app-test-password" not in text
     assert SEED_PASSWORD not in text
+    assert TEST_OTLP_AUTHORIZATION not in text
     assert isinstance(settings.seed_password_admin, SecretStr)
 
 
