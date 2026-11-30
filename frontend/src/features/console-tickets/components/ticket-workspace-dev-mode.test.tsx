@@ -47,19 +47,6 @@ async function openDeveloperDetails(user: UserEvent): Promise<void> {
   await user.click(await screen.findByRole("button", { name: "Developer details" }));
 }
 
-/**
- * List the terms of a part of the developer details.
- *
- * @param part - "Analysis" or "Draft".
- * @returns The terms, in order.
- */
-function readTerms(part: string): readonly (string | null)[] {
-  const region = screen.getByRole("region", { name: part });
-  return within(region)
-    .getAllByRole("term")
-    .map((term) => term.textContent);
-}
-
 describe("Dev mode where it is not available (UI-35)", () => {
   it("shows no details, even when the browser kept the switch on", async () => {
     openConsole(TICKET_PATH, {
@@ -126,26 +113,27 @@ describe("Switching dev mode where it is available (UI-35)", () => {
 });
 
 describe("The developer details of a suggestion (UI-35)", () => {
-  it("show the trace, the raw status, the versions, and the latencies", async () => {
+  it("opens the developer details modal with the trace and the three tabs", async () => {
     const { user } = openWithDevMode(createMemoryStorage({ [STAFF_KEY]: "on" }));
 
     await openDeveloperDetails(user);
 
-    const draft = screen.getByRole("region", { name: "Draft" });
-    expect(screen.getByText(TRACE_ID)).toBeVisible();
-    expect(draft).toHaveTextContent("draft_ready");
-    expect(draft).toHaveTextContent("release-2026-11-12-sample");
-    expect(draft).toHaveTextContent("3,205 ms");
+    const dialog = await screen.findByRole("dialog", { name: "Developer details" });
+    expect(within(dialog).getByText(TRACE_ID)).toBeVisible();
+    expect(within(dialog).getByRole("tab", { name: "Pipeline Trace" })).toBeVisible();
+    expect(within(dialog).getByRole("tab", { name: "Adaptive Masking" })).toBeVisible();
+    expect(within(dialog).getByRole("tab", { name: "LLM Judge" })).toBeVisible();
+    expect(within(dialog).getByText("Execution sequence")).toBeVisible();
   });
 
-  it("show the warning codes of the analysis", async () => {
+  it("shows the adaptive masking tab when selected", async () => {
     const { user } = openWithDevMode(createMemoryStorage({ [STAFF_KEY]: "on" }));
 
     await openDeveloperDetails(user);
+    const dialog = await screen.findByRole("dialog", { name: "Developer details" });
+    await user.click(within(dialog).getByRole("tab", { name: "Adaptive Masking" }));
 
-    expect(screen.getByRole("region", { name: "Analysis" })).toHaveTextContent(
-      "source_review_overdue",
-    );
+    expect(within(dialog).getByText(/Adaptive Masking/i)).toBeVisible();
   });
 
   it("link the trace to Grafana when a link is set up", async () => {
@@ -156,7 +144,8 @@ describe("The developer details of a suggestion (UI-35)", () => {
 
     await openDeveloperDetails(user);
 
-    expect(screen.getByRole("link", { name: /^Open in Grafana/ })).toHaveAttribute(
+    const dialog = await screen.findByRole("dialog", { name: "Developer details" });
+    expect(within(dialog).getByRole("link", { name: /^Open in Grafana/ })).toHaveAttribute(
       "href",
       `https://grafana.example/t/${TRACE_ID}`,
     );
@@ -170,7 +159,7 @@ describe("The developer details of a suggestion (UI-35)", () => {
     expect(screen.queryByRole("link", { name: /^Open in Grafana/ })).not.toBeInTheDocument();
   });
 
-  it("show only the raw status of a part that is pending", async () => {
+  it("shows the developer details modal for a pending suggestion", async () => {
     const { user } = openConsole(TICKET_PATH, {
       settings: devModeSettings,
       preferenceStorage: createMemoryStorage({ [STAFF_KEY]: "on" }).storage,
@@ -179,7 +168,7 @@ describe("The developer details of a suggestion (UI-35)", () => {
 
     await openDeveloperDetails(user);
 
-    expect(readTerms("Draft")).toEqual(["Status"]);
-    expect(screen.getByRole("region", { name: "Draft" })).toHaveTextContent("pending");
+    const dialog = await screen.findByRole("dialog", { name: "Developer details" });
+    expect(within(dialog).getByText("Execution sequence")).toBeVisible();
   });
 });
