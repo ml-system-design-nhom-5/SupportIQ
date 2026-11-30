@@ -39,7 +39,6 @@ class ReplyRecord:
     """A sent reply with the display name of its sender.
 
     Attributes:
-        reply: The reply.
         sent_by_display_name: The name of the account that sent it. Confidential.
     """
 
@@ -52,7 +51,6 @@ class ProposalRecord:
     """A reply proposal with the display name of the staff member who submitted it.
 
     Attributes:
-        proposal: The proposal.
         proposed_by_display_name: The name of the account that submitted it. Confidential.
     """
 
@@ -65,7 +63,6 @@ class EscalationRecord:
     """An escalation with the display name of the staff member who escalated.
 
     Attributes:
-        escalation: The escalation.
         escalated_by_display_name: The name of the account that escalated. Confidential.
     """
 
@@ -78,7 +75,6 @@ class TicketWorkspace:
     """Everything that staff and managers see of one ticket.
 
     Attributes:
-        ticket: The ticket and its message.
         customer_display_name: The customer's name. Confidential.
         order: The ticket's order with its address; absent without one.
         other_orders: The customer's other orders, newest first, at most
@@ -106,7 +102,6 @@ class TicketSummary:
     """One ticket of a console queue.
 
     Attributes:
-        ticket: The ticket and its message.
         customer_display_name: The customer's name. Confidential.
         suggestion: The current suggestion; absent in manual mode.
     """
@@ -123,7 +118,6 @@ class ConsoleTicketPosition:
     Attributes:
         status: The queue; a cursor of one queue is refused by another.
         moment: `created_at`, or `closed_at` in the `closed` queue.
-        ticket_id: The ticket.
     """
 
     status: TicketStatus
@@ -136,7 +130,6 @@ class TicketSummaryPage:
     """One page of a console queue.
 
     Attributes:
-        items: The summaries of the page.
         next_position: The last ticket of the page when more follow.
     """
 

@@ -42,18 +42,11 @@ class PostgresAiFigures:
     """Implement the `AiFigures` port in the read transaction of one session."""
 
     def __init__(self, session: AsyncSession) -> None:
-        """Bind the store to the session of a transaction.
-
-        Args:
-            session: The session of the report's transaction.
-        """
+        """Bind the store to the session of a transaction."""
         self._session = session
 
     async def load_ai_outcomes(self, period: ReportPeriod) -> AiOutcomes:
         """Count the draft parts completed in the period, without `cancelled` parts.
-
-        Args:
-            period: The period.
 
         Returns:
             The counts by status and by AI reason code.
@@ -94,9 +87,6 @@ class PostgresAiFigures:
         `ConsoleReport.end_to_end_latency`). A draft that replaced a cancelled one is never a
         first draft.
 
-        Args:
-            period: The period.
-
         Returns:
             The number of tickets and the percentiles.
         """
@@ -116,12 +106,6 @@ class PostgresAiFigures:
         """Count the suggestions completed in the period, and those that failed.
 
         A suggestion with a `cancelled` part was superseded, so it is not counted.
-
-        Args:
-            period: The period.
-
-        Returns:
-            The counts.
         """
         completed = _completed_suggestions()
         result = await self._session.execute(
@@ -137,9 +121,6 @@ class PostgresAiFigures:
 
         A part without a cost made no LLM call that was answered, so `count` of the column is
         the number of LLM calls.
-
-        Args:
-            period: The period.
 
         Returns:
             The total and the number of LLM calls.

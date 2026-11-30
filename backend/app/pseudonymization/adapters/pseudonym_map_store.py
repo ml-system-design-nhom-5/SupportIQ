@@ -62,9 +62,6 @@ class PostgresPseudonymMapStore:
     async def load_entries(self, ticket_id: MapTicketId) -> tuple[PseudonymEntry, ...]:
         """Load a ticket's map.
 
-        Args:
-            ticket_id: The ticket.
-
         Returns:
             The entries, ordered by pseudonym; empty when there is no map.
 

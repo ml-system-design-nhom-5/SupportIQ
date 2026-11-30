@@ -30,7 +30,6 @@ class SuggestionStart:
 
     Attributes:
         ticket_id: The ticket, locked or just inserted by the caller's transaction.
-        trigger: Why it is created.
         intent_override: The intent that staff chose; a retry repeats the failed one's.
         requested_by: The account that asked; absent for `ticket_created`.
     """
@@ -46,7 +45,6 @@ class StartedSuggestion:
     """A suggestion inserted by a transaction that has not committed yet.
 
     Attributes:
-        suggestion: The new suggestion.
         superseded_ids: The suggestions whose pending parts it cancelled.
     """
 
@@ -59,10 +57,8 @@ class SuggestionStarterPorts:
     """The ports of the starter.
 
     Attributes:
-        clock: The clock.
         ids: Generates suggestion IDs.
         traces: Tells the trace of the request, which the suggestion keeps (LOG-04).
-        events: Where events are recorded.
         queue: The claim loop of this replica.
         progress: The suggestion progress streams of this replica.
     """
@@ -79,22 +75,12 @@ class SuggestionStarter:
     """Insert a suggestion, supersede the previous one, and announce it after the commit."""
 
     def __init__(self, ports: SuggestionStarterPorts) -> None:
-        """Keep the ports.
-
-        Args:
-            ports: The ports.
-        """
         self._ports = ports
 
     async def start(
         self, suggestions: SuggestionStore, tickets: SuggestionTickets, start: SuggestionStart
     ) -> StartedSuggestion:
         """Insert the suggestion in the caller's transaction.
-
-        Args:
-            suggestions: The suggestion store of the transaction.
-            tickets: The ticket rows of the transaction.
-            start: What the suggestion carries.
 
         Returns:
             The suggestion, to announce once the transaction committed.

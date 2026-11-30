@@ -36,7 +36,6 @@ class Runtime:
     Attributes:
         tracer_provider: The tracer provider of the process, never installed as a global.
         app_engine: The engine that connects as `supportiq_app`.
-        check_readiness: The readiness use case.
         routers: The routers of every feature.
         ai_client: The HTTP client of ai-service, closed at shutdown.
         claim_loop: The claim loop of suggestion jobs, run by the lifespan.
@@ -51,14 +50,7 @@ class Runtime:
 
 
 def database_timeouts(settings: Settings) -> DatabaseTimeouts:
-    """Collect the timeout settings of every database call (ERR-09).
-
-    Args:
-        settings: The validated settings.
-
-    Returns:
-        The timeouts.
-    """
+    """Collect the timeout settings of every database call (ERR-09)."""
     return DatabaseTimeouts(
         connect_ms=settings.database_connect_timeout_ms,
         statement_ms=settings.database_statement_timeout_ms,
@@ -69,9 +61,6 @@ def database_timeouts(settings: Settings) -> DatabaseTimeouts:
 
 def database_ca_file(settings: Settings) -> Path | None:
     """Return the certificate authority that every database connection checks (SEC-28).
-
-    Args:
-        settings: The validated settings.
 
     Returns:
         `database_ca_file` when `database_tls` is `verify-full`; None, so no TLS, when it is
@@ -84,9 +73,6 @@ def database_ca_file(settings: Settings) -> Path | None:
 
 def build_tracer_provider(settings: Settings) -> TracerProvider:
     """Create the tracer provider with the exporter that the settings choose.
-
-    Args:
-        settings: The validated settings.
 
     Returns:
         The tracer provider. Its exports carry `otlp_authorization_header`, when it is set, as

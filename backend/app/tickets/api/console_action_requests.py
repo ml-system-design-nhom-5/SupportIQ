@@ -53,9 +53,6 @@ def parse_reply_request(body: ReplyRequestBody) -> ReplyRequest:
     Args:
         body: The parsed body, discriminated by `basis`.
 
-    Returns:
-        The domain request.
-
     Raises:
         RequestContractError: A text cannot be stored, or an array repeats an item.
     """
@@ -77,9 +74,6 @@ def parse_proposal_request(body: ProposalRequestBody) -> ProposalRequest:
 
     Args:
         body: The parsed body, discriminated by `basis`.
-
-    Returns:
-        The domain request.
 
     Raises:
         RequestContractError: A text cannot be stored, or an array repeats an item.
@@ -103,12 +97,6 @@ def parse_proposal_request(body: ProposalRequestBody) -> ProposalRequest:
 
 def parse_escalation_request(body: CreateEscalationRequest) -> EscalationRequest:
     """Turn the body of `createEscalation` into the domain request.
-
-    Args:
-        body: The parsed body.
-
-    Returns:
-        The domain request.
 
     Raises:
         RequestContractError: The note cannot be stored, or a reason code repeats.

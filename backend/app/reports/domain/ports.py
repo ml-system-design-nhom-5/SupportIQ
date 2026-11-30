@@ -25,34 +25,18 @@ class TicketFigures(Protocol):
     """Count the tickets of a period and what staff and managers did with them."""
 
     async def load_ticket_counts(self, period: ReportPeriod) -> TicketCounts:
-        """Count the tickets created and the tickets closed in the period, by handling mode.
-
-        Args:
-            period: The period.
-
-        Returns:
-            The counts.
-        """
+        """Count the tickets created and the tickets closed in the period, by handling mode."""
         ...
 
     async def load_handling_time(self, period: ReportPeriod) -> HandlingTime:
         """Measure the median handling time of the tickets closed in the period, by mode.
 
         Only a ticket first viewed no later than its reply has a handling time.
-
-        Args:
-            period: The period.
-
-        Returns:
-            The handling time of each mode.
         """
         ...
 
     async def load_draft_decisions(self, period: ReportPeriod) -> DraftDecisions:
         """Count the `approve`, `edit`, and `reject` decisions of the period.
-
-        Args:
-            period: The period.
 
         Returns:
             The counts, overall and by staff reason code.
@@ -61,9 +45,6 @@ class TicketFigures(Protocol):
 
     async def load_escalations(self, period: ReportPeriod) -> Escalations:
         """Count the escalations of the period.
-
-        Args:
-            period: The period.
 
         Returns:
             The counts, overall and by staff reason code.
@@ -77,9 +58,6 @@ class AiFigures(Protocol):
     async def load_ai_outcomes(self, period: ReportPeriod) -> AiOutcomes:
         """Count the draft parts completed in the period, without `cancelled` parts.
 
-        Args:
-            period: The period.
-
         Returns:
             The counts by status and by AI reason code.
         """
@@ -88,30 +66,17 @@ class AiFigures(Protocol):
     async def load_end_to_end_latency(self, period: ReportPeriod) -> EndToEndLatency:
         """Measure the latency of the first draft of each ticket, for those completed in it.
 
-        Args:
-            period: The period.
-
         Returns:
             The number of tickets and the percentiles.
         """
         ...
 
     async def load_ai_error_rate(self, period: ReportPeriod) -> AiErrorRate:
-        """Count the suggestions completed in the period, and those that failed.
-
-        Args:
-            period: The period.
-
-        Returns:
-            The counts.
-        """
+        """Count the suggestions completed in the period, and those that failed."""
         ...
 
     async def load_llm_cost(self, period: ReportPeriod) -> LlmCost:
         """Sum the LLM cost of the draft parts completed in the period.
-
-        Args:
-            period: The period.
 
         Returns:
             The total and the number of LLM calls.
@@ -125,9 +90,6 @@ class DecisionRecordSource(Protocol):
     async def load_decision_records(self, period: ReportPeriod) -> tuple[DecisionRecord, ...]:
         """Load one record per ticket closed or escalated in the period.
 
-        Args:
-            period: The period.
-
         Returns:
             The records, in the order of the ticket numbers.
         """
@@ -139,9 +101,6 @@ class DecisionRecordFile(Protocol):
 
     async def save_decision_records(self, records: tuple[DecisionRecord, ...]) -> None:
         """Write the records as one JSON object per line, replacing the file.
-
-        Args:
-            records: The records.
 
         Raises:
             ExportWriteFailedError: The file could not be written.

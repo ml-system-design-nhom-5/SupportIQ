@@ -37,9 +37,6 @@ class PasswordReplacementStores:
 
     Attributes:
         passwords: The password hashes of accounts.
-        sessions: Deletes the sessions that end.
-        failures: The sign-in failures of login names.
-        audit_log: The audit log.
     """
 
     passwords: PasswordStore

@@ -29,18 +29,10 @@ class PostgresTicketStore:
     """The tickets of the shop, in the transaction of one session."""
 
     def __init__(self, session: AsyncSession) -> None:
-        """Keep the session.
-
-        Args:
-            session: The session of the transaction.
-        """
         self._session = session
 
     async def insert_shop_ticket(self, record: ShopTicketRecord) -> TicketId:
         """Insert an `open` ticket from the shop and its customer message.
-
-        Args:
-            record: What the ticket holds.
 
         Returns:
             The identifier that the database gave the ticket.
@@ -105,9 +97,6 @@ class PostgresTicketStore:
             order_id: Only the tickets about this order, or None for every ticket.
             after: The last ticket of the previous page, or None for the first page.
             limit: The maximum number of tickets.
-
-        Returns:
-            The tickets.
         """
         ticket_order = collate(TicketRow.ticket_id, BYTE_ORDER_COLLATION)
         statement = _select_shop_tickets(customer_id)

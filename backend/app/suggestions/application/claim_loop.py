@@ -31,13 +31,7 @@ from app.suggestions.domain import (
 class JobRunner(Protocol):
     """Run one claimed job to its end; `SuggestionJobRunner` is the one of the replicas."""
 
-    async def run(self, job: ClaimedJob) -> None:
-        """Run the job.
-
-        Args:
-            job: The claimed job.
-        """
-        ...
+    async def run(self, job: ClaimedJob) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)

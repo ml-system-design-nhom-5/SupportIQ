@@ -19,8 +19,6 @@ from app.platform.persistence import delete_rows_not_held, parse_stored_enum
 
 
 class PostgresSessionStore:
-    """Implement the `SessionStore` port on `sessions`."""
-
     def __init__(self, session: AsyncSession) -> None:
         """Bind the store to the session of a transaction.
 
@@ -30,11 +28,7 @@ class PostgresSessionStore:
         self._session = session
 
     async def save(self, session: NewSession) -> None:
-        """Store a new session; only the hash of its identifier reaches the database.
-
-        Args:
-            session: The session.
-        """
+        """Store a new session; only the hash of its identifier reaches the database."""
         await self._session.execute(
             insert(SessionRow).values(
                 session_id_hash=session.session_id_hash,
@@ -104,11 +98,7 @@ class PostgresSessionStore:
         )
 
     async def delete_sessions_of(self, account_id: AccountId) -> None:
-        """Delete every session of an account, in the transaction of its change (SEC-42).
-
-        Args:
-            account_id: The account.
-        """
+        """Delete every session of an account, in the transaction of its change (SEC-42)."""
         await self._session.execute(
             delete(SessionRow)
             .where(SessionRow.account_id == UUID(account_id))

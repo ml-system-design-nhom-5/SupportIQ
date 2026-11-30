@@ -8,8 +8,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
-class TicketsTables(DeclarativeBase):
-    """The declarative base of the tables that tickets owns."""
+class TicketsTables(DeclarativeBase): ...
 
 
 class TicketRow(TicketsTables):

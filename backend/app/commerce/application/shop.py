@@ -27,23 +27,11 @@ class ListShopProducts:
     def __init__(
         self, transactions: TransactionRunner[CommerceGateway], authorizer: Authorizer
     ) -> None:
-        """Keep the dependencies.
-
-        Args:
-            transactions: Opens the transaction of the read.
-            authorizer: The role checks.
-        """
         self._transactions = transactions
         self._authorizer = authorizer
 
     def authorize(self, principal: Principal) -> CustomerPrincipal:
         """Allow only a customer, before the request is parsed.
-
-        Args:
-            principal: The caller.
-
-        Returns:
-            The caller as a customer.
 
         Raises:
             ForbiddenRoleError: The caller is not a customer.
@@ -59,9 +47,6 @@ class ListShopProducts:
             _customer: The caller; the type proves the role check.
             after: The last product of the previous page, or None for the first page.
             limit: The maximum number of products.
-
-        Returns:
-            The page.
 
         Raises:
             DatabaseUnavailableError: The database is not available or a timeout fired.
@@ -80,24 +65,11 @@ class GetShopProduct:
     def __init__(
         self, transactions: TransactionRunner[CommerceGateway], authorizer: Authorizer
     ) -> None:
-        """Keep the dependencies.
-
-        Args:
-            transactions: Opens the transaction of the read.
-            authorizer: The role checks.
-        """
         self._transactions = transactions
         self._authorizer = authorizer
 
     async def execute(self, principal: Principal, product_id: ProductId) -> Product:
         """Load one product.
-
-        Args:
-            principal: The caller.
-            product_id: The identifier.
-
-        Returns:
-            The product.
 
         Raises:
             ForbiddenRoleError: The caller is not a customer.
@@ -118,23 +90,11 @@ class ListShopOrders:
     def __init__(
         self, transactions: TransactionRunner[CommerceGateway], authorizer: Authorizer
     ) -> None:
-        """Keep the dependencies.
-
-        Args:
-            transactions: Opens the transaction of the read.
-            authorizer: The role checks.
-        """
         self._transactions = transactions
         self._authorizer = authorizer
 
     def authorize(self, principal: Principal) -> CustomerPrincipal:
         """Allow only a customer, before the request is parsed.
-
-        Args:
-            principal: The caller.
-
-        Returns:
-            The caller as a customer.
 
         Raises:
             ForbiddenRoleError: The caller is not a customer.
@@ -148,9 +108,6 @@ class ListShopOrders:
             customer: The caller, whose `customer_id` filters the query.
             position: The position of the first order of the page, from 0.
             limit: The maximum number of orders.
-
-        Returns:
-            The page.
 
         Raises:
             DatabaseUnavailableError: The database is not available or a timeout fired.
@@ -169,21 +126,11 @@ class GetShopOrder:
     def __init__(
         self, transactions: TransactionRunner[CommerceGateway], authorizer: Authorizer
     ) -> None:
-        """Keep the dependencies.
-
-        Args:
-            transactions: Opens the transaction of the read.
-            authorizer: The role checks.
-        """
         self._transactions = transactions
         self._authorizer = authorizer
 
     async def execute(self, principal: Principal, order_id: OrderId) -> Order:
         """Load one order of the caller.
-
-        Args:
-            principal: The caller.
-            order_id: The identifier.
 
         Returns:
             The order.

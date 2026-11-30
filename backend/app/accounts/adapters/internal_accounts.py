@@ -88,9 +88,6 @@ class PostgresInternalAccountStore:
         Args:
             after: The account before the page, or None for the first page.
             limit: The maximum number of accounts.
-
-        Returns:
-            The accounts of the page.
         """
         name = collate(AccountRow.display_name, BYTE_ORDER_COLLATION)
         statement = (
@@ -134,9 +131,6 @@ class PostgresNewAccountStore:
 
         Args:
             prefix: The start of the names, such as `staff-`.
-
-        Returns:
-            The login names.
         """
         names = await self._session.scalars(
             select(AccountRow.login_name).where(
@@ -150,9 +144,6 @@ class PostgresNewAccountStore:
 
         A concurrent insert of the same name waits for the other transaction, as the
         idempotency records do, so a name that it commits is found taken here.
-
-        Args:
-            account: The account.
 
         Raises:
             LoginNameTakenError: An account already has its login name.

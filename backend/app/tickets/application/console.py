@@ -54,23 +54,11 @@ class ListConsoleTickets:
     """Return one page of the tickets in one status (`listConsoleTickets`)."""
 
     def __init__(self, transactions: TransactionRunner[ConsoleStores], ports: ConsolePorts) -> None:
-        """Keep the dependencies.
-
-        Args:
-            transactions: Opens the read transaction.
-            ports: The ports.
-        """
         self._transactions = transactions
         self._ports = ports
 
     def authorize(self, principal: Principal) -> SupportPrincipal:
         """Allow only staff and managers, before the request is parsed.
-
-        Args:
-            principal: The caller.
-
-        Returns:
-            The caller as a member of support.
 
         Raises:
             ForbiddenRoleError: The caller is a customer or an admin.
@@ -91,9 +79,6 @@ class ListConsoleTickets:
             status: The queue; staff may ask for `open` only.
             after: The last ticket of the previous page, or None for the first page.
             limit: The maximum number of tickets.
-
-        Returns:
-            The page.
 
         Raises:
             ForbiddenRoleError: Staff asked for another queue than `open`.
@@ -134,24 +119,11 @@ class GetConsoleTicket:
     """Return the workspace of one ticket (`getConsoleTicket`). It changes nothing."""
 
     def __init__(self, transactions: TransactionRunner[ConsoleStores], ports: ConsolePorts) -> None:
-        """Keep the dependencies.
-
-        Args:
-            transactions: Opens the read transaction.
-            ports: The ports.
-        """
         self._transactions = transactions
         self._ports = ports
 
     async def execute(self, principal: Principal, ticket_id: TicketId) -> TicketWorkspace:
         """Load the workspace, with the pseudonyms of the AI text restored (ADR-0010).
-
-        Args:
-            principal: The caller.
-            ticket_id: The ticket.
-
-        Returns:
-            The workspace.
 
         Raises:
             ForbiddenRoleError: The caller is a customer or an admin.

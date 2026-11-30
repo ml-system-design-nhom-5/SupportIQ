@@ -106,9 +106,6 @@ class PostgresConsoleTicketStore:
             after: The last ticket of the previous page, or None for the first page.
             limit: The maximum number of tickets.
 
-        Returns:
-            The tickets.
-
         Raises:
             UnexpectedFailureError: A stored text is no value of its enum: a defect.
         """
@@ -214,9 +211,6 @@ class PostgresTicketLinks:
 
     async def load_ticket_message(self, ticket_id: SuggestionTicketId) -> TicketMessage | None:
         """Load what a job needs of its ticket.
-
-        Args:
-            ticket_id: The ticket.
 
         Returns:
             The message and its context, or None when the ticket is unknown.

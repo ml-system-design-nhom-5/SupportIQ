@@ -25,11 +25,7 @@ class PostgresAuditLog:
         self._session = session
 
     async def append(self, entry: AuditEntry) -> None:
-        """Insert one entry; it commits or rolls back with the transaction.
-
-        Args:
-            entry: The entry.
-        """
+        """Insert one entry; it commits or rolls back with the transaction."""
         await self._session.execute(
             insert(AuditLogEntryRow).values(
                 entry_id=entry.entry_id,

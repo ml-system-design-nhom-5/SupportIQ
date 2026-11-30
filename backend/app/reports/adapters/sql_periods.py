@@ -25,9 +25,6 @@ def in_period(moment: ColumnElement[datetime], period: ReportPeriod) -> ColumnEl
     Args:
         moment: A `timestamptz` column.
         period: The period.
-
-    Returns:
-        The condition.
     """
     return and_(moment >= period.start_at, moment < period.end_at)
 

@@ -67,9 +67,7 @@ class MessageToPseudonymize:
     """The message of a ticket and the records that give its known values.
 
     Attributes:
-        ticket_id: The ticket.
         message: The customer's message, as written. Confidential.
-        customer_id: The customer who wrote it.
         order_id: The ticket's order; absent for an imported ticket without one.
     """
 
@@ -84,9 +82,7 @@ class PseudonymizationStores:
     """The stores of one pseudonymization run, all in one transaction.
 
     Attributes:
-        pseudonyms: The pseudonym map.
         records: The customer's commerce records, for the known values.
-        audit: The audit log.
     """
 
     pseudonyms: PseudonymMapStore
@@ -100,10 +96,7 @@ class PseudonymizationPorts:
 
     Attributes:
         detectors: The detectors of ADR-0010, in the order of its steps.
-        clock: The clock.
         ids: Generates the IDs of audit log entries.
-        traces: Tells the trace of the job.
-        events: Where events are recorded.
         steps: Runs the pseudonymization in its span (LOG-20).
     """
 
@@ -138,9 +131,6 @@ class PseudonymizeMessage:
         The first successful run inserts the map; every later run reads it and must compute
         the same one (ADR-0010, Storage and lifecycle, item 2). A run that fails keeps no map
         row: its audit entry is written in a transaction of its own.
-
-        Args:
-            message: The ticket's message and its records.
 
         Returns:
             The pseudonymized text, at most 4 000 characters.

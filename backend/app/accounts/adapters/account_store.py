@@ -10,8 +10,6 @@ from app.platform import is_storable_text
 
 
 class PostgresAccountStore:
-    """Implement the `AccountStore` port on `accounts`."""
-
     def __init__(self, session: AsyncSession) -> None:
         """Bind the store to the session of a transaction.
 

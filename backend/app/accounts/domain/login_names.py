@@ -29,28 +29,16 @@ class LoginNameTakenError(BackendError):
     code: ClassVar[ErrorCode] = ErrorCode.LOGIN_NAME_TAKEN
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__("An account already has this login name.")
 
 
 def login_name_prefix(role: AssignableRole) -> str:
-    """Return the part of a login name before its number, such as `staff-`.
-
-    Args:
-        role: The role of the account.
-
-    Returns:
-        The role and the separator.
-    """
+    """Return the part of a login name before its number, such as `staff-`."""
     return role.value + _SEPARATOR
 
 
 def compose_login_name(role: AssignableRole, number: LoginNumber) -> LoginName:
     """Compose the login name of a new account, such as `staff-4`.
-
-    Args:
-        role: The role of the new account.
-        number: The number of its login name.
 
     Returns:
         The login name, already in the normalized form of sign-in.

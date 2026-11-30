@@ -42,9 +42,6 @@ class PostgresCommerceGateway:
         Args:
             after: The last product of the previous page, or None for the first page.
             limit: The maximum number of products.
-
-        Returns:
-            The products.
         """
         name = collate(ProductRow.name, BYTE_ORDER_COLLATION)
         product_id = collate(ProductRow.product_id, BYTE_ORDER_COLLATION)
@@ -84,9 +81,6 @@ class PostgresCommerceGateway:
             customer_id: The customer.
             position: The position of the first order to load, from 0.
             limit: The maximum number of orders.
-
-        Returns:
-            The orders.
 
         Raises:
             UnexpectedFailureError: A stored order, shipment, or refund status is no value of its

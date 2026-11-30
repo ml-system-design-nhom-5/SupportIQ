@@ -22,7 +22,6 @@ class ReplyProposal:
     """A reply proposal as stored and as the console shows it; inserted once, never updated.
 
     Attributes:
-        proposal_id: The identifier.
         ticket_id: The ticket, `awaiting_approval` from then on until a manager sends a reply.
         request: The body that staff proposed, on its basis.
         proposed_by: The staff member who submitted it.
@@ -42,7 +41,6 @@ class SentProposal:
 
     Attributes:
         basis: Always `reply_proposal`.
-        proposal: The proposal of the ticket.
         body: The text that the customer reads: the proposed body, as is or edited.
     """
 

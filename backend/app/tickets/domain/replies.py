@@ -43,16 +43,10 @@ class SentReply:
     """A reply as stored and as the console shows it.
 
     Attributes:
-        reply_id: The identifier.
-        ticket_id: The ticket.
-        basis: What it is based on.
         body: The text that the customer reads.
         suggestion_id: The suggestion it names, when it names one.
         proposal_id: The proposal it comes from, when it comes from one.
-        acknowledged_warning_ids: The warnings that the sender acknowledged.
-        staff_reason_codes: The staff reason codes.
         note: The note, when there is one.
-        sent_by: The account that sent it.
         sent_at: When it was sent.
     """
 
@@ -108,7 +102,6 @@ class WarningsNotAcknowledgedError(InvalidRequestError):
     """A reply based on a draft does not acknowledge every warning of its suggestion (422)."""
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__(
             "Every warning of the suggestion must be acknowledged in acknowledged_warning_ids."
         )
@@ -118,7 +111,6 @@ class NoteRequiredError(InvalidRequestError):
     """`staff_reason_codes` contains `other` and the note is absent (422)."""
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__("A note is required when staff_reason_codes contains other.")
 
 
@@ -210,9 +202,6 @@ def build_draft_text(segments: tuple[tuple[int, str], ...]) -> str:
 
     Args:
         segments: The paragraph index and the restored text of each segment, in order.
-
-    Returns:
-        The canonical text.
     """
     paragraphs: list[list[str]] = []
     last_index: int | None = None

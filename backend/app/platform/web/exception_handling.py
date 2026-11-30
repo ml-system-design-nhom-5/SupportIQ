@@ -46,7 +46,6 @@ class MethodNotAllowedError(InvalidRequestError):
     """The path exists, but the contract defines no operation for this method."""
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__("The contract defines no operation for this method on this path.")
 
 
@@ -81,13 +80,7 @@ class UnhandledErrorMiddleware:
         self._handler = handler
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        """Run the request and answer `500` if it raises before a response started.
-
-        Args:
-            scope: The ASGI scope.
-            receive: The ASGI receive channel.
-            send: The ASGI send channel.
-        """
+        """Run the request and answer `500` if it raises before a response started."""
         if scope["type"] != "http":
             await self._app(scope, receive, send)
             return

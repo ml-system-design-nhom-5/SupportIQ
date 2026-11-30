@@ -72,9 +72,6 @@ CONSOLE_VIEW_MAPPERS = ConsoleViewMappers(
 def to_handling_mode(setting: HandlingModeSetting) -> HandlingMode:
     """Turn the setting into the handling mode that the tickets feature names.
 
-    Args:
-        setting: The validated setting.
-
     Returns:
         The handling mode with the same value.
     """
@@ -82,14 +79,7 @@ def to_handling_mode(setting: HandlingModeSetting) -> HandlingMode:
 
 
 def build_shop_ticket_stores(session: AsyncSession) -> ShopTicketStores:
-    """Build the stores of the shop's ticket use cases on one session, so all commit together.
-
-    Args:
-        session: The session of the transaction.
-
-    Returns:
-        The stores.
-    """
+    """Build the stores of the shop's ticket use cases on one session, so all commit together."""
     return ShopTicketStores(
         tickets=PostgresTicketStore(session),
         orders=PostgresCommerceGateway(session),
@@ -111,14 +101,7 @@ class ConsoleStoreBuilder:
         self._events = events
 
     def __call__(self, session: AsyncSession) -> ConsoleStores:
-        """Build the stores; the restorer reads the map in the same transaction (ADR-0010).
-
-        Args:
-            session: The session of the transaction.
-
-        Returns:
-            The stores.
-        """
+        """Build the stores; the restorer reads the map in the same transaction (ADR-0010)."""
         return ConsoleStores(
             tickets=PostgresConsoleTicketStore(session),
             ticket_states=PostgresTicketStateStore(session),

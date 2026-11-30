@@ -20,9 +20,6 @@ class KbDocumentVersion:
     """One immutable version of a KB document, in full.
 
     Attributes:
-        document_id: The KB document.
-        version: The version of the document.
-        title: The title of the version.
         body: The full text, exactly as the KB holds it.
         policy_key: The topic of the policy that the version states.
         effective_start_at: When the version came into effect.

@@ -112,20 +112,12 @@ class OpenTelemetryStepTracer:
     """Implement the `StepTracer` port with the tracer provider of the process."""
 
     def __init__(self, tracer_provider: TracerProvider) -> None:
-        """Create the tracer.
-
-        Args:
-            tracer_provider: The tracer provider of the process.
-        """
         self._tracer = tracer_provider.get_tracer(_STEP_TRACER_NAME)
         self._span_ids = RandomIdGenerator()
 
     @contextmanager
     def step(self, name: SpanName) -> Generator[None]:
         """Run a step in a span of its own, under the current span (LOG-20).
-
-        Args:
-            name: The step.
 
         Yields:
             Nothing. An exception leaves the span unmarked: an expected refusal is no failure,
@@ -200,24 +192,14 @@ class RedactingSpanProcessor(SpanProcessor):
         self._inner = inner
 
     def on_start(self, span: Span, parent_context: Context | None = None) -> None:
-        """Pass the started span on unchanged; nothing leaves the process at start.
-
-        Args:
-            span: The started span.
-            parent_context: The parent context of the span.
-        """
+        """Pass the started span on unchanged; nothing leaves the process at start."""
         self._inner.on_start(span, parent_context)
 
     def on_end(self, span: ReadableSpan) -> None:
-        """Pass a copy of the finished span with only the allow-listed attributes.
-
-        Args:
-            span: The finished span.
-        """
+        """Pass a copy of the finished span with only the allow-listed attributes."""
         self._inner.on_end(redact_span(span))
 
     def shutdown(self) -> None:
-        """Shut the inner processor down."""
         self._inner.shutdown()
 
     def force_flush(self, timeout_millis: int = 30_000) -> bool:
@@ -234,9 +216,6 @@ class RedactingSpanProcessor(SpanProcessor):
 
 def redact_span(span: ReadableSpan) -> ReadableSpan:
     """Return a copy of the span with only the allow-listed attributes and event attributes.
-
-    Args:
-        span: A finished span.
 
     Returns:
         The copy that may leave the process.
@@ -269,9 +248,6 @@ def create_otlp_span_exporter(
         timeout_ms: The longest wait for one export (ERR-09).
         authorization: The value of the `Authorization` header of every export, a secret, or
             None to send no such header.
-
-    Returns:
-        The exporter.
     """
     headers = None if authorization is None else {_AUTHORIZATION_HEADER: authorization}
     return OTLPSpanExporter(
@@ -298,24 +274,14 @@ def create_tracer_provider(exporter: SpanExporter | None) -> TracerProvider:
 
 
 def instrument_application(app: FastAPI, tracer_provider: TracerProvider) -> None:
-    """Start a server span for every request, continuing a valid `traceparent` (LOG-05).
-
-    Args:
-        app: The application.
-        tracer_provider: The provider of the process.
-    """
+    """Start a server span for every request, continuing a valid `traceparent` (LOG-05)."""
     FastAPIInstrumentor.instrument_app(
         app, tracer_provider=tracer_provider, exclude_spans=["receive", "send"]
     )
 
 
 def instrument_engine(engine: AsyncEngine, tracer_provider: TracerProvider) -> None:
-    """Add a span for every statement of the engine (ADR-0007, statement 1).
-
-    Args:
-        engine: The engine to instrument.
-        tracer_provider: The provider of the process.
-    """
+    """Add a span for every statement of the engine (ADR-0007, statement 1)."""
     SQLAlchemyInstrumentor().instrument(
         engine=engine.sync_engine, tracer_provider=tracer_provider, enable_commenter=False
     )

@@ -41,9 +41,7 @@ class AuditEntry:
     """One entry of the insert-only audit log, written in the transaction of its change.
 
     Attributes:
-        entry_id: The identifier of the entry.
         occurred_at: When the change happened, in UTC.
-        event_type: What happened.
         actor_account_id: Who acted; absent for system events.
         ticket_id: The ticket concerned, when there is one.
         trace_id: The trace of the request that made the change.
@@ -63,9 +61,5 @@ class AuditLog(Protocol):
     """Append entries to the audit log, inside the caller's transaction."""
 
     async def append(self, entry: AuditEntry) -> None:
-        """Append one entry; it is committed or rolled back with the change it records.
-
-        Args:
-            entry: The entry.
-        """
+        """Append one entry; it is committed or rolled back with the change it records."""
         ...

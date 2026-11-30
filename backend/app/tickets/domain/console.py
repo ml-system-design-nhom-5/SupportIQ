@@ -45,7 +45,6 @@ class AuthorityRequiredError(BackendError):
     code: ClassVar[ErrorCode] = ErrorCode.AUTHORITY_REQUIRED
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__(
             "Only a manager may send the reply of this ticket. Submit a reply proposal instead."
         )
@@ -56,14 +55,10 @@ class ConsoleTicket:
     """A ticket with its customer message, as staff and managers read it.
 
     Attributes:
-        ticket_id: The identifier.
-        status: The lifecycle state.
-        handling_mode: Assisted or manual.
         is_authority_required: The sticky authority flag.
         created_at: When the customer asked.
         handling_started_at: The first staff view; absent before it.
         closed_at: When the reply was sent; absent before it.
-        customer_id: The customer.
         order_id: The ticket's order; absent for an imported ticket without one.
         current_suggestion_id: The current suggestion; absent in manual mode.
         message: The customer's message. Confidential.

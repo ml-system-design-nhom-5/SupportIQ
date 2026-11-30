@@ -27,9 +27,6 @@ def parse_report_period(start_at: str | None, end_at: str | None) -> ReportPerio
         start_at: The `start_at` parameter as sent, or None when absent.
         end_at: The `end_at` parameter as sent, or None when absent.
 
-    Returns:
-        The period.
-
     Raises:
         InvalidParameterError: A parameter is missing or not a `Timestamp`; `start_at` is
             checked first.

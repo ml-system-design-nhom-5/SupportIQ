@@ -77,11 +77,7 @@ class AccountChangeRefusedError(InvalidRequestError):
         self.rule = rule
 
     def problem_extensions(self) -> Mapping[str, str]:
-        """Return the `violated_rule` extension member of the contract.
-
-        Returns:
-            The extension member.
-        """
+        """Return the `violated_rule` extension member of the contract."""
         return {"violated_rule": self.rule.value}
 
 
@@ -94,10 +90,8 @@ class InternalAccount:
     """A `staff`, `manager`, or `admin` account as the admin area sees it.
 
     Attributes:
-        account_id: The account.
         login_name: The name it signs in with, a role and a number. Internal.
         display_name: The name shown for it. Confidential.
-        role: Its role.
         is_active: Whether it can sign in.
     """
 
@@ -110,12 +104,7 @@ class InternalAccount:
 
 @dataclass(frozen=True, slots=True)
 class RoleChange:
-    """A change of role.
-
-    Attributes:
-        target_id: The account to change.
-        role: The role that the account gets.
-    """
+    """A change of role."""
 
     target_id: AccountId
     role: AssignableRole
@@ -126,7 +115,6 @@ class StatusChange:
     """A deactivation or a reactivation.
 
     Attributes:
-        target_id: The account to change.
         is_active: The status that the account gets.
     """
 
@@ -174,7 +162,6 @@ class AccountPage:
     """One page of internal accounts.
 
     Attributes:
-        items: The accounts of the page.
         next_after: The last account of the page when more follow; absent on the last page.
     """
 
@@ -216,16 +203,7 @@ def validate_account_change(
 def build_created_account(
     account_id: AccountId, login_name: LoginName, creation: AccountCreation
 ) -> InternalAccount:
-    """Build the account that a creation adds: active, with the role that it asks for.
-
-    Args:
-        account_id: The identifier of the new account.
-        login_name: Its composed login name.
-        creation: What the admin asked for.
-
-    Returns:
-        The new account.
-    """
+    """Build the account that a creation adds: active, with the role that it asks for."""
     return InternalAccount(
         account_id=account_id,
         login_name=login_name,
@@ -269,9 +247,6 @@ def removes_active_manager(before: InternalAccount, after: InternalAccount) -> b
 
 def is_active_manager(account: InternalAccount) -> bool:
     """Tell whether an account counts as an active manager.
-
-    Args:
-        account: The account.
 
     Returns:
         True for an active account with the role `manager`.

@@ -43,7 +43,6 @@ class IdempotentRequest:
     Attributes:
         requester_id: The account that sent it; keys of different accounts never meet.
         operation: The operation; keys of different operations never meet.
-        key: The `Idempotency-Key`.
         request_hash: The hash of the canonical request.
     """
 
@@ -105,9 +104,6 @@ def parse_idempotency_key(raw: str | None) -> IdempotencyKey:
     Args:
         raw: The header value, or None when absent.
 
-    Returns:
-        The key.
-
     Raises:
         InvalidIdempotencyKeyError: The header is absent or not a lowercase UUID.
     """
@@ -154,10 +150,6 @@ def build_idempotent_request(
 
 def resolve_existing_record(record: ExistingRecord, request: IdempotentRequest) -> RepeatedRequest:
     """Decide what a request with a used key gets.
-
-    Args:
-        record: The committed record of the key.
-        request: The request that tried to claim it.
 
     Returns:
         The stored response, for a repeat of the same request.

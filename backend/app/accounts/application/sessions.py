@@ -41,13 +41,7 @@ from app.platform import (
 
 @dataclass(frozen=True, slots=True)
 class SignInStores:
-    """The stores that sign-in uses in one transaction.
-
-    Attributes:
-        accounts: The accounts.
-        sessions: The sessions.
-        failures: The sign-in failures.
-    """
+    """The stores that sign-in uses in one transaction."""
 
     accounts: AccountStore
     sessions: SessionStore
@@ -56,14 +50,7 @@ class SignInStores:
 
 @dataclass(frozen=True, slots=True)
 class SignInPorts:
-    """The ports of sign-in besides its stores.
-
-    Attributes:
-        passwords: Verifies passwords.
-        tokens: Generates session identifiers.
-        clock: The clock.
-        events: Where events are recorded.
-    """
+    """The ports of sign-in besides its stores."""
 
     passwords: PasswordVerifier
     tokens: SessionTokenGenerator
@@ -76,8 +63,6 @@ class SignInRules:
     """The rules of sign-in.
 
     Attributes:
-        sessions: The session policy.
-        throttle: The sign-in throttle.
         dummy_password_hash: A hash that unknown names verify against, so the response time
             does not reveal whether a name exists.
     """
@@ -93,7 +78,6 @@ class SignedIn:
 
     Attributes:
         token: The raw session identifier, for the cookie only.
-        account: The signed-in account.
     """
 
     token: SessionToken
@@ -109,13 +93,6 @@ class SignIn:
         ports: SignInPorts,
         rules: SignInRules,
     ) -> None:
-        """Keep the dependencies.
-
-        Args:
-            transactions: Opens the transaction of a sign-in.
-            ports: The ports besides the stores.
-            rules: The rules of sign-in.
-        """
         self._transactions = transactions
         self._ports = ports
         self._rules = rules
@@ -207,13 +184,6 @@ class AuthenticateSession:
         clock: Clock,
         policy: SessionPolicy,
     ) -> None:
-        """Keep the dependencies.
-
-        Args:
-            transactions: Opens the transaction of the check.
-            clock: The clock.
-            policy: The session policy.
-        """
         self._transactions = transactions
         self._clock = clock
         self._policy = policy
@@ -223,9 +193,6 @@ class AuthenticateSession:
 
         Args:
             token: The value of the session cookie, or None when absent.
-
-        Returns:
-            The valid session with its principal.
 
         Raises:
             SessionRequiredError: The session is missing, unknown, expired, or idle.
@@ -253,18 +220,10 @@ class SignOut:
     """Delete the current session (`deleteCurrentSession`)."""
 
     def __init__(self, transactions: TransactionRunner[SessionStore]) -> None:
-        """Keep the transaction runner.
-
-        Args:
-            transactions: Opens the transaction of the sign-out.
-        """
         self._transactions = transactions
 
     async def execute(self, session: AuthenticatedSession) -> None:
         """Delete the session, so its cookie names nothing anymore.
-
-        Args:
-            session: The session of the request.
 
         Raises:
             DatabaseUnavailableError: The database is not available or a timeout fired.

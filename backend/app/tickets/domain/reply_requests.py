@@ -45,7 +45,6 @@ class AiDraftReply:
     Attributes:
         basis: Always `ai_draft`.
         body: The text that the customer reads.
-        suggestion_id: The suggestion of the draft.
         acknowledged_warning_ids: Every warning of that suggestion.
         staff_reason_codes: Why staff edited, when they say.
         note: A note for the record, required with `other`.
@@ -66,7 +65,6 @@ class RejectedAiDraftReply:
     Attributes:
         basis: Always `rejected_ai_draft`.
         body: The text that the customer reads.
-        suggestion_id: The suggestion of the rejected draft.
         staff_reason_codes: Why staff rejected it, at least one.
         note: A note for the record, required with `other`.
     """

@@ -14,12 +14,6 @@ from app.platform.persistence import parse_stored_enum
 def to_session_account(row: AccountRow) -> SessionAccount:
     """Map an account row to the account of a session.
 
-    Args:
-        row: The row.
-
-    Returns:
-        The domain object.
-
     Raises:
         UnexpectedFailureError: The stored role is no value of its enum: a defect.
     """

@@ -68,10 +68,7 @@ class CreateSuggestionStores:
     """The stores of `createSuggestion`, all in one transaction.
 
     Attributes:
-        suggestions: The suggestions.
         links: The ticket rows, locked first.
-        idempotency: The idempotency records.
-        audit: The audit log.
     """
 
     suggestions: SuggestionStore
@@ -85,13 +82,7 @@ class CreateSuggestionPorts:
     """The ports of `createSuggestion` besides its stores.
 
     Attributes:
-        authorizer: The role checks.
-        guard: The idempotency guard.
-        starter: Starts the suggestion.
-        clock: The clock.
         ids: Generates the IDs of audit log entries.
-        traces: Tells the trace of the request.
-        events: Where events are recorded.
     """
 
     authorizer: Authorizer
@@ -126,12 +117,6 @@ class CreateSuggestion:
 
     def authorize(self, principal: Principal) -> SupportPrincipal:
         """Allow only staff and managers, before the request is parsed.
-
-        Args:
-            principal: The caller.
-
-        Returns:
-            The caller as a member of support.
 
         Raises:
             ForbiddenRoleError: The caller is a customer or an admin.

@@ -24,9 +24,6 @@ class PostgresPasswordStore:
     async def load_own_account(self, account_id: AccountId) -> OwnAccount | None:
         """Load the caller's own account with `FOR UPDATE`, held until the transaction ends.
 
-        Args:
-            account_id: The account of the session.
-
         Returns:
             The account, or None when no account has this ID.
 

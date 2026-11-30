@@ -27,9 +27,6 @@ class PostgresSignInFailureStore:
         Args:
             login_name_hash: The hash of the normalized login name.
             since: Failures at or before this time no longer count.
-
-        Returns:
-            The number of failures.
         """
         count = await self._session.scalar(
             select(func.count())

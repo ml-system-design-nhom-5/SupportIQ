@@ -45,11 +45,7 @@ class PostgresReplyProposalStore:
         self._session = session
 
     async def insert_proposal(self, proposal: ReplyProposal) -> None:
-        """Insert a proposal; it is never updated.
-
-        Args:
-            proposal: The proposal.
-        """
+        """Insert a proposal; it is never updated."""
         request = proposal.request
         await self._session.execute(
             insert(ReplyProposalRow).values(
@@ -68,9 +64,6 @@ class PostgresReplyProposalStore:
 
     async def load_proposal(self, ticket_id: TicketId) -> ReplyProposal | None:
         """Load the proposal of a ticket.
-
-        Args:
-            ticket_id: The ticket.
 
         Returns:
             The proposal, or None before staff submit one.

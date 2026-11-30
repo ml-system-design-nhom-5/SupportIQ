@@ -26,22 +26,12 @@ def render_json(model: BaseModel) -> str:
     """Render a generated contract model as the JSON text of a response body.
 
     Optional fields that are absent stay absent: the contract never uses `null` (CON-08).
-
-    Args:
-        model: The generated response model.
-
-    Returns:
-        The JSON text.
     """
     return model.model_dump_json(exclude_none=True, by_alias=True)
 
 
 def json_response(model: BaseModel, *, status: HTTPStatus = HTTPStatus.OK) -> Response:
     """Build the response of a generated contract model.
-
-    Args:
-        model: The generated response model.
-        status: The HTTP status.
 
     Returns:
         The response with the media type `application/json`.

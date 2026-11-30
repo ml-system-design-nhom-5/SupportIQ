@@ -32,9 +32,6 @@ class ExportDecisions:
     async def execute(self, period: ReportPeriod) -> None:
         """Read the records of the period, then write them.
 
-        Args:
-            period: The period.
-
         Raises:
             DatabaseUnavailableError: The database is not available or a timeout fired.
             ExportWriteFailedError: The file could not be written.

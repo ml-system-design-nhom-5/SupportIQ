@@ -53,9 +53,6 @@ class ConsoleTicketRoutes:
     """What the console's ticket reads and requests need from the composition root.
 
     Attributes:
-        list_tickets: The queues.
-        get_ticket: The workspace.
-        record_view: The views.
         create_suggestion: Intent corrections and retries.
         guards: The `Origin` check and the session of a request.
         views: The mappings of other features that the workspace reuses.
@@ -88,9 +85,6 @@ def build_console_tickets_router(routes: ConsoleTicketRoutes) -> APIRouter:
 
     Args:
         routes: The use cases and dependencies.
-
-    Returns:
-        The router.
     """
     router = APIRouter()
     _add_read_routes(router, routes)
