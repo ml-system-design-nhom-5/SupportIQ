@@ -34,7 +34,7 @@ import { ORDERS_PATH } from "@/features/shop/model/order-paths";
 import { buildShopTitle } from "@/features/shop/model/shop-title";
 
 /** Props of {@link OrderPage}. */
-export type OrderPageProps = {
+type OrderPageProps = {
   /** The `order_id` from the address. */
   readonly orderId: string;
   /**

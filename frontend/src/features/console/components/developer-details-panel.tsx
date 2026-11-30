@@ -3,6 +3,7 @@
  * signed-in account switched it on (UI-35). Otherwise nothing is rendered, so the details are not
  * in the page at all. Dev mode changes nothing else on the workspace.
  */
+import { optionalField } from "@/features/backend-requests";
 import { DeveloperDetailsView } from "@/features/console/components/developer-details-view";
 import type { Suggestion } from "@/features/console/model/workspace";
 import { useDevMode } from "@/features/session";
@@ -26,7 +27,5 @@ export function DeveloperDetailsPanel({ suggestion }: DeveloperDetailsPanelProps
   }
   const details = suggestion.developerDetails;
   const traceHref = devMode.traceHrefOf(details.traceId);
-  return (
-    <DeveloperDetailsView details={details} {...(traceHref === undefined ? {} : { traceHref })} />
-  );
+  return <DeveloperDetailsView details={details} {...optionalField("traceHref", traceHref)} />;
 }

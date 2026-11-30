@@ -6,7 +6,7 @@ import { type OrderFactItem, OrderFacts } from "@/design-system/components/order
 import { OrderRecordHeader } from "@/design-system/components/order-record-header";
 
 /** Props of {@link OrderRecord}. */
-export type OrderRecordProps = {
+type OrderRecordProps = {
   readonly orderId: string;
   readonly facts: readonly OrderFactItem[];
 };

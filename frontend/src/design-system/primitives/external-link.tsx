@@ -13,7 +13,7 @@ import { type TextLinkEmphasis, textLinkVariants } from "@/design-system/primiti
 import { VisuallyHidden } from "@/design-system/primitives/visually-hidden";
 
 /** Props of {@link ExternalLink}. */
-export type ExternalLinkProps = {
+type ExternalLinkProps = {
   /** The full address outside the app. */
   readonly href: string;
   readonly emphasis?: TextLinkEmphasis;

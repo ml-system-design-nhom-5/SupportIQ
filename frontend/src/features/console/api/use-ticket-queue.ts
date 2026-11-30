@@ -9,7 +9,7 @@ import {
 } from "@tanstack/react-query";
 
 import { type BackendClient, useBackendClient } from "@/api/client";
-import { requestData } from "@/features/backend-requests";
+import { optionalField, requestData } from "@/features/backend-requests";
 import { consoleQueryKeys } from "@/features/console/api/console-query-keys";
 import { getInboxPollingIntervalMs } from "@/features/console/model/polling";
 import type { QueueStatus } from "@/features/console/model/queue";
@@ -58,7 +58,7 @@ export function useTicketQueue(status: QueueStatus): TicketQueueQuery {
 function fetchQueuePage(request: QueuePageRequest): Promise<TicketSummaryPage> {
   const query = {
     status: request.status,
-    ...(request.cursor === undefined ? {} : { cursor: request.cursor }),
+    ...optionalField("cursor", request.cursor),
   };
   return requestData(
     () => request.client.GET("/v1/console/tickets", { params: { query }, signal: request.signal }),

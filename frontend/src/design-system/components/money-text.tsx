@@ -4,7 +4,7 @@
 import { formatMoney, type Money } from "@/design-system/format/money";
 
 /** Props of {@link MoneyText}. */
-export type MoneyTextProps = {
+type MoneyTextProps = {
   readonly money: Money;
 };
 

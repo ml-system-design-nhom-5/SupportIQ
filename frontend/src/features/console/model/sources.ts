@@ -6,6 +6,7 @@
  */
 import type { DocumentValidityName } from "@/design-system";
 import { formatDate } from "@/design-system";
+import { optionalField } from "@/features/backend-requests";
 import type { RankedDocument } from "@/features/console/model/analysis";
 import type { Citation, ReadyDraft } from "@/features/console/model/draft";
 
@@ -77,7 +78,7 @@ export function buildSources(
       const number = numberByKey.get(key);
       return {
         key,
-        ...(number === undefined ? {} : { number }),
+        ...optionalField("number", number),
         documentId: document.documentId,
         version: document.version,
         title: document.title,
@@ -134,7 +135,7 @@ function getKbCitationKey(citation: Citation | undefined): string | undefined {
 }
 
 /** A cited or retrieved passage of a document version. */
-export type SourcePassage = {
+type SourcePassage = {
   readonly documentId: string;
   readonly version: string;
   readonly snippet: string;
@@ -158,7 +159,7 @@ export function toSourceSelection(
     version: passage.version,
     title: source?.title ?? passage.documentId,
     highlight: passage.snippet,
-    ...(source === undefined ? {} : { source }),
+    ...optionalField("source", source),
   };
 }
 

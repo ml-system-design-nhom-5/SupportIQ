@@ -13,7 +13,11 @@ import {
   LOGIN_NUMBER_MIN,
 } from "@/features/admin/model/account-limits";
 import { findNewPasswordError } from "@/features/admin/model/password-reset";
-import { countContractCharacters, type RequestFailure } from "@/features/backend-requests";
+import {
+  countContractCharacters,
+  optionalField,
+  type RequestFailure,
+} from "@/features/backend-requests";
 
 /** Digits only: a whole number without a sign, a decimal point, an exponent, or spaces. */
 const wholeNumberPattern = /^\d+$/u;
@@ -60,7 +64,7 @@ export type AccountCreationFields = {
 };
 
 /** A field of the create dialog that can show an error. */
-export type AccountCreationField = "loginNumber" | "displayName" | "password";
+type AccountCreationField = "loginNumber" | "displayName" | "password";
 
 /** The error of each field that has one. */
 export type AccountCreationFieldErrors = Readonly<Partial<Record<AccountCreationField, string>>>;
@@ -98,7 +102,7 @@ export function parseAccountCreation(fields: AccountCreationFields): AccountCrea
   const errors: AccountCreationFieldErrors = {
     ...(loginNumber.kind === "invalid" ? { loginNumber: accountFormText.loginNumberInvalid } : {}),
     ...(displayNameError === undefined ? {} : { displayName: displayNameError.error }),
-    ...(passwordError === undefined ? {} : { password: passwordError }),
+    ...optionalField("password", passwordError),
   };
   if (Object.keys(errors).length > 0) {
     return { kind: "invalid", errors };

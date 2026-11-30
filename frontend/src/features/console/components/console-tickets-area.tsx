@@ -7,7 +7,12 @@
 import type { ReactNode } from "react";
 
 import { InboxLayout, PageColumn } from "@/design-system";
-import { categorizeFailure, describeFailure, getRequestFailure } from "@/features/backend-requests";
+import {
+  categorizeFailure,
+  describeFailure,
+  getRequestFailure,
+  optionalField,
+} from "@/features/backend-requests";
 import { useResizableColumn } from "@/features/console/api/use-resizable-column";
 import { useTicketQueue } from "@/features/console/api/use-ticket-queue";
 import { TicketInbox } from "@/features/console/components/ticket-inbox";
@@ -15,7 +20,7 @@ import { useQueueStatus } from "@/features/console/components/use-queue-status";
 import { AreaPermissionDenied } from "@/features/session";
 
 /** Props of {@link ConsoleTicketsArea}. */
-export type ConsoleTicketsAreaProps = {
+type ConsoleTicketsAreaProps = {
   /** The screen next to the inbox. */
   readonly children: ReactNode;
 };
@@ -39,7 +44,7 @@ export function ConsoleTicketsArea({ children }: ConsoleTicketsAreaProps) {
     const { traceId } = describeFailure(failure);
     return (
       <PageColumn area="admin">
-        <AreaPermissionDenied area="console" {...(traceId === undefined ? {} : { traceId })} />
+        <AreaPermissionDenied area="console" {...optionalField("traceId", traceId)} />
       </PageColumn>
     );
   }

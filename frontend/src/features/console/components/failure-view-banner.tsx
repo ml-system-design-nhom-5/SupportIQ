@@ -3,6 +3,7 @@
  * happened, what to do next, and the copyable trace ID.
  */
 import { StatusBanner } from "@/design-system";
+import { optionalField } from "@/features/backend-requests";
 import type { FailureView } from "@/features/console/model/failure-view";
 
 /** Props of {@link FailureViewBanner}. */
@@ -18,11 +19,7 @@ type FailureViewBannerProps = {
  */
 export function FailureViewBanner({ failure }: FailureViewBannerProps) {
   return (
-    <StatusBanner
-      tone="danger"
-      lead={failure.lead}
-      {...(failure.traceId === undefined ? {} : { traceId: failure.traceId })}
-    >
+    <StatusBanner tone="danger" lead={failure.lead} {...optionalField("traceId", failure.traceId)}>
       {failure.message}
     </StatusBanner>
   );

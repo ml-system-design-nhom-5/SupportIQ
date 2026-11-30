@@ -17,7 +17,7 @@ const markVariants = cva(
  * `text` shows the text with its marks. `backdrop` draws only the marks, under transparent text,
  * behind an editor that shows the same text itself ({@link ReplyEditor}).
  */
-export type MarkedTextLayer = "text" | "backdrop";
+type MarkedTextLayer = "text" | "backdrop";
 
 /** One run of the text, marked or not. */
 export type MarkedTextPart = {
@@ -27,7 +27,7 @@ export type MarkedTextPart = {
 };
 
 /** Props of {@link MarkedText}. */
-export type MarkedTextProps = {
+type MarkedTextProps = {
   /** The runs in order; joined, they give the whole text. */
   readonly parts: readonly MarkedTextPart[];
   readonly layer?: MarkedTextLayer;

@@ -7,7 +7,7 @@ import { ChevronDown } from "lucide-react";
 import { Button, type ButtonSize } from "@/design-system/primitives/button";
 
 /** Props of {@link LoadMoreButton}. */
-export type LoadMoreButtonProps = {
+type LoadMoreButtonProps = {
   /** A verb phrase, for example "Show more products". */
   readonly label: string;
   readonly isLoading: boolean;

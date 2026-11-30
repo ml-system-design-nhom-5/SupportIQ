@@ -3,11 +3,7 @@
  * Create account dialog and Reset password dialog). `401` never stays on screen: it ends the
  * session, which opens sign-in.
  */
-import {
-  categorizeFailure,
-  isWriteOutcomeUnknown,
-  type RequestFailure,
-} from "@/features/backend-requests";
+import { classifyWriteFailure, type RequestFailure } from "@/features/backend-requests";
 
 /**
  * How the create dialog answers a failed creation.
@@ -17,7 +13,7 @@ import {
  * `outcome_unknown`: the account may have been created; the list loads again.
  * `technical`: the shared failure banner in the dialog, with the trace ID when there is one.
  */
-export type AccountCreationFailureKind =
+type AccountCreationFailureKind =
   "login_name_taken" | "refused" | "permission_denied" | "outcome_unknown" | "technical";
 
 /**
@@ -42,7 +38,7 @@ export function classifyCreationFailure(failure: RequestFailure): AccountCreatio
   if (failure.kind === "problem" && failure.problemType === "login_name_taken") {
     return "login_name_taken";
   }
-  return classifyFormFailure(failure);
+  return classifyWriteFailure(failure, ["permission_denied"]);
 }
 
 /**
@@ -52,24 +48,5 @@ export function classifyCreationFailure(failure: RequestFailure): AccountCreatio
  * @returns How the Accounts screen answers it.
  */
 export function classifyResetFailure(failure: RequestFailure): PasswordResetFailureKind {
-  return categorizeFailure(failure) === "not_found" ? "not_found" : classifyFormFailure(failure);
-}
-
-/**
- * Classify the failures that both dialogs answer the same way.
- *
- * @param failure - The failure of a creation or a reset.
- * @returns `refused`, `permission_denied`, `outcome_unknown`, or `technical`.
- */
-function classifyFormFailure(
-  failure: RequestFailure,
-): "refused" | "permission_denied" | "outcome_unknown" | "technical" {
-  const category = categorizeFailure(failure);
-  if (category === "invalid_request") {
-    return "refused";
-  }
-  if (category === "permission_denied") {
-    return "permission_denied";
-  }
-  return isWriteOutcomeUnknown(failure) ? "outcome_unknown" : "technical";
+  return classifyWriteFailure(failure, ["not_found", "permission_denied"]);
 }

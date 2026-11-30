@@ -13,7 +13,7 @@ import {
 } from "@/features/backend-requests";
 
 /** Props of {@link SignOutFailure}. */
-export type SignOutFailureProps = {
+type SignOutFailureProps = {
   /** The error of the sign-out. */
   readonly error: Error;
 };

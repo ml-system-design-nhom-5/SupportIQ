@@ -76,7 +76,7 @@ export type ReplyComposer = Omit<ReplySending, "sendFailure"> &
   };
 
 /** What happens after an action of the reply area succeeded. */
-export type ReplyComposerEvents = {
+type ReplyComposerEvents = {
   readonly onSent: () => void;
   readonly onSubmitted: () => void;
   readonly onEscalated: () => void;

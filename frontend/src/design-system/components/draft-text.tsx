@@ -16,7 +16,7 @@ const draftTextVariants = cva("flex flex-col gap-3 text-sm", {
 export type DraftTextTone = "default" | "muted";
 
 /** One segment and the markers after it. */
-export type DraftTextSegment = {
+type DraftTextSegment = {
   readonly segmentId: string;
   /** The text of the segment: plain text, or a {@link MarkedText} that marks its placeholders. */
   readonly text: ReactNode;
@@ -25,13 +25,13 @@ export type DraftTextSegment = {
 };
 
 /** One paragraph of the draft. */
-export type DraftTextParagraph = {
+type DraftTextParagraph = {
   readonly paragraphId: string;
   readonly segments: readonly DraftTextSegment[];
 };
 
 /** Props of {@link DraftText}. */
-export type DraftTextProps = {
+type DraftTextProps = {
   readonly paragraphs: readonly DraftTextParagraph[];
   readonly tone?: DraftTextTone;
 };

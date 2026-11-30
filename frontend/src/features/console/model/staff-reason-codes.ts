@@ -60,7 +60,7 @@ export type ShownStaffReasonCode = StaffReasonCode | "unknown";
  * `missing`: the reason code `other` needs a note, and there is none.
  * `too_long`: the note has more than 1 000 characters.
  */
-export type StaffNoteProblem = "missing" | "too_long";
+type StaffNoteProblem = "missing" | "too_long";
 
 /**
  * Map one staff reason code of `backend`, such as the code of one count of a report.

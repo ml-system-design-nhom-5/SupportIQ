@@ -15,13 +15,13 @@ import { Button } from "@/design-system/primitives/button";
 import { TextArea } from "@/design-system/primitives/text-area";
 
 /** The text of the box, controlled by its container. */
-export type MessageBoxText = {
+type MessageBoxText = {
   readonly value: string;
   readonly onChange: (value: string) => void;
 };
 
 /** How long the text is and may be, counted as the contract counts (`MessageText`). */
-export type MessageBoxLimit = {
+type MessageBoxLimit = {
   readonly count: number;
   readonly max: number;
 };

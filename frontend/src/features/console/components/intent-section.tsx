@@ -20,7 +20,7 @@ import {
   Text,
   VisuallyHidden,
 } from "@/design-system";
-import { assertNever, type RequestFailure } from "@/features/backend-requests";
+import { assertNever, optionalField, type RequestFailure } from "@/features/backend-requests";
 import { FailureViewBanner } from "@/features/console/components/failure-view-banner";
 import type { IntentCandidate } from "@/features/console/model/analysis";
 import type { Intent } from "@/features/console/model/intent";
@@ -222,5 +222,5 @@ function toCandidate(candidate: IntentCandidate) {
  */
 function toCandidateValue(intent: Intent): { readonly value?: ChoosableIntentLabel } {
   const label = getChoosableLabel(intent);
-  return label === undefined ? {} : { value: label };
+  return optionalField("value", label);
 }

@@ -3,7 +3,7 @@
  * `KbDocumentVersion` (TS-09). KB text is untrusted data and is shown as plain text (SEC-22).
  */
 import { formatDate } from "@/design-system";
-import { requireMembers } from "@/features/backend-requests";
+import { optionalField, requireMembers } from "@/features/backend-requests";
 import type { KbDocumentVersionContract } from "@/features/console/api/contract-types";
 import { describeEffectiveDates } from "@/features/console/model/sources";
 
@@ -23,7 +23,7 @@ export type KbDocumentVersion = {
 };
 
 /** One line of the details of a version. */
-export type KbDocumentDetail = {
+type KbDocumentDetail = {
   readonly term: string;
   readonly value: string;
 };
@@ -50,14 +50,10 @@ export function toKbDocumentVersion(document: KbDocumentVersionContract): KbDocu
     title: document.title,
     body: document.body,
     effectiveStartAt: document.effective_start_at,
-    ...(document.effective_end_at === undefined
-      ? {}
-      : { effectiveEndAt: document.effective_end_at }),
+    ...optionalField("effectiveEndAt", document.effective_end_at),
     owner: document.owner,
     source: document.source,
-    ...(document.last_reviewed_at === undefined
-      ? {}
-      : { lastReviewedAt: document.last_reviewed_at }),
+    ...optionalField("lastReviewedAt", document.last_reviewed_at),
   };
 }
 

@@ -18,7 +18,7 @@ export type ShownSetting = {
 };
 
 /** A Grafana dashboard of LOG-27 that the developer details link to. */
-export type DashboardLink = {
+type DashboardLink = {
   readonly title: string;
   readonly href: string;
 };

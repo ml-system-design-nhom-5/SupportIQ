@@ -22,7 +22,7 @@ const headingVariants = cva("font-semibold outline-none", {
 });
 
 /** Props of {@link PanelHeader}. */
-export type PanelHeaderProps = {
+type PanelHeaderProps = {
   /** Absent for a panel whose design shows no icon, such as the panels of the Versions screen. */
   readonly icon?: LucideIcon;
   /** The heading level in the page outline. */

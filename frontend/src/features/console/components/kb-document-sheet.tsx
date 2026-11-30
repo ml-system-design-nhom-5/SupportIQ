@@ -19,7 +19,12 @@ import {
   StatusBadge,
   VisuallyHidden,
 } from "@/design-system";
-import { describeFailure, FailureState, getRequestFailure } from "@/features/backend-requests";
+import {
+  describeFailure,
+  FailureState,
+  getRequestFailure,
+  optionalField,
+} from "@/features/backend-requests";
 import { useKbDocumentVersion } from "@/features/console/api/use-kb-document-version";
 import { buildKbDocumentDetails } from "@/features/console/model/kb-document";
 import type { SourceSelection } from "@/features/console/model/sources";
@@ -111,7 +116,7 @@ function DocumentState({
         headingLevel={2}
         title="This document version was not found"
         description="The knowledge base no longer holds it."
-        {...(description.traceId === undefined ? {} : { traceId: description.traceId })}
+        {...optionalField("traceId", description.traceId)}
       />
     );
   }

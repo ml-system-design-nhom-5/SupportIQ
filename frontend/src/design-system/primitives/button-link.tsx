@@ -16,7 +16,7 @@ import { FOCUS_RING_CLASSES } from "@/design-system/primitives/focus-ring";
 import { Icon } from "@/design-system/primitives/icon";
 
 /** Props of {@link ButtonLink}. */
-export type ButtonLinkProps = {
+type ButtonLinkProps = {
   /** The app path to open. */
   readonly to: string;
   readonly variant?: ButtonVariant;

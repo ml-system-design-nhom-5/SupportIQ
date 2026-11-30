@@ -18,7 +18,7 @@ import {
 } from "@/features/console/model/ticket-status";
 
 /** The intent line of a queue item. */
-export type SummaryIntent =
+type SummaryIntent =
   | {
       readonly kind: "predicted";
       readonly name: string;

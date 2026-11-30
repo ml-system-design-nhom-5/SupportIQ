@@ -11,7 +11,7 @@ import { consoleQueryKeys } from "@/features/console/api/console-query-keys";
 import { type TicketWorkspace, toTicketWorkspace } from "@/features/console/model/workspace";
 
 /** Which workspace to read, and whether its view is recorded. */
-export type TicketWorkspaceRequest = {
+type TicketWorkspaceRequest = {
   readonly ticketId: string;
   /**
    * True once `recordTicketView` answered. The view can start a retry of a failed suggestion, so

@@ -16,7 +16,7 @@ import { FOCUS_RING_CLASSES } from "@/design-system/primitives/focus-ring";
 import { Icon } from "@/design-system/primitives/icon";
 
 /** How a navigation entry knows that its page is open. */
-export type NavItemCurrent =
+type NavItemCurrent =
   | { readonly by: "path" } // the router: its path and the paths below it (the default)
   | { readonly by: "exact-path" } // the router: its exact path only
   | { readonly by: "area"; readonly isCurrent: boolean }; // the area decides
@@ -25,7 +25,7 @@ export type NavItemCurrent =
 const currentByPath: NavItemCurrent = { by: "path" };
 
 /** Props of {@link NavItem}. */
-export type NavItemProps = {
+type NavItemProps = {
   /** The app path of the section. */
   readonly to: string;
   readonly icon: LucideIcon;

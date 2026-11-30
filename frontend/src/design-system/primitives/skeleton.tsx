@@ -12,13 +12,13 @@ const skeletonVariants = cva("block rounded-sm bg-border", {
 });
 
 /** The width of the bar, as a share of its container. */
-export type SkeletonWidth = "full" | "three-quarters" | "half" | "third";
+type SkeletonWidth = "full" | "three-quarters" | "half" | "third";
 
 /** `line` is one line of text; `block` is a larger area, such as an image. */
-export type SkeletonHeight = "line" | "block";
+type SkeletonHeight = "line" | "block";
 
 /** Props of {@link Skeleton}. */
-export type SkeletonProps = {
+type SkeletonProps = {
   readonly width?: SkeletonWidth;
   readonly height?: SkeletonHeight;
 };

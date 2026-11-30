@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 
 /** Props of {@link RowList}. */
-export type RowListProps = {
+type RowListProps = {
   /** The accessible name of the list. */
   readonly label: string;
   readonly children: ReactNode;

@@ -18,7 +18,7 @@ const ON_VALUE = "on";
 const OFF_VALUE = "off";
 
 /** The dev mode switches of the accounts that use this browser. */
-export type DevModePreferences = {
+type DevModePreferences = {
   readonly isOn: (accountId: string) => boolean;
   readonly setIsOn: (accountId: string, isOn: boolean) => void;
   /** Calls the listener after each change, until the returned function is called. */

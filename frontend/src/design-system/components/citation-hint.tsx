@@ -10,7 +10,7 @@ import { Icon } from "@/design-system/primitives/icon";
 import { TooltipHint } from "@/design-system/primitives/tooltip";
 
 /** Props of {@link CitationHint}. */
-export type CitationHintProps = {
+type CitationHintProps = {
   /** The accessible name of the marker, for example "Source 1: Refund policy". */
   readonly label: string;
   /** The classes of the marker: the `ai` tone for a KB marker, neutral for an order marker. */

@@ -11,6 +11,7 @@ import {
   type FailureCategory,
   getRequestFailure,
   isWriteOutcomeUnknown,
+  optionalField,
   type RequestFailure,
 } from "@/features/backend-requests";
 import type { FailureView } from "@/features/console/model/failure-view";
@@ -30,17 +31,14 @@ export type DatedFailure = {
 };
 
 /** What the reply area reads of the mutation of a write. */
-export type WriteOutcome = {
+type WriteOutcome = {
   readonly error: Error | null;
   /** When the last request was sent, in milliseconds since the epoch. */
   readonly submittedAt: number;
 };
 
 /** A write of the reply area: Send reply, Submit for approval, or Escalate ticket. */
-export type ReplyAreaWrite = Extract<
-  TicketAction,
-  "send_reply" | "submit_reply_proposal" | "escalate"
->;
+type ReplyAreaWrite = Extract<TicketAction, "send_reply" | "submit_reply_proposal" | "escalate">;
 
 /** The refusals of every write that mean the ticket changed, with what the reply area says. */
 const changedTicketMessages: readonly (readonly [FailureCategory, string])[] = [
@@ -116,7 +114,7 @@ export function describeReplyFailure(
   write: ReplyAreaWrite,
 ): ReplyFailureView {
   const { message, traceId } = describeFailure(failure);
-  const traceIdView = traceId === undefined ? {} : { traceId };
+  const traceIdView = optionalField("traceId", traceId);
   const texts = textsByWrite[write];
   if (isWriteOutcomeUnknown(failure)) {
     return {

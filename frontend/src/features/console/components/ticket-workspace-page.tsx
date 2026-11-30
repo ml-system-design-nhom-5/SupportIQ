@@ -4,7 +4,7 @@
  * suggestion, and then loads the workspace. The workspace follows the progress of the suggestion
  * while a part of it is `pending` (ADR-0022).
  */
-import { getRequestFailure } from "@/features/backend-requests";
+import { getRequestFailure, optionalField } from "@/features/backend-requests";
 import { useRecordTicketView } from "@/features/console/api/use-record-ticket-view";
 import { useSuggestionProgress } from "@/features/console/api/use-suggestion-progress";
 import { useTicketWorkspace } from "@/features/console/api/use-ticket-workspace";
@@ -13,7 +13,7 @@ import { WorkspaceLoadFailure } from "@/features/console/components/workspace-lo
 import { WorkspaceLoading } from "@/features/console/components/workspace-loading";
 
 /** Props of {@link TicketWorkspacePage}. */
-export type TicketWorkspacePageProps = {
+type TicketWorkspacePageProps = {
   /** The ticket of the address. The route gives it as the key, so each ticket opens anew. */
   readonly ticketId: string;
 };
@@ -34,7 +34,7 @@ export function TicketWorkspacePage({ ticketId }: TicketWorkspacePageProps) {
       <TicketWorkspaceView
         ticketId={ticketId}
         workspace={workspaceQuery.data}
-        {...(view.failure === undefined ? {} : { viewFailure: view.failure })}
+        {...optionalField("viewFailure", view.failure)}
         {...(workspaceQuery.isRefetchError && failure !== undefined
           ? { refreshFailure: failure }
           : {})}

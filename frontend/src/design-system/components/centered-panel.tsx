@@ -5,7 +5,7 @@
 import type { ReactNode } from "react";
 
 /** Props of {@link CenteredPanel}. */
-export type CenteredPanelProps = {
+type CenteredPanelProps = {
   readonly children: ReactNode;
 };
 

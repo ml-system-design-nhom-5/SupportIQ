@@ -29,7 +29,7 @@ export type CitationSource = {
 };
 
 /** Props of {@link CitationMarker}. */
-export type CitationMarkerProps = {
+type CitationMarkerProps = {
   /** The number of the source in the Sources panel. */
   readonly number: number;
   readonly source: CitationSource;

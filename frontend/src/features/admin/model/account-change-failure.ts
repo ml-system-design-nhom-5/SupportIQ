@@ -5,32 +5,13 @@
  */
 import {
   categorizeFailure,
-  type FailureCategory,
+  classifyWriteFailure,
   isWriteOutcomeUnknown,
   type RequestFailure,
 } from "@/features/backend-requests";
 
 /** The `violated_rule` that has its own banner. */
 const LAST_ACTIVE_MANAGER = "last_active_manager";
-
-const kindByCategory: Readonly<Record<FailureCategory, AccountChangeFailureKind>> = {
-  invalid_request: "refused",
-  not_found: "not_found",
-  permission_denied: "permission_denied",
-  session_expired: "technical",
-  conflict: "technical",
-  // The console refusals never answer an account change.
-  authority_required: "technical",
-  invalid_state: "technical",
-  suggestion_pending: "technical",
-  suggestion_superseded: "technical",
-  unavailable: "technical",
-  too_large: "technical",
-  rate_limited: "technical",
-  network: "technical",
-  timeout: "technical",
-  unexpected: "technical",
-};
 
 /**
  * How the page answers a failed change.
@@ -60,9 +41,9 @@ export function classifyChangeFailure(failure: RequestFailure): AccountChangeFai
   if (failure.kind === "problem" && failure.violatedRule === LAST_ACTIVE_MANAGER) {
     return "last_active_manager";
   }
-  const kind = kindByCategory[categorizeFailure(failure)];
-  if (kind !== "permission_denied" && isWriteOutcomeUnknown(failure)) {
+  // Unlike the dialogs, a change that may have happened wins over `422` and `404`, not over `403`.
+  if (categorizeFailure(failure) !== "permission_denied" && isWriteOutcomeUnknown(failure)) {
     return "outcome_unknown";
   }
-  return kind;
+  return classifyWriteFailure(failure, ["not_found", "permission_denied"]);
 }

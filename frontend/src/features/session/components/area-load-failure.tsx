@@ -6,6 +6,7 @@
 import {
   type FailureCategory,
   FailureState,
+  optionalField,
   type RequestFailure,
 } from "@/features/backend-requests";
 import { categorizeFailure, describeFailure } from "@/features/backend-requests";
@@ -17,7 +18,7 @@ import {
 const PERMISSION_DENIED: FailureCategory = "permission_denied";
 
 /** Props of {@link AreaLoadFailure}. */
-export type AreaLoadFailureProps = {
+type AreaLoadFailureProps = {
   readonly area: RestrictedArea;
   /** What could not be loaded, for example "Your orders could not be loaded". */
   readonly title: string;
@@ -43,7 +44,7 @@ export function AreaLoadFailure({
 }: AreaLoadFailureProps) {
   if (categorizeFailure(failure) === PERMISSION_DENIED) {
     const { traceId } = describeFailure(failure);
-    return <AreaPermissionDenied area={area} {...(traceId === undefined ? {} : { traceId })} />;
+    return <AreaPermissionDenied area={area} {...optionalField("traceId", traceId)} />;
   }
   return (
     <FailureState

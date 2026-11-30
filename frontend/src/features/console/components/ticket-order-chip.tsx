@@ -17,6 +17,7 @@ import {
   OrderRecord,
   Stack,
 } from "@/design-system";
+import { optionalField } from "@/features/backend-requests";
 import {
   buildOrderFacts,
   buildTicketOrderFacts,
@@ -62,7 +63,7 @@ export function TicketOrderChip({
       otherOrderCount={otherOrders.length}
       isOpen={popover.isOpen}
       onOpenChange={onOpenChange}
-      {...(popover.returnFocus === undefined ? {} : { returnFocus: popover.returnFocus })}
+      {...optionalField("returnFocus", popover.returnFocus)}
     >
       {otherOrders.length > 0 ? (
         <CustomerOrdersPreview order={order} otherOrders={otherOrders} />

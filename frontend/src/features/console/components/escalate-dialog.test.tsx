@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { optionalField } from "@/features/backend-requests";
 import { EscalateDialog } from "@/features/console/components/escalate-dialog";
 import type { EscalationErrors } from "@/features/console/model/escalation-form";
 import type { FailureView } from "@/features/console/model/failure-view";
@@ -44,13 +45,13 @@ function renderDialog({ errors, isPending = false, failure }: DialogState = {}) 
       form={{
         reasonCodes: new Set(["missing_case_info"]),
         note: "",
-        ...(errors === undefined ? {} : { errors }),
+        ...optionalField("errors", errors),
         onToggle: handlers.onToggle,
         onNoteChange: handlers.onNoteChange,
       }}
       submission={{
         isPending,
-        ...(failure === undefined ? {} : { failure }),
+        ...optionalField("failure", failure),
         onSubmit: handlers.onSubmit,
         onCancel: handlers.onCancel,
       }}

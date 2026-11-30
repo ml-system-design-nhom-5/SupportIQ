@@ -14,7 +14,7 @@ import { buildOrderPath } from "@/features/shop/model/order-paths";
 import { buildTicketAnchorId, type ShopTicket } from "@/features/shop/model/ticket";
 
 /** Props of {@link SupportTicketRow}. */
-export type SupportTicketRowProps = {
+type SupportTicketRowProps = {
   readonly ticket: ShopTicket;
 };
 

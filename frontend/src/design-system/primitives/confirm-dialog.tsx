@@ -102,6 +102,7 @@ export function ConfirmDialog({
             </AlertDialogPrimitive.Cancel>
             <Button
               variant={tone === "danger" ? "danger" : "primary"}
+              // TODO(#69): inline, because design-system cannot import optionalField (TS-06).
               {...(text.confirmIcon === undefined ? {} : { leadingIcon: text.confirmIcon })}
               isPending={isPending}
               onClick={onConfirm}

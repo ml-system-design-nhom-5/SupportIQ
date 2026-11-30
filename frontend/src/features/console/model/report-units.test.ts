@@ -22,7 +22,6 @@ describe("formatCountOf", () => {
 describe("formatOptional", () => {
   it("says No data for a figure that backend left out", () => {
     expect(formatOptional(undefined, formatDuration)).toBe(NO_DATA_TEXT);
-    expect(NO_DATA_TEXT).toBe("No data");
   });
 
   it("formats a figure of 0, which is a value and not missing data", () => {

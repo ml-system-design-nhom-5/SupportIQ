@@ -7,9 +7,10 @@
 import { Lock } from "lucide-react";
 
 import { StateMessage } from "@/design-system";
+import { optionalField } from "@/features/backend-requests";
 
 /** Props of {@link ConsolePermissionDenied}. */
-export type ConsolePermissionDeniedProps = {
+type ConsolePermissionDeniedProps = {
   /** The trace ID of the refusal, when `backend` sent one. */
   readonly traceId?: string;
 };
@@ -27,7 +28,7 @@ export function ConsolePermissionDenied({ traceId }: ConsolePermissionDeniedProp
       headingLevel={1}
       title="You cannot open this page"
       description="Your role does not allow it. Ask a manager if you need it."
-      {...(traceId === undefined ? {} : { traceId })}
+      {...optionalField("traceId", traceId)}
     />
   );
 }

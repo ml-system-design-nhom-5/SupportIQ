@@ -25,7 +25,7 @@ import {
 import { describeReplyFailure } from "@/features/console/model/reply-failure";
 
 /** One Escalate ticket: the request body and its key. */
-export type RequestedEscalation = KeyedWrite<CreateEscalationRequestContract>;
+type RequestedEscalation = KeyedWrite<CreateEscalationRequestContract>;
 
 /**
  * Escalate a ticket.

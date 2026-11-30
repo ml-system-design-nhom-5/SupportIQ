@@ -6,10 +6,11 @@ import type { ReactNode } from "react";
 
 import { StatusBanner } from "@/design-system";
 import { describeFailure } from "@/features/backend-requests/model/describe-failure";
+import { optionalField } from "@/features/backend-requests/model/optional-field";
 import type { RequestFailure } from "@/features/backend-requests/model/request-failure";
 
 /** Props of {@link FailureBanner}. */
-export type FailureBannerProps = {
+type FailureBannerProps = {
   /** What did not happen, for example "Your message was not sent." */
   readonly lead: string;
   readonly failure: RequestFailure;
@@ -31,8 +32,8 @@ export function FailureBanner({ lead, failure, action, notFoundMessage }: Failur
     <StatusBanner
       tone="danger"
       lead={lead}
-      {...(description.traceId === undefined ? {} : { traceId: description.traceId })}
-      {...(action === undefined ? {} : { action })}
+      {...optionalField("traceId", description.traceId)}
+      {...optionalField("action", action)}
     >
       {isNotFound ? (notFoundMessage ?? description.message) : description.message}
     </StatusBanner>

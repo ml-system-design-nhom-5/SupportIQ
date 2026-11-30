@@ -20,10 +20,10 @@ const contentVariants = cva(
 );
 
 /** `narrow` holds one record; `wide` holds a list next to a preview. */
-export type PopoverWidth = "narrow" | "wide";
+type PopoverWidth = "narrow" | "wide";
 
 /** Props of {@link Popover}. */
-export type PopoverProps = {
+type PopoverProps = {
   /** The button that opens the popover: an element that takes a ref, such as a `button`. */
   readonly trigger: ReactElement;
   /** The accessible name of the popover. */

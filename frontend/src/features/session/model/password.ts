@@ -16,7 +16,7 @@ export const PASSWORD_MAX_LENGTH = 128;
 export const PASSWORD_TOO_LONG_TEXT = `Use at most ${String(PASSWORD_MAX_LENGTH)} characters.`;
 
 /** How a password meets the limits: `empty` below the minimum, `too_long` above the maximum. */
-export type PasswordLength = "valid" | "empty" | "too_long";
+type PasswordLength = "valid" | "empty" | "too_long";
 
 /**
  * Classify the length of a password as the contract counts it.

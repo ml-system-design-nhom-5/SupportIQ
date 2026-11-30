@@ -11,10 +11,15 @@ import {
   buildResetOutcomeText,
 } from "@/features/admin/model/account-form-text";
 import type { AccountNotice } from "@/features/admin/model/account-notice";
-import { assertNever, describeFailure, type RequestFailure } from "@/features/backend-requests";
+import {
+  assertNever,
+  describeFailure,
+  optionalField,
+  type RequestFailure,
+} from "@/features/backend-requests";
 
 /** Props of {@link AccountNoticeBanner}. */
-export type AccountNoticeBannerProps = {
+type AccountNoticeBannerProps = {
   readonly notice: AccountNotice;
   /** Loads the list again and clears the banner. */
   readonly onReload: () => void;
@@ -79,5 +84,5 @@ export function AccountNoticeBanner({ notice, onReload }: AccountNoticeBannerPro
  */
 function buildTraceIdProps(failure: RequestFailure): { readonly traceId?: string } {
   const { traceId } = describeFailure(failure);
-  return traceId === undefined ? {} : { traceId };
+  return optionalField("traceId", traceId);
 }

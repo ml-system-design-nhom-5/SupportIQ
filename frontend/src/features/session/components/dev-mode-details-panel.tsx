@@ -11,7 +11,7 @@ import { useDevMode } from "@/features/session/api/use-dev-mode";
 import { FrontendDetailsView } from "@/features/session/components/frontend-details-view";
 
 /** Props of {@link DevModeDetailsPanel}. */
-export type DevModeDetailsPanelProps = {
+type DevModeDetailsPanelProps = {
   /** The details of the screen; absent when the screen adds none. */
   readonly children?: ReactNode;
 };

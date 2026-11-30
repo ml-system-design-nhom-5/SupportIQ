@@ -21,7 +21,7 @@ import { shopQueryKeys } from "@/features/shop/api/shop-query-keys";
 import { type ShopTicket, type ShopTicketPage, toShopTicket } from "@/features/shop/model/ticket";
 
 /** One Send message: the text and its key. */
-export type NewShopMessage = {
+type NewShopMessage = {
   readonly message: string;
   /** Stays until the send succeeds or the text changes (shop UI design, Flow). */
   readonly idempotencyKey: string;

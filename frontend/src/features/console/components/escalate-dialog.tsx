@@ -15,6 +15,7 @@ import {
   TextInput,
   ToggleChipGroup,
 } from "@/design-system";
+import { optionalField } from "@/features/backend-requests";
 import { FailureViewBanner } from "@/features/console/components/failure-view-banner";
 import type { EscalationErrors } from "@/features/console/model/escalation-form";
 import type { FailureView } from "@/features/console/model/failure-view";
@@ -34,7 +35,7 @@ export type EscalateDialogForm = {
 };
 
 /** The state of the escalation request and the handlers of the two buttons. */
-export type EscalateDialogSubmission = {
+type EscalateDialogSubmission = {
   /** True while the escalation is sent: no button acts and the dialog stays open. */
   readonly isPending: boolean;
   /** Why the last escalation failed, shown in the dialog. */
@@ -44,7 +45,7 @@ export type EscalateDialogSubmission = {
 };
 
 /** Props of {@link EscalateDialog}. */
-export type EscalateDialogProps = {
+type EscalateDialogProps = {
   readonly ticketId: string;
   readonly returnFocus: DialogReturnFocus;
   readonly form: EscalateDialogForm;
@@ -81,7 +82,7 @@ export function EscalateDialog({ ticketId, returnFocus, form, submission }: Esca
         options={staffReasonOptions}
         selected={form.reasonCodes}
         onToggle={form.onToggle}
-        {...(reasonsError === undefined ? {} : { error: reasonsError })}
+        {...optionalField("error", reasonsError)}
       />
       <FormField inputId={noteId} label="Note (required with Other)" error={noteError}>
         <TextInput

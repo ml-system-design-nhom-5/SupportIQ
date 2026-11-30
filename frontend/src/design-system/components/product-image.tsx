@@ -17,10 +17,10 @@ const productImageVariants = cva("flex items-center justify-center bg-background
 });
 
 /** `card` in the catalog grid, `detail` on the product page, `thumbnail` in an order line. */
-export type ProductImageSize = "card" | "detail" | "thumbnail";
+type ProductImageSize = "card" | "detail" | "thumbnail";
 
 /** Props of {@link ProductImage}. */
-export type ProductImageProps = {
+type ProductImageProps = {
   readonly size: ProductImageSize;
 };
 
