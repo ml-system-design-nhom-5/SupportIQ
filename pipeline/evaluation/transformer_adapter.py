@@ -10,6 +10,7 @@ import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 from pipeline.evaluation import EvaluationError
+from pipeline.preparation.preprocessing import normalize_placeholders
 
 
 class TransformerIntentAdapter:
@@ -117,8 +118,9 @@ class TransformerIntentAdapter:
         if len(texts) == 0:
             return np.array([], dtype=object)
 
+        normalized_texts = [normalize_placeholders(t) for t in texts]
         encoded = self.tokenizer(
-            list(texts),
+            normalized_texts,
             padding=True,
             truncation=True,
             max_length=self.max_length,
@@ -143,8 +145,9 @@ class TransformerIntentAdapter:
         if len(texts) == 0:
             return np.zeros((0, num_classes), dtype=np.float32)
 
+        normalized_texts = [normalize_placeholders(t) for t in texts]
         encoded = self.tokenizer(
-            list(texts),
+            normalized_texts,
             padding=True,
             truncation=True,
             max_length=self.max_length,

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from app.accounts import AccountId, Principal, SupportPrincipal
 from app.commerce import AddressedOrder, Order
 from app.platform import OperationId, TransactionRunner
+from app.suggestions import SuggestionId, SuggestionTicketId
 from app.tickets.application.console_ports import (
     ConsolePorts,
     ConsoleStores,
@@ -243,3 +244,32 @@ def _next_position(
     if moment is None:
         return None
     return ConsoleTicketPosition(status, moment, last.ticket_id)
+
+
+class GetSuggestionDeveloperDetails:
+    """Read developer observability details for one suggestion (`staff` and `manager` only)."""
+
+    def __init__(self, transactions: TransactionRunner[ConsoleStores], ports: ConsolePorts) -> None:
+        """Build the use case with its transaction runner and ports."""
+        self._transactions = transactions
+        self._ports = ports
+
+    def authorize(self, principal: Principal) -> SupportPrincipal:
+        """Allow only staff and managers."""
+        return self._ports.authorizer.require_support(principal, OperationId.GET_CONSOLE_TICKET)
+
+    async def execute(
+        self,
+        support: SupportPrincipal,
+        ticket_id: TicketId,
+        suggestion_id: SuggestionId,
+    ) -> dict[str, object]:
+        """Load the developer details for `(ticket_id, suggestion_id)`."""
+        _ = support
+        async with self._transactions.begin() as transaction:
+            details = await transaction.stores.suggestions.load_developer_details(
+                SuggestionTicketId(ticket_id), suggestion_id
+            )
+        if details is None:
+            raise TicketNotFoundError
+        return details

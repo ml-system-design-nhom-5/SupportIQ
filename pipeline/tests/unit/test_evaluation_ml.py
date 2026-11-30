@@ -29,7 +29,7 @@ from pipeline.evaluation.contracts import (
     verify_ml_inputs,
 )
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 @dataclass

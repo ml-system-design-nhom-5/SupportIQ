@@ -1,0 +1,83 @@
+description: >-
+  One regeneration attempt triggered by a FAIL verdict from the LLM-as-a-Judge. Data class:
+  Confidential.
+type: object
+required:
+  - attempt_number
+  - original_draft
+  - judge_feedback
+  - final_outcome
+properties:
+  attempt_number:
+    type: integer
+    minimum: 1
+    description: "1-based regeneration attempt index. Data class: Internal."
+  original_draft:
+    type: string
+    description: "Masked draft text evaluated before regeneration. Data class: Confidential."
+  judge_feedback:
+    type: object
+    description: "Structured feedback passed from the judge to the writer. Data class: Confidential."
+    properties:
+      failed_criteria:
+        type: array
+        items:
+          type: string
+          description: "One failed criterion name. Data class: Internal."
+        description: "Criteria that failed critical gates or thresholds. Data class: Internal."
+      issues:
+        type: array
+        items:
+          type: string
+          description: "One issue string. Data class: Confidential."
+        description: "Issues reported by the judge. Data class: Confidential."
+      unsupported_claims:
+        type: array
+        items:
+          type: string
+          description: "One unsupported claim string. Data class: Confidential."
+        description: "Unsupported claims reported by the judge. Data class: Confidential."
+  regenerated_draft:
+    type:
+      - string
+      - 'null'
+    description: "Masked draft text produced by regeneration, or null if generation failed. Data class: Confidential."
+  subsequent_evaluation:
+    type:
+      - object
+      - 'null'
+    description: "Evaluation outcome of the regenerated draft, or null if evaluation did not run. Data class: Confidential."
+    properties:
+      verdict:
+        type: string
+        enum:
+          - PASS
+          - FLAG
+          - FAIL
+          - INSUFFICIENT
+        description: "Verdict of the subsequent evaluation. Data class: Internal."
+      has_critical_policy_violation:
+        type: boolean
+        description: "Whether the subsequent evaluation found a critical policy violation. Data class: Internal."
+      can_pass_critical_gates:
+        type: boolean
+        description: "Whether the subsequent evaluation passed critical gates. Data class: Internal."
+      issues:
+        type: array
+        items:
+          type: string
+          description: "One issue string. Data class: Confidential."
+        description: "Issues from the subsequent evaluation. Data class: Confidential."
+      unsupported_claims:
+        type: array
+        items:
+          type: string
+          description: "One unsupported claim string. Data class: Confidential."
+        description: "Unsupported claims from the subsequent evaluation. Data class: Confidential."
+      execution_duration_ms:
+        type: integer
+        minimum: 0
+        description: "Duration of the subsequent evaluation in milliseconds. Data class: Internal."
+  final_outcome:
+    type: string
+    description: "Final outcome of this regeneration attempt. Data class: Internal."

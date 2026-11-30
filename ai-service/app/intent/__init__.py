@@ -2,16 +2,24 @@
 
 from app.intent.domain import (
     INTENT_LABELS,
+    PLACEHOLDER_TYPES,
+    AdaptiveMasker,
+    AdaptiveMaskingResult,
     IntentClassifier,
     IntentDistribution,
     IntentModelError,
     IntentProbability,
+    normalize_placeholders,
 )
 
 __all__ = [
     "INTENT_LABELS",
+    "PLACEHOLDER_TYPES",
+    "AdaptiveMasker",
+    "AdaptiveMaskingResult",
     "IntentClassifier",
     "IntentDistribution",
     "IntentModelError",
     "IntentProbability",
+    "normalize_placeholders",
 ]

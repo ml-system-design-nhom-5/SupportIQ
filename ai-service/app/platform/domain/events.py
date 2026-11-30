@@ -32,11 +32,15 @@ class EventName(StrEnum):
     SERVICE_TOKEN_REJECTED = "service_token.rejected"  # noqa: S105  # an event name
     ANALYSIS_COMPLETED = "analysis.completed"
     DRAFT_GENERATED = "draft.generated"
+    DRAFT_JUDGED = "draft.judged"
+    DRAFT_JUDGE_FAILED = "draft.judge_failed"
+    DRAFT_REGENERATED = "draft.regenerated"
     DRAFT_ABSTAINED = "draft.abstained"
     ESCALATION_RECOMMENDED = "escalation.recommended"
     LLM_CALL_FAILED = "llm.call_failed"
     GROUNDING_CHECK_FAILED = "grounding.check_failed"
     PERSONAL_DATA_MASKED = "personal_data.masked"
+    ADAPTIVE_MASKING_APPLIED = "adaptive_masking.applied"
     LOG_FORWARDED = "log.forwarded"
 
 
@@ -106,6 +110,15 @@ EVENT_DESCRIPTIONS: Mapping[EventName, EventDescription] = MappingProxyType(
         EventName.DRAFT_GENERATED: EventDescription(
             EventLevel.INFO, "Draft generated, and it passed its checks"
         ),
+        EventName.DRAFT_JUDGED: EventDescription(
+            EventLevel.INFO, "Draft evaluated by the runtime LLM judge"
+        ),
+        EventName.DRAFT_JUDGE_FAILED: EventDescription(
+            EventLevel.WARNING, "Runtime LLM judge failed technically, so no draft is returned"
+        ),
+        EventName.DRAFT_REGENERATED: EventDescription(
+            EventLevel.INFO, "Draft regenerated once after failing runtime LLM judge"
+        ),
         EventName.DRAFT_ABSTAINED: EventDescription(
             EventLevel.INFO, "No draft, because the AI abstained"
         ),
@@ -121,6 +134,9 @@ EVENT_DESCRIPTIONS: Mapping[EventName, EventDescription] = MappingProxyType(
         EventName.PERSONAL_DATA_MASKED: EventDescription(
             EventLevel.WARNING,
             "Personal data masked before an LLM call, because pseudonymization missed it",
+        ),
+        EventName.ADAPTIVE_MASKING_APPLIED: EventDescription(
+            EventLevel.INFO, "Adaptive span masking applied before intent classification"
         ),
     }
 )

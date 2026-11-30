@@ -14,7 +14,7 @@ import pytest
 from pipeline.evaluation import EvaluationError
 from pipeline.preparation.utils import compute_sha256, save_json
 from pipeline.training.artifacts import IntentModelBundle
-from tests.unit.test_evaluation_ml import make_eval_fixture
+from pipeline.tests.unit.test_evaluation_ml import make_eval_fixture
 
 
 def make_comparison_fixture(tmp_path: Path) -> dict[str, Any]:

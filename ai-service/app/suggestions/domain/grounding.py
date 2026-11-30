@@ -45,6 +45,24 @@ _POLICY_CLAIM = re.compile(
     r"|within \d+ (?:business |working )?(?:hours?|days?|weeks?|months?))\b",
     re.IGNORECASE,
 )
+_MAX_SAFE_UNCITED_CHARS = 150
+_SAFE_UNCITED_PATTERNS = re.compile(
+    r"\b(hello|hi|dear customer|good (?:morning|afternoon|evening)|"
+    r"thank you for (?:contacting|reaching out to|choosing)|"
+    r"please let (?:us|me) know if you (?:have (?:any|other|any other) questions|"
+    r"need (?:any|further|anything) (?:assistance|else)?)|"
+    r"best regards|sincerely|demo shop (?:support|customer care)(?: team)?)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_safe_uncited_sentence(text: str) -> bool:
+    if len(text) > _MAX_SAFE_UNCITED_CHARS:
+        return False
+    if _POLICY_CLAIM.search(text):
+        return False
+    return bool(_SAFE_UNCITED_PATTERNS.search(text))
+
 
 type _Source = PolicySource | OrderFact
 
@@ -115,8 +133,11 @@ def _segment(
     if not text:
         raise DraftCheckError(GROUNDING_FAILED)
     if not ids:
-        too_long = not is_clarification and len(text) > uncited_max_chars
-        if too_long or _FACTUAL_COMMITMENT.search(text):
+        is_safe = _is_safe_uncited_sentence(text)
+        too_long = not is_clarification and (
+            len(text) > _MAX_SAFE_UNCITED_CHARS if is_safe else len(text) > uncited_max_chars
+        )
+        if too_long or (_FACTUAL_COMMITMENT.search(text) and not is_safe):
             raise DraftCheckError(GROUNDING_FAILED)
     facts = [source for key in ids if isinstance(source := sources[key], OrderFact)]
     if not all(_states_value(text, fact.value) for fact in facts):
@@ -131,7 +152,14 @@ def _segment(
 def _states_value(text: str, value: str) -> bool:
     # The whole value, in any case, with no letter or digit joined to it on either side.
     pattern = r"(?<!\w)" + re.escape(value) + r"(?!\w)"
-    return re.search(pattern, text, re.IGNORECASE) is not None
+    if re.search(pattern, text, re.IGNORECASE) is not None:
+        return True
+    if value.endswith(".00"):
+        short_val = value[:-3]
+        short_pattern = r"(?<!\w)" + re.escape(short_val) + r"(?!\w)"
+        if re.search(short_pattern, text, re.IGNORECASE) is not None:
+            return True
+    return False
 
 
 def _citation(source: _Source) -> Citation:

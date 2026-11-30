@@ -17,21 +17,24 @@ import secrets
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 import httpx
 
-from app.drafting import DraftWriter, TokenPrices
+from app.drafting import DraftJudge, DraftWriter, TokenPrices
 from app.drafting.adapters.budgeted_draft_client import (
     BudgetedDraftWriter,
     RetryPolicy,
 )
 from app.drafting.adapters.gemini import GeminiClient, GeminiOptions
+from app.drafting.adapters.gemini_judge import GeminiJudgeClient
 from app.drafting.adapters.prompt_files import (
     DraftingPrompts,
     read_drafting_prompts,
 )
 from app.intent import IntentClassifier
+from app.intent.adapters.adaptive_masking import AdaptiveMasking
 from app.intent.adapters.model_artifact import ModelArtifact, read_model_artifact
 from app.platform import MILLISECONDS_PER_SECOND, EventName, EventRecorder
 from app.platform.adapters.system_clock import SystemClock
@@ -151,6 +154,7 @@ class CandidatePorts:
     classifier: Callable[[IntentClassifier], IntentClassifier]
     search: Callable[[DocumentSearch], DocumentSearch]
     writer: DraftWriter
+    judge: DraftJudge | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -275,7 +279,24 @@ def build_release_services(
         timing.sleep,
         timing.random,
     )
-    ports = _pipeline_ports(assets, assets.models.classifier, assets.retriever, writer)
+    judge = GeminiJudgeClient(
+        egress_client,
+        GeminiOptions(
+            model=settings.gemini_model,
+            api_key=settings.gemini_api_key,
+            max_output_tokens=settings.judge_max_output_tokens,
+            temperature=0.0,
+        ),
+        assets.prompts.judge_instructions,
+        SystemClock(),
+    )
+    ports = _pipeline_ports(
+        assets,
+        assets.models.classifier,
+        assets.retriever,
+        (writer, judge),
+        (settings.masking_artifacts_dir, settings.masking_timeout_ms),
+    )
     return _release_services(assets, settings, events, ports, timing)
 
 
@@ -302,7 +323,8 @@ def build_candidate_services(
         assets,
         ports.classifier(assets.models.classifier),
         ports.search(assets.retriever),
-        ports.writer,
+        (ports.writer, ports.judge),
+        (settings.masking_artifacts_dir, settings.masking_timeout_ms),
     )
     return _release_services(assets, settings, events, pipeline_ports, timing)
 
@@ -311,15 +333,23 @@ def _pipeline_ports(
     assets: ReleaseAssets,
     classifier: IntentClassifier,
     search: DocumentSearch,
-    writer: DraftWriter,
+    writer_judge: tuple[DraftWriter, DraftJudge | None],
+    masking_settings: tuple[Path | None, int | None],
 ) -> PipelinePorts:
     # Tokens are always counted by the encoder of the release, as the index was built with it.
     encoder = assets.models.encoder
+    writer, judge = writer_judge
+    masking_artifacts_dir, masking_timeout_ms = masking_settings
+    adaptive_masking = AdaptiveMasking.from_settings(
+        masking_artifacts_dir, timeout_ms=masking_timeout_ms
+    )
     return PipelinePorts(
         classifier=classifier,
+        adaptive_masking=adaptive_masking,
         search=search,
         writer=writer,
         count_tokens=lambda text: len(encoder.token_spans(text)),
+        judge=judge,
     )
 
 
@@ -342,6 +372,12 @@ def _release_services(
                 input_micro_usd_per_million_tokens=settings.llm_input_price_micro_usd_per_million_tokens,
                 output_micro_usd_per_million_tokens=settings.llm_output_price_micro_usd_per_million_tokens,
             ),
+            llm_budget_seconds=settings.llm_budget_ms / MILLISECONDS_PER_SECOND,
+            judge_attempt_timeout_seconds=settings.judge_attempt_timeout_ms
+            / MILLISECONDS_PER_SECOND,
+            judge_min_regen_remaining_seconds=settings.judge_min_regen_remaining_ms
+            / MILLISECONDS_PER_SECOND,
+            judge_critical_score_min=settings.judge_critical_score_min,
         ),
         events,
         timing.monotonic,

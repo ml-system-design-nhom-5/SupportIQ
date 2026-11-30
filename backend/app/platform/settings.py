@@ -113,6 +113,8 @@ class Settings(BaseSettings):
     trace_exporter: TraceExporter = TraceExporter.NONE
     otlp_traces_endpoint: HttpUrl | None = None
     otlp_export_timeout_ms: PositiveInt = 10_000
+    # Read-only root of offline training artifacts, such as the FastText adaptive-span-masking
+    # runs. backend only reads it, never writes it, and never follows a client-supplied path.
 
     @field_validator("database_url_app", "database_url_owner")
     @classmethod

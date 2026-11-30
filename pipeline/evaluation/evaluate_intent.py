@@ -85,10 +85,16 @@ def classification_report_data(
     y_true = predictions["y_true"].astype(str)
     y_pred = predictions["y_pred"].astype(str)
 
+    long_tail_labels = [label for label in order_list if label not in set(core_list)]
     overall_metrics = {
         "macro_f1": float(f1_score(y_true, y_pred, labels=order_list, average="macro", zero_division=0)),
         "weighted_f1": float(f1_score(y_true, y_pred, labels=order_list, average="weighted", zero_division=0)),
         "accuracy": float(accuracy_score(y_true, y_pred)),
+        "long_tail_macro_f1": float(
+            f1_score(y_true, y_pred, labels=long_tail_labels, average="macro", zero_division=0)
+        )
+        if long_tail_labels
+        else float("nan"),
     }
 
     report = classification_report(

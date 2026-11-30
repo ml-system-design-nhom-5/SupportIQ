@@ -1,7 +1,7 @@
 description: >-
-  A condition that allows a draft but needs staff attention, such as `signal_disagreement` or
-  `source_review_overdue`. Staff acknowledge every warning before they send a reply based on the
-  draft. Data class: Internal.
+  A condition that allows a draft but needs staff attention, such as `signal_disagreement`,
+  `source_review_overdue`, or `judge_flagged`. Staff acknowledge every warning before they send a
+  reply based on the draft. Data class: Internal.
 type: object
 required:
   - warning_id

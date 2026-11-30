@@ -11,15 +11,17 @@ import { useDevMode } from "@/features/session";
 type DeveloperDetailsPanelProps = {
   /** The current suggestion; undefined when the ticket has none. */
   readonly suggestion: Suggestion | undefined;
+  /** The identifier of the ticket whose suggestion the masking records are read for. */
+  readonly ticketId: string;
 };
 
 /**
  * Render the developer details when dev mode is on and there is a suggestion.
  *
- * @param props - The current suggestion.
+ * @param props - The current suggestion and its ticket.
  * @returns The panel, or nothing.
  */
-export function DeveloperDetailsPanel({ suggestion }: DeveloperDetailsPanelProps) {
+export function DeveloperDetailsPanel({ suggestion, ticketId }: DeveloperDetailsPanelProps) {
   const devMode = useDevMode();
   if (!devMode.isOn || suggestion === undefined) {
     return null;
@@ -27,6 +29,11 @@ export function DeveloperDetailsPanel({ suggestion }: DeveloperDetailsPanelProps
   const details = suggestion.developerDetails;
   const traceHref = devMode.traceHrefOf(details.traceId);
   return (
-    <DeveloperDetailsView details={details} {...(traceHref === undefined ? {} : { traceHref })} />
+    <DeveloperDetailsView
+      details={details}
+      ticketId={ticketId}
+      suggestionId={details.suggestionId}
+      {...(traceHref === undefined ? {} : { traceHref })}
+    />
   );
 }

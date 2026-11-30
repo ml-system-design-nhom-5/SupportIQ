@@ -13,6 +13,10 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
     UV_PROJECT_ENVIRONMENT=/opt/venv
 WORKDIR /build
+# fasttext-wheel builds from sdist on Python 3.14, so the build stage needs a C++ compiler
+# and GCC 14 needs <cstdint> explicitly included for fasttext 0.9.2.
+RUN apt-get update && apt-get install -y --no-install-recommends g++ && rm -rf /var/lib/apt/lists/*
+ENV CXXFLAGS="-include cstdint"
 # The runtime dependencies first, from the lockfile only, so code changes reuse this layer.
 # The image runs the real model, so it installs torch from the CPU index (ADR-0021, Python
 # and dependencies, statement 2).

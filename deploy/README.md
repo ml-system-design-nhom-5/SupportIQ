@@ -40,7 +40,9 @@ Every connection to Supabase leaves the host that opens it, so it uses TLS ([SEC
 | `BACKEND_BUILD_VERSION` | The commit that Render deploys ([Open questions](#open-questions)) |
 | `AI_SERVICE_BASE_URL` | The URL of the web function that `modal deploy` prints ([Modal, Each deploy](#each-deploy)) |
 | `AI_SERVICE_TOKEN` | The `SERVICE_TOKEN` of the Modal Secret `supportiq-ai-service` ([Modal, Once](#once)) |
-| `TRACE_EXPORTER` | `none`, until `backend` has a setting for the OTLP authorization header ([Open questions](#open-questions)) |
+| `TRACE_EXPORTER` | `otlp` for sending traces to Grafana Cloud, or `none` |
+| `OTLP_TRACES_ENDPOINT` | The OTLP HTTP traces endpoint of Grafana Cloud (e.g. `https://otlp-gateway-prod-*.grafana.net/otlp/v1/traces`) |
+| `OTLP_HEADERS` | The authorization header for Grafana Cloud (`Authorization=Basic ...`) |
 
 Never set `DATABASE_URL_OWNER` on Render ([ADR-0016, `backend` on Render](../docs/decisions/0016-hosting-on-free-tiers.md#backend-on-render), item 3).
 

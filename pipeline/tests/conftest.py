@@ -14,13 +14,13 @@ import pytest
 
 def pytest_configure(config):
     if not config.option.basetemp:
-        config.option.basetemp = str(Path(__file__).resolve().parents[1] / "tmp" / "pytest" / uuid.uuid4().hex)
+        config.option.basetemp = str(Path(__file__).resolve().parents[2] / "tmp" / "pytest" / uuid.uuid4().hex)
     Path(config.option.basetemp).parent.mkdir(parents=True, exist_ok=True)
 
 
 def pytest_sessionstart(session):
     # Shared open handles allow parallel runs; the cleaner requires exclusive access.
-    session._cleanup_lock = (Path(__file__).resolve().parents[1] / ".pytest-cleanup.lock").open("a+b")
+    session._cleanup_lock = (Path(__file__).resolve().parents[2] / ".pytest-cleanup.lock").open("a+b")
 
 
 def pytest_sessionfinish(session, exitstatus):

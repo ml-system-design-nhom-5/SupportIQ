@@ -272,6 +272,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/console/tickets/{ticket_id}/suggestions/{suggestion_id}/developer-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read developer details for a suggestion
+         * @description Returns the pipeline trace, per-request adaptive masking execution, and LLM-as-a-Judge evaluation for one suggestion. Read-only for `staff` and `manager` in dev mode.
+         */
+        get: operations["getSuggestionDeveloperDetails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/console/tickets/{ticket_id}/suggestion-events": {
         parameters: {
             query?: never;
@@ -596,10 +616,10 @@ export interface components {
          */
         ConfidenceBand: "high" | "medium" | "low";
         /**
-         * @description Why the AI recommends what it recommends, as the contracts v1 design defines (reason codes), with the escalation rule each code refines. `low_confidence`: the top intent probability is below τ, or the gap between the top two probabilities is below δ (ESC-01). `signal_disagreement`: the predicted intent and the top documents point to different topics; a warning that lowers the confidence (ADR-0005, statement 4). `out_of_scope_intent`: the intent is outside the 12 in-scope intents (ESC-02). `human_agent_requested`: the intent is `human_agent` (ESC-03). It never sets the authority flag. `requires_authority`: a refund decision, a transaction dispute, a policy exception, a legal claim, or suspected fraud (FR-06, ESC-03). It comes only from the intent distribution and the sensitive-term list of the routing configuration, never from the LLM (SEC-26). `no_valid_document`: no document version in effect at `as_of` supports the request (ESC-04). `only_expired_documents`: relevant document versions exist, but none is in effect at `as_of` (ESC-04). `conflicting_sources`: two versions in effect with the same policy key disagree (ESC-04). `missing_information`: the request needs information that is in neither the message nor the order context (ESC-04). `source_review_overdue`: a document version is past its review deadline under the KB freshness rules; a warning only, never a reason to abstain (ESC-04). `grounding_failed`: the draft made claims that its sources do not support (ESC-05). `llm_unavailable`: the LLM timed out, failed, or was rate-limited, a call to a host that is not on the egress allow-list was refused, or the circuit breaker of the LLM calls is open (ESC-05). `llm_invalid_output`: the LLM output failed schema validation, or it contained a placeholder that was not in the prompt (ESC-05). `budget_exceeded`: the latency budget ran out before drafting (ESC-05). `ai_service_unavailable`: set only by `backend`; `ai-service` was unreachable, timed out, returned `4xx` or `5xx`, returned an invalid response, or the job ran out of attempts (ESC-05). `pseudonymization_failed`: set only by `backend`; pseudonymization failed or produced text longer than `PseudonymizedText` allows, and `ai-service` was not called (ESC-05). `ai-service` never returns the last two codes. Consumers show an unknown value as an unspecified reason (CON-22). Data class: Internal.
+         * @description Why the AI recommends what it recommends, as the contracts v1 design defines (reason codes), with the escalation rule each code refines. `low_confidence`: the top intent probability is below τ, or the gap between the top two probabilities is below δ (ESC-01). `signal_disagreement`: the predicted intent and the top documents point to different topics; a warning that lowers the confidence (ADR-0005, statement 4). `out_of_scope_intent`: the intent is outside the 12 in-scope intents (ESC-02). `human_agent_requested`: the intent is `human_agent` (ESC-03). It never sets the authority flag. `requires_authority`: a refund decision, a transaction dispute, a policy exception, a legal claim, or suspected fraud (FR-06, ESC-03). It comes only from the intent distribution and the sensitive-term list of the routing configuration, never from the LLM (SEC-26). `no_valid_document`: no document version in effect at `as_of` supports the request (ESC-04). `only_expired_documents`: relevant document versions exist, but none is in effect at `as_of` (ESC-04). `conflicting_sources`: two versions in effect with the same policy key disagree (ESC-04). `missing_information`: the request needs information that is in neither the message nor the order context (ESC-04). `source_review_overdue`: a document version is past its review deadline under the KB freshness rules; a warning only, never a reason to abstain (ESC-04). `grounding_failed`: the draft made claims that its sources do not support (ESC-05). `judge_flagged`: the runtime LLM-as-a-Judge evaluator flagged minor issues or uncertainty for staff attention; a warning only, emitted in `Analysis.warnings`. `llm_unavailable`: the LLM timed out, failed, or was rate-limited, a call to a host that is not on the egress allow-list was refused, or the circuit breaker of the LLM calls is open (ESC-05). `llm_invalid_output`: the LLM output failed schema validation, or it contained a placeholder that was not in the prompt (ESC-05). `budget_exceeded`: the latency budget ran out before drafting (ESC-05). `ai_service_unavailable`: set only by `backend`; `ai-service` was unreachable, timed out, returned `4xx` or `5xx`, returned an invalid response, or the job ran out of attempts (ESC-05). `pseudonymization_failed`: set only by `backend`; pseudonymization failed or produced text longer than `PseudonymizedText` allows, and `ai-service` was not called (ESC-05). `ai-service` never returns the last two codes. Consumers show an unknown value as an unspecified reason (CON-22). Data class: Internal.
          * @enum {string}
          */
-        AiReasonCode: "low_confidence" | "signal_disagreement" | "out_of_scope_intent" | "human_agent_requested" | "requires_authority" | "no_valid_document" | "only_expired_documents" | "conflicting_sources" | "missing_information" | "source_review_overdue" | "grounding_failed" | "llm_unavailable" | "llm_invalid_output" | "budget_exceeded" | "ai_service_unavailable" | "pseudonymization_failed";
+        AiReasonCode: "low_confidence" | "signal_disagreement" | "out_of_scope_intent" | "human_agent_requested" | "requires_authority" | "no_valid_document" | "only_expired_documents" | "conflicting_sources" | "missing_information" | "source_review_overdue" | "grounding_failed" | "judge_flagged" | "llm_unavailable" | "llm_invalid_output" | "budget_exceeded" | "ai_service_unavailable" | "pseudonymization_failed";
         /** @description The identifier of one item of an `ai-service` result: a draft segment, a citation, or a warning. It is unique among the items of its kind within one result, and means nothing outside it. Opaque (CON-15). From 1 to 64 characters: ASCII letters, digits, `.`, `_`, and `-`, starting with a letter or a digit. Data class: Internal. */
         AiItemId: string;
         /** @description The identifier of a KB document, the same for all its versions, for example `POL-REFUND-002`. Opaque (CON-15): consumers compare it as a string and never parse it. From 1 to 64 characters: ASCII letters, digits, `.`, `_`, and `-`, starting with a letter or a digit. Data class: Internal. */
@@ -672,7 +692,7 @@ export interface components {
             /** @description The passage of the version that matched the request, from 1 to 2 000 characters. KB text is untrusted data and is shown as plain text (SEC-22, SEC-24). Data class: Public. */
             snippet: string;
         };
-        /** @description A condition that allows a draft but needs staff attention, such as `signal_disagreement` or `source_review_overdue`. Staff acknowledge every warning before they send a reply based on the draft. Data class: Internal. */
+        /** @description A condition that allows a draft but needs staff attention, such as `signal_disagreement`, `source_review_overdue`, or `judge_flagged`. Staff acknowledge every warning before they send a reply based on the draft. Data class: Internal. */
         Warning: {
             /** @description The identifier of the warning, unique among the warnings of the result. Staff acknowledge the warning by this identifier. Data class: Internal. */
             warning_id: components["schemas"]["AiItemId"];
@@ -1580,6 +1600,232 @@ export interface components {
             /** @description The release and asset versions that `ai-service` serves. Present exactly when `ai_service_status` is `available`. Data class: Internal. */
             ai_service_versions?: components["schemas"]["AssetVersions"];
         };
+        /** @description Numerical quality scores from the LLM-as-a-Judge evaluation (0.0 to 1.0). Data class: Internal. */
+        JudgeScores: {
+            /** @description Whether statements in the draft are supported by cited sources. Data class: Internal. */
+            factual_grounding: number;
+            /** @description Whether the draft addresses the customer request and classified intent. Data class: Internal. */
+            intent_alignment: number;
+            /** @description Whether the draft includes all necessary details and instructions. Data class: Internal. */
+            completeness: number;
+            /** @description Whether the draft maintains internal coherence without self-contradiction. Data class: Internal. */
+            consistency: number;
+            /** @description Whether the draft complies with store policy and limits on commitments. Data class: Internal. */
+            policy_compliance: number;
+        };
+        /** @description One regeneration attempt triggered by a FAIL verdict from the LLM-as-a-Judge. Data class: Confidential. */
+        RegenerationAttempt: {
+            /** @description 1-based regeneration attempt index. Data class: Internal. */
+            attempt_number: number;
+            /** @description Masked draft text evaluated before regeneration. Data class: Confidential. */
+            original_draft: string;
+            /** @description Structured feedback passed from the judge to the writer. Data class: Confidential. */
+            judge_feedback: {
+                /** @description Criteria that failed critical gates or thresholds. Data class: Internal. */
+                failed_criteria?: string[];
+                /** @description Issues reported by the judge. Data class: Confidential. */
+                issues?: string[];
+                /** @description Unsupported claims reported by the judge. Data class: Confidential. */
+                unsupported_claims?: string[];
+            };
+            /** @description Masked draft text produced by regeneration, or null if generation failed. Data class: Confidential. */
+            regenerated_draft?: string | null;
+            /** @description Evaluation outcome of the regenerated draft, or null if evaluation did not run. Data class: Confidential. */
+            subsequent_evaluation?: {
+                /**
+                 * @description Verdict of the subsequent evaluation. Data class: Internal.
+                 * @enum {string}
+                 */
+                verdict?: "PASS" | "FLAG" | "FAIL" | "INSUFFICIENT";
+                /** @description Whether the subsequent evaluation found a critical policy violation. Data class: Internal. */
+                has_critical_policy_violation?: boolean;
+                /** @description Whether the subsequent evaluation passed critical gates. Data class: Internal. */
+                can_pass_critical_gates?: boolean;
+                /** @description Issues from the subsequent evaluation. Data class: Confidential. */
+                issues?: string[];
+                /** @description Unsupported claims from the subsequent evaluation. Data class: Confidential. */
+                unsupported_claims?: string[];
+                /** @description Duration of the subsequent evaluation in milliseconds. Data class: Internal. */
+                execution_duration_ms?: number;
+            } | null;
+            /** @description Final outcome of this regeneration attempt. Data class: Internal. */
+            final_outcome: string;
+        };
+        /** @description The LLM-as-a-Judge evaluation of one draft. Every value is what the evaluator returned or what the critical gates computed from it; nothing is inferred. Data class: Confidential. */
+        JudgeEvaluation: {
+            /** @description The evaluation provider identifier, for example `google`. Data class: Internal. */
+            provider: string;
+            /** @description The evaluator model identifier that answered, for example `gemini-2.5-flash`. Data class: Internal. */
+            model: string;
+            /**
+             * @description The verdict of the judge for this attempt, after the critical gates. `PASS` accepts the draft, `FLAG` accepts it with a warning, `FAIL` rejects it, and `INSUFFICIENT` means the evidence did not allow a verdict. Data class: Internal.
+             * @enum {string}
+             */
+            verdict: "PASS" | "FLAG" | "FAIL" | "INSUFFICIENT";
+            /** @description Numerical quality scores from the judge. Data class: Internal. */
+            scores: components["schemas"]["JudgeScores"];
+            /** @description Whether the judge found a critical policy violation or an unauthorized commitment. Data class: Internal. */
+            has_critical_policy_violation: boolean;
+            /** @description Whether the non-compensable critical gates on factual grounding and policy compliance passed. Data class: Internal. */
+            can_pass_critical_gates: boolean;
+            /**
+             * @description Why the verdict is `INSUFFICIENT`. Present exactly when `verdict` is `INSUFFICIENT`. Data class: Internal.
+             * @enum {string}
+             */
+            insufficiency_type?: "missing_source_evidence" | "missing_customer_info";
+            /** @description The issues the judge named, at most five, each at most 160 characters. Absent when it named none. Data class: Confidential. */
+            issues?: string[];
+            /** @description The claims of the draft that the judge found unsupported, at most five, each at most 160 characters. Absent when it found none. Data class: Confidential. */
+            unsupported_claims?: string[];
+            /** @description The number of regeneration attempts that ran before this evaluation, from 0 to 1. Data class: Internal. */
+            regeneration_count: number;
+            /** @description The time the judge call took, in milliseconds. Data class: Internal. */
+            execution_duration_ms: number;
+            /**
+             * @description Execution status of the judge evaluation. Data class: Internal.
+             * @enum {string}
+             */
+            execution_status?: "EXECUTED" | "FAILED" | "TIMED_OUT" | "NOT_EXECUTED";
+            /**
+             * Format: date-time
+             * @description UTC timestamp when the evaluation completed. Data class: Internal.
+             */
+            evaluated_at?: string;
+            /**
+             * @description The initial verdict returned by the judge before critical gate overrides or regeneration. Data class: Internal.
+             * @enum {string}
+             */
+            initial_verdict?: "PASS" | "FLAG" | "FAIL" | "INSUFFICIENT";
+            /** @description True when the critical gates overrode the initial judge verdict. Data class: Internal. */
+            has_critical_gate_override?: boolean;
+            /** @description Final system decision after judge evaluation and critical gates. Data class: Internal. */
+            final_decision?: string;
+            /** @description Judge reasoning when produced by the provider. Data class: Confidential. */
+            reasoning?: string | null;
+            /** @description History of regeneration attempts triggered by FAIL verdicts. Data class: Confidential. */
+            regeneration_attempts?: components["schemas"]["RegenerationAttempt"][];
+        };
+        /** @description One stage of the unified pipeline trace. A stage that did not run keeps its place with the status `NOT_EXECUTED`, so the order of the stages is the same for every outcome. Data class: Internal. */
+        TraceStage: {
+            /** @description The machine identifier of the stage, such as `intent_classification`. Data class: Internal. */
+            stage_id: string;
+            /** @description The human-readable name of the stage. Data class: Internal. */
+            name: string;
+            /**
+             * @description The execution status: `SUCCESS`, `FAILED`, `SKIPPED`, or `NOT_EXECUTED`. Data class: Internal.
+             * @enum {string}
+             */
+            status: "SUCCESS" | "FAILED" | "SKIPPED" | "NOT_EXECUTED";
+            /** @description The time the stage took, in milliseconds; 0 when it did not run. Data class: Internal. */
+            duration_ms: number;
+            /** @description The inputs of the stage as recorded, with no customer message and no draft text. Absent when the stage took none. Data class: Confidential. */
+            inputs?: {
+                [key: string]: unknown;
+            };
+            /** @description The outputs of the stage as recorded. Absent when the stage produced none. Data class: Confidential. */
+            outputs?: {
+                [key: string]: unknown;
+            };
+            /** @description The failure detail of a stage with the status `FAILED`. Data class: Internal. */
+            error_details?: string;
+            /** @description Why a stage was skipped or did not run. Data class: Internal. */
+            reason?: string;
+        };
+        /** @description The unified execution trace of one drafting call, stage by stage, in chronological order. Every outcome carries the same stages: the ones that did not run say `NOT_EXECUTED` instead of disappearing, and a failed stage keeps its failure. Data class: Internal. */
+        PipelineTrace: {
+            /** @description The end-to-end time of the call, in milliseconds. Data class: Internal. */
+            total_duration_ms: number;
+            /** @description The stages in chronological order: text normalization, adaptive masking, DistilBERT inference, intent classification, knowledge retrieval, Gemini writer, grounding validation, Gemini Judge, critical gates, regeneration, and final decision. Data class: Confidential. */
+            stages: components["schemas"]["TraceStage"][];
+            /** @description Separated stage durations in milliseconds so aggregate LLM time is never conflated with judge time. Data class: Internal. */
+            stage_durations?: {
+                /** @description Adaptive masking duration in milliseconds. Data class: Internal. */
+                masking_ms?: number;
+                /** @description DistilBERT inference and intent classification duration in milliseconds. Data class: Internal. */
+                classification_ms?: number;
+                /** @description Knowledge retrieval duration in milliseconds. Data class: Internal. */
+                retrieval_ms?: number;
+                /** @description Gemini writer duration in milliseconds. Data class: Internal. */
+                writer_ms?: number;
+                /** @description Grounding validation duration in milliseconds. Data class: Internal. */
+                grounding_validation_ms?: number;
+                /** @description Gemini Judge duration in milliseconds. Data class: Internal. */
+                judge_ms?: number;
+                /** @description Regeneration duration in milliseconds. Data class: Internal. */
+                regeneration_ms?: number;
+                /** @description Total pipeline duration in milliseconds. Data class: Internal. */
+                total_ms?: number;
+            };
+        };
+        /** @description The execution record of runtime FastText-based adaptive masking for one customer request. Data class: Confidential. */
+        AdaptiveMaskingExecution: {
+            /** @description Associated pipeline trace ID, populated by backend. Data class: Internal. */
+            trace_id?: string;
+            /** @description Associated customer ticket ID, populated by backend. Data class: Internal. */
+            ticket_id?: string;
+            /** @description Unique masking execution identifier. Data class: Internal. */
+            masking_execution_id: string;
+            /** @description Actual loaded FastText model version. Data class: Internal. */
+            fasttext_version: string;
+            /** @description Masking implementation version. Data class: Internal. */
+            algorithm_version: string;
+            /** @description Actual configuration version. Data class: Internal. */
+            configuration_version: string;
+            /** @description Sanitized original request received by masking. Data class: Confidential. */
+            original_input: string;
+            /** @description Actual masked request passed to DistilBERT. Data class: Confidential. */
+            transformed_input: string;
+            /** @description Actual calculated predictive entropy. Data class: Internal. */
+            predictive_entropy?: number | null;
+            /** @description Actual normalized predictive entropy. Data class: Internal. */
+            normalized_entropy?: number | null;
+            /** @description Actual calculated token masking budget. Data class: Internal. */
+            masking_budget?: number | null;
+            /** @description Request tokens evaluated. Data class: Confidential. */
+            tokens?: string[];
+            /** @description Tokens actually masked. Data class: Confidential. */
+            masked_tokens?: string[];
+            /** @description Indices of tokens actually masked. Data class: Internal. */
+            masked_token_indices?: number[];
+            /** @description Flags indicating whether each token was protected. Data class: Internal. */
+            protected_tokens?: boolean[];
+            /** @description Actual importance scores for tokens. Data class: Internal. */
+            token_importance?: number[];
+            /** @description Actual protection reasons for tokens. Data class: Internal. */
+            protection_reasons?: (string | null)[];
+            /**
+             * @description Execution status. Data class: Internal.
+             * @enum {string}
+             */
+            execution_status: "EXECUTED" | "SKIPPED" | "FAILED" | "NOT_EXECUTED" | "NOT_CONFIGURED";
+            /** @description Actual elapsed time in milliseconds. Data class: Internal. */
+            execution_duration_ms: number;
+            /** @description Reason masking was skipped when execution_status is SKIPPED. Data class: Internal. */
+            skip_reason?: string | null;
+            /** @description Present when applicable. Data class: Internal. */
+            failure_reason?: string | null;
+            /** @description Target masking rate calculated from normalized entropy. Data class: Internal. */
+            target_rate?: number | null;
+            /** @description Actual masking rate applied. Data class: Internal. */
+            actual_rate?: number | null;
+        };
+        /** @description Per-suggestion developer observability payload: unified pipeline trace, runtime adaptive masking execution, and LLM-as-a-Judge evaluation. Read-only for staff and manager in dev mode. Data class: Confidential. */
+        SuggestionDeveloperDetails: {
+            /** @description The suggestion identifier. Data class: Internal. */
+            suggestion_id: string;
+            /** @description The W3C trace ID of the suggestion run. Data class: Internal. */
+            trace_id: string;
+            /** @description The associated customer ticket ID. Data class: Internal. */
+            ticket_id: string;
+            /** @description True when the stored suggestion payload no longer matches the current contract. Data class: Internal. */
+            has_defect: boolean;
+            /** @description The LLM-as-a-Judge evaluation when available. Data class: Confidential. */
+            evaluation?: components["schemas"]["JudgeEvaluation"];
+            /** @description The stage-by-stage pipeline trace when available. Data class: Confidential. */
+            pipeline_trace?: components["schemas"]["PipelineTrace"];
+            /** @description The per-request adaptive masking execution record. Data class: Confidential. */
+            adaptive_masking?: components["schemas"]["AdaptiveMaskingExecution"];
+        };
         /**
          * @description Whether a KB document version may support a reply at `as_of`. A version is in effect when `effective_start_at` is at or before `as_of` and `as_of` is before `effective_end_at`, or the version has no `effective_end_at`. `valid`: the version is in effect, and no other version in effect with the same policy key disagrees with it. `expired`: the version's effective period ended at or before `as_of`. A version whose effective period starts after `as_of` is never returned. `conflicting`: the version is in effect, but another version in effect with the same policy key disagrees with it (DATA-19, `conflicting_sources`). Consumers map an unknown value to `expired`, so the version is never presented as usable (CON-22). Data class: Internal.
          * @enum {string}
@@ -2355,6 +2601,39 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["SuggestionConflict"];
             422: components["responses"]["InvalidSuggestionRequest"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["NotReady"];
+        };
+    };
+    getSuggestionDeveloperDetails: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The W3C Trace Context header (ADR-0004, decision 6; LOG-05). Absent means that `backend` starts a new trace, which is the normal case because `frontend` exports no telemetry in v1 (LOG-04). `backend` also ignores a value that is not a valid `traceparent` and starts a new trace, as the W3C specification requires, so this header never causes `422`. Data class: Internal. */
+                traceparent?: components["parameters"]["Traceparent"];
+            };
+            path: {
+                /** @description The identifier of a ticket, as `listConsoleTickets` returns it (CON-15). Data class: Internal. */
+                ticket_id: components["parameters"]["ConsoleTicketId"];
+                /** @description The suggestion identifier. Data class: Internal. */
+                suggestion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Developer observability payload for the suggestion. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionDeveloperDetails"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["ForbiddenRole"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["NotReady"];
         };

@@ -167,8 +167,10 @@ services:
       GEMINI_MODEL: ${GEMINI_MODEL:-}
       LLM_INPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS: ${LLM_INPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS:-}
       LLM_OUTPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS: ${LLM_OUTPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS:-}
+      MASKING_ARTIFACTS_DIR: /srv/masking
     volumes:
       - ${LOCAL_RELEASE_FOLDER:-./no-release-folder}:/srv/release:ro
+      - ../../artifacts/models/fasttext/06-11-2026-00:/srv/masking:ro
     ports:
       - 127.0.0.1:${LOCAL_AI_SERVICE_PORT:?}:8000
     healthcheck:

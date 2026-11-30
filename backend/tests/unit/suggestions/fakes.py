@@ -165,6 +165,46 @@ class FakeSuggestionStore:
             if suggestion_id in suggestion_ids
         }
 
+    async def load_developer_details(
+        self, ticket_id: SuggestionTicketId, suggestion_id: SuggestionId
+    ) -> dict[str, object] | None:
+        """Load developer details for one suggestion."""
+        self._fail_when_chosen()
+        suggestion = self.data.suggestions.get(suggestion_id)
+        if suggestion is None or suggestion.ticket_id != ticket_id:
+            return None
+        return {
+            "suggestion_id": str(suggestion_id),
+            "trace_id": str(suggestion.trace_id),
+            "ticket_id": str(ticket_id),
+            "has_defect": False,
+            "adaptive_masking": {
+                "trace_id": str(suggestion.trace_id),
+                "ticket_id": str(ticket_id),
+                "masking_execution_id": "historical-not-executed",
+                "fasttext_version": "",
+                "algorithm_version": "",
+                "configuration_version": "",
+                "original_input": "",
+                "transformed_input": "",
+                "predictive_entropy": None,
+                "normalized_entropy": None,
+                "masking_budget": None,
+                "tokens": [],
+                "masked_tokens": [],
+                "masked_token_indices": [],
+                "protected_tokens": [],
+                "token_importance": [],
+                "protection_reasons": [],
+                "execution_status": "NOT_EXECUTED",
+                "execution_duration_ms": 0,
+                "skip_reason": "historical_pre_runtime_integration",
+                "failure_reason": None,
+                "target_rate": None,
+                "actual_rate": None,
+            },
+        }
+
     def _fail_when_chosen(self) -> None:
         if self.failure is not None:
             raise self.failure

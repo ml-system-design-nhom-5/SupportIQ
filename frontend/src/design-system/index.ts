@@ -49,6 +49,22 @@ export type {
 export { CustomerOrders } from "@/design-system/components/customer-orders";
 export type { DateTextProps } from "@/design-system/components/date-text";
 export { DateText } from "@/design-system/components/date-text";
+export {
+  CodeBlock,
+  MetricCard,
+  MetricGrid,
+  RowBetween,
+  ScoreBar,
+  SplitGrid,
+  SurfaceCard,
+  TokenChip,
+  TokenList,
+} from "@/design-system/components/developer-blocks";
+export type {
+  DeveloperModalProps,
+  DeveloperModalTab,
+} from "@/design-system/components/developer-modal";
+export { DeveloperModal } from "@/design-system/components/developer-modal";
 export type { DisclosurePanelProps } from "@/design-system/components/disclosure-panel";
 export { DisclosurePanel } from "@/design-system/components/disclosure-panel";
 export type {

@@ -196,6 +196,12 @@ class SuggestionStore(Protocol):
         """
         ...
 
+    async def load_developer_details(
+        self, ticket_id: SuggestionTicketId, suggestion_id: SuggestionId
+    ) -> dict[str, object] | None:
+        """Load developer observability details (trace, masking, judge) for one suggestion."""
+        ...
+
     async def load_progress(self, suggestion_id: SuggestionId) -> SuggestionProgress | None:
         """Load the part statuses of one suggestion, and nothing else.
 

@@ -46,7 +46,7 @@ from pipeline.training.cross_validate import (
 )
 from pipeline.training import TrainingError
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
 CONFIG_PATH = REPO_ROOT / "pipeline" / "configs" / "training.json"
 
 

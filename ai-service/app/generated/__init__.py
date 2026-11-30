@@ -3,9 +3,9 @@
 
 from builtins import str
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import MISSING, BaseModel, ConfigDict, Field, RootModel
+from pydantic import MISSING, AwareDatetime, BaseModel, ConfigDict, Field, RootModel
 
 
 class Money(BaseModel):
@@ -170,6 +170,7 @@ class AiReasonCode(StrEnum):
     missing_information = "missing_information"
     source_review_overdue = "source_review_overdue"
     grounding_failed = "grounding_failed"
+    judge_flagged = "judge_flagged"
     llm_unavailable = "llm_unavailable"
     llm_invalid_output = "llm_invalid_output"
     budget_exceeded = "budget_exceeded"
@@ -695,6 +696,506 @@ class LlmUsage(BaseModel):
     ]
 
 
+class JudgeScores(BaseModel):
+    factual_grounding: Annotated[
+        float,
+        Field(
+            description="Whether statements in the draft are supported by cited sources. Data class: Internal.",
+            ge=0.0,
+            le=1.0,
+        ),
+    ]
+    intent_alignment: Annotated[
+        float,
+        Field(
+            description="Whether the draft addresses the customer request and classified intent. Data class: Internal.",
+            ge=0.0,
+            le=1.0,
+        ),
+    ]
+    completeness: Annotated[
+        float,
+        Field(
+            description="Whether the draft includes all necessary details and instructions. Data class: Internal.",
+            ge=0.0,
+            le=1.0,
+        ),
+    ]
+    consistency: Annotated[
+        float,
+        Field(
+            description="Whether the draft maintains internal coherence without self-contradiction. Data class: Internal.",
+            ge=0.0,
+            le=1.0,
+        ),
+    ]
+    policy_compliance: Annotated[
+        float,
+        Field(
+            description="Whether the draft complies with store policy and limits on commitments. Data class: Internal.",
+            ge=0.0,
+            le=1.0,
+        ),
+    ]
+
+
+class JudgeFeedback(BaseModel):
+    failed_criteria: Annotated[
+        list[str] | MISSING,
+        Field(
+            description="Criteria that failed critical gates or thresholds. Data class: Internal."
+        ),
+    ] = MISSING
+    issues: Annotated[
+        list[str] | MISSING,
+        Field(description="Issues reported by the judge. Data class: Confidential."),
+    ] = MISSING
+    unsupported_claims: Annotated[
+        list[str] | MISSING,
+        Field(description="Unsupported claims reported by the judge. Data class: Confidential."),
+    ] = MISSING
+
+
+class Verdict(StrEnum):
+    PASS = "PASS"
+    FLAG = "FLAG"
+    FAIL = "FAIL"
+    INSUFFICIENT = "INSUFFICIENT"
+
+
+class SubsequentEvaluation(BaseModel):
+    verdict: Annotated[
+        Verdict | MISSING,
+        Field(description="Verdict of the subsequent evaluation. Data class: Internal."),
+    ] = MISSING
+    has_critical_policy_violation: Annotated[
+        bool | MISSING,
+        Field(
+            description="Whether the subsequent evaluation found a critical policy violation. Data class: Internal."
+        ),
+    ] = MISSING
+    can_pass_critical_gates: Annotated[
+        bool | MISSING,
+        Field(
+            description="Whether the subsequent evaluation passed critical gates. Data class: Internal."
+        ),
+    ] = MISSING
+    issues: Annotated[
+        list[str] | MISSING,
+        Field(description="Issues from the subsequent evaluation. Data class: Confidential."),
+    ] = MISSING
+    unsupported_claims: Annotated[
+        list[str] | MISSING,
+        Field(
+            description="Unsupported claims from the subsequent evaluation. Data class: Confidential."
+        ),
+    ] = MISSING
+    execution_duration_ms: Annotated[
+        int | MISSING,
+        Field(
+            description="Duration of the subsequent evaluation in milliseconds. Data class: Internal.",
+            ge=0,
+        ),
+    ] = MISSING
+
+
+class RegenerationAttempt(BaseModel):
+    attempt_number: Annotated[
+        int, Field(description="1-based regeneration attempt index. Data class: Internal.", ge=1)
+    ]
+    original_draft: Annotated[
+        str,
+        Field(
+            description="Masked draft text evaluated before regeneration. Data class: Confidential."
+        ),
+    ]
+    judge_feedback: Annotated[
+        JudgeFeedback,
+        Field(
+            description="Structured feedback passed from the judge to the writer. Data class: Confidential."
+        ),
+    ]
+    regenerated_draft: Annotated[
+        str | None | MISSING,
+        Field(
+            description="Masked draft text produced by regeneration, or null if generation failed. Data class: Confidential."
+        ),
+    ] = MISSING
+    subsequent_evaluation: Annotated[
+        SubsequentEvaluation | None | MISSING,
+        Field(
+            description="Evaluation outcome of the regenerated draft, or null if evaluation did not run. Data class: Confidential."
+        ),
+    ] = MISSING
+    final_outcome: Annotated[
+        str, Field(description="Final outcome of this regeneration attempt. Data class: Internal.")
+    ]
+
+
+class InsufficiencyType(StrEnum):
+    missing_source_evidence = "missing_source_evidence"
+    missing_customer_info = "missing_customer_info"
+
+
+class ExecutionStatus(StrEnum):
+    EXECUTED = "EXECUTED"
+    FAILED = "FAILED"
+    TIMED_OUT = "TIMED_OUT"
+    NOT_EXECUTED = "NOT_EXECUTED"
+
+
+class InitialVerdict(StrEnum):
+    PASS = "PASS"
+    FLAG = "FLAG"
+    FAIL = "FAIL"
+    INSUFFICIENT = "INSUFFICIENT"
+
+
+class JudgeEvaluation(BaseModel):
+    provider: Annotated[
+        str,
+        Field(
+            description="The evaluation provider identifier, for example `google`. Data class: Internal.",
+            min_length=1,
+        ),
+    ]
+    model: Annotated[
+        str,
+        Field(
+            description="The evaluator model identifier that answered, for example `gemini-2.5-flash`. Data class: Internal.",
+            min_length=1,
+        ),
+    ]
+    verdict: Annotated[
+        Verdict,
+        Field(
+            description="The verdict of the judge for this attempt, after the critical gates. `PASS` accepts the draft, `FLAG` accepts it with a warning, `FAIL` rejects it, and `INSUFFICIENT` means the evidence did not allow a verdict. Data class: Internal."
+        ),
+    ]
+    scores: Annotated[
+        JudgeScores,
+        Field(description="Numerical quality scores from the judge. Data class: Internal."),
+    ]
+    has_critical_policy_violation: Annotated[
+        bool,
+        Field(
+            description="Whether the judge found a critical policy violation or an unauthorized commitment. Data class: Internal."
+        ),
+    ]
+    can_pass_critical_gates: Annotated[
+        bool,
+        Field(
+            description="Whether the non-compensable critical gates on factual grounding and policy compliance passed. Data class: Internal."
+        ),
+    ]
+    insufficiency_type: Annotated[
+        InsufficiencyType | MISSING,
+        Field(
+            description="Why the verdict is `INSUFFICIENT`. Present exactly when `verdict` is `INSUFFICIENT`. Data class: Internal."
+        ),
+    ] = MISSING
+    issues: Annotated[
+        list[str] | MISSING,
+        Field(
+            description="The issues the judge named, at most five, each at most 160 characters. Absent when it named none. Data class: Confidential.",
+            max_length=5,
+        ),
+    ] = MISSING
+    unsupported_claims: Annotated[
+        list[str] | MISSING,
+        Field(
+            description="The claims of the draft that the judge found unsupported, at most five, each at most 160 characters. Absent when it found none. Data class: Confidential.",
+            max_length=5,
+        ),
+    ] = MISSING
+    regeneration_count: Annotated[
+        int,
+        Field(
+            description="The number of regeneration attempts that ran before this evaluation, from 0 to 1. Data class: Internal.",
+            ge=0,
+            le=1,
+        ),
+    ]
+    execution_duration_ms: Annotated[
+        int,
+        Field(
+            description="The time the judge call took, in milliseconds. Data class: Internal.", ge=0
+        ),
+    ]
+    execution_status: Annotated[
+        ExecutionStatus | MISSING,
+        Field(description="Execution status of the judge evaluation. Data class: Internal."),
+    ] = MISSING
+    evaluated_at: Annotated[
+        AwareDatetime | MISSING,
+        Field(description="UTC timestamp when the evaluation completed. Data class: Internal."),
+    ] = MISSING
+    initial_verdict: Annotated[
+        InitialVerdict | MISSING,
+        Field(
+            description="The initial verdict returned by the judge before critical gate overrides or regeneration. Data class: Internal."
+        ),
+    ] = MISSING
+    has_critical_gate_override: Annotated[
+        bool | MISSING,
+        Field(
+            description="True when the critical gates overrode the initial judge verdict. Data class: Internal."
+        ),
+    ] = MISSING
+    final_decision: Annotated[
+        str | MISSING,
+        Field(
+            description="Final system decision after judge evaluation and critical gates. Data class: Internal."
+        ),
+    ] = MISSING
+    reasoning: Annotated[
+        str | None | MISSING,
+        Field(
+            description="Judge reasoning when produced by the provider. Data class: Confidential."
+        ),
+    ] = MISSING
+    regeneration_attempts: Annotated[
+        list[RegenerationAttempt] | MISSING,
+        Field(
+            description="History of regeneration attempts triggered by FAIL verdicts. Data class: Confidential."
+        ),
+    ] = MISSING
+
+
+class Status2(StrEnum):
+    SUCCESS = "SUCCESS"
+    FAILED = "FAILED"
+    SKIPPED = "SKIPPED"
+    NOT_EXECUTED = "NOT_EXECUTED"
+
+
+class TraceStage(BaseModel):
+    stage_id: Annotated[
+        str,
+        Field(
+            description="The machine identifier of the stage, such as `intent_classification`. Data class: Internal.",
+            min_length=1,
+        ),
+    ]
+    name: Annotated[
+        str,
+        Field(
+            description="The human-readable name of the stage. Data class: Internal.", min_length=1
+        ),
+    ]
+    status: Annotated[
+        Status2,
+        Field(
+            description="The execution status: `SUCCESS`, `FAILED`, `SKIPPED`, or `NOT_EXECUTED`. Data class: Internal."
+        ),
+    ]
+    duration_ms: Annotated[
+        int,
+        Field(
+            description="The time the stage took, in milliseconds; 0 when it did not run. Data class: Internal.",
+            ge=0,
+        ),
+    ]
+    inputs: Annotated[
+        dict[str, Any] | MISSING,
+        Field(
+            description="The inputs of the stage as recorded, with no customer message and no draft text. Absent when the stage took none. Data class: Confidential."
+        ),
+    ] = MISSING
+    outputs: Annotated[
+        dict[str, Any] | MISSING,
+        Field(
+            description="The outputs of the stage as recorded. Absent when the stage produced none. Data class: Confidential."
+        ),
+    ] = MISSING
+    error_details: Annotated[
+        str | MISSING,
+        Field(
+            description="The failure detail of a stage with the status `FAILED`. Data class: Internal.",
+            min_length=1,
+        ),
+    ] = MISSING
+    reason: Annotated[
+        str | MISSING,
+        Field(
+            description="Why a stage was skipped or did not run. Data class: Internal.",
+            min_length=1,
+        ),
+    ] = MISSING
+
+
+class StageDurations(BaseModel):
+    masking_ms: Annotated[
+        int | MISSING,
+        Field(description="Adaptive masking duration in milliseconds. Data class: Internal.", ge=0),
+    ] = MISSING
+    classification_ms: Annotated[
+        int | MISSING,
+        Field(
+            description="DistilBERT inference and intent classification duration in milliseconds. Data class: Internal.",
+            ge=0,
+        ),
+    ] = MISSING
+    retrieval_ms: Annotated[
+        int | MISSING,
+        Field(
+            description="Knowledge retrieval duration in milliseconds. Data class: Internal.", ge=0
+        ),
+    ] = MISSING
+    writer_ms: Annotated[
+        int | MISSING,
+        Field(description="Gemini writer duration in milliseconds. Data class: Internal.", ge=0),
+    ] = MISSING
+    grounding_validation_ms: Annotated[
+        int | MISSING,
+        Field(
+            description="Grounding validation duration in milliseconds. Data class: Internal.", ge=0
+        ),
+    ] = MISSING
+    judge_ms: Annotated[
+        int | MISSING,
+        Field(description="Gemini Judge duration in milliseconds. Data class: Internal.", ge=0),
+    ] = MISSING
+    regeneration_ms: Annotated[
+        int | MISSING,
+        Field(description="Regeneration duration in milliseconds. Data class: Internal.", ge=0),
+    ] = MISSING
+    total_ms: Annotated[
+        int | MISSING,
+        Field(description="Total pipeline duration in milliseconds. Data class: Internal.", ge=0),
+    ] = MISSING
+
+
+class PipelineTrace(BaseModel):
+    total_duration_ms: Annotated[
+        int,
+        Field(
+            description="The end-to-end time of the call, in milliseconds. Data class: Internal.",
+            ge=0,
+        ),
+    ]
+    stages: Annotated[
+        list[TraceStage],
+        Field(
+            description="The stages in chronological order: text normalization, adaptive masking, DistilBERT inference, intent classification, knowledge retrieval, Gemini writer, grounding validation, Gemini Judge, critical gates, regeneration, and final decision. Data class: Confidential.",
+            min_length=1,
+        ),
+    ]
+    stage_durations: Annotated[
+        StageDurations | MISSING,
+        Field(
+            description="Separated stage durations in milliseconds so aggregate LLM time is never conflated with judge time. Data class: Internal."
+        ),
+    ] = MISSING
+
+
+class ExecutionStatus1(StrEnum):
+    EXECUTED = "EXECUTED"
+    SKIPPED = "SKIPPED"
+    FAILED = "FAILED"
+    NOT_EXECUTED = "NOT_EXECUTED"
+    NOT_CONFIGURED = "NOT_CONFIGURED"
+
+
+class AdaptiveMaskingExecution(BaseModel):
+    trace_id: Annotated[
+        str | MISSING,
+        Field(
+            description="Associated pipeline trace ID, populated by backend. Data class: Internal."
+        ),
+    ] = MISSING
+    ticket_id: Annotated[
+        str | MISSING,
+        Field(
+            description="Associated customer ticket ID, populated by backend. Data class: Internal."
+        ),
+    ] = MISSING
+    masking_execution_id: Annotated[
+        str, Field(description="Unique masking execution identifier. Data class: Internal.")
+    ]
+    fasttext_version: Annotated[
+        str, Field(description="Actual loaded FastText model version. Data class: Internal.")
+    ]
+    algorithm_version: Annotated[
+        str, Field(description="Masking implementation version. Data class: Internal.")
+    ]
+    configuration_version: Annotated[
+        str, Field(description="Actual configuration version. Data class: Internal.")
+    ]
+    original_input: Annotated[
+        str,
+        Field(
+            description="Sanitized original request received by masking. Data class: Confidential."
+        ),
+    ]
+    transformed_input: Annotated[
+        str,
+        Field(description="Actual masked request passed to DistilBERT. Data class: Confidential."),
+    ]
+    predictive_entropy: Annotated[
+        float | None | MISSING,
+        Field(description="Actual calculated predictive entropy. Data class: Internal."),
+    ] = MISSING
+    normalized_entropy: Annotated[
+        float | None | MISSING,
+        Field(description="Actual normalized predictive entropy. Data class: Internal."),
+    ] = MISSING
+    masking_budget: Annotated[
+        int | None | MISSING,
+        Field(description="Actual calculated token masking budget. Data class: Internal."),
+    ] = MISSING
+    tokens: Annotated[
+        list[str] | MISSING,
+        Field(description="Request tokens evaluated. Data class: Confidential."),
+    ] = MISSING
+    masked_tokens: Annotated[
+        list[str] | MISSING, Field(description="Tokens actually masked. Data class: Confidential.")
+    ] = MISSING
+    masked_token_indices: Annotated[
+        list[int] | MISSING,
+        Field(description="Indices of tokens actually masked. Data class: Internal."),
+    ] = MISSING
+    protected_tokens: Annotated[
+        list[bool] | MISSING,
+        Field(
+            description="Flags indicating whether each token was protected. Data class: Internal."
+        ),
+    ] = MISSING
+    token_importance: Annotated[
+        list[float] | MISSING,
+        Field(description="Actual importance scores for tokens. Data class: Internal."),
+    ] = MISSING
+    protection_reasons: Annotated[
+        list[str | None] | MISSING,
+        Field(description="Actual protection reasons for tokens. Data class: Internal."),
+    ] = MISSING
+    execution_status: Annotated[
+        ExecutionStatus1, Field(description="Execution status. Data class: Internal.")
+    ]
+    execution_duration_ms: Annotated[
+        int, Field(description="Actual elapsed time in milliseconds. Data class: Internal.", ge=0)
+    ]
+    skip_reason: Annotated[
+        str | None | MISSING,
+        Field(
+            description="Reason masking was skipped when execution_status is SKIPPED. Data class: Internal."
+        ),
+    ] = MISSING
+    failure_reason: Annotated[
+        str | None | MISSING, Field(description="Present when applicable. Data class: Internal.")
+    ] = MISSING
+    target_rate: Annotated[
+        float | None | MISSING,
+        Field(
+            description="Target masking rate calculated from normalized entropy. Data class: Internal."
+        ),
+    ] = MISSING
+    actual_rate: Annotated[
+        float | None | MISSING,
+        Field(description="Actual masking rate applied. Data class: Internal."),
+    ] = MISSING
+
+
 class Citation(RootModel[KbDocumentCitation | OrderContextCitation]):
     root: Annotated[
         KbDocumentCitation | OrderContextCitation,
@@ -801,6 +1302,7 @@ class AiServiceReasonCode(StrEnum):
     missing_information = "missing_information"
     source_review_overdue = "source_review_overdue"
     grounding_failed = "grounding_failed"
+    judge_flagged = "judge_flagged"
     llm_unavailable = "llm_unavailable"
     llm_invalid_output = "llm_invalid_output"
     budget_exceeded = "budget_exceeded"
@@ -943,6 +1445,24 @@ class DraftOutcomeFields(BaseModel):
         LlmUsage | MISSING,
         Field(
             description="The LLM usage of this call. Present when the LLM answered at least once, also when its output was then rejected; absent when no LLM request was made or none was answered. Data class: Internal."
+        ),
+    ] = MISSING
+    evaluation: Annotated[
+        JudgeEvaluation | MISSING,
+        Field(
+            description="The LLM-as-a-Judge evaluation of the draft when the judge ran. Data class: Confidential."
+        ),
+    ] = MISSING
+    pipeline_trace: Annotated[
+        PipelineTrace | MISSING,
+        Field(
+            description="The stage-by-stage execution trace of this drafting call. Data class: Confidential."
+        ),
+    ] = MISSING
+    adaptive_masking: Annotated[
+        AdaptiveMaskingExecution | MISSING,
+        Field(
+            description="The per-request FastText adaptive masking execution record. Data class: Confidential."
         ),
     ] = MISSING
 

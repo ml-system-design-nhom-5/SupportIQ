@@ -19,7 +19,7 @@ from typing import Protocol, cast
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 from app.intent.adapters.model_artifact import ModelArtifact
-from app.intent.domain import IntentDistribution, distribution_from_logits
+from app.intent.domain import IntentDistribution, distribution_from_logits, normalize_placeholders
 from app.release import ReleaseInvalidError, ReleaseInvalidReason
 
 _TENSOR_FORMAT = "pt"
@@ -91,14 +91,15 @@ class DistilBertClassifier:
             IntentModelError: The model returned an output that is not a score for every intent.
         """
         inputs = self._tokenizer(
-            message,
+            normalize_placeholders(message),
             max_length=self._artifact.max_length,
             padding="max_length",
             truncation=True,
             return_tensors=_TENSOR_FORMAT,
         )
         (logits,) = self._model(**inputs).logits.tolist()
-        return distribution_from_logits(logits, self._artifact.labels)
+        temperature = self._artifact.temperature if self._artifact.temperature is not None else 1.0
+        return distribution_from_logits(logits, self._artifact.labels, temperature=temperature)
 
 
 def load_distilbert_classifier(artifact: ModelArtifact) -> DistilBertClassifier:

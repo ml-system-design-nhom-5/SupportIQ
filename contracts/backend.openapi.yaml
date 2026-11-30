@@ -846,6 +846,50 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/NotReady'
+  /v1/console/tickets/{ticket_id}/suggestions/{suggestion_id}/developer-details:
+    get:
+      operationId: getSuggestionDeveloperDetails
+      tags:
+        - console
+      summary: Read developer details for a suggestion
+      description: >-
+        Returns the pipeline trace, per-request adaptive masking execution, and LLM-as-a-Judge
+        evaluation for one suggestion. Read-only for `staff` and `manager` in dev mode.
+      security:
+        - sessionCookie: []
+      x-supportiq-roles:
+        - staff
+        - manager
+      parameters:
+        - $ref: '#/components/parameters/Traceparent'
+        - $ref: '#/components/parameters/ConsoleTicketId'
+        - name: suggestion_id
+          in: path
+          required: true
+          description: "The suggestion identifier. Data class: Internal."
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Developer observability payload for the suggestion.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuggestionDeveloperDetails'
+              examples:
+                ready:
+                  $ref: ./examples/getSuggestionDeveloperDetails/ready.json
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ForbiddenRole'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/NotReady'
   /v1/console/tickets/{ticket_id}/suggestion-events:
     get:
       operationId: getSuggestionEvents
@@ -4643,3 +4687,50 @@ components:
           description: >-
             The release and asset versions that `ai-service` serves. Present exactly when
             `ai_service_status` is `available`. Data class: Internal.
+    JudgeScores:
+      $ref: ./schemas/JudgeScores.yaml
+    RegenerationAttempt:
+      $ref: ./schemas/RegenerationAttempt.yaml
+    JudgeEvaluation:
+      $ref: ./schemas/JudgeEvaluation.yaml
+    TraceStage:
+      $ref: ./schemas/TraceStage.yaml
+    PipelineTrace:
+      $ref: ./schemas/PipelineTrace.yaml
+    AdaptiveMaskingExecution:
+      $ref: ./schemas/AdaptiveMaskingExecution.yaml
+    SuggestionDeveloperDetails:
+      description: >-
+        Per-suggestion developer observability payload: unified pipeline trace, runtime adaptive
+        masking execution, and LLM-as-a-Judge evaluation. Read-only for staff and manager in dev
+        mode. Data class: Confidential.
+      type: object
+      required:
+        - suggestion_id
+        - trace_id
+        - ticket_id
+        - has_defect
+      properties:
+        suggestion_id:
+          type: string
+          description: "The suggestion identifier. Data class: Internal."
+        trace_id:
+          type: string
+          description: "The W3C trace ID of the suggestion run. Data class: Internal."
+        ticket_id:
+          type: string
+          description: "The associated customer ticket ID. Data class: Internal."
+        has_defect:
+          type: boolean
+          description: >-
+            True when the stored suggestion payload no longer matches the current contract. Data
+            class: Internal.
+        evaluation:
+          $ref: '#/components/schemas/JudgeEvaluation'
+          description: "The LLM-as-a-Judge evaluation when available. Data class: Confidential."
+        pipeline_trace:
+          $ref: '#/components/schemas/PipelineTrace'
+          description: "The stage-by-stage pipeline trace when available. Data class: Confidential."
+        adaptive_masking:
+          $ref: '#/components/schemas/AdaptiveMaskingExecution'
+          description: "The per-request adaptive masking execution record. Data class: Confidential."

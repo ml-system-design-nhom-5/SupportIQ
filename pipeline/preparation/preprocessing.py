@@ -36,9 +36,13 @@ DEFAULT_MAX_CLAUSES = 4
 _QUESTION_START = re.compile(
     r"^(?:how|what|what's|when|where|where's|why|which|who|is|are|do|does|did|has|have|can|could|would|will|should|may)\b",
     re.IGNORECASE)
+CORE_ACTION_VERBS = (
+    "cancel", "track", "refund", "check", "stop", "send", "tell", "explain", "update", "start",
+    "change", "close", "give", "return", "connect", "reset", "add", "show", "find", "confirm",
+)
 _IMPERATIVE_START = re.compile(
-    r"^(?:please\s+)?(?:cancel|track|refund|check|stop|send|tell|explain|update|start|change|close|give|return|connect"
-    r"|reset|add|show|find|confirm)\b", re.IGNORECASE)
+    r"^(?:please\s+)?(?:" + "|".join(CORE_ACTION_VERBS) + r")\b", re.IGNORECASE
+)
 _REQUEST_PHRASE = re.compile(
     r"\b(?:please|i want|i'd like|i would like|i need|want to|need to|like to|let me know|tell me|send me|help me"
     r"|connect me|show me|give me)\b", re.IGNORECASE)

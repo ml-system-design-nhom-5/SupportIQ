@@ -33,7 +33,7 @@ def test_default_profile_blocks_native_dns(method, host):
 
 
 def test_live_preflight_requires_explicit_credentials(monkeypatch):
-    from tests.conftest import pytest_collection_modifyitems
+    from pipeline.tests.conftest import pytest_collection_modifyitems
     from types import SimpleNamespace
 
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)

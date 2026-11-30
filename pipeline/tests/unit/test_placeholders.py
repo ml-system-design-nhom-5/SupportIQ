@@ -19,6 +19,12 @@ def test_every_adr_0010_type_is_covered():
         assert normalize_placeholders(f"[{kind}_3]") == f"[{kind}]"
 
 
+def test_normalize_placeholders_is_idempotent():
+    sample = "Track [ORDER_ID_1] for [NAME_2] at [EMAIL_12] and [LITERAL_3]"
+    once = normalize_placeholders(sample)
+    assert normalize_placeholders(once) == once
+
+
 def test_augmentation_never_inserts_raw_identifiers_and_keeps_placeholder_case():
     rng = random.Random(0)
     for _ in range(300):

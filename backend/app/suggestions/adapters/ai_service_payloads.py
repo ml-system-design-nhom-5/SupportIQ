@@ -319,6 +319,14 @@ def _to_draft_outcome(model: contract.DraftOutcome) -> DraftOutcome:
                 outcome.llm_usage.cost_micro_usd,
             )
         ),
+        evaluation=(
+            outcome.evaluation if isinstance(outcome.evaluation, contract.JudgeEvaluation) else None
+        ),
+        pipeline_trace=(
+            outcome.pipeline_trace
+            if isinstance(outcome.pipeline_trace, contract.PipelineTrace)
+            else None
+        ),
     )
     match outcome:
         case contract.DraftReadyOutcome():

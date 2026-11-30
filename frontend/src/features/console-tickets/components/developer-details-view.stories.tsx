@@ -29,7 +29,10 @@ const meta = {
       </Stack>
     ),
   ],
-  args: { details: readDetails("draft-ready") },
+  args: {
+    details: readDetails("draft-ready"),
+    ticketId: "ticket-6b1f0c3e-2a4d-4e8f-9b7c-1d3e5f7a9b20",
+  },
 } satisfies Meta<typeof DeveloperDetailsView>;
 
 export default meta;
@@ -61,17 +64,16 @@ export const Closed: Story = {
     );
   },
 };
-/** Open on a ready draft: the trace with its Grafana link, the versions, and the latencies. */
+/** Open on a ready draft: the trace with its Grafana link, and the three modal tabs. */
 export const Open: Story = {
-  args: { traceHref: TRACE_HREF },
+  args: { traceHref: TRACE_HREF, ticketId: "ticket-6b1f0c3e-2a4d-4e8f-9b7c-1d3e5f7a9b20" },
   play: async (context) => {
     const canvas = await openPanel(context);
 
-    await expect(canvas.getByRole("link", { name: /^Open in Grafana/ })).toHaveAttribute(
-      "href",
-      TRACE_HREF,
-    );
-    await expect(canvas.getByRole("region", { name: "Draft" })).toHaveTextContent("3,205 ms");
+    await expect(canvas.getByRole("dialog", { name: "Developer details" })).toBeInTheDocument();
+    await expect(canvas.getByRole("tab", { name: "Pipeline Trace" })).toBeInTheDocument();
+    await expect(canvas.getByRole("tab", { name: "Adaptive Masking" })).toBeInTheDocument();
+    await expect(canvas.getByRole("tab", { name: "LLM Judge" })).toBeInTheDocument();
   },
 };
 /** Without Grafana set up: the trace ID with its copy button only. */
@@ -84,7 +86,10 @@ export const WithoutGrafanaLink: Story = {
 };
 /** Both parts pending: only their raw status, with no reason codes, versions, or latencies. */
 export const PartsPending: Story = {
-  args: { details: readDetails("suggestion-pending") },
+  args: {
+    details: readDetails("suggestion-pending"),
+    ticketId: "ticket-6b1f0c3e-2a4d-4e8f-9b7c-1d3e5f7a9b20",
+  },
   play: async (context) => {
     const canvas = await openPanel(context);
 
@@ -96,7 +101,10 @@ export const PartsPending: Story = {
 };
 /** Both parts unavailable: the raw status and the reason code of each. */
 export const PartsUnavailable: Story = {
-  args: { details: readDetails("ai-service-unavailable") },
+  args: {
+    details: readDetails("ai-service-unavailable"),
+    ticketId: "ticket-6b1f0c3e-2a4d-4e8f-9b7c-1d3e5f7a9b20",
+  },
   play: async (context) => {
     const canvas = await openPanel(context);
 
@@ -107,7 +115,10 @@ export const PartsUnavailable: Story = {
 };
 /** A draft without an LLM call: the LLM time says so instead of 0 ms. */
 export const NoLlmCall: Story = {
-  args: { details: readDetails("escalated") },
+  args: {
+    details: readDetails("escalated"),
+    ticketId: "ticket-6b1f0c3e-2a4d-4e8f-9b7c-1d3e5f7a9b20",
+  },
   play: async (context) => {
     const canvas = await openPanel(context);
 
