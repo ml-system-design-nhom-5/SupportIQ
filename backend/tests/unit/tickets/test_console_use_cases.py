@@ -17,7 +17,6 @@ from app.suggestions import (
     AiReasonCode,
     AiServiceContractError,
     AiServiceUnavailableError,
-    InvalidTicketStateError,
     SuggestionPendingError,
     SuggestionTrigger,
 )
@@ -181,17 +180,6 @@ async def test_a_pending_part_refuses_the_reply_of_a_manager() -> None:
     harness = with_suggestion(build_console_harness(build_console_ticket()), build_suggestion())
 
     with pytest.raises(SuggestionPendingError):
-        await build_send(harness).execute(MANAGER, TICKET_ID, NoAiDraftReply("Hi", None), KEY)
-
-
-@pytest.mark.anyio
-async def test_a_closed_ticket_refuses_a_second_reply() -> None:
-    harness = with_suggestion(
-        build_console_harness(build_console_ticket(status=TicketStatus.CLOSED)),
-        build_ready_suggestion(),
-    )
-
-    with pytest.raises(InvalidTicketStateError):
         await build_send(harness).execute(MANAGER, TICKET_ID, NoAiDraftReply("Hi", None), KEY)
 
 

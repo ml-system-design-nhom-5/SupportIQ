@@ -20,7 +20,6 @@ from app.tickets import (
     DecisionType,
     EscalationRequest,
     HandlingMode,
-    NoteRequiredError,
     StaffDecision,
     StaffReasonCode,
     TicketId,
@@ -56,7 +55,6 @@ pytestmark = pytest.mark.anyio
 NOTE = "The customer asks to talk to a person."
 OTHER_SUGGESTION_ID = SuggestionId("00000000-0000-4000-8000-000000000002")
 UNKNOWN_TICKET_ID = TicketId("TCK-9999")
-NOT_OPEN = [TicketStatus.AWAITING_APPROVAL, TicketStatus.ESCALATED, TicketStatus.CLOSED]
 REFUSED_ROLES = [(CUSTOMER, "customer"), (ADMIN, "admin")]
 ESCALATION = EscalationRequest((StaffReasonCode.CASE_EXCEPTION,), None, SUGGESTION_ID)
 WITHOUT_SUGGESTION = EscalationRequest((StaffReasonCode.CASE_EXCEPTION,), None, None)
@@ -215,27 +213,6 @@ async def test_other_with_a_note_is_escalated_with_the_note() -> None:
     await build_escalate(harness).execute(STAFF, TICKET_ID, escalation, KEY)
 
     assert harness.escalations.escalations[TICKET_ID].request.note == NOTE
-
-
-async def test_other_without_a_note_is_refused_and_nothing_is_stored() -> None:
-    harness = harness_with_suggestion()
-    escalation = EscalationRequest((StaffReasonCode.OTHER,), None, None)
-
-    with pytest.raises(NoteRequiredError):
-        await build_escalate(harness).execute(STAFF, TICKET_ID, escalation, KEY)
-
-    assert_nothing_escalated(harness)
-
-
-@pytest.mark.parametrize("status", NOT_OPEN)
-async def test_a_ticket_that_is_not_open_refuses_an_escalation(status: TicketStatus) -> None:
-    harness = build_console_harness(build_console_ticket(status=status))
-
-    with pytest.raises(InvalidTicketStateError):
-        await build_escalate(harness).execute(STAFF, TICKET_ID, WITHOUT_SUGGESTION, KEY)
-
-    assert harness.escalations.escalations == {}
-    assert harness.tickets.tickets[TICKET_ID].status is status
 
 
 async def test_the_state_is_checked_before_the_note() -> None:

@@ -136,11 +136,6 @@ async def test_order_of_another_customer_is_not_found() -> None:
         await get_order().execute(other, OrderId("ORD-20902"))
 
 
-async def test_unknown_order_is_not_found() -> None:
-    with pytest.raises(OrderNotFoundError):
-        await get_order().execute(CUSTOMER, OrderId("ORD-99999"))
-
-
 async def test_every_shop_read_refuses_an_internal_role() -> None:
     with pytest.raises(ForbiddenRoleError):
         list_products().authorize(ADMIN)

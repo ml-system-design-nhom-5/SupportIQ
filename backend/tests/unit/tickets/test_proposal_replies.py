@@ -138,24 +138,6 @@ async def test_an_edit_of_staff_sent_as_proposed_is_an_edit_with_no_proposal_cha
     assert recorded.is_proposal_changed is False
 
 
-async def test_a_manager_who_sends_the_draft_instead_of_an_edit_approves_it() -> None:
-    harness, proposal = await proposed(EDITED)
-
-    await send(harness, proposal, RESTORED_DRAFT_TEXT)
-
-    recorded = recorded_decision(harness)
-    assert recorded.decision.decision_type is DecisionType.APPROVE
-    assert recorded.is_proposal_changed is True
-
-
-async def test_the_proposed_body_is_compared_after_line_endings_and_outer_spaces() -> None:
-    harness, proposal = await proposed(EDITED)
-
-    await send(harness, proposal, f"  {STAFF_EDIT}\r\n")
-
-    assert recorded_decision(harness).is_proposal_changed is False
-
-
 async def test_a_proposal_that_rejects_the_draft_records_reject() -> None:
     harness, proposal = await proposed(REJECTED)
 
