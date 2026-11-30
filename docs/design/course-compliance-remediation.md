@@ -4,7 +4,7 @@
 - **Reviewers:** Course Evaluators, Architecture Lead
 - **Status:** Proposed
 - **Last reviewed:** 2026-11-25
-- **Related:** [Topic 1 Specifications](../CHỦ%20ĐỀ%201.md), [Product Requirements](../product/requirements.md), [ADR-0001](../decisions/0001-system-architecture.md), [ADR-0005](../decisions/0005-intent-independent-retrieval.md), [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md), [ADR-0014](../decisions/0014-citations-to-order-context.md), [ADR-0025](../decisions/0025-routing-configuration-of-the-first-release.md), [ADR-0034](../decisions/0034-retrieval-benchmark-v2.1-and-pool-expansion.md)
+- **Related:** [Topic 1 Specifications](../CHỦ%20ĐỀ%201.md), [Product Requirements](../product/requirements.md), [ADR-0001](../decisions/0001-system-architecture.md), [ADR-0005](../decisions/0005-intent-independent-retrieval.md), [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md), [ADR-0014](../decisions/0014-citations-to-order-context.md), [ADR-0025](../decisions/0025-routing-configuration-of-the-first-release.md), [ADR-0036](../decisions/0036-retrieval-benchmark-v2.1-and-pool-expansion.md)
 
 ---
 
@@ -22,7 +22,7 @@ SupportIQ combines non-generative intent classification with semantic retrieval 
 
 This design resolves these gaps by:
 
-- Reconciling benchmark datasets with active Knowledge Base (KB) v2.1 entities under proposed [ADR-0034](../decisions/0034-retrieval-benchmark-v2.1-and-pool-expansion.md) while preserving intent-independent semantic retrieval ([ADR-0005](../decisions/0005-intent-independent-retrieval.md)).
+- Reconciling benchmark datasets with active Knowledge Base (KB) v2.1 entities under proposed [ADR-0036](../decisions/0036-retrieval-benchmark-v2.1-and-pool-expansion.md) while preserving intent-independent semantic retrieval ([ADR-0005](../decisions/0005-intent-independent-retrieval.md)).
 - Formatting order context facts strictly conforming to [ADR-0014](../decisions/0014-citations-to-order-context.md) and OpenAPI v1.0.0 contracts.
 - Fitting temperature scaling on out-of-fold validation logits and re-tuning routing thresholds $(\tau, \delta)$ subject to the active margin constraint $\delta > 2\tau - 1$.
 - Establishing an offline dual-grader human evaluation protocol with discrete claim segmentation and Cohen's Kappa agreement ($\kappa \ge 0.70$).
@@ -179,7 +179,7 @@ sequenceDiagram
 
 - **KB v2.1 aligned retrieval benchmark suite:**
   - *Path:* `data/benchmarks/app_retrieval_gold_v2.1.json` (Create).
-  - *Implementation:* Author [ADR-0034](../decisions/0034-retrieval-benchmark-v2.1-and-pool-expansion.md) freezing 46 gold queries mapped to KB v2.1 document keys (`POL-RET-001`, `version: 2.1`) and Demo Shop entities.
+  - *Implementation:* Author [ADR-0036](../decisions/0036-retrieval-benchmark-v2.1-and-pool-expansion.md) freezing 46 gold queries mapped to KB v2.1 document keys (`POL-RET-001`, `version: 2.1`) and Demo Shop entities.
 - **Intent calibration & threshold tuning script:**
   - *Path:* `eval/scripts/calibrate_intent_model.py` (Create).
   - *Implementation:* Generate validation logits across the 10 folds of DistilBERT training data. Fit temperature $T$ to minimize NLL and ECE. Grid-search $(\tau, \delta)$ subject to $\delta > 2\tau - 1$ maximizing routing coverage subject to selective accuracy $\ge 0.95$. Emit `ai-service/routing/v2/routing.json`.
@@ -301,7 +301,7 @@ flowchart TD
 
 #### Phase 1: Retrieval configuration and benchmark v2.1
 
-1. `docs/decisions/0034-retrieval-benchmark-v2.1-and-pool-expansion.md` (Create)
+1. `docs/decisions/0036-retrieval-benchmark-v2.1-and-pool-expansion.md` (Create)
 
    - *Type:* Architecture Decision Record (Proposed).
    - *Actionable steps:* Document decision to freeze benchmark suite v2.1 mapped to KB v2.1 document keys and specify vector candidate pool evaluation over all temporally valid release documents at `as_of`.

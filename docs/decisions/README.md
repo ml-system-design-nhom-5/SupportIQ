@@ -43,6 +43,7 @@ An architecture decision record (ADR) captures one significant decision: its con
 | [0033](0033-deleting-the-scripts-folder-of-main.md) | Deleting `scripts/` of `main` | Accepted | 2026-11-25 |
 | [0034](0034-head-requests-on-the-readiness-check.md) | HEAD requests on the readiness check of `backend` | Accepted | 2026-11-29 |
 | [0035](0035-automatic-deploy-after-a-merge-into-main.md) | Automatic deploy after a merge into `main` | Accepted | 2026-11-29 |
+| [0036](0036-retrieval-benchmark-v2.1-and-pool-expansion.md) | Retrieval benchmark v2.1 and candidate pool expansion | Proposed | 2026-11-29 |
 
 Notes on the index:
 

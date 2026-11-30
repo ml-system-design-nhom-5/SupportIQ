@@ -1,4 +1,4 @@
-# ADR-0034: Retrieval benchmark v2.1 and candidate pool expansion
+# ADR-0036: Retrieval benchmark v2.1 and candidate pool expansion
 
 - **Status:** Proposed
 - **Date:** 2026-11-25
