@@ -16,7 +16,7 @@ import { Icon } from "@/design-system/primitives/icon";
 import { VisuallyHidden } from "@/design-system/primitives/visually-hidden";
 
 /** Props of {@link TicketHeader}. */
-export type TicketHeaderProps = {
+type TicketHeaderProps = {
   /** The ID of the heading, which takes the focus when the element that held it is gone. */
   readonly headingId: string;
   readonly ticketId: string;

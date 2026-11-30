@@ -43,9 +43,6 @@ class JsonLinesDecisionFile:
     async def save_decision_records(self, records: tuple[DecisionRecord, ...]) -> None:
         """Write the records as one JSON object per line, replacing the file.
 
-        Args:
-            records: The records.
-
         Raises:
             ExportWriteFailedError: The file could not be written.
         """

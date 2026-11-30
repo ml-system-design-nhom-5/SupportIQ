@@ -61,10 +61,7 @@ class ShopTicketRecord:
     """Everything that the store writes for a new shop ticket.
 
     Attributes:
-        customer_id: The customer who wrote.
         ticket: The order and the message.
-        message_id: The identifier of the customer message.
-        handling_mode: The handling mode of the ticket.
         created_at: When the customer sent the message.
     """
 
@@ -93,7 +90,6 @@ class ShopTicket:
     """A customer's ticket, as the shop shows it. It holds no AI output (ADR-0013).
 
     Attributes:
-        ticket_id: The identifier.
         order_id: The order that the ticket is about.
         message: The customer's message, exactly as written.
         created_at: When the customer sent the message.
@@ -113,7 +109,6 @@ class TicketPosition:
 
     Attributes:
         created_at: When the last ticket of a page was created.
-        ticket_id: Its identifier.
     """
 
     created_at: datetime
@@ -125,7 +120,6 @@ class TicketPage:
     """One page of a customer's tickets.
 
     Attributes:
-        items: The tickets of the page.
         next_position: The last ticket of the page when more follow.
     """
 
@@ -142,9 +136,6 @@ def build_new_shop_ticket(order_id: str, message: str) -> NewShopTicket:
     Args:
         order_id: The order, as the request sent it.
         message: The message, as the request sent it.
-
-    Returns:
-        The new ticket.
 
     Raises:
         RequestContractError: PostgreSQL cannot store the message.

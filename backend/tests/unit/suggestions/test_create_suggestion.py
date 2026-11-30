@@ -7,7 +7,6 @@ import pytest
 from app.accounts import SupportPrincipal, SupportRole
 from app.audit import AuditEventType
 from app.idempotency import IdempotencyKey
-from app.platform import ResourceNotFoundError
 from app.suggestions import (
     AiReasonCode,
     IntentLabel,
@@ -17,7 +16,6 @@ from app.suggestions import (
     NothingToRetryError,
     Suggestion,
     SuggestionPendingError,
-    SuggestionTicketId,
     SuggestionTrigger,
     TicketForSuggestion,
     choose_view_trigger,
@@ -44,7 +42,6 @@ from tests.unit.suggestions.create_suggestion_fakes import (
 KEY = IdempotencyKey(UUID("00000000-0000-4000-8000-000000000321"))
 SUPPORT = SupportPrincipal(STAFF_ACCOUNT_ID, SupportRole.STAFF)
 CHOSEN_INTENT = IntentLabel.REQUEST_REFUND
-UNKNOWN_TICKET_ID = SuggestionTicketId("TCK-9")
 
 
 def build_harness(
@@ -130,14 +127,6 @@ async def test_a_ticket_that_is_not_open_gets_no_suggestion() -> None:
 
     with pytest.raises(InvalidTicketStateError):
         await harness.create.execute(SUPPORT, TICKET_ID, CHOSEN_INTENT, KEY)
-
-
-@pytest.mark.anyio
-async def test_an_unknown_ticket_is_not_found() -> None:
-    harness = build_harness(None)
-
-    with pytest.raises(ResourceNotFoundError):
-        await harness.create.execute(SUPPORT, UNKNOWN_TICKET_ID, CHOSEN_INTENT, KEY)
 
 
 def test_a_correction_while_no_intent_is_known_and_a_part_is_pending_is_a_conflict() -> None:

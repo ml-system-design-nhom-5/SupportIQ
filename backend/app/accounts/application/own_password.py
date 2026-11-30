@@ -49,7 +49,6 @@ class OwnPasswordChangeStores:
     """The stores of an own password change, all in one transaction.
 
     Attributes:
-        idempotency: The idempotency records.
         replacement: The stores of the replacement. Its password store also loads and locks
             the caller's account, and its failure store counts the failures of the name.
     """
@@ -65,11 +64,8 @@ class OwnPasswordChangePorts:
     Attributes:
         hasher: Hashes the new password before the transaction opens.
         verifier: Verifies the current password.
-        guard: The idempotency guard.
-        clock: The clock.
         ids: Generates the IDs of audit log entries.
         traces: Tells the trace of the request, for the audit log.
-        events: Where events are recorded.
     """
 
     hasher: PasswordHasher
@@ -129,9 +125,6 @@ class ChangeOwnPassword:
             session: The session of the request, which always stays.
             change: The passwords and the sign-out choice.
             key: The `Idempotency-Key`.
-
-        Returns:
-            The response of the change.
 
         Raises:
             SessionRequiredError: The account of the session no longer exists, or a

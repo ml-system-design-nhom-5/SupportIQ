@@ -12,7 +12,7 @@ export type DescriptionItem = {
 };
 
 /** Props of {@link DescriptionList}. */
-export type DescriptionListProps = {
+type DescriptionListProps = {
   readonly items: readonly DescriptionItem[];
 };
 

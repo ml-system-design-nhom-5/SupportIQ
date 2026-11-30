@@ -23,6 +23,7 @@ import {
   buildIdempotentWriteKey,
   getRequestFailure,
   isWriteOutcomeUnknown,
+  optionalField,
   type ProblemType,
   requestData,
   type RequestFailure,
@@ -210,8 +211,7 @@ function createSuggestion(
           path: { ticket_id: ticketId },
           header: { "Idempotency-Key": request.idempotencyKey },
         },
-        body:
-          request.intentOverride === undefined ? {} : { intent_override: request.intentOverride },
+        body: optionalField("intent_override", request.intentOverride),
       }),
     toSuggestion,
   );

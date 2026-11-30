@@ -26,9 +26,6 @@ type CurrentSession = RequestDependency[AuthenticatedSession]
 def build_origin_check(policy: OriginPolicy) -> OriginCheck:
     """Build the dependency that refuses a request without an allowed `Origin`.
 
-    Args:
-        policy: The origin policy.
-
     Returns:
         The dependency function, for the `dependencies` of a state-changing route.
     """
@@ -41,9 +38,6 @@ def build_origin_check(policy: OriginPolicy) -> OriginCheck:
 
 def build_current_session(authenticator: Authenticator) -> CurrentSession:
     """Build the dependency that turns the session cookie into a valid session.
-
-    Args:
-        authenticator: The authentication port.
 
     Returns:
         The dependency function, which raises `SessionRequiredError` without a valid session.

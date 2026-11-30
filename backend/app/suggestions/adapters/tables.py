@@ -12,8 +12,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 _NULLABLE_JSONB = JSONB(none_as_null=True)
 
 
-class SuggestionsTables(DeclarativeBase):
-    """The declarative base of the tables that suggestions owns."""
+class SuggestionsTables(DeclarativeBase): ...
 
 
 class SuggestionRow(SuggestionsTables):

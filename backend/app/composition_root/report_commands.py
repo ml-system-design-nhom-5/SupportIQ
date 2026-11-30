@@ -56,11 +56,7 @@ class ExportDecisionsArguments:
 
 
 def add_export_decisions_arguments(export_parser: argparse.ArgumentParser) -> None:
-    """Declare the arguments of `backend export-decisions`.
-
-    Args:
-        export_parser: The parser of the subcommand.
-    """
+    """Declare the arguments of `backend export-decisions`."""
     export_parser.add_argument(
         "--start-at",
         required=True,

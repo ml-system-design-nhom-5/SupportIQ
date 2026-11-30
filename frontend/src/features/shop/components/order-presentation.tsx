@@ -10,6 +10,7 @@ import {
   presentationByRefundStatus,
   presentationByShipmentStatus,
 } from "@/design-system";
+import { optionalField } from "@/features/backend-requests";
 import type { Order, Shipment } from "@/features/shop/model/order";
 
 /**
@@ -51,7 +52,7 @@ export function buildOrderSummaryStatuses(order: Order): readonly OrderSummarySt
     {
       label: "Shipment",
       presentation: presentationByShipmentStatus[order.shipment.status],
-      ...(shipmentDate === undefined ? {} : { detail: shipmentDate }),
+      ...optionalField("detail", shipmentDate),
     },
     order.refund === undefined
       ? { label: "Refund", presentation: presentationByRefundStatus.none, detail: "Not requested" }

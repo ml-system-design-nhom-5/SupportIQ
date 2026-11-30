@@ -24,7 +24,7 @@ import { PRODUCTS_PATH } from "@/features/shop/model/catalog-paths";
 import { buildShopTitle } from "@/features/shop/model/shop-title";
 
 /** Props of {@link ProductPage}. */
-export type ProductPageProps = {
+type ProductPageProps = {
   /** The `product_id` from the address. */
   readonly productId: string;
 };

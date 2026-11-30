@@ -65,8 +65,6 @@ class AdminRoutes:
     """What the admin routes need from the composition root.
 
     Attributes:
-        list_accounts: The list use case.
-        change_account: The change use case.
         create_account: The creation use case.
         reset_password: The password reset use case.
         guards: The `Origin` check and the session of a request.
@@ -80,14 +78,7 @@ class AdminRoutes:
 
 
 def to_admin_account_view(account: InternalAccount) -> AdminAccountView:
-    """Map an internal account to the contract: no email, password, or session data (ADR-0015).
-
-    Args:
-        account: The account.
-
-    Returns:
-        The contract model.
-    """
+    """Map an internal account to the contract: no email, password, or session data (ADR-0015)."""
     return AdminAccountView(
         account_id=account.account_id,
         login_name=account.login_name,
@@ -112,9 +103,6 @@ def render_changed_account(account: InternalAccount) -> StoredResponse:
 def to_account_creation(body: CreateAdminAccountRequest) -> AccountCreation:
     """Map the body of `createAdminAccount` to the domain, without changing any value.
 
-    Args:
-        body: The parsed body.
-
     Returns:
         The creation; without `login_number`, the next free number applies.
     """
@@ -128,9 +116,6 @@ def to_account_creation(body: CreateAdminAccountRequest) -> AccountCreation:
 
 def to_account_page(page: AccountPage) -> AdminAccountPage:
     """Map a page of accounts to the contract.
-
-    Args:
-        page: The page.
 
     Returns:
         The contract model; `next_cursor` is absent on the last page.
@@ -168,9 +153,6 @@ def build_admin_router(routes: AdminRoutes) -> APIRouter:
 
     Args:
         routes: The use cases and dependencies.
-
-    Returns:
-        The router.
     """
     router = APIRouter()
     _add_list_route(router, routes)

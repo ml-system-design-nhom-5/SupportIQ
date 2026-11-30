@@ -28,7 +28,7 @@ export type DraftViewSegment = {
 };
 
 /** A paragraph of the draft. */
-export type DraftViewParagraph = {
+type DraftViewParagraph = {
   readonly paragraphId: string;
   readonly segments: readonly DraftViewSegment[];
 };

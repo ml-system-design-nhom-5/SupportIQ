@@ -15,7 +15,6 @@ class InvalidCredentialsError(BackendError):
     code: ClassVar[ErrorCode] = ErrorCode.UNAUTHENTICATED
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__("The login name or the password is not valid.")
 
 
@@ -25,7 +24,6 @@ class SessionRequiredError(BackendError):
     code: ClassVar[ErrorCode] = ErrorCode.UNAUTHENTICATED
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__("The request has no valid session.")
 
 
@@ -35,7 +33,6 @@ class ForbiddenRoleError(BackendError):
     code: ClassVar[ErrorCode] = ErrorCode.FORBIDDEN
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__("The role of this account may not call this operation.")
 
 
@@ -45,5 +42,4 @@ class ForbiddenOriginError(BackendError):
     code: ClassVar[ErrorCode] = ErrorCode.FORBIDDEN
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__("The Origin header is missing or not allowed.")

@@ -46,7 +46,6 @@ class StaffDecision:
     Attributes:
         decision_type: Approve, edit, reject, or escalate.
         suggestion_id: The suggestion of the draft; absent for an escalation that names none.
-        staff_reason_codes: The staff reason codes.
         change_ratio: How much the body differs from the draft, in [0, 1]; only for a reply
             based on a draft.
         final_intent: The intent of the current suggestion, staff-chosen after an override.
@@ -64,9 +63,6 @@ class RecordedDecision:
     """A staff decision as `staff_decisions` stores it, once (ADR-0006).
 
     Attributes:
-        decision_id: The identifier.
-        ticket_id: The ticket.
-        decision: What was decided.
         decided_by: The account that sent the reply or escalated the ticket.
         proposed_by: The staff member who proposed it, for a reply from a proposal.
         is_proposal_changed: Whether the manager changed the proposed body.
@@ -143,9 +139,6 @@ def is_proposal_changed(sent: SentProposal) -> bool:
 
 def normalize_reply_text(text: str) -> str:
     """Normalize a text before a draft and a reply are compared.
-
-    Args:
-        text: The text.
 
     Returns:
         The text with LF line endings and without outer whitespace.

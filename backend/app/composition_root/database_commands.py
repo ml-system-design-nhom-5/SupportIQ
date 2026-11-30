@@ -56,9 +56,6 @@ async def migrate(settings: Settings, events: EventRecorder) -> None:
 def create_owner_engine(settings: Settings) -> AsyncEngine:
     """Create an engine that connects as the owner, with the timeouts of the settings.
 
-    Args:
-        settings: The validated settings.
-
     Returns:
         The engine; the caller disposes it.
 

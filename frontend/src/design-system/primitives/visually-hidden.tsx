@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 
 /** Props of {@link VisuallyHidden}. */
-export type VisuallyHiddenProps = {
+type VisuallyHiddenProps = {
   readonly children: ReactNode;
 };
 

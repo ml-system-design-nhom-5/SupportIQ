@@ -25,7 +25,6 @@ class ConsoleReportRoutes:
     """What the report route needs from the composition root.
 
     Attributes:
-        get_report: The report.
         guards: The `Origin` check and the session of a request.
     """
 
@@ -38,9 +37,6 @@ def build_console_reports_router(routes: ConsoleReportRoutes) -> APIRouter:
 
     Args:
         routes: The use case and the session dependency.
-
-    Returns:
-        The router.
     """
     router = APIRouter()
     current_session = Depends(routes.guards.current_session)

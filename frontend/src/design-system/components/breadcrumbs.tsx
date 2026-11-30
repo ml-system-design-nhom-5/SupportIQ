@@ -7,7 +7,7 @@ import { Icon } from "@/design-system/primitives/icon";
 import { TextLink } from "@/design-system/primitives/text-link";
 
 /** One step of the path. The last step is the current page and has no link. */
-export type BreadcrumbStep = {
+type BreadcrumbStep = {
   readonly label: string;
   /** The app path; absent for the current page. */
   readonly to?: string;
@@ -16,7 +16,7 @@ export type BreadcrumbStep = {
 };
 
 /** Props of {@link Breadcrumbs}. */
-export type BreadcrumbsProps = {
+type BreadcrumbsProps = {
   readonly steps: readonly BreadcrumbStep[];
 };
 

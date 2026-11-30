@@ -93,18 +93,11 @@ class PostgresDecisionRecordSource:
     """Implement the `DecisionRecordSource` port in the read transaction of one session."""
 
     def __init__(self, session: AsyncSession) -> None:
-        """Bind the store to the session of a transaction.
-
-        Args:
-            session: The session of the export's transaction.
-        """
+        """Bind the store to the session of a transaction."""
         self._session = session
 
     async def load_decision_records(self, period: ReportPeriod) -> tuple[DecisionRecord, ...]:
         """Load one record per ticket closed or escalated in the period.
-
-        Args:
-            period: The period.
 
         Returns:
             The records, in the order of the ticket numbers.

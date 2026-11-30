@@ -51,8 +51,6 @@ class AccountCreationStores:
         lock: The advisory lock of account changes, which the next free number needs.
         accounts: The internal accounts, for the reload of the caller.
         new_accounts: Inserts the account and tells which login names exist.
-        audit_log: The audit log.
-        idempotency: The idempotency records.
     """
 
     lock: AccountChangeLock
@@ -94,12 +92,6 @@ class CreateAccount:
 
     def require_admin(self, principal: Principal) -> AdminPrincipal:
         """Check the role of the caller before the request is parsed.
-
-        Args:
-            principal: The caller.
-
-        Returns:
-            The caller as an admin.
 
         Raises:
             ForbiddenRoleError: The caller is not an admin.

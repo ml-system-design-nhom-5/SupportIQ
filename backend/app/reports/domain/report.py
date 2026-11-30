@@ -35,12 +35,7 @@ _AI_REASON_CODES = tuple(AiReasonCode)
 
 @dataclass(frozen=True, slots=True)
 class ModeCounts:
-    """A number of tickets for each handling mode.
-
-    Attributes:
-        assisted_count: The tickets in `assisted` mode.
-        manual_count: The tickets in `manual` mode.
-    """
+    """A number of tickets for each handling mode."""
 
     assisted_count: int
     manual_count: int
@@ -64,13 +59,6 @@ class DraftDecisions:
     """The staff decisions about a ready draft recorded in the period (ADR-0006).
 
     A decision with two staff reason codes counts once under each code.
-
-    Attributes:
-        approve_count: The `approve` decisions.
-        edit_count: The `edit` decisions.
-        reject_count: The `reject` decisions.
-        edit_count_by_reason: The `edit` decisions by staff reason code.
-        reject_count_by_reason: The `reject` decisions by staff reason code.
     """
 
     approve_count: int
@@ -160,7 +148,6 @@ class LatencyPercentiles:
     """Two percentiles of a duration, rounded to whole milliseconds.
 
     Attributes:
-        p50_ms: The median.
         p95_ms: The 95th percentile.
     """
 
@@ -232,12 +219,7 @@ class ModeHandlingTime:
 
 @dataclass(frozen=True, slots=True)
 class HandlingTime:
-    """The median handling time by handling mode (NFR-11).
-
-    Attributes:
-        assisted: The tickets in `assisted` mode.
-        manual: The tickets in `manual` mode.
-    """
+    """The median handling time by handling mode (NFR-11)."""
 
     assisted: ModeHandlingTime
     manual: ModeHandlingTime
@@ -251,12 +233,9 @@ class ConsoleReport:
         period: The period, as requested.
         ticket_counts: Tickets created and closed.
         draft_decisions: The decisions about ready drafts.
-        escalations: The escalations.
         ai_outcomes: The completed draft parts.
         end_to_end_latency: The latency of the first draft of each ticket.
         ai_error_rate: The share of failed suggestions.
-        llm_cost: The LLM cost.
-        handling_time: The handling time by mode.
     """
 
     period: ReportPeriod

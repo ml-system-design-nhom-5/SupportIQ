@@ -8,7 +8,7 @@ import { Component, type ReactNode } from "react";
 import { PageColumn, StateMessage } from "@/design-system";
 
 /** Props of {@link AppErrorBoundary}. */
-export type AppErrorBoundaryProps = {
+type AppErrorBoundaryProps = {
   readonly children: ReactNode;
 };
 

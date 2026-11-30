@@ -10,7 +10,7 @@ import { Icon } from "@/design-system/primitives/icon";
 const ORDER_RECORDS_NOTE = "From order records, not AI";
 
 /** Props of {@link OrderRecordHeader}. */
-export type OrderRecordHeaderProps = {
+type OrderRecordHeaderProps = {
   /** For example "Order" or "Orders of this customer". */
   readonly title: string;
   /** The order ID after the title, in the monospace family; absent for a list of orders. */

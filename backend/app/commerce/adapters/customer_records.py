@@ -42,9 +42,6 @@ class PostgresCustomerRecords:
     async def load_contact(self, customer_id: CustomerId) -> CustomerContact | None:
         """Load the personal values of a customer.
 
-        Args:
-            customer_id: The customer.
-
         Returns:
             The values, or None when the customer is unknown.
         """
@@ -84,20 +81,13 @@ class PostgresCustomerRecords:
         )
 
     async def load_product_names(self) -> tuple[str, ...]:
-        """Load the name of every product of the catalog, which is no personal data.
-
-        Returns:
-            The names.
-        """
+        """Load the name of every product of the catalog, which is no personal data."""
         return tuple(await self._session.scalars(select(ProductRow.name)))
 
     async def load_display_names(
         self, customer_ids: frozenset[CustomerId]
     ) -> Mapping[CustomerId, str]:
         """Load the display names of several customers in one query.
-
-        Args:
-            customer_ids: The customers.
 
         Returns:
             The display name of each known customer.

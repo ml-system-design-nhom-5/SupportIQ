@@ -99,9 +99,6 @@ def to_workspace(workspace: TicketWorkspace, views: ConsoleViewMappers) -> Contr
         views: The mappings of other features, for the orders, the order facts, and the
             asset versions.
 
-    Returns:
-        The contract model.
-
     Raises:
         UnexpectedFailureError: The current suggestion breaks an invariant of its parts: a
             defect.
@@ -143,14 +140,6 @@ def to_workspace(workspace: TicketWorkspace, views: ConsoleViewMappers) -> Contr
 
 
 def to_reply_view(record: ReplyRecord) -> ConsoleReplyView:
-    """Map a sent reply to the contract.
-
-    Args:
-        record: The reply and its sender's name.
-
-    Returns:
-        The contract model.
-    """
     reply = record.reply
     return ConsoleReplyView(
         reply_id=str(reply.reply_id),
@@ -168,9 +157,6 @@ def to_proposal_view(record: ProposalRecord) -> ReplyProposalView:
 
     Args:
         record: The proposal and the name of the staff member who submitted it.
-
-    Returns:
-        The contract model.
     """
     proposal = record.proposal
     request = proposal.request
@@ -193,9 +179,6 @@ def to_escalation_view(record: EscalationRecord) -> EscalationView:
 
     Args:
         record: The escalation and the name of the staff member who escalated.
-
-    Returns:
-        The contract model.
     """
     escalation = record.escalation
     request = escalation.request

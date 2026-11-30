@@ -17,7 +17,7 @@ import { FOCUS_RING_CLASSES } from "@/design-system/primitives/focus-ring";
 import { Icon } from "@/design-system/primitives/icon";
 
 /** Props of {@link Sheet}. */
-export type SheetProps = {
+type SheetProps = {
   readonly icon: LucideIcon;
   /** The title, which is also the accessible name of the sheet. */
   readonly title: string;

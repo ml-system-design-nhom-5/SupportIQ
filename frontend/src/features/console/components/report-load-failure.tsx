@@ -7,7 +7,12 @@
 import { TriangleAlert } from "lucide-react";
 
 import { StateMessage } from "@/design-system";
-import { describeFailure, FailureState, type RequestFailure } from "@/features/backend-requests";
+import {
+  describeFailure,
+  FailureState,
+  optionalField,
+  type RequestFailure,
+} from "@/features/backend-requests";
 
 /** The heading of every error state of the report. */
 const REPORT_FAILURE_TITLE = "The report could not be loaded";
@@ -39,7 +44,7 @@ export function ReportLoadFailure({ failure, isRetrying, onRetry }: ReportLoadFa
         headingLevel={2}
         title={REPORT_FAILURE_TITLE}
         description={INVALID_PERIOD_TEXT}
-        {...(traceId === undefined ? {} : { traceId })}
+        {...optionalField("traceId", traceId)}
       />
     );
   }

@@ -24,11 +24,6 @@ async def delete_rows_not_held(
 
     The deletion of expired rows runs inside other writes, so it must never wait for a lock
     that a concurrent request holds (ARCH-41).
-
-    Args:
-        session: The session of the transaction.
-        table: The ORM model of the table.
-        condition: Which rows to delete.
     """
     held_elsewhere_skipped = (
         select(_ROW_ADDRESS).select_from(table).where(condition).with_for_update(skip_locked=True)
@@ -46,13 +41,6 @@ def parse_stored_enum[EnumT: StrEnum](enum_type: type[EnumT], value: str) -> Enu
     Backend stores only values of its enums, so a value that no member has is a defect of
     backend, such as a migration that allows a value this code does not know, and the read fails
     as an unexpected failure (ERR-05).
-
-    Args:
-        enum_type: The enum of the column.
-        value: The stored text.
-
-    Returns:
-        The member with that value.
 
     Raises:
         UnexpectedFailureError: No member has the value; the `ValueError` is its cause.

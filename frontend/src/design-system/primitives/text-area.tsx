@@ -11,7 +11,7 @@ import { FOCUS_RING_CLASSES } from "@/design-system/primitives/focus-ring";
 const DEFAULT_ROW_COUNT = 4;
 
 /** Props of {@link TextArea}: the native textarea attributes without styling. */
-export type TextAreaProps = Omit<ComponentProps<"textarea">, "className" | "style">;
+type TextAreaProps = Omit<ComponentProps<"textarea">, "className" | "style">;
 
 /**
  * Render a text area.

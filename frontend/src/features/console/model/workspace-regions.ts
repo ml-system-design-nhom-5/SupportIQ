@@ -15,7 +15,7 @@ import {
 } from "@/features/console/model/workspace-state";
 
 /** What the regions of the workspace show. */
-export type WorkspaceRegions = {
+type WorkspaceRegions = {
   readonly intent: IntentAreaState;
   readonly reply: ReplyAreaState;
   readonly sidebar: SidebarState;

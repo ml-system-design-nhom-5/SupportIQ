@@ -38,11 +38,7 @@ class SeedFormatError(ValueError):
     """A value of the seed file does not follow its documented format."""
 
     def __init__(self, pattern: str) -> None:
-        """Build the error from the format; the value itself is not repeated.
-
-        Args:
-            pattern: The regular expression of the format.
-        """
+        """Build the error from the format; the value itself is not repeated."""
         super().__init__(f"The value does not match {pattern}")
 
 
@@ -60,8 +56,6 @@ class _SeedModel(BaseModel):
 
 
 class SeedMoney(_SeedModel):
-    """An amount of money in the seed file."""
-
     amount_minor: Annotated[int, Field(ge=0)]
     currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
 
@@ -76,8 +70,6 @@ class SeedCustomer(_SeedModel):
 
 
 class SeedProduct(_SeedModel):
-    """A product of the catalog."""
-
     product_id: Annotated[str, Field(min_length=1)]
     name: Annotated[str, Field(min_length=1)]
     description: Annotated[str, Field(min_length=1)]
@@ -129,8 +121,6 @@ class SeedOrder(_SeedModel):
 
 
 class CommerceSeed(_SeedModel):
-    """The commerce section of the seed file."""
-
     customers: tuple[SeedCustomer, ...]
     products: tuple[SeedProduct, ...]
     orders: tuple[SeedOrder, ...]

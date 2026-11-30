@@ -14,10 +14,10 @@ const headingVariants = cva("font-semibold text-text", {
 const elementByLevel = { 1: "h1", 2: "h2", 3: "h3" } as const;
 
 /** `page` is the title of a screen; `section` a block; `item` the name of an item. */
-export type HeadingSize = "page" | "section" | "item";
+type HeadingSize = "page" | "section" | "item";
 
 /** Props of {@link Heading}. */
-export type HeadingProps = {
+type HeadingProps = {
   readonly level: 1 | 2 | 3;
   readonly size?: HeadingSize;
   readonly children: ReactNode;

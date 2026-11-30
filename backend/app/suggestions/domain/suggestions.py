@@ -92,15 +92,10 @@ class Suggestion:
     """One suggestion of a ticket, with the state of both parts.
 
     Attributes:
-        suggestion_id: The identifier.
-        ticket_id: The ticket.
         trigger: Why it was created.
         intent_override: The intent that staff chose, when they chose one.
         requested_by: The account that asked for it; absent for `ticket_created`.
         created_at: When it was created.
-        trace_id: The trace of its job.
-        analysis: The analysis part.
-        draft: The draft part.
         sent_order_context: The order context sent to ai-service; absent before the request
             was stored, or for a ticket without an order. Confidential.
     """
@@ -253,9 +248,6 @@ def get_part_status(state: AnalysisState | DraftState) -> PartStatus:
 
     Args:
         state: The state of an analysis or a draft part.
-
-    Returns:
-        The status.
     """
     match state:
         case PendingPart():

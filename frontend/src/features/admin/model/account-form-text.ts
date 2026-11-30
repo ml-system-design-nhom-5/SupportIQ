@@ -47,7 +47,7 @@ export const accountFormText = {
 } as const;
 
 /** The texts of the reset dialog that name the account. */
-export type ResetDialogText = {
+type ResetDialogText = {
   readonly title: string;
   readonly description: string;
   readonly passwordHint: string;
@@ -55,7 +55,7 @@ export type ResetDialogText = {
 };
 
 /** The texts of the banners of a reset that name the account. */
-export type ResetOutcomeText = {
+type ResetOutcomeText = {
   readonly reset: string;
   readonly signedOutEverywhere: string;
   readonly notReset: string;

@@ -33,7 +33,7 @@ export type DraftMode = "viewing" | "editing" | "rejecting" | "keeping";
  * `edited_draft`: an edit of the previous draft.
  * `own_reply`: a reply that staff wrote after a rejection, or while there was no draft.
  */
-export type KeptTextOrigin = "edited_draft" | "own_reply";
+type KeptTextOrigin = "edited_draft" | "own_reply";
 
 /** What staff composed so far. */
 export type ComposerState = {

@@ -126,16 +126,6 @@ def _invalid_setting_name(error: BackendError) -> str | None:
 
 
 def run_command(arguments: CommandArguments, settings: Settings, events: EventRecorder) -> int:
-    """Run one subcommand with validated settings.
-
-    Args:
-        arguments: The parsed arguments.
-        settings: The validated settings.
-        events: The event recorder of the process.
-
-    Returns:
-        The exit status.
-    """
     match arguments:
         case ServeArguments():
             try:
@@ -169,9 +159,6 @@ def parse_arguments(argv: Sequence[str]) -> CommandArguments:
 
     Args:
         argv: The arguments after the program name.
-
-    Returns:
-        The arguments of the chosen subcommand.
     """
     parser = argparse.ArgumentParser(prog="backend", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)

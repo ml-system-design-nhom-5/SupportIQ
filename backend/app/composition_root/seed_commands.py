@@ -67,12 +67,6 @@ class SeedDocument(BaseModel):
 def load_seed_document(seed_file: Path) -> SeedDocument:
     """Read and validate the seed file.
 
-    Args:
-        seed_file: The path of the file.
-
-    Returns:
-        The validated document.
-
     Raises:
         SeedFileInvalidError: The file is missing or invalid.
     """
@@ -84,12 +78,6 @@ def load_seed_document(seed_file: Path) -> SeedDocument:
 
 def seed_passwords(settings: Settings) -> Mapping[Role, Password]:
     """Collect the password of each role, one secret setting per role (ADR-0009, statement 1).
-
-    Args:
-        settings: The validated settings.
-
-    Returns:
-        The passwords by role.
 
     Raises:
         SettingRequiredError: A password setting is absent.
@@ -109,13 +97,6 @@ async def hash_account_passwords(
     """Hash the password of every account, with a new salt per account.
 
     The seed uses the same port and adapter as every write that sets a password (ADR-0015).
-
-    Args:
-        document: The seed file.
-        passwords: The passwords by role.
-
-    Returns:
-        The hashes by login name.
     """
     hasher: PasswordHasher = Argon2Passwords()
     return {

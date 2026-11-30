@@ -42,8 +42,6 @@ class SessionAccount:
     """The account of a session, as `SessionView` shows it.
 
     Attributes:
-        account_id: The account.
-        role: Its role.
         display_name: The name shown for it. Confidential.
         customer_id: The customer of a customer account; absent otherwise.
     """
@@ -60,7 +58,6 @@ class NewSession:
 
     Attributes:
         session_id_hash: The hash of its identifier.
-        account_id: The account.
         role: The role of the account at creation.
         created_at: When it was created.
         expires_at: When its absolute lifetime ends.
@@ -100,7 +97,6 @@ class AuthenticatedSession:
 
     Attributes:
         session_id_hash: The hash of its identifier, for sign-out.
-        principal: Who is calling.
         account: The account, for `getCurrentSession`.
     """
 
@@ -151,11 +147,6 @@ def is_session_valid(session: StoredSession, now: datetime, policy: SessionPolic
     A role change or a deactivation deletes the sessions of the account in the same
     transaction (SEC-42), so the checks of the account are a second line of defense.
 
-    Args:
-        session: The stored session.
-        now: The current time.
-        policy: The session policy.
-
     Returns:
         True while the session is valid.
     """
@@ -170,11 +161,6 @@ def is_session_valid(session: StoredSession, now: datetime, policy: SessionPolic
 def is_touch_due(session: StoredSession, now: datetime, policy: SessionPolicy) -> bool:
     """Tell whether `last_seen_at` should be updated now.
 
-    Args:
-        session: The stored session.
-        now: The current time.
-        policy: The session policy.
-
     Returns:
         True once `touch_interval` has passed since the last touch.
     """
@@ -183,9 +169,6 @@ def is_touch_due(session: StoredSession, now: datetime, policy: SessionPolicy) -
 
 def to_principal(account: SessionAccount) -> Principal:
     """Build the principal of an account.
-
-    Args:
-        account: The account of the session.
 
     Returns:
         A `CustomerPrincipal` for a customer account, an `InternalPrincipal` otherwise.

@@ -31,11 +31,6 @@ class SettingRequiredError(BackendError):
     code: ClassVar[ErrorCode] = ErrorCode.INTERNAL_ERROR
 
     def __init__(self, setting_name: str) -> None:
-        """Keep the name of the setting.
-
-        Args:
-            setting_name: The name of the missing setting.
-        """
         super().__init__(f"The setting {setting_name} is required by this command")
         self.setting_name = setting_name
 
@@ -45,9 +40,6 @@ def load_settings(events: EventRecorder) -> Settings:
 
     Args:
         events: Where `settings.loaded` or `settings.invalid` is recorded.
-
-    Returns:
-        The validated settings.
 
     Raises:
         SettingsInvalidError: A setting is missing or invalid. The event names every such
@@ -71,9 +63,6 @@ def require_setting[ValueT](value: ValueT | None, setting_name: str) -> ValueT:
     Args:
         value: The value of the setting.
         setting_name: The name of the setting, for the error.
-
-    Returns:
-        The value.
 
     Raises:
         SettingRequiredError: The setting is absent.

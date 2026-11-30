@@ -12,7 +12,7 @@ import { Icon } from "@/design-system/primitives/icon";
 import { VisuallyHidden } from "@/design-system/primitives/visually-hidden";
 
 /** One warning. */
-export type WarningListItem = {
+type WarningListItem = {
   readonly warningId: string;
   /** The condition, for example "Missing information". */
   readonly title: string;
@@ -31,7 +31,7 @@ type WarningAcknowledgementProps =
   | { readonly acknowledgedIds?: never; readonly onAcknowledgedChange?: never };
 
 /** Props of {@link WarningList}. */
-export type WarningListProps = {
+type WarningListProps = {
   /** The warnings, at least one. */
   readonly warnings: readonly WarningListItem[];
 } & WarningAcknowledgementProps;

@@ -25,12 +25,9 @@ class SharedPorts:
     """The ports that every feature uses.
 
     Attributes:
-        clock: The clock of the process.
-        events: Where events are recorded.
         ids: Generates the IDs of new records.
         traces: Tells the trace of the work in progress.
         steps: Runs a step of work in a span of its own.
-        guard: The idempotency guard of retryable writes.
     """
 
     clock: Clock
@@ -47,17 +44,6 @@ def build_shared_ports(
     clock: Clock,
     tracer_provider: TracerProvider,
 ) -> SharedPorts:
-    """Create the shared ports.
-
-    Args:
-        settings: The validated settings.
-        events: Where events are recorded.
-        clock: The clock of the process.
-        tracer_provider: The tracer provider of the process.
-
-    Returns:
-        The shared ports.
-    """
     return SharedPorts(
         clock=clock,
         events=events,

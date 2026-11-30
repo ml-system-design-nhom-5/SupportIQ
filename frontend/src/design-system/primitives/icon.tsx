@@ -22,14 +22,13 @@ const iconVariants = cva("shrink-0", {
 });
 
 /** The tone of an icon: one of the color roles of UI-06. */
-export type IconTone =
-  "inherit" | "muted" | "primary" | "success" | "warning" | "danger" | "info" | "ai";
+type IconTone = "inherit" | "muted" | "primary" | "success" | "warning" | "danger" | "info" | "ai";
 
 /** The size of an icon: 12, 16, 24, or 32 px. `xs` fits a citation marker. */
-export type IconSize = "xs" | "sm" | "md" | "lg";
+type IconSize = "xs" | "sm" | "md" | "lg";
 
 /** Props of {@link Icon}. */
-export type IconProps = {
+type IconProps = {
   /** The lucide icon component. */
   readonly icon: LucideIcon;
   readonly size?: IconSize;

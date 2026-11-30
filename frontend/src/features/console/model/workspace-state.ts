@@ -4,7 +4,7 @@
  * the statuses and reason codes that `backend` sent (UI-14, UI-39).
  */
 import type { AiReasonCodeName, RecommendationName } from "@/design-system";
-import { assertNever } from "@/features/backend-requests";
+import { assertNever, optionalField } from "@/features/backend-requests";
 import type { ReadyAnalysis } from "@/features/console/model/analysis";
 import type { DraftPart, NoDraft, ReadyDraft } from "@/features/console/model/draft";
 import type { ReplyProposal, TicketEscalation } from "@/features/console/model/manager-handoff";
@@ -92,7 +92,7 @@ function getManagerHandoffState(workspace: TicketWorkspace): ReplyAreaState | un
     return {
       kind: "proposal",
       proposal: workspace.proposal,
-      ...(readyDraft === undefined ? {} : { draft: readyDraft }),
+      ...optionalField("draft", readyDraft),
     };
   }
   const escalation = workspace.status === "escalated" ? workspace.escalation : undefined;

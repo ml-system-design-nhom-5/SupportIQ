@@ -8,6 +8,7 @@ import {
   describeFailure,
   FailureBanner,
   isWriteOutcomeUnknown,
+  optionalField,
   type RequestFailure,
 } from "@/features/backend-requests";
 
@@ -63,7 +64,7 @@ export function WorkspaceBanners({
  */
 function ViewFailureBanner({ failure }: { readonly failure: RequestFailure }) {
   const { traceId } = describeFailure(failure);
-  const traceIdProps = traceId === undefined ? {} : { traceId };
+  const traceIdProps = optionalField("traceId", traceId);
   return isWriteOutcomeUnknown(failure) ? (
     <StatusBanner
       tone="danger"

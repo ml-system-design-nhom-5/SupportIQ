@@ -45,9 +45,6 @@ def build_suggestion_request(
         ticket: The ticket, whose `created_at` is `as_of`.
         pseudonymized_message: The message after pseudonymization.
         order: The ticket's order, when it has one.
-
-    Returns:
-        The request.
     """
     return SuggestionRequest(
         message=pseudonymized_message,

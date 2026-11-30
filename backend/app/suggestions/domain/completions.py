@@ -37,13 +37,10 @@ class PartCompletion:
     """The final state of one part, written once (backend ticket workflow design, Tables).
 
     Attributes:
-        part: The part.
         status: Its final status.
-        reason_codes: Its reason codes.
         versions: The versions that produced it; absent without a result.
         latency_ms: The time of the call; absent without a result.
         llm_usage: The LLM usage of a draft call, when the LLM answered.
-        mask_counts: The masks of a draft call.
         result_body: The response of ai-service as received; absent without a result.
             Confidential.
         completed_at: When the part left `pending`.
@@ -71,9 +68,6 @@ def build_analysis_completion(received: ReceivedAnalysis, completed_at: datetime
     Args:
         received: The analysis and its response body.
         completed_at: When it arrived.
-
-    Returns:
-        The completion of the analysis part.
     """
     return _ready_analysis(received.analysis, received.body, completed_at)
 
@@ -86,9 +80,6 @@ def build_embedded_analysis_completion(
     Args:
         received: The draft outcome and its response bodies.
         completed_at: When it arrived.
-
-    Returns:
-        The completion of the analysis part.
     """
     return _ready_analysis(received.outcome.details.analysis, received.analysis_body, completed_at)
 
@@ -101,9 +92,6 @@ def build_draft_completion(
     Args:
         received: The draft outcome and its response body.
         completed_at: When it arrived.
-
-    Returns:
-        The completion of the draft part.
     """
     outcome = received.outcome
     match outcome:
@@ -157,10 +145,6 @@ def build_part_audit_data(
     suggestion_id: SuggestionId, completion: PartCompletion
 ) -> Mapping[str, AuditDataValue]:
     """Build the data of `suggestion.part_completed`.
-
-    Args:
-        suggestion_id: The suggestion.
-        completion: The completion of the part.
 
     Returns:
         The data: suggestion ID, part, status, reason codes, versions, latency, LLM usage, and

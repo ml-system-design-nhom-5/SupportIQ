@@ -14,9 +14,6 @@ READINESS_METHODS = ("GET", "HEAD")
 def build_health_router(check_readiness: CheckReadiness) -> APIRouter:
     """Build the router of the health checks, which need no session (SEC-14).
 
-    Args:
-        check_readiness: The readiness use case.
-
     Returns:
         The router with `GET /health/live`, and `GET` and `HEAD` on `/health/ready`.
     """

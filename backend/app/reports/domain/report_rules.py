@@ -34,7 +34,6 @@ class CodeCount[CodeT: StrEnum]:
     """The number of records that carry one code or have one status.
 
     Attributes:
-        code: The code or the status.
         count: The records, at least one.
     """
 
@@ -48,9 +47,6 @@ def build_report_period(start_at: datetime, end_at: datetime) -> ReportPeriod:
     Args:
         start_at: The start, included.
         end_at: The end, excluded.
-
-    Returns:
-        The period.
 
     Raises:
         InvalidReportPeriodError: `start_at` is not earlier than `end_at`.

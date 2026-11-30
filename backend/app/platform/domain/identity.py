@@ -56,9 +56,6 @@ class StepTracer(Protocol):
     def step(self, name: SpanName) -> AbstractContextManager[None]:
         """Open the span of a step.
 
-        Args:
-            name: The step.
-
         Returns:
             The context that holds the span. An exception that leaves it marks nothing: an
             expected refusal is no failure, and the exception handler records real ones.
@@ -70,13 +67,6 @@ class StepTracer(Protocol):
 
         A suggestion job runs in the trace of the request that created its suggestion, so the
         trace ID that the suggestion stores names the job's spans too (LOG-04).
-
-        Args:
-            name: The step.
-            trace_id: The trace to join.
-
-        Returns:
-            The context that holds the span.
         """
         ...
 

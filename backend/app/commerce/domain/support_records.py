@@ -38,8 +38,6 @@ class OrderReferences:
     Attributes:
         order_id: The order identifier.
         tracking_code: The tracking code of its shipment; absent without a shipment record.
-        transaction_id: The payment transaction ID.
-        shipping_address: The shipping address.
     """
 
     order_id: OrderId
@@ -54,7 +52,6 @@ class AddressedOrder:
 
     Attributes:
         order: The order as the shop shows it.
-        shipping_address: The shipping address.
     """
 
     order: Order
@@ -69,9 +66,6 @@ class CustomerRecords(Protocol):
 
     async def load_contact(self, customer_id: CustomerId) -> CustomerContact | None:
         """Load the personal values of a customer.
-
-        Args:
-            customer_id: The customer.
 
         Returns:
             The values, or None when the customer is unknown.
@@ -93,20 +87,13 @@ class CustomerRecords(Protocol):
         ...
 
     async def load_product_names(self) -> tuple[str, ...]:
-        """Load the name of every product of the catalog, which is no personal data.
-
-        Returns:
-            The names.
-        """
+        """Load the name of every product of the catalog, which is no personal data."""
         ...
 
     async def load_display_names(
         self, customer_ids: frozenset[CustomerId]
     ) -> Mapping[CustomerId, str]:
         """Load the display names of several customers in one query.
-
-        Args:
-            customer_ids: The customers.
 
         Returns:
             The display name of each known customer.

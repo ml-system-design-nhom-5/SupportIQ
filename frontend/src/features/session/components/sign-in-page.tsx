@@ -5,7 +5,7 @@
  */
 import { useNavigate, useSearchParams } from "react-router";
 
-import { getRequestFailure } from "@/features/backend-requests";
+import { getRequestFailure, optionalField } from "@/features/backend-requests";
 import { type SignInCredentials, useSignIn } from "@/features/session/api/use-sign-in";
 import { type SignInFailure, SignInForm } from "@/features/session/components/sign-in-form";
 import { InvalidCredentialsError } from "@/features/session/model/invalid-credentials-error";
@@ -37,7 +37,7 @@ export function SignInPage() {
   return (
     <SignInForm
       isPending={signIn.isPending}
-      {...(failure === undefined ? {} : { failure })}
+      {...optionalField("failure", failure)}
       onSubmit={handleSubmit}
     />
   );

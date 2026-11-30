@@ -25,7 +25,6 @@ class AdminVersionsRoutes:
     """What the route of the versions in use needs from the composition root.
 
     Attributes:
-        get_versions: The read.
         guards: The `Origin` check and the session of a request.
     """
 
@@ -35,9 +34,6 @@ class AdminVersionsRoutes:
 
 def to_admin_versions_view(versions: VersionsInUse) -> AdminVersionsView:
     """Map the versions in use to the contract.
-
-    Args:
-        versions: The versions.
 
     Returns:
         The contract model: `ai_service_versions` is present exactly when
@@ -56,14 +52,7 @@ def to_admin_versions_view(versions: VersionsInUse) -> AdminVersionsView:
 
 
 def to_asset_versions_view(versions: AssetVersions) -> ContractAssetVersions:
-    """Map the release and asset versions of ai-service to the contract.
-
-    Args:
-        versions: The versions.
-
-    Returns:
-        The contract model.
-    """
+    """Map the release and asset versions of ai-service to the contract."""
     return ContractAssetVersions(
         release_id=versions.release_id,
         model_version=AssetVersion(versions.model_version),
@@ -80,9 +69,6 @@ def build_admin_versions_router(routes: AdminVersionsRoutes) -> APIRouter:
 
     Args:
         routes: The use case and the session dependency.
-
-    Returns:
-        The router.
     """
     router = APIRouter()
     current_session = Depends(routes.guards.current_session)

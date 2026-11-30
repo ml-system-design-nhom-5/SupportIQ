@@ -5,7 +5,7 @@
  * this version does not know is ignored (CON-22).
  */
 import type { AiReasonCodeName } from "@/design-system";
-import { requireMembers } from "@/features/backend-requests";
+import { optionalField, requireMembers } from "@/features/backend-requests";
 import type {
   CitationContract,
   DraftPartContract,
@@ -27,7 +27,7 @@ export type KbCitation = {
 };
 
 /** A citation of one field of the order context, with its value. */
-export type OrderCitation = {
+type OrderCitation = {
   readonly kind: "order_context";
   readonly citationId: string;
   readonly fact: OrderCitationFact;
@@ -37,7 +37,7 @@ export type OrderCitation = {
 export type Citation = KbCitation | OrderCitation;
 
 /** One segment of a draft, with pseudonyms restored. */
-export type DraftSegment = {
+type DraftSegment = {
   readonly segmentId: string;
   readonly paragraphIndex: number;
   readonly text: string;
@@ -88,7 +88,7 @@ export function toDraftPart(draft: DraftPartContract): DraftPart {
       return {
         status: draft.draft_status,
         reasonCodes: toAiReasonCodes(draft.reason_codes),
-        ...(draft.staff_note === undefined ? {} : { staffNote: draft.staff_note }),
+        ...optionalField("staffNote", draft.staff_note),
       };
     case "unavailable":
       return { status: "unavailable", reasonCode: toFirstReasonCode(draft.reason_codes) };
@@ -116,7 +116,7 @@ function toReadyDraft(draft: ReadyDraftContract): ReadyDraft {
     citations: draft.citations.flatMap(toCitations),
     text: draft.text,
     reasonCodes: toAiReasonCodes(draft.reason_codes),
-    ...(draft.staff_note === undefined ? {} : { staffNote: draft.staff_note }),
+    ...optionalField("staffNote", draft.staff_note),
   };
 }
 

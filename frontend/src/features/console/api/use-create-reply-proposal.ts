@@ -21,7 +21,7 @@ import { type ReplyProposal, toReplyProposal } from "@/features/console/model/ma
 import { describeReplyFailure } from "@/features/console/model/reply-failure";
 
 /** One Submit for approval: the request body and its key. */
-export type SubmittedProposal = KeyedWrite<CreateReplyProposalRequestContract>;
+type SubmittedProposal = KeyedWrite<CreateReplyProposalRequestContract>;
 
 /**
  * Submit the reply of a ticket for approval.

@@ -74,9 +74,6 @@ def to_suggestion_view(restored: RestoredSuggestion, views: ConsoleViewMappers) 
         views: The mappings of other features, for the asset versions and the amounts of
             order citations.
 
-    Returns:
-        The contract model.
-
     Raises:
         UnexpectedFailureError: A part is cancelled, or a ready draft lacks its text or a
             cited order fact: a defect.
@@ -91,9 +88,6 @@ def to_suggestion_view(restored: RestoredSuggestion, views: ConsoleViewMappers) 
 
 def to_pending_suggestion_view(suggestion: Suggestion) -> SuggestionView:
     """Map a new suggestion, whose two parts wait for their results, as `createSuggestion` answers.
-
-    Args:
-        suggestion: The new suggestion.
 
     Returns:
         The contract model, with both parts `pending`.

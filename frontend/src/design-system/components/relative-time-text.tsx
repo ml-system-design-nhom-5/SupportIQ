@@ -7,7 +7,7 @@ import { useNow } from "@/design-system/format/clock";
 import { formatDateTime, formatRelativeTime } from "@/design-system/format/date-time";
 
 /** Props of {@link RelativeTimeText}. */
-export type RelativeTimeTextProps = {
+type RelativeTimeTextProps = {
   /** An RFC 3339 timestamp (CON-17). */
   readonly timestamp: string;
 };

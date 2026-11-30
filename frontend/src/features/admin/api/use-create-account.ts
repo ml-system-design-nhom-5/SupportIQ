@@ -16,6 +16,7 @@ import {
   buildIdempotentWriteKey,
   forgetWrites,
   getRequestFailure,
+  optionalField,
   requestData,
   useWriteAttemptSender,
 } from "@/features/backend-requests";
@@ -23,7 +24,7 @@ import {
 const createAccountKey = buildIdempotentWriteKey("createAdminAccount");
 
 /** One submission of the create dialog. */
-export type NewAccount = AccountCreation & {
+type NewAccount = AccountCreation & {
   /** Stays while the fields stay the same (account management design, Shared behavior). */
   readonly idempotencyKey: string;
 };
@@ -74,7 +75,7 @@ function createAccount(client: BackendClient, newAccount: NewAccount): Promise<A
           role: newAccount.role,
           display_name: newAccount.displayName,
           password: newAccount.password,
-          ...(newAccount.loginNumber === undefined ? {} : { login_number: newAccount.loginNumber }),
+          ...optionalField("login_number", newAccount.loginNumber),
         },
       }),
     toAccount,

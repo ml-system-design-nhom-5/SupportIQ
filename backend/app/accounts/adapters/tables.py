@@ -12,8 +12,7 @@ from sqlalchemy import DateTime, LargeBinary, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
-class AccountsTables(DeclarativeBase):
-    """The declarative base of the tables that accounts owns."""
+class AccountsTables(DeclarativeBase): ...
 
 
 class AccountRow(AccountsTables):

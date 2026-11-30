@@ -57,9 +57,7 @@ class ShopTicketRoutes:
     """What the ticket routes of the shop need from the composition root.
 
     Attributes:
-        list_tickets: The caller's tickets.
         create_ticket: Ticket creation.
-        get_ticket: One ticket of the caller.
         guards: The `Origin` check and the session of a request.
     """
 
@@ -71,9 +69,6 @@ class ShopTicketRoutes:
 
 def to_shop_ticket_view(ticket: ShopTicket) -> ShopTicketView:
     """Map a ticket to the contract, without any field that could hold AI output.
-
-    Args:
-        ticket: The ticket.
 
     Returns:
         The contract model: `received` until staff send the reply, then `replied` with it.
@@ -98,9 +93,6 @@ def to_shop_ticket_view(ticket: ShopTicket) -> ShopTicketView:
 def render_created_ticket(ticket: ShopTicket) -> StoredResponse:
     """Write the `201` response of a creation, the one that every repeat returns.
 
-    Args:
-        ticket: The new ticket.
-
     Returns:
         The status and the exact body text.
     """
@@ -109,9 +101,6 @@ def render_created_ticket(ticket: ShopTicket) -> StoredResponse:
 
 def to_ticket_page(page: TicketPage) -> ShopTicketPage:
     """Map a page of tickets to the contract.
-
-    Args:
-        page: The page.
 
     Returns:
         The contract model; `next_cursor` is absent on the last page.
@@ -184,9 +173,6 @@ def build_shop_tickets_router(routes: ShopTicketRoutes) -> APIRouter:
 
     Args:
         routes: The use cases and dependencies.
-
-    Returns:
-        The router.
     """
     router = APIRouter()
     check_origin = Depends(routes.guards.check_origin)

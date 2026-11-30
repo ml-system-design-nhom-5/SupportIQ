@@ -21,7 +21,6 @@ class OrderViewMappers:
     Attributes:
         to_order_view: Maps an order to the shop's order view, without its shipping address
             and transaction ID.
-        to_money: Maps an amount to the contract's `Money`.
     """
 
     to_order_view: Callable[[Order], ShopOrderView]

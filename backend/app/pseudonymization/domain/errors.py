@@ -30,7 +30,6 @@ class PseudonymizationError(BackendError):
     reason: ClassVar[PseudonymizationFailureReason] = PseudonymizationFailureReason.DETECTOR_ERROR
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__("The message could not be pseudonymized, so nothing was sent.")
 
 
@@ -38,7 +37,6 @@ class NamedEntityModelMissingError(BackendError):
     """The pinned named-entity model is not installed, so `backend` does not start (ERR-17)."""
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__("The named-entity model en_core_web_sm is not installed.")
 
 
@@ -87,10 +85,5 @@ class PersonalDataLeftError(PseudonymizationError):
     )
 
     def __init__(self, pseudonym_type: PseudonymType) -> None:
-        """Build the error with its fixed detail.
-
-        Args:
-            pseudonym_type: The type of what the check found.
-        """
         super().__init__()
         self.pseudonym_type = pseudonym_type

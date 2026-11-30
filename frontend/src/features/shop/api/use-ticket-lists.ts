@@ -10,7 +10,7 @@ import {
 } from "@tanstack/react-query";
 
 import { type BackendClient, useBackendClient } from "@/api/client";
-import { requestData } from "@/features/backend-requests";
+import { optionalField, requestData } from "@/features/backend-requests";
 import { shopQueryKeys } from "@/features/shop/api/shop-query-keys";
 import { type ShopTicketPage, toShopTicketPage } from "@/features/shop/model/ticket";
 
@@ -71,8 +71,8 @@ export function useAllTickets(): TicketListQuery {
  */
 function fetchTicketPage(request: TicketPageRequest): Promise<ShopTicketPage> {
   const query = {
-    ...(request.orderId === undefined ? {} : { order_id: request.orderId }),
-    ...(request.cursor === undefined ? {} : { cursor: request.cursor }),
+    ...optionalField("order_id", request.orderId),
+    ...optionalField("cursor", request.cursor),
   };
   return requestData(
     () => request.client.GET("/v1/shop/tickets", { params: { query }, signal: request.signal }),

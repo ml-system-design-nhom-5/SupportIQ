@@ -7,8 +7,7 @@ from sqlalchemy import DateTime, LargeBinary, SmallInteger, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
-class IdempotencyTables(DeclarativeBase):
-    """The declarative base of the tables that idempotency owns."""
+class IdempotencyTables(DeclarativeBase): ...
 
 
 class IdempotencyRecordRow(IdempotencyTables):

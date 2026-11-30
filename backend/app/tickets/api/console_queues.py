@@ -41,9 +41,6 @@ def parse_status_filter(raw: str | None) -> TicketStatus:
     Args:
         raw: The parameter as sent, or None when absent.
 
-    Returns:
-        The queue.
-
     Raises:
         InvalidStatusFilterError: The parameter is missing or unknown.
     """
@@ -82,9 +79,6 @@ def parse_console_cursor(raw: str | None, status: TicketStatus) -> ConsoleTicket
 
 def to_summary_page(page: TicketSummaryPage) -> ContractTicketSummaryPage:
     """Map a page of a queue to the contract.
-
-    Args:
-        page: The page.
 
     Returns:
         The contract model; `next_cursor` is absent on the last page.

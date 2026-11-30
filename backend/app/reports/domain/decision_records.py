@@ -30,8 +30,6 @@ class ExportedPart:
     """One part of a suggestion, as stored.
 
     Attributes:
-        status: The stored status.
-        reason_codes: The stored AI reason codes.
         completed_at: When the part left `pending`; None while it is pending.
         result_fields: The fields of the stored ai-service response that the evaluation needs,
             with placeholders in its text; None for a part without a result. Confidential.
@@ -48,14 +46,11 @@ class SuggestionSnapshot:
     """The current suggestion of a ticket: what the AI produced and staff saw (ADR-0006).
 
     Attributes:
-        suggestion_id: The suggestion.
         trigger: Why it was created.
         intent_override: The intent that staff chose, when they chose one.
         created_at: When it was created.
         pseudonymized_message: The message as sent to ai-service; None when pseudonymization
             did not succeed, so nothing was sent. Confidential.
-        analysis: The analysis part.
-        draft: The draft part.
     """
 
     suggestion_id: SuggestionId
@@ -73,7 +68,6 @@ class ExportedDecision:
 
     Attributes:
         decision_type: Approve, edit, reject, or escalate.
-        staff_reason_codes: The staff reason codes.
         change_ratio: How much the sent body differs from the draft, from 0 to 1, for an edit
             or an approval; None otherwise.
         final_intent: The intent of the suggestion the decision was about, when known.
@@ -95,7 +89,6 @@ class DecisionRecord:
     """The record of one ticket closed or escalated in the period.
 
     Attributes:
-        ticket_id: The ticket.
         handling_mode: `assisted` or `manual`.
         study_pair_id: The study pair of an imported ticket, when it has one.
         study_batch: The study batch of an imported ticket, when it has one.

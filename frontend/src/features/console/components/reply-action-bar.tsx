@@ -17,6 +17,7 @@ import {
   CopyableText,
   PanelSection,
 } from "@/design-system";
+import { optionalField } from "@/features/backend-requests";
 import { FailureViewBanner } from "@/features/console/components/failure-view-banner";
 import type { ReplyComposer } from "@/features/console/components/use-reply-composer";
 import type { ReplyFailureView } from "@/features/console/model/reply-failure";
@@ -45,7 +46,7 @@ export function ReplyActionBar({ composer, actions }: ReplyActionBarProps) {
         <FailureSection failure={composer.failure} unsentText={composer.unsentText} />
       )}
       <ActionBar
-        {...(composer.barLine === undefined ? {} : { reason: composer.barLine })}
+        {...optionalField("reason", composer.barLine)}
         actions={
           <>
             {actions}

@@ -11,9 +11,6 @@ export type TicketSummaryContract = Schemas["TicketSummary"];
 /** `TicketSummaryPage`: one page of `listConsoleTickets`. */
 export type TicketSummaryPageContract = Schemas["TicketSummaryPage"];
 
-/** `ConsoleTicketStatus`: the status of the tickets that a queue lists. */
-export type ConsoleTicketStatusContract = Schemas["ConsoleTicketStatus"];
-
 /** `TicketWorkspace`: the body of `getConsoleTicket`. */
 export type TicketWorkspaceContract = Schemas["TicketWorkspace"];
 

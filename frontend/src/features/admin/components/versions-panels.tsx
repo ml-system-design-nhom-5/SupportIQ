@@ -29,7 +29,7 @@ import {
 const UNKNOWN_VERSION_TEXT = "Unknown";
 
 /** Props of {@link VersionsPanels}. */
-export type VersionsPanelsProps = {
+type VersionsPanelsProps = {
   readonly versions: VersionsInUse;
 };
 

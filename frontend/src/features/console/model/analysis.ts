@@ -4,7 +4,7 @@
  * that this version does not know maps to the safe value of its contract schema (CON-22).
  */
 import type { AiReasonCodeName, ConfidenceBandName, DocumentValidityName } from "@/design-system";
-import { requireMembers } from "@/features/backend-requests";
+import { optionalField, requireMembers } from "@/features/backend-requests";
 import type {
   AnalysisPartContract,
   RankedDocumentContract,
@@ -101,7 +101,7 @@ function toReadyAnalysis(analysis: ReadyAnalysisContract): ReadyAnalysis {
   const intent = toAnalysisIntent(analysis.intent);
   return {
     status: "ready",
-    ...(intent === undefined ? {} : { intent }),
+    ...optionalField("intent", intent),
     alternatives: analysis.alternatives.map((alternative) => ({
       intent: toIntent(alternative.label),
       probability: alternative.probability,
@@ -148,9 +148,7 @@ function toRankedDocument(document: RankedDocumentContract): RankedDocument {
     version: document.version,
     title: document.title,
     effectiveStartAt: document.effective_start_at,
-    ...(document.effective_end_at === undefined
-      ? {}
-      : { effectiveEndAt: document.effective_end_at }),
+    ...optionalField("effectiveEndAt", document.effective_end_at),
     validity: isValidity(document.validity) ? document.validity : "expired",
     rank: document.rank,
     snippet: document.snippet,

@@ -12,6 +12,7 @@ import { MenuSelect, PageColumn, PageHeader, useNow } from "@/design-system";
 import {
   categorizeFailure,
   getRequestFailure,
+  optionalField,
   type RequestFailure,
 } from "@/features/backend-requests";
 import { useConsoleReport } from "@/features/console/api/use-console-report";
@@ -101,7 +102,7 @@ function DeniedReportsPage({ failure }: DeniedReportsPageProps) {
   return (
     <PageColumn area="console">
       <title>{DOCUMENT_TITLE}</title>
-      <ReportsPermissionDenied {...(failure === undefined ? {} : { failure })} />
+      <ReportsPermissionDenied {...optionalField("failure", failure)} />
     </PageColumn>
   );
 }

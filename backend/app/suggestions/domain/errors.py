@@ -39,7 +39,6 @@ class SuggestionPendingError(BackendError):
     code: ClassVar[ErrorCode] = ErrorCode.SUGGESTION_PENDING
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__(
             "A part of the current suggestion is still pending. Try again when it is no longer"
             " pending."
@@ -52,7 +51,6 @@ class SuggestionSupersededError(BackendError):
     code: ClassVar[ErrorCode] = ErrorCode.SUGGESTION_SUPERSEDED
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__("The suggestion_id is not the ticket's current suggestion.")
 
 
@@ -60,7 +58,6 @@ class NoIntentKnownError(InvalidRequestError):
     """An intent correction came while no intent is known and nothing is pending (422)."""
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__(
             "No intent is known yet, so the intent cannot be corrected. Retry the AI or reply"
             " without a draft."
@@ -71,7 +68,6 @@ class NothingToRetryError(InvalidRequestError):
     """A retry came while the current suggestion has no failure that a retry can fix (422)."""
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__("The current suggestion has no part that a retry can fix.")
 
 
@@ -89,7 +85,6 @@ class AiServiceUnavailableError(BackendError):
     code: ClassVar[ErrorCode] = ErrorCode.NOT_READY
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__(_AI_SERVICE_NOT_READY_DETAIL)
 
 
@@ -113,7 +108,6 @@ class AiServiceReadUnavailableError(BackendError):
     is_logged_where_handled: ClassVar[bool] = True
 
     def __init__(self) -> None:
-        """Build the error with its fixed detail."""
         super().__init__(_AI_SERVICE_NOT_READY_DETAIL)
 
 

@@ -22,7 +22,7 @@ export type IntentUse<Value extends string = string> = {
 };
 
 /** An intent of the Other intent menu. */
-export type IntentOption<Value extends string = string> = {
+type IntentOption<Value extends string = string> = {
   readonly value: Value;
   readonly name: string;
 };
@@ -61,6 +61,7 @@ export function OtherIntentMenu<Value extends string>({ correction }: OtherInten
     <DropdownMenuPrimitive.Root modal={false}>
       <DropdownMenuPrimitive.Trigger
         asChild
+        // TODO(#69): inline, because design-system cannot import optionalField (TS-06).
         {...(otherIntentId === undefined ? {} : { id: otherIntentId })}
       >
         <Button size="sm" variant="ghost">
@@ -74,6 +75,7 @@ export function OtherIntentMenu<Value extends string>({ correction }: OtherInten
           align="start"
           sideOffset={4}
           className={cn(MENU_CONTENT_CLASSES, "max-h-screen overflow-y-auto")}
+          // TODO(#69): inline, because design-system cannot import optionalField (TS-06).
           {...(otherIntentId === undefined ? {} : { "aria-labelledby": otherIntentId })}
         >
           {correction.otherIntents.map((option) => (

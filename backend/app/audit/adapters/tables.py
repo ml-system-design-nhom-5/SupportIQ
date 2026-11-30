@@ -8,8 +8,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
-class AuditTables(DeclarativeBase):
-    """The declarative base of the tables that audit owns."""
+class AuditTables(DeclarativeBase): ...
 
 
 class AuditLogEntryRow(AuditTables):

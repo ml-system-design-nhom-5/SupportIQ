@@ -16,7 +16,7 @@ export type ColumnRailMark = {
 };
 
 /** Props of {@link ColumnRail}. */
-export type ColumnRailProps = {
+type ColumnRailProps = {
   /** The name of the open button, such as "Open inbox". */
   readonly openLabel: string;
   readonly openIcon: LucideIcon;

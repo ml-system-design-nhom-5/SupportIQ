@@ -12,7 +12,7 @@ import { DeveloperDetailsModal } from "@/features/console/components/developer-d
 import type { DeveloperDetails } from "@/features/console/model/developer-details";
 
 /** Props of {@link DeveloperDetailsView}. */
-export type DeveloperDetailsViewProps = {
+type DeveloperDetailsViewProps = {
   readonly details: DeveloperDetails;
   readonly ticketId?: string;
   readonly suggestionId?: string;

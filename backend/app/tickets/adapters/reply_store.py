@@ -39,11 +39,7 @@ class PostgresReplyStore:
         self._session = session
 
     async def insert_reply(self, reply: SentReply) -> None:
-        """Insert the one reply of a ticket; the unique `ticket_id` refuses a second one.
-
-        Args:
-            reply: The reply.
-        """
+        """Insert the one reply of a ticket; the unique `ticket_id` refuses a second one."""
         await self._session.execute(
             insert(ReplyRow).values(
                 reply_id=reply.reply_id,
@@ -62,9 +58,6 @@ class PostgresReplyStore:
 
     async def load_reply(self, ticket_id: TicketId) -> SentReply | None:
         """Load the reply of a ticket.
-
-        Args:
-            ticket_id: The ticket.
 
         Returns:
             The reply, or None before it is sent.
@@ -92,11 +85,7 @@ class PostgresReplyStore:
         )
 
     async def insert_decision(self, decision: RecordedDecision) -> None:
-        """Insert a staff decision; it holds no text (ADR-0006).
-
-        Args:
-            decision: The decision.
-        """
+        """Insert a staff decision; it holds no text (ADR-0006)."""
         staff_decision = decision.decision
         await self._session.execute(
             insert(StaffDecisionRow).values(

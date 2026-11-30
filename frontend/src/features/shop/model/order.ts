@@ -6,6 +6,7 @@
 import type { Money, OrderStatusName, RefundStatusName, ShipmentStatusName } from "@/design-system";
 import { formatCount } from "@/design-system";
 import {
+  optionalField,
   requireMembers,
   toMoney,
   toOrderStatus,
@@ -125,10 +126,8 @@ function toShipment(shipment: ShopOrderContract["shipment"]): Shipment {
   requireMembers(shipment, ["shipment_status"]);
   return {
     status: toShipmentStatus(shipment.shipment_status),
-    ...(shipment.estimated_delivery_at === undefined
-      ? {}
-      : { estimatedDeliveryAt: shipment.estimated_delivery_at }),
-    ...(shipment.delivered_at === undefined ? {} : { deliveredAt: shipment.delivered_at }),
+    ...optionalField("estimatedDeliveryAt", shipment.estimated_delivery_at),
+    ...optionalField("deliveredAt", shipment.delivered_at),
   };
 }
 

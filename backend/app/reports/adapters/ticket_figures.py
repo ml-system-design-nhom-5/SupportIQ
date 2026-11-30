@@ -46,21 +46,11 @@ class PostgresTicketFigures:
     """Implement the `TicketFigures` port in the read transaction of one session."""
 
     def __init__(self, session: AsyncSession) -> None:
-        """Bind the store to the session of a transaction.
-
-        Args:
-            session: The session of the report's transaction.
-        """
+        """Bind the store to the session of a transaction."""
         self._session = session
 
     async def load_ticket_counts(self, period: ReportPeriod) -> TicketCounts:
         """Count the tickets created and the tickets closed in the period, by handling mode.
-
-        Args:
-            period: The period.
-
-        Returns:
-            The counts.
 
         Raises:
             UnexpectedFailureError: A stored handling mode is no value of its enum: a defect.
@@ -92,12 +82,6 @@ class PostgresTicketFigures:
         Only a ticket first viewed no later than its reply counts: the handling clock starts at
         the first view (NFR-11), and `handling_duration` is NULL for every other ticket.
 
-        Args:
-            period: The period.
-
-        Returns:
-            The handling time of each mode.
-
         Raises:
             UnexpectedFailureError: A stored handling mode is no value of its enum: a defect.
         """
@@ -122,9 +106,6 @@ class PostgresTicketFigures:
     async def load_draft_decisions(self, period: ReportPeriod) -> DraftDecisions:
         """Count the `approve`, `edit`, and `reject` decisions of the period.
 
-        Args:
-            period: The period.
-
         Returns:
             The counts, overall and by staff reason code.
 
@@ -144,9 +125,6 @@ class PostgresTicketFigures:
 
     async def load_escalations(self, period: ReportPeriod) -> Escalations:
         """Count the escalations of the period.
-
-        Args:
-            period: The period.
 
         Returns:
             The counts, overall and by staff reason code.

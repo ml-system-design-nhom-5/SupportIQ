@@ -80,9 +80,6 @@ class PostgresSuggestionStore:
         Args:
             ticket_id: The ticket, locked by the transaction.
             completed_at: When the parts were cancelled.
-
-        Returns:
-            The suggestions that had a pending part.
         """
         of_ticket = select(SuggestionRow.suggestion_id).where(SuggestionRow.ticket_id == ticket_id)
         cancelled = await self._session.scalars(
@@ -106,11 +103,7 @@ class PostgresSuggestionStore:
         return tuple(SuggestionId(suggestion_id) for suggestion_id in cancelled_ids)
 
     async def insert_suggestion(self, suggestion: NewSuggestion) -> None:
-        """Insert a suggestion, its two pending parts, and its queued job.
-
-        Args:
-            suggestion: The suggestion.
-        """
+        """Insert a suggestion, its two pending parts, and its queued job."""
         suggestion_id = UUID(suggestion.suggestion_id)
         self._session.add(
             SuggestionRow(
@@ -150,9 +143,6 @@ class PostgresSuggestionStore:
 
     async def load_suggestion(self, suggestion_id: SuggestionId) -> Suggestion | None:
         """Load one suggestion with both parts.
-
-        Args:
-            suggestion_id: The suggestion.
 
         Returns:
             The suggestion, or None when it is unknown.
@@ -197,9 +187,6 @@ class PostgresSuggestionStore:
         self, suggestion_ids: frozenset[SuggestionId]
     ) -> Mapping[SuggestionId, Suggestion]:
         """Load several suggestions in two queries.
-
-        Args:
-            suggestion_ids: The suggestions.
 
         Returns:
             Each known suggestion by its ID.
@@ -340,9 +327,6 @@ class PostgresSuggestionJobStore:
     async def lock_job(self, suggestion_id: SuggestionId) -> LockedJob | None:
         """Lock a job row for the rest of the transaction.
 
-        Args:
-            suggestion_id: The suggestion of the job.
-
         Returns:
             The job, or None when it is unknown.
 
@@ -361,12 +345,7 @@ class PostgresSuggestionJobStore:
         return LockedJob(parse_stored_enum(JobState, row.state), row.attempt_number)
 
     async def save_request(self, suggestion_id: SuggestionId, request: SuggestionRequest) -> None:
-        """Write the request of a suggestion when it is still absent.
-
-        Args:
-            suggestion_id: The suggestion.
-            request: The request.
-        """
+        """Write the request of a suggestion when it is still absent."""
         body: object = json.loads(to_request_body(request))
         await self._session.execute(
             update(SuggestionRow)
@@ -379,10 +358,6 @@ class PostgresSuggestionJobStore:
 
     async def complete_part(self, suggestion_id: SuggestionId, completion: PartCompletion) -> bool:
         """Write the final state of a part that is still `pending`.
-
-        Args:
-            suggestion_id: The suggestion.
-            completion: What to write.
 
         Returns:
             True when the part was pending and is now final.
@@ -498,12 +473,7 @@ class PostgresSuggestionJobStore:
         await self._session.flush()
 
     async def finish_job(self, suggestion_id: SuggestionId, now: datetime) -> None:
-        """Set a job `done`.
-
-        Args:
-            suggestion_id: The suggestion of the job.
-            now: The current time.
-        """
+        """Set a job `done`."""
         await self._session.execute(
             update(SuggestionJobRow)
             .where(SuggestionJobRow.suggestion_id == UUID(suggestion_id))

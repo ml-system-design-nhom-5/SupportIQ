@@ -15,10 +15,10 @@ const messageVariants = cva("flex items-start gap-2 text-sm", {
 });
 
 /** `danger` for an error, `muted` for a hint, `success` for a confirmation. */
-export type InlineMessageTone = "danger" | "muted" | "success";
+type InlineMessageTone = "danger" | "muted" | "success";
 
 /** Props of {@link InlineMessage}. */
-export type InlineMessageProps = {
+type InlineMessageProps = {
   readonly tone: InlineMessageTone;
   readonly icon: LucideIcon;
   /** `alert` announces an error when it appears. */

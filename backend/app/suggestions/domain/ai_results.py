@@ -38,13 +38,7 @@ class OrderContext:
     Attributes:
         order_status: The order status.
         placed_at: When it was placed.
-        order_total: The total paid.
-        shipping_cost: The shipping cost.
-        shipment_status: The shipment status.
-        estimated_delivery_at: The estimated delivery.
         delivered_at: When it was delivered.
-        refund_status: The refund status.
-        refund_amount: The refund amount.
         refund_requested_at: When the refund was requested.
     """
 
@@ -108,7 +102,6 @@ class StepLatencies:
     """The time of each step of one call, in milliseconds.
 
     Attributes:
-        total_ms: The whole call.
         analysis_ms: The steps up to routing.
         llm_ms: The LLM step; absent when the LLM was not called.
     """
@@ -123,9 +116,7 @@ class ModelIntent:
     """The top intent of the model, with its calibrated probability.
 
     Attributes:
-        label: The intent.
         probability: The calibrated probability, in [0, 1].
-        confidence_band: Its band.
     """
 
     label: IntentLabel
@@ -135,11 +126,7 @@ class ModelIntent:
 
 @dataclass(frozen=True, slots=True)
 class StaffIntent:
-    """An intent that staff chose, without a probability.
-
-    Attributes:
-        label: The intent.
-    """
+    """An intent that staff chose, without a probability."""
 
     label: IntentLabel
 
@@ -152,7 +139,6 @@ class IntentAlternative:
     """A further candidate intent of the model.
 
     Attributes:
-        label: The intent.
         probability: The calibrated probability, in [0, 1].
     """
 
@@ -165,15 +151,10 @@ class RankedDocument:
     """A KB document version that retrieval found.
 
     Attributes:
-        document_id: The document.
-        version: The version.
-        title: The title.
-        policy_key: The policy key.
         effective_start_at: When the version takes effect.
         effective_end_at: When it stops; absent when open-ended.
         validity: Whether it supports a claim at `as_of`.
         rank: The rank, from 1.
-        snippet: The supporting snippet.
     """
 
     document_id: KbDocumentId
@@ -206,7 +187,6 @@ class AiWarning:
 
     Attributes:
         warning_id: Unique within its suggestion.
-        reason_code: Why.
     """
 
     warning_id: str
@@ -220,12 +200,6 @@ class Analysis:
     Attributes:
         intent: The intent that the pipeline used.
         alternatives: The next most likely intents.
-        is_in_scope: Whether the intent is in scope.
-        documents: The ranked documents.
-        routing: The routing recommendation.
-        warnings: The warnings.
-        versions: The versions that produced it.
-        step_latencies: The time of each step.
     """
 
     intent: AnalysisIntent
@@ -245,8 +219,6 @@ class DraftSegment:
     Attributes:
         segment_id: Unique within the draft.
         paragraph_index: The paragraph, from 0, never decreasing.
-        text: The text.
-        citation_ids: The citations that support it.
     """
 
     segment_id: str
@@ -261,9 +233,6 @@ class KbDocumentCitation:
 
     Attributes:
         citation_id: Unique within the draft.
-        document_id: The document.
-        version: The version.
-        snippet: The supporting snippet.
     """
 
     citation_id: str
@@ -278,7 +247,6 @@ class OrderContextCitation:
 
     Attributes:
         citation_id: Unique within the draft.
-        field: The field.
     """
 
     citation_id: str
@@ -339,7 +307,6 @@ class DraftOutcomeDetails:
         reason_codes: The routing codes plus the codes of the drafting step.
         analysis: The analysis computed in the same call.
         staff_note: AI text for staff only, with placeholders; absent when empty.
-        versions: The versions that produced the outcome.
         step_latencies: The time of each step of the call.
         mask_counts: The masks applied before the LLM call.
         llm_usage: The LLM usage, when the LLM answered.
@@ -364,7 +331,6 @@ class DraftReady:
 
     Attributes:
         details: The fields of every outcome.
-        draft: The draft.
     """
 
     details: DraftOutcomeDetails
@@ -392,7 +358,6 @@ class ReceivedAnalysis:
     """An analysis and the response body it came from, stored as received (ADR-0010).
 
     Attributes:
-        analysis: The parsed analysis.
         body: The JSON text of the response. Internal.
     """
 
@@ -405,7 +370,6 @@ class ReceivedDraftOutcome:
     """A draft outcome and the response body it came from, stored as received.
 
     Attributes:
-        outcome: The parsed outcome.
         body: The JSON text of the response. Confidential.
         analysis_body: The JSON text of its embedded `analysis`, stored as the analysis part
             when the `createAnalysis` call of the same suggestion failed or was not made.

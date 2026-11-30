@@ -7,8 +7,6 @@ from app.platform.domain import MILLISECONDS_PER_SECOND
 
 
 class SystemClock:
-    """Implement the `Clock` port with the system time."""
-
     def now(self) -> datetime:
         """Return the current time, timezone-aware and in UTC (PY-26)."""
         return datetime.now(UTC)

@@ -70,7 +70,6 @@ class RandomSessionTokens:
     """Implement the `SessionTokenGenerator` port with the system's secure random source."""
 
     def generate(self) -> SessionToken:
-        """Return a new random session identifier."""
         return SessionToken(secrets.token_urlsafe(_SESSION_TOKEN_BYTES))
 
 

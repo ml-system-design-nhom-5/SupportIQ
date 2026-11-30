@@ -11,7 +11,7 @@ import { FieldLabel } from "@/design-system/primitives/field-label";
 import { Text } from "@/design-system/primitives/text";
 
 /** Props of {@link FormField}. */
-export type FormFieldProps = {
+type FormFieldProps = {
   /** The `id` of the input inside. */
   readonly inputId: string;
   readonly label: string;

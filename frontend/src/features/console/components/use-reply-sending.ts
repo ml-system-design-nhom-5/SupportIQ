@@ -51,14 +51,14 @@ export type ReplySending = {
 };
 
 /** What the reply area does after a send. */
-export type ReplySendingEvents = {
+type ReplySendingEvents = {
   readonly onSent: () => void;
   /** A colleague escalated the ticket or submitted it meanwhile, so the send was refused. */
   readonly onTakenByColleague: () => void;
 };
 
 /** What the send reads of the reply area now. */
-export type ComposedReply = {
+type ComposedReply = {
   readonly ticket: ComposerTicket;
   readonly state: ComposerState;
   /** Why Send reply is disabled; undefined while it is enabled. */

@@ -20,9 +20,6 @@ def to_optional_uuid(identifier: str | None) -> UUID | None:
 def to_optional_suggestion_id(value: UUID | None) -> SuggestionId | None:
     """Turn the value of an optional `uuid` column into a suggestion ID.
 
-    Args:
-        value: The column value.
-
     Returns:
         The suggestion ID, or None.
     """

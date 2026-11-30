@@ -26,7 +26,7 @@ import { Panel } from "@/design-system/primitives/panel";
 import { VisuallyHidden } from "@/design-system/primitives/visually-hidden";
 
 /** A further candidate of the model. */
-export type IntentStripCandidate<Value extends string = string> = {
+type IntentStripCandidate<Value extends string = string> = {
   readonly name: string;
   readonly probability: number;
   /** What {@link IntentUse.onUseIntent} receives; absent for an intent that staff cannot choose. */
@@ -34,13 +34,13 @@ export type IntentStripCandidate<Value extends string = string> = {
 };
 
 /** The confidence of a predicted intent. */
-export type IntentConfidence = {
+type IntentConfidence = {
   readonly band: ConfidenceBandName;
   readonly probability: number;
 };
 
 /** Props of {@link IntentStrip}. */
-export type IntentStripProps<Value extends string = string> = {
+type IntentStripProps<Value extends string = string> = {
   /** The name of the intent, for example "Refund status". */
   readonly intentName: string;
   /** The confidence of a predicted intent; absent for an intent that staff chose. */

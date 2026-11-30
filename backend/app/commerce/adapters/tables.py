@@ -12,8 +12,7 @@ from sqlalchemy import BigInteger, DateTime, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
-class CommerceTables(DeclarativeBase):
-    """The declarative base of the tables that commerce owns."""
+class CommerceTables(DeclarativeBase): ...
 
 
 class CustomerRow(CommerceTables):
@@ -41,8 +40,6 @@ class ProductRow(CommerceTables):
 
 
 class OrderRow(CommerceTables):
-    """A row of `orders`."""
-
     __tablename__ = "orders"
 
     order_id: Mapped[str] = mapped_column(Text, primary_key=True)

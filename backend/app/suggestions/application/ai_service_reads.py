@@ -35,8 +35,6 @@ class AiServiceReadPorts:
     """The ports of the reads of ai-service.
 
     Attributes:
-        authorizer: The role checks.
-        ai_service: The client of ai-service.
         events: Where a failed call is recorded.
         steps: Runs each call in its span.
     """
@@ -52,7 +50,6 @@ class VersionsInUse:
     """The versions in use, for the admin area: versions only (ADR-0012, SEC-41).
 
     Attributes:
-        backend_version: The build version of backend.
         ai_service_versions: The release and asset versions that ai-service serves; absent
             when ai-service did not answer in time or answered with an error.
     """
@@ -65,21 +62,10 @@ class GetConsoleKbDocumentVersion:
     """Return one KB document version in full (`getConsoleKbDocumentVersion`)."""
 
     def __init__(self, ports: AiServiceReadPorts) -> None:
-        """Keep the ports.
-
-        Args:
-            ports: The ports.
-        """
         self._ports = ports
 
     def authorize(self, principal: Principal) -> SupportPrincipal:
         """Allow only staff and managers, before the path is parsed.
-
-        Args:
-            principal: The caller.
-
-        Returns:
-            The caller as a member of support.
 
         Raises:
             ForbiddenRoleError: The caller is a customer or an admin.
@@ -92,10 +78,6 @@ class GetConsoleKbDocumentVersion:
         self, document_id: KbDocumentId, version: KbDocumentVersionTag
     ) -> KbDocumentVersion:
         """Read the document version from ai-service, after `authorize` allowed the caller.
-
-        Args:
-            document_id: The KB document.
-            version: The version of the document.
 
         Returns:
             The document version, as ai-service serves it.
@@ -141,9 +123,6 @@ class GetAdminVersions:
 
     async def execute(self, principal: Principal) -> VersionsInUse:
         """Read the versions that ai-service serves, next to the build version of backend.
-
-        Args:
-            principal: The caller.
 
         Returns:
             The versions; without those of ai-service when it could not answer, which is

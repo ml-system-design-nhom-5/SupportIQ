@@ -26,7 +26,7 @@ const textByCopyOutcome: Readonly<Record<CopyOutcome, string>> = {
 };
 
 /** Props of {@link SuggestedPasswordField}. */
-export type SuggestedPasswordFieldProps = {
+type SuggestedPasswordFieldProps = {
   readonly inputId: string;
   readonly password: string;
   readonly hint: string;

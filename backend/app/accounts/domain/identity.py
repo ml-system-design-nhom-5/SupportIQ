@@ -62,12 +62,7 @@ class SessionToken:
 
 @dataclass(frozen=True, slots=True)
 class CustomerPrincipal:
-    """A signed-in customer. Every commerce and ticket query filters by its `customer_id`.
-
-    Attributes:
-        account_id: The account.
-        customer_id: The simulated customer of the account.
-    """
+    """A signed-in customer. Every commerce and ticket query filters by its `customer_id`."""
 
     account_id: AccountId
     customer_id: CustomerId
@@ -75,12 +70,7 @@ class CustomerPrincipal:
 
 @dataclass(frozen=True, slots=True)
 class InternalPrincipal:
-    """A signed-in member of staff, manager, or admin.
-
-    Attributes:
-        account_id: The account.
-        role: Its role.
-    """
+    """A signed-in member of staff, manager, or admin."""
 
     account_id: AccountId
     role: InternalRole
@@ -101,7 +91,6 @@ class SupportPrincipal:
     run after the check (SEC-16).
 
     Attributes:
-        account_id: The account.
         role: `staff` or `manager`.
     """
 
@@ -115,9 +104,6 @@ class AdminPrincipal:
 
     Only `Authorizer.require_admin` creates one, so an admin use case that takes it can only
     run after the check.
-
-    Attributes:
-        account_id: The account.
     """
 
     account_id: AccountId

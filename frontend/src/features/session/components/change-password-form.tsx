@@ -48,7 +48,7 @@ export type CompletedPasswordChange = {
 };
 
 /** Props of {@link ChangePasswordForm}. */
-export type ChangePasswordFormProps = {
+type ChangePasswordFormProps = {
   readonly onChanged: (change: CompletedPasswordChange) => void;
   readonly onCancel: () => void;
 };

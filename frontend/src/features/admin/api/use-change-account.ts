@@ -39,7 +39,7 @@ const failuresThatReload: ReadonlySet<AccountChangeFailureKind> = new Set([
 ]);
 
 /** One confirmation of a change. */
-export type AccountChangeRequest = {
+type AccountChangeRequest = {
   readonly change: AccountChange;
   /** Stays when the admin confirms the same change again after a failure (admin UI design). */
   readonly idempotencyKey: string;

@@ -56,7 +56,6 @@ class PseudonymEntry:
 
     Attributes:
         pseudonym: The pseudonym, such as `[NAME_1]`.
-        pseudonym_type: Its type.
         original_value: The spelling that appears first in the message.
     """
 
