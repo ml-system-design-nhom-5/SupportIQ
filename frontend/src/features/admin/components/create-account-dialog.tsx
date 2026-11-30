@@ -38,6 +38,7 @@ import {
   describeFailure,
   FailureBanner,
   getRequestFailure,
+  optionalField,
   type RequestFailure,
   useFormIdempotencyKey,
 } from "@/features/backend-requests";
@@ -57,7 +58,7 @@ const roleOptions: readonly RadioOption<AssignableRole>[] = [
 ];
 
 /** Props of {@link CreateAccountDialog}. */
-export type CreateAccountDialogProps = {
+type CreateAccountDialogProps = {
   readonly returnFocus: DialogReturnFocus;
   /** Closes the dialog with what the page says: the new account, or permission denied. */
   readonly onNotice: (notice: AccountNotice) => void;
@@ -200,7 +201,7 @@ export function CreateAccountDialog({ returnFocus, onNotice, onCancel }: CreateA
  */
 function CreationFailureBanner({ failure }: { readonly failure: RequestFailure }) {
   const { traceId } = describeFailure(failure);
-  const traceIdProps = traceId === undefined ? {} : { traceId };
+  const traceIdProps = optionalField("traceId", traceId);
   const kind = classifyCreationFailure(failure);
   switch (kind) {
     case "refused":

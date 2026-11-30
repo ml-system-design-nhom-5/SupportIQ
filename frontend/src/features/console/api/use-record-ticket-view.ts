@@ -12,13 +12,14 @@ import { useBackendClient } from "@/api/client";
 import {
   buildIdempotentWriteKey,
   getRequestFailure,
+  optionalField,
   type RequestFailure,
   requestNoContent,
   useCreateIdempotencyKey,
 } from "@/features/backend-requests";
 
 /** The state of the view of one opening of the workspace. */
-export type TicketViewState = {
+type TicketViewState = {
   /** True once `backend` answered, with success or a failure. */
   readonly isSettled: boolean;
   /** The failure, after the automatic retries; absent after a success. */
@@ -53,5 +54,5 @@ export function useRecordTicketView(ticketId: string): TicketViewState {
     mutate();
   }, [mutate]);
   const failure = getRequestFailure(error);
-  return { isSettled: isSuccess || isError, ...(failure === undefined ? {} : { failure }) };
+  return { isSettled: isSuccess || isError, ...optionalField("failure", failure) };
 }

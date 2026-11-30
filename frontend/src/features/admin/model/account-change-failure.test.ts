@@ -45,6 +45,8 @@ describe("classifyChangeFailure, other failures", () => {
       { kind: "problem", status: 503, problemType: "not_ready", isAfterUnknownOutcome: true },
       "outcome_unknown",
     ],
+    [{ kind: "problem", status: 502, problemType: "invalid_request" }, "outcome_unknown"],
+    [{ kind: "problem", status: 504, problemType: "not_found" }, "outcome_unknown"],
     [{ kind: "ingress", status: 502 }, "outcome_unknown"],
     [{ kind: "ingress", status: 504 }, "outcome_unknown"],
     [{ kind: "network" }, "outcome_unknown"],

@@ -16,7 +16,7 @@ export type OrderRowStatus = {
 };
 
 /** Props of {@link OrderRow}. */
-export type OrderRowProps = {
+type OrderRowProps = {
   readonly orderId: string;
   /** When the customer placed the order, as an RFC 3339 timestamp. */
   readonly placedAt: string;

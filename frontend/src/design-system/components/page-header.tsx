@@ -15,10 +15,10 @@ const titleVariants = cva("min-w-0 font-semibold text-text", {
 });
 
 /** `comfortable` is the shop header; `compact` is the header of the admin area. */
-export type PageHeaderDensity = "comfortable" | "compact";
+type PageHeaderDensity = "comfortable" | "compact";
 
 /** Props of {@link PageHeader}. */
-export type PageHeaderProps = {
+type PageHeaderProps = {
   /** The `h1` of the screen. */
   readonly title: ReactNode;
   /** Short muted text next to the title, such as the date of an order. */

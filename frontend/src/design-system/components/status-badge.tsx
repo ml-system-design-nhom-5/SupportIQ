@@ -6,7 +6,7 @@ import type { StatusPresentation } from "@/design-system/components/status-prese
 import { Icon } from "@/design-system/primitives/icon";
 
 /** Props of {@link StatusBadge}. */
-export type StatusBadgeProps = {
+type StatusBadgeProps = {
   /** One of the presentations in `status-presentations.ts`. */
   readonly presentation: StatusPresentation;
 };

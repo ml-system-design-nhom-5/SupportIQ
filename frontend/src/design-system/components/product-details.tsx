@@ -10,7 +10,7 @@ import { ProductImage } from "@/design-system/components/product-image";
 import type { Money } from "@/design-system/format/money";
 
 /** Props of {@link ProductDetails}. */
-export type ProductDetailsProps = {
+type ProductDetailsProps = {
   readonly name: string;
   readonly category: string;
   readonly price: Money;

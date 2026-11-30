@@ -10,7 +10,7 @@ import {
 import { useBackendClient } from "@/api/client";
 import { adminQueryKeys } from "@/features/admin/api/admin-query-keys";
 import { type AccountPage, toAccountPage } from "@/features/admin/model/account";
-import { requestData } from "@/features/backend-requests";
+import { optionalField, requestData } from "@/features/backend-requests";
 
 /** The data of the cached account list. */
 export type AccountListData = InfiniteData<AccountPage, string | undefined>;
@@ -32,7 +32,7 @@ export function useAccounts(): AccountListQuery {
       requestData(
         () =>
           client.GET("/v1/admin/accounts", {
-            params: { query: pageParam === undefined ? {} : { cursor: pageParam } },
+            params: { query: optionalField("cursor", pageParam) },
             signal,
           }),
         toAccountPage,

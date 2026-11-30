@@ -5,7 +5,7 @@ import * as LabelPrimitive from "@radix-ui/react-label";
 import type { ReactNode } from "react";
 
 /** Props of {@link FieldLabel}. */
-export type FieldLabelProps = {
+type FieldLabelProps = {
   /** The `id` of the labelled input. */
   readonly htmlFor: string;
   readonly children: ReactNode;

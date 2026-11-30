@@ -44,7 +44,7 @@ export type AssetVersions = {
  * `unavailable`: it did not answer in time, it answered with an error, or `backend` sent a status
  * that this version does not know (CON-22), so its versions are unknown.
  */
-export type AiServiceVersions =
+type AiServiceVersions =
   | { readonly status: "available"; readonly assetVersions: AssetVersions }
   | { readonly status: "unavailable" };
 

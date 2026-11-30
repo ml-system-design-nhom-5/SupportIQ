@@ -3,6 +3,7 @@
  * Send reply (UI-17) and Escalate ticket. When a dialog closes, the focus returns to the button
  * that opened it, or to the ticket heading when that button is gone or disabled (UI-30).
  */
+import { optionalField } from "@/features/backend-requests";
 import { ConfirmSendDialog } from "@/features/console/components/confirm-send-dialog";
 import { EscalateDialog } from "@/features/console/components/escalate-dialog";
 import type {
@@ -89,7 +90,7 @@ function OpenEscalateDialog({
       }}
       submission={{
         isPending: dialog.isPending,
-        ...(dialog.failure === undefined ? {} : { failure: dialog.failure }),
+        ...optionalField("failure", dialog.failure),
         onSubmit: escalation.submit,
         onCancel: escalation.cancel,
       }}

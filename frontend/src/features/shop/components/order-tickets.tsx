@@ -20,6 +20,7 @@ import {
   FailureBanner,
   FailureState,
   getRequestFailure,
+  optionalField,
 } from "@/features/backend-requests";
 import type { TicketListQuery } from "@/features/shop/api/use-ticket-lists";
 import {
@@ -29,7 +30,7 @@ import {
 } from "@/features/shop/model/ticket";
 
 /** Props of {@link OrderTickets}. */
-export type OrderTicketsProps = {
+type OrderTicketsProps = {
   /** The infinite query of the order's tickets. */
   readonly query: TicketListQuery;
 };
@@ -103,7 +104,7 @@ export function OrderTickets({ query }: OrderTicketsProps) {
               status={presentationByShopTicketStatus[ticket.status]}
               message={ticket.message}
               createdAt={ticket.createdAt}
-              {...(ticket.reply === undefined ? {} : { reply: ticket.reply })}
+              {...optionalField("reply", ticket.reply)}
             />
           ))}
         </Stack>

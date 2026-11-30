@@ -8,7 +8,7 @@ import type { Money } from "@/design-system/format/money";
 import { TextLink } from "@/design-system/primitives/text-link";
 
 /** Props of {@link ProductCard}. */
-export type ProductCardProps = {
+type ProductCardProps = {
   readonly name: string;
   readonly category: string;
   readonly price: Money;

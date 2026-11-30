@@ -7,6 +7,7 @@
 import { Lock } from "lucide-react";
 
 import { StateMessage } from "@/design-system";
+import { optionalField } from "@/features/backend-requests";
 import { SignOutButton } from "@/features/session/components/sign-out-button";
 
 const textByArea: Readonly<
@@ -33,7 +34,7 @@ const textByArea: Readonly<
 export type RestrictedArea = "shop" | "console" | "admin";
 
 /** Props of {@link AreaPermissionDenied}. */
-export type AreaPermissionDeniedProps = {
+type AreaPermissionDeniedProps = {
   readonly area: RestrictedArea;
   /** The trace ID of the `403` answer, when there is one (UI-25). */
   readonly traceId?: string;
@@ -56,7 +57,7 @@ export function AreaPermissionDenied({ area, traceId }: AreaPermissionDeniedProp
       title={text.title}
       description={text.description}
       actions={<SignOutButton />}
-      {...(traceId === undefined ? {} : { traceId })}
+      {...optionalField("traceId", traceId)}
     />
   );
 }

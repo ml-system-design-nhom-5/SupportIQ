@@ -44,7 +44,7 @@ export type ButtonSize = "sm" | "md" | "lg";
 export type ButtonWidth = "auto" | "full" | "full-on-phone";
 
 /** Props of {@link Button}. */
-export type ButtonProps = Omit<ComponentProps<"button">, "className" | "style"> & {
+type ButtonProps = Omit<ComponentProps<"button">, "className" | "style"> & {
   readonly variant?: ButtonVariant;
   readonly size?: ButtonSize;
   readonly width?: ButtonWidth;

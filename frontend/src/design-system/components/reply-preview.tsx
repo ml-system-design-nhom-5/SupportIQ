@@ -7,7 +7,7 @@
  */
 
 /** Props of {@link ReplyPreview}. */
-export type ReplyPreviewProps = {
+type ReplyPreviewProps = {
   /** The whole reply, exactly as it is sent. */
   readonly text: string;
 };

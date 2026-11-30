@@ -10,10 +10,15 @@ import {
   buildChangeFailureLead,
   buildChangeOutcomeUnknownLead,
 } from "@/features/admin/model/account-change-text";
-import { assertNever, describeFailure, type RequestFailure } from "@/features/backend-requests";
+import {
+  assertNever,
+  describeFailure,
+  optionalField,
+  type RequestFailure,
+} from "@/features/backend-requests";
 
 /** Props of {@link AccountChangeBanner}. */
-export type AccountChangeBannerProps = {
+type AccountChangeBannerProps = {
   /** The change that did not happen, or that may have happened. */
   readonly change: AccountChange;
   readonly failure: RequestFailure;
@@ -38,7 +43,7 @@ export function AccountChangeBanner({ change, failure, onReload }: AccountChange
           ? buildChangeOutcomeUnknownLead(change)
           : buildChangeFailureLead(change)
       }
-      {...(traceId === undefined ? {} : { traceId })}
+      {...optionalField("traceId", traceId)}
       {...(kind === "refused" ? { action: <Button onClick={onReload}>Reload list</Button> } : {})}
     >
       {buildChangeFailureText(failure)}

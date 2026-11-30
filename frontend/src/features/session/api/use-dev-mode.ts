@@ -14,7 +14,7 @@ import {
 } from "@/features/session/model/dev-mode";
 
 /** Dev mode for the signed-in account. */
-export type DevMode = {
+type DevMode = {
   /** Whether dev mode is available and the role of the account can switch it on. */
   readonly canSwitch: boolean;
   /** Whether the screens show their developer details. */

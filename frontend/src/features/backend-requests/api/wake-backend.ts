@@ -9,7 +9,7 @@ import type { paths } from "@/api/generated/backend";
 const LIVENESS_PATH = "/health/live" satisfies keyof paths;
 
 /** What the wake request needs. */
-export type BackendWakerOptions = {
+type BackendWakerOptions = {
   /** The Render origin of `backend`; undefined when no wake request is sent (rule 9). */
   readonly origin: string | undefined;
   /** How long a wake request may wait, in ms (rule 6). */

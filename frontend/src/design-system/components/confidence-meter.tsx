@@ -38,7 +38,7 @@ const labelByBand: Readonly<Record<ConfidenceBandName, string>> = {
 export type ConfidenceBandName = "high" | "medium" | "low";
 
 /** Props of {@link ConfidenceMeter}. */
-export type ConfidenceMeterProps = {
+type ConfidenceMeterProps = {
   readonly band: ConfidenceBandName;
   /** The calibrated probability, from 0 to 1. */
   readonly probability: number;

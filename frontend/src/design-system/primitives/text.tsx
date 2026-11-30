@@ -26,19 +26,19 @@ const textVariants = cva("", {
 });
 
 /** A size of the type scale: 12, 14, 16, 18, or 20 px. */
-export type TextSize = "xs" | "sm" | "base" | "lg" | "xl";
+type TextSize = "xs" | "sm" | "base" | "lg" | "xl";
 
 /** A text color role of UI-06. `inherit` keeps the color of the parent. */
-export type TextTone = "default" | "muted" | "success" | "warning" | "danger" | "info" | "inherit";
+type TextTone = "default" | "muted" | "success" | "warning" | "danger" | "info" | "inherit";
 
 /**
  * How long text behaves: `wrap` breaks long words, `truncate` shows one line with an ellipsis,
  * and `preserve` also keeps the line breaks of a message.
  */
-export type TextOverflow = "wrap" | "truncate" | "preserve";
+type TextOverflow = "wrap" | "truncate" | "preserve";
 
 /** Props of {@link Text}. */
-export type TextProps = {
+type TextProps = {
   readonly size?: TextSize;
   readonly tone?: TextTone;
   readonly overflow?: TextOverflow;

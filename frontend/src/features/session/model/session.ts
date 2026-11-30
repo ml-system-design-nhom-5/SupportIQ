@@ -43,7 +43,7 @@ export type SessionState =
   | { readonly kind: "signed_out"; readonly reason: SignedOutReason };
 
 /** An area of the app; `none` for a role that has no area in this version. */
-export type AppArea = "shop" | "console" | "admin" | "none";
+type AppArea = "shop" | "console" | "admin" | "none";
 
 /**
  * Map a role from `backend`.

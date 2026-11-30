@@ -9,6 +9,7 @@ import {
   assertNever,
   describeFailure,
   FailureBanner,
+  optionalField,
   type RequestFailure,
 } from "@/features/backend-requests";
 import {
@@ -17,7 +18,7 @@ import {
 } from "@/features/session/model/password-change";
 
 /** Props of {@link PasswordChangeBanner}. */
-export type PasswordChangeBannerProps = {
+type PasswordChangeBannerProps = {
   readonly failure: RequestFailure;
 };
 
@@ -29,7 +30,7 @@ export type PasswordChangeBannerProps = {
  */
 export function PasswordChangeBanner({ failure }: PasswordChangeBannerProps) {
   const { traceId } = describeFailure(failure);
-  const traceIdProps = traceId === undefined ? {} : { traceId };
+  const traceIdProps = optionalField("traceId", traceId);
   const kind = classifyPasswordChangeFailure(failure);
   switch (kind) {
     case "current_password_incorrect":

@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-query";
 
 import { useBackendClient } from "@/api/client";
-import { requestData } from "@/features/backend-requests";
+import { optionalField, requestData } from "@/features/backend-requests";
 import { shopQueryKeys } from "@/features/shop/api/shop-query-keys";
 import { type OrderPage, toOrderPage } from "@/features/shop/model/order";
 
@@ -26,7 +26,7 @@ export function useOrders(): UseInfiniteQueryResult<InfiniteData<OrderPage, stri
       requestData(
         () =>
           client.GET("/v1/shop/orders", {
-            params: { query: pageParam === undefined ? {} : { cursor: pageParam } },
+            params: { query: optionalField("cursor", pageParam) },
             signal,
           }),
         toOrderPage,

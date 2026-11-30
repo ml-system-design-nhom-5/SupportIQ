@@ -19,7 +19,7 @@ export type MenuSelectOption<Value extends string> = {
 };
 
 /** Props of {@link MenuSelect}. */
-export type MenuSelectProps<Value extends string> = {
+type MenuSelectProps<Value extends string> = {
   /** What is chosen, such as "Ticket status". The button's name is this label and the choice. */
   readonly label: string;
   /** The options, at least one, in the order of the list. */

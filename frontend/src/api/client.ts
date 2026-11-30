@@ -17,7 +17,7 @@ export const BackendClientContext = createContext<BackendClient | null>(null);
 export type BackendClient = Client<paths>;
 
 /** What the composition root and the tests pass to {@link createBackendClient}. */
-export type BackendClientOptions = {
+type BackendClientOptions = {
   /** The origin of `backend`, which is the page's origin (ADR-0009, same-site cookie). */
   readonly baseUrl: string;
   /** How long frontend waits for a response, from the setting `VITE_REQUEST_TIMEOUT_MS`. */

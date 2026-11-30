@@ -17,13 +17,13 @@ const MARKER_CLASSES =
   "mx-1 inline-flex size-4 items-center justify-center rounded-sm border border-border bg-background align-text-top text-text-muted";
 
 /** One cited order fact. */
-export type CitedOrderFact = {
+type CitedOrderFact = {
   readonly term: string;
   readonly value: string;
 };
 
 /** Props of {@link OrderCitationMarker}. */
-export type OrderCitationMarkerProps = {
+type OrderCitationMarkerProps = {
   /** The ID of the ticket's order; absent when the ticket has none. */
   readonly orderId?: string;
   readonly facts: readonly CitedOrderFact[];
@@ -46,6 +46,7 @@ export function OrderCitationMarker({ orderId, facts, onActivate }: OrderCitatio
       activationHint="Activate the marker to open the order details"
       onActivate={onActivate}
     >
+      {/* TODO(#69): inline, because design-system cannot import optionalField (TS-06). */}
       <OrderRecordHeader title="Order" {...(orderId === undefined ? {} : { orderId })} />
       <div className="p-3">
         <DescriptionList

@@ -5,7 +5,7 @@
 import type { ReactNode } from "react";
 
 /** Props of {@link Grid}. */
-export type GridProps = {
+type GridProps = {
   /** `ul` keeps list semantics for a list of cards. */
   readonly as?: "div" | "ul";
   readonly label?: string;

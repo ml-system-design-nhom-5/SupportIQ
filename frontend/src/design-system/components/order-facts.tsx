@@ -12,7 +12,7 @@ export type OrderFactItem = {
 };
 
 /** Props of {@link OrderFacts}. */
-export type OrderFactsProps = {
+type OrderFactsProps = {
   readonly facts: readonly OrderFactItem[];
 };
 

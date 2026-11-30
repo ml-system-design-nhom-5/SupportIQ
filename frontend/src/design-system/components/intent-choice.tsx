@@ -24,7 +24,7 @@ import { Panel } from "@/design-system/primitives/panel";
 import { PanelHeader } from "@/design-system/primitives/panel-header";
 
 /** One candidate intent. */
-export type IntentChoiceCandidate<Value extends string = string> = {
+type IntentChoiceCandidate<Value extends string = string> = {
   readonly name: string;
   readonly probability: number;
   /** The band of the predicted intent; absent for the further candidates. */
@@ -34,7 +34,7 @@ export type IntentChoiceCandidate<Value extends string = string> = {
 };
 
 /** Props of {@link IntentChoice}. */
-export type IntentChoiceProps<Value extends string = string> = {
+type IntentChoiceProps<Value extends string = string> = {
   /** The predicted intent first, then the next two candidates. */
   readonly candidates: readonly IntentChoiceCandidate<Value>[];
   /**

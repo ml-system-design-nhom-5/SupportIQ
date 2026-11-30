@@ -29,6 +29,7 @@ import {
   describeFailure,
   FailureBanner,
   getRequestFailure,
+  optionalField,
   type RequestFailure,
   useFormIdempotencyKey,
 } from "@/features/backend-requests";
@@ -38,7 +39,7 @@ const PASSWORD_ID = "reset-password-password";
 const SIGN_OUT_EVERYWHERE_ID = "reset-password-sign-out-everywhere";
 
 /** Props of {@link ResetPasswordDialog}. */
-export type ResetPasswordDialogProps = {
+type ResetPasswordDialogProps = {
   /** A `staff` or `manager` account, active or deactivated. */
   readonly account: Account;
   readonly returnFocus: DialogReturnFocus;
@@ -163,7 +164,7 @@ function ResetFailureBanner({ account, failure }: ResetFailureBannerProps) {
     <StatusBanner
       tone="danger"
       lead={accountFormText.passwordMayHaveBeenReset}
-      {...(traceId === undefined ? {} : { traceId })}
+      {...optionalField("traceId", traceId)}
     >
       {accountFormText.resetAgain}
     </StatusBanner>

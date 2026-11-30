@@ -19,7 +19,7 @@ const nounsByUnit: Readonly<
 };
 
 /** What a count of the report counts. */
-export type CountUnit = "ticket" | "reply" | "escalation" | "suggestion";
+type CountUnit = "ticket" | "reply" | "escalation" | "suggestion";
 
 /**
  * Format a count with its unit.

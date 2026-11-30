@@ -84,7 +84,7 @@ export type FailureCategory =
   | "unexpected";
 
 /** A failure as the UI shows it. */
-export type FailureDescription = {
+type FailureDescription = {
   readonly category: FailureCategory;
   /** A plain-language sentence: what happened and what to do next. */
   readonly message: string;

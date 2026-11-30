@@ -3,11 +3,7 @@
  * the checks that frontend makes before sending, what a failure means for the page, and its texts.
  * frontend alone checks that the two new entries match; `backend` checks the current password.
  */
-import {
-  categorizeFailure,
-  isWriteOutcomeUnknown,
-  type RequestFailure,
-} from "@/features/backend-requests";
+import { classifyWriteFailure, type RequestFailure } from "@/features/backend-requests";
 import { classifyPasswordLength, PASSWORD_TOO_LONG_TEXT } from "@/features/session/model/password";
 
 /** The path of the page, shared by every role (console UI design, Screens). */
@@ -41,7 +37,7 @@ export type PasswordChangeFields = {
 };
 
 /** A field of the form that can show an error. */
-export type PasswordChangeField = "currentPassword" | "newPassword" | "confirmation";
+type PasswordChangeField = "currentPassword" | "newPassword" | "confirmation";
 
 /** The error of each field that has one. */
 export type PasswordChangeFieldErrors = Readonly<Partial<Record<PasswordChangeField, string>>>;
@@ -61,7 +57,7 @@ export type PasswordChangeCheck =
  * `outcome_unknown`: the password may have been changed; the same fields can be sent again.
  * `technical`: the shared failure banner, with the trace ID when there is one.
  */
-export type PasswordChangeFailureKind =
+type PasswordChangeFailureKind =
   "current_password_incorrect" | "refused" | "outcome_unknown" | "technical";
 
 /**
@@ -100,10 +96,7 @@ export function classifyPasswordChangeFailure(failure: RequestFailure): Password
   if (failure.kind === "problem" && failure.violatedRule === CURRENT_PASSWORD_INCORRECT) {
     return "current_password_incorrect";
   }
-  if (categorizeFailure(failure) === "invalid_request") {
-    return "refused";
-  }
-  return isWriteOutcomeUnknown(failure) ? "outcome_unknown" : "technical";
+  return classifyWriteFailure(failure, []);
 }
 
 /**

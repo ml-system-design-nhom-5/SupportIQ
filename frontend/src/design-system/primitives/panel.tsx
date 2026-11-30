@@ -21,7 +21,7 @@ const panelVariants = cva("flex flex-col overflow-clip rounded-lg border bg-surf
 });
 
 /** `ai` marks a panel of AI output; `default` is every other panel. */
-export type PanelTone = "default" | "ai";
+type PanelTone = "default" | "ai";
 
 /**
  * `fill` takes the free height of a flex column, at least the reply panel height, for the reply
@@ -30,7 +30,7 @@ export type PanelTone = "default" | "ai";
 export type PanelHeight = "content" | "fill";
 
 /** Props of {@link Panel}. */
-export type PanelProps = {
+type PanelProps = {
   /** `section` with a label makes the panel a landmark; `div` is the default. */
   readonly as?: "div" | "section" | "article";
   /** The accessible name of a `section` panel without a visible heading. */

@@ -36,17 +36,17 @@ const stackVariants = cva("flex min-w-0", {
 });
 
 /** A spacing step of UI-07: 0, 4, 8, 12, 16, 24, 32, 48, or 64 px. */
-export type SpacingStep = "0" | "1" | "2" | "3" | "4" | "6" | "8" | "12" | "16";
+type SpacingStep = "0" | "1" | "2" | "3" | "4" | "6" | "8" | "12" | "16";
 
 /** The element that the stack renders, so lists and sections keep their semantics. */
-export type StackElement =
+type StackElement =
   "div" | "section" | "article" | "header" | "footer" | "nav" | "ul" | "ol" | "li";
 
 /** The main axis of the stack. */
-export type StackDirection = "row" | "column";
+type StackDirection = "row" | "column";
 
 /** Props of {@link Stack}. */
-export type StackProps = {
+type StackProps = {
   readonly as?: StackElement;
   readonly direction?: StackDirection;
   readonly gap?: SpacingStep;

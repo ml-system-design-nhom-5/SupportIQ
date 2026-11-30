@@ -4,7 +4,7 @@
 import { formatDate } from "@/design-system/format/date-time";
 
 /** Props of {@link DateText}. */
-export type DateTextProps = {
+type DateTextProps = {
   /** An RFC 3339 timestamp (CON-17). */
   readonly timestamp: string;
 };

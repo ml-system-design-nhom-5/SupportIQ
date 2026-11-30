@@ -13,6 +13,7 @@ import {
   type StatusPresentation,
   Text,
 } from "@/design-system";
+import { optionalField } from "@/features/backend-requests";
 import { buildTicketPath } from "@/features/console/model/console-paths";
 import type { QueueStatus } from "@/features/console/model/queue";
 import type { SummaryBadge, TicketSummary } from "@/features/console/model/ticket-summary";
@@ -39,7 +40,7 @@ export function InboxTicket({ ticket, queueStatus }: InboxTicketProps) {
       createdAt={ticket.createdAt}
       customerName={ticket.customerName}
       excerpt={ticket.excerpt}
-      {...(ticket.openedAt === undefined ? {} : { openedAt: ticket.openedAt })}
+      {...optionalField("openedAt", ticket.openedAt)}
     >
       <Stack direction="row" gap="2" align="center">
         {intent.kind === "predicted" ? (

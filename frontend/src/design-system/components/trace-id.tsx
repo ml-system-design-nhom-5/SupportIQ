@@ -22,7 +22,7 @@ const textByCopyOutcome: Readonly<Record<CopyOutcome, string>> = {
 };
 
 /** Props of {@link TraceId}. */
-export type TraceIdProps = {
+type TraceIdProps = {
   /** The 32-character W3C trace ID from the Problem Details body. */
   readonly traceId: string;
   /** The ready link to this trace in Grafana; without it, there is no link. */

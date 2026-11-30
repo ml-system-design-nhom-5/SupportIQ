@@ -6,6 +6,7 @@
  * Internal data.
  */
 import { formatMilliseconds } from "@/design-system";
+import { optionalField } from "@/features/backend-requests";
 import type {
   AnalysisPartContract,
   DraftPartContract,
@@ -30,7 +31,7 @@ const NO_CODES_TEXT = "None";
 const NO_LLM_CALL_TEXT = "No LLM call";
 
 /** The release and asset versions that produced a part (`AssetVersions`, ARCH-39). */
-export type PartVersions = {
+type PartVersions = {
   readonly releaseId: string;
   readonly modelVersion: string;
   readonly kbVersion: string;
@@ -41,7 +42,7 @@ export type PartVersions = {
 };
 
 /** The time that `ai-service` spent on one call, in milliseconds (`StepLatencies`). */
-export type PartLatencies = {
+type PartLatencies = {
   readonly totalMs: number;
   readonly analysisMs: number;
   /** Absent when the call made no LLM request. */
@@ -57,7 +58,7 @@ export type PartLatencies = {
  * `called`: `ai-service` answered, so the part also has the versions and the latencies of the
  * call.
  */
-export type PartDetails =
+type PartDetails =
   | { readonly kind: "pending"; readonly status: string }
   | {
       readonly kind: "not_called";
@@ -177,7 +178,7 @@ function toPartDetails(
     latencies: {
       totalMs: latencies.total_ms,
       analysisMs: latencies.analysis_ms,
-      ...(latencies.llm_ms === undefined ? {} : { llmMs: latencies.llm_ms }),
+      ...optionalField("llmMs", latencies.llm_ms),
     },
   };
 }

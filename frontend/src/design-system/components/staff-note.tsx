@@ -5,7 +5,7 @@
  */
 
 /** Props of {@link StaffNote}. */
-export type StaffNoteProps = {
+type StaffNoteProps = {
   readonly children: string;
 };
 

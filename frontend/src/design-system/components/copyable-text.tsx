@@ -19,7 +19,7 @@ const textByCopyOutcome: Readonly<Record<CopyOutcome, string>> = {
 };
 
 /** Props of {@link CopyableText}. */
-export type CopyableTextProps = {
+type CopyableTextProps = {
   /** The name of the region, such as "Your unsent text". */
   readonly label: string;
   readonly children: string;

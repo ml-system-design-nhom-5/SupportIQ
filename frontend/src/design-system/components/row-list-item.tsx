@@ -15,10 +15,10 @@ const rowContentVariants = cva("flex min-w-0 flex-1 flex-col gap-1", {
 });
 
 /** At phone width, `beside` keeps the trailing content in the row; `below` moves it under. */
-export type RowTrailingOnPhone = "beside" | "below";
+type RowTrailingOnPhone = "beside" | "below";
 
 /** Props of {@link RowListItem}. */
-export type RowListItemProps = {
+type RowListItemProps = {
   /** The app path of the item's page. */
   readonly to: string;
   /** The main content of the row. */

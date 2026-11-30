@@ -15,7 +15,7 @@ import { CHANGE_PASSWORD_PATH } from "@/features/session/model/password-change";
 import { getRoleLabel, type Session } from "@/features/session/model/session";
 
 /** Props of {@link SessionAccountMenu}. */
-export type SessionAccountMenuProps = {
+type SessionAccountMenuProps = {
   readonly session: Session;
   /** `shop` shows only the icon at phone width. */
   readonly variant: AccountMenuVariant;
