@@ -4,7 +4,7 @@
  * ticket reaches another (console UI design, Observability).
  */
 import { useRouteParam } from "@/app/routes/route-params";
-import { TICKET_ID_PARAMETER, TicketWorkspacePage } from "@/features/console-tickets";
+import { TICKET_ID_PARAMETER, TicketWorkspacePage } from "@/features/console";
 
 /**
  * Render the workspace of the ticket in the address.

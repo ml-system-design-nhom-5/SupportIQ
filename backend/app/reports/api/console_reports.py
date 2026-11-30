@@ -12,7 +12,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Response
 
 from app.accounts import AuthenticatedSession
-from app.platform.web import RequestDependency, json_response, provide
+from app.platform.web import WebGuards, json_response, provide
 from app.reports.api.report_requests import parse_report_period
 from app.reports.api.report_views import to_console_report
 from app.reports.application import GetConsoleReport
@@ -26,11 +26,11 @@ class ConsoleReportRoutes:
 
     Attributes:
         get_report: The report.
-        current_session: The session of a request.
+        guards: The `Origin` check and the session of a request.
     """
 
     get_report: GetConsoleReport
-    current_session: RequestDependency[AuthenticatedSession]
+    guards: WebGuards[AuthenticatedSession]
 
 
 def build_console_reports_router(routes: ConsoleReportRoutes) -> APIRouter:
@@ -43,7 +43,7 @@ def build_console_reports_router(routes: ConsoleReportRoutes) -> APIRouter:
         The router.
     """
     router = APIRouter()
-    current_session = Depends(routes.current_session)
+    current_session = Depends(routes.guards.current_session)
     get_report = Depends(provide(routes.get_report))
 
     @router.get(CONSOLE_REPORTS_PATH, status_code=HTTPStatus.OK)

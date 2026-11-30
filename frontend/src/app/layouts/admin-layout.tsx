@@ -8,8 +8,7 @@ import { Outlet } from "react-router";
 
 import { PRODUCT_NAME } from "@/app/area-names";
 import { AppBar, NavItem, PageColumn } from "@/design-system";
-import { ACCOUNTS_PATH } from "@/features/admin-accounts";
-import { VERSIONS_PATH } from "@/features/admin-versions";
+import { ACCOUNTS_PATH, VERSIONS_PATH } from "@/features/admin";
 import { RequireSession, SessionAccountMenu } from "@/features/session";
 
 /**

@@ -6,7 +6,7 @@ from app.composition_root.database_commands import create_app_role, migrate
 from app.composition_root.settings_loading import SettingRequiredError
 from app.platform import EventName
 from tests.integration.application import build_settings
-from tests.integration.database import WorkerDatabase
+from tests.integration.database import WorkerDatabase, app_role_change_lock
 from tests.integration.schema.test_migration import HEAD_REVISION
 from tests.unit.platform.fakes import RecordingEventRecorder
 
@@ -31,7 +31,8 @@ async def test_create_app_role_records_that_the_role_was_applied(
     events = RecordingEventRecorder()
     settings = build_settings(worker_database, database_url_owner=worker_database.owner_url)
 
-    await create_app_role(settings, events)
+    async with app_role_change_lock(worker_database):
+        await create_app_role(settings, events)
 
     assert events.names() == (EventName.DATABASE_ROLE_APPLIED,)
 

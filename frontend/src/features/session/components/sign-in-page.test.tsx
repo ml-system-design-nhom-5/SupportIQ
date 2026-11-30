@@ -135,7 +135,7 @@ describe("SignInPage, starting a session", () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/shop");
     });
-    expect(dependencies.queryClient.getQueryData(["shop-orders", "orders"])).toBeUndefined();
+    expect(dependencies.queryClient.getQueryData(["shop", "orders"])).toBeUndefined();
   });
 });
 

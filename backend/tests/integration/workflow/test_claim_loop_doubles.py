@@ -13,7 +13,7 @@ from datetime import datetime
 import pytest
 
 from app.platform import MILLISECONDS_PER_SECOND, DatabaseUnavailableError
-from app.suggestions import ClaimedJob, ClaimLoop, ClaimStores, QueueSettings
+from app.suggestions import ClaimedJob, ClaimLoop, QueueSettings
 from tests.integration.claim_loop_doubles import SignallingEventRecorder, WakeUpOnlyClock
 from tests.unit.platform.fakes import (
     FAKE_CLOCK_START,
@@ -74,7 +74,7 @@ async def test_a_job_runs_after_one_failed_claim_and_the_time_does_not_move() ->
     events = SignallingEventRecorder(RecordingEventRecorder())
     clock = WakeUpOnlyClock(events)
     runner = StoppingRunner()
-    loop = ClaimLoop(FakeTransactionRunner(ClaimStores(jobs)), runner, SETTINGS, clock, events)
+    loop = ClaimLoop(FakeTransactionRunner(jobs), runner, SETTINGS, clock, events)
     runner.loop = loop
 
     async with asyncio.timeout(BOUND_MS / MILLISECONDS_PER_SECOND):

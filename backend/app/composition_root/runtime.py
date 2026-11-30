@@ -89,11 +89,15 @@ def build_tracer_provider(settings: Settings) -> TracerProvider:
         settings: The validated settings.
 
     Returns:
-        The tracer provider.
+        The tracer provider. Its exports carry `otlp_authorization_header`, when it is set, as
+        their `Authorization` header (ADR-0016).
     """
     if settings.trace_exporter is TraceExporter.OTLP and settings.otlp_traces_endpoint is not None:
+        header = settings.otlp_authorization_header
         exporter = create_otlp_span_exporter(
-            str(settings.otlp_traces_endpoint), timeout_ms=settings.otlp_export_timeout_ms
+            str(settings.otlp_traces_endpoint),
+            timeout_ms=settings.otlp_export_timeout_ms,
+            authorization=None if header is None else header.get_secret_value(),
         )
         return create_tracer_provider(exporter)
     return create_tracer_provider(None)

@@ -187,8 +187,7 @@ def _wire_shop(
                 render_created_ticket,
             ),
             get_ticket=GetShopTicket(transactions, accounts.authorizer),
-            check_origin=accounts.check_origin,
-            current_session=accounts.current_session,
+            guards=accounts.guards,
         )
     )
 
@@ -207,8 +206,7 @@ def _wire_console(
             get_ticket=GetConsoleTicket(transactions, ports),
             record_view=RecordTicketView(transactions, ports),
             create_suggestion=suggestions.create_suggestion,
-            check_origin=accounts.check_origin,
-            current_session=accounts.current_session,
+            guards=accounts.guards,
             views=CONSOLE_VIEW_MAPPERS,
         )
     )
@@ -225,8 +223,7 @@ def _build_console_actions_router(
             create_proposal=CreateReplyProposal(transactions, ports, render_created_proposal),
             send_reply=SendReply(transactions, ports, render_sent_reply),
             create_escalation=CreateEscalation(transactions, ports, render_created_escalation),
-            check_origin=accounts.check_origin,
-            current_session=accounts.current_session,
+            guards=accounts.guards,
         )
     )
 

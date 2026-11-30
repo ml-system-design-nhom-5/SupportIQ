@@ -9,6 +9,6 @@ describe("sessionQueryKeys", () => {
 
   it("recognizes its own keys and no other feature's", () => {
     expect(isSessionQueryKey(sessionQueryKeys.current())).toBe(true);
-    expect(isSessionQueryKey(["shop-orders", "list"])).toBe(false);
+    expect(isSessionQueryKey(["shop", "list"])).toBe(false);
   });
 });

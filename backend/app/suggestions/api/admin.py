@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Response
 from app.accounts import AuthenticatedSession
 from app.generated import AdminVersionsView, AiServiceStatus, AssetVersion
 from app.generated import AssetVersions as ContractAssetVersions
-from app.platform.web import RequestDependency, json_response, provide
+from app.platform.web import WebGuards, json_response, provide
 from app.suggestions.application import GetAdminVersions, VersionsInUse
 from app.suggestions.domain import AssetVersions
 
@@ -26,11 +26,11 @@ class AdminVersionsRoutes:
 
     Attributes:
         get_versions: The read.
-        current_session: The session of a request.
+        guards: The `Origin` check and the session of a request.
     """
 
     get_versions: GetAdminVersions
-    current_session: RequestDependency[AuthenticatedSession]
+    guards: WebGuards[AuthenticatedSession]
 
 
 def to_admin_versions_view(versions: VersionsInUse) -> AdminVersionsView:
@@ -85,7 +85,7 @@ def build_admin_versions_router(routes: AdminVersionsRoutes) -> APIRouter:
         The router.
     """
     router = APIRouter()
-    current_session = Depends(routes.current_session)
+    current_session = Depends(routes.guards.current_session)
     get_versions = Depends(provide(routes.get_versions))
 
     @router.get(ADMIN_VERSIONS_PATH, status_code=HTTPStatus.OK)
