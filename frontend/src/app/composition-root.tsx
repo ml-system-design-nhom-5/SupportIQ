@@ -16,7 +16,7 @@ import type { ReactNode } from "react";
 import { type BackendClient, BackendClientContext, createBackendClient } from "@/api/client";
 import type { FrontendSettings } from "@/app/settings";
 import { type Clock, ClockContext } from "@/design-system";
-import { type RandomBytes, RandomBytesContext } from "@/features/admin-accounts";
+import { type RandomBytes, RandomBytesContext } from "@/features/admin";
 import {
   computeRetryDelayMs,
   createBackendWaker,
@@ -32,7 +32,7 @@ import {
   EventSourceContext,
   type OpenEventSource,
   type SuggestionEventSource,
-} from "@/features/console-tickets";
+} from "@/features/console";
 import {
   createDevModePreferences,
   createPreferenceStore,

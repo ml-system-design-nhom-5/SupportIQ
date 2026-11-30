@@ -15,10 +15,8 @@ import { OrderRoute } from "@/app/routes/order-route";
 import { ProductRoute } from "@/app/routes/product-route";
 import { TicketRoute } from "@/app/routes/ticket-route";
 import { ScreenErrorBoundary } from "@/app/screen-error-boundary";
-import { ACCOUNTS_ROUTE, AccountsPage } from "@/features/admin-accounts";
-import { VERSIONS_ROUTE, VersionsPage } from "@/features/admin-versions";
-import { REPORTS_ROUTE, ReportsPage } from "@/features/console-reports";
-import { NoTicketSelected, TICKET_ROUTE } from "@/features/console-tickets";
+import { ACCOUNTS_ROUTE, AccountsPage, VERSIONS_ROUTE, VersionsPage } from "@/features/admin";
+import { NoTicketSelected, REPORTS_ROUTE, ReportsPage, TICKET_ROUTE } from "@/features/console";
 import {
   CHANGE_PASSWORD_PATH,
   ChangePasswordPage,
@@ -27,9 +25,15 @@ import {
   SignInPage,
   StartPage,
 } from "@/features/session";
-import { PRODUCT_ROUTE, ProductsPage } from "@/features/shop-catalog";
-import { ORDER_ROUTE, ORDERS_ROUTE, OrdersPage } from "@/features/shop-orders";
-import { SUPPORT_ROUTE, SupportPage } from "@/features/shop-support";
+import {
+  ORDER_ROUTE,
+  ORDERS_ROUTE,
+  OrdersPage,
+  PRODUCT_ROUTE,
+  ProductsPage,
+  SUPPORT_ROUTE,
+  SupportPage,
+} from "@/features/shop";
 
 /** The route tree, shared by the browser router and the memory routers of tests. */
 export const appRoutes: RouteObject[] = [

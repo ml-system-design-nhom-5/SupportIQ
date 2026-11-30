@@ -5,7 +5,7 @@
  */
 import { screen, within } from "@testing-library/react";
 
-import { REPORTS_PATH } from "@/features/console-reports";
+import { REPORTS_PATH } from "@/features/console";
 import { getConsoleReportRoute, getCurrentSessionRoute } from "@/test/backend-routes";
 import {
   createFakeBackend,
