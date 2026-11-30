@@ -2,7 +2,7 @@
  * The route element of the Product screen: it reads the product ID from the address.
  */
 import { useRouteParam } from "@/app/routes/route-params";
-import { ProductPage } from "@/features/shop-catalog";
+import { ProductPage } from "@/features/shop";
 
 /**
  * Render the Product screen of the product in the address.

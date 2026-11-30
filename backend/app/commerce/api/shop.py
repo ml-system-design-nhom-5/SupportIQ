@@ -43,7 +43,7 @@ from app.generated import (
     ShopShipmentView,
 )
 from app.platform.web import (
-    RequestDependency,
+    WebGuards,
     decode_cursor,
     encode_cursor,
     format_timestamp,
@@ -69,14 +69,14 @@ class ShopCommerceRoutes:
         get_product: One product.
         list_orders: The caller's orders.
         get_order: One order of the caller.
-        current_session: The session of a request.
+        guards: The `Origin` check and the session of a request.
     """
 
     list_products: ListShopProducts
     get_product: GetShopProduct
     list_orders: ListShopOrders
     get_order: GetShopOrder
-    current_session: RequestDependency[AuthenticatedSession]
+    guards: WebGuards[AuthenticatedSession]
 
 
 def to_money(money: Money) -> ContractMoney:
@@ -267,7 +267,7 @@ def build_shop_commerce_router(routes: ShopCommerceRoutes) -> APIRouter:
 
 
 def _add_catalog_routes(router: APIRouter, routes: ShopCommerceRoutes) -> None:
-    current_session = Depends(routes.current_session)
+    current_session = Depends(routes.guards.current_session)
     list_products = Depends(provide(routes.list_products))
     get_product = Depends(provide(routes.get_product))
 
@@ -293,7 +293,7 @@ def _add_catalog_routes(router: APIRouter, routes: ShopCommerceRoutes) -> None:
 
 
 def _add_order_routes(router: APIRouter, routes: ShopCommerceRoutes) -> None:
-    current_session = Depends(routes.current_session)
+    current_session = Depends(routes.guards.current_session)
     list_orders = Depends(provide(routes.list_orders))
     get_order = Depends(provide(routes.get_order))
 

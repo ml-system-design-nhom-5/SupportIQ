@@ -11,7 +11,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import MISSING
 
-from app.accounts.api.dependencies import CurrentSession, OriginCheck
 from app.accounts.api.sessions import to_password
 from app.accounts.application import (
     ChangeAccount,
@@ -46,6 +45,7 @@ from app.generated import (
 from app.idempotency import StoredResponse, parse_idempotency_key
 from app.platform.web import (
     IDEMPOTENCY_KEY_HEADER,
+    WebGuards,
     decode_cursor,
     encode_cursor,
     json_response,
@@ -69,16 +69,14 @@ class AdminRoutes:
         change_account: The change use case.
         create_account: The creation use case.
         reset_password: The password reset use case.
-        check_origin: The `Origin` check of state-changing routes.
-        current_session: The session of a request.
+        guards: The `Origin` check and the session of a request.
     """
 
     list_accounts: ListAdminAccounts
     change_account: ChangeAccount
     create_account: CreateAccount
     reset_password: ResetAccountPassword
-    check_origin: OriginCheck
-    current_session: CurrentSession
+    guards: WebGuards[AuthenticatedSession]
 
 
 def to_admin_account_view(account: InternalAccount) -> AdminAccountView:
@@ -183,7 +181,7 @@ def build_admin_router(routes: AdminRoutes) -> APIRouter:
 
 
 def _add_list_route(router: APIRouter, routes: AdminRoutes) -> None:
-    current_session = Depends(routes.current_session)
+    current_session = Depends(routes.guards.current_session)
     list_accounts = Depends(provide(routes.list_accounts))
 
     @router.get("/v1/admin/accounts", status_code=HTTPStatus.OK)
@@ -199,8 +197,8 @@ def _add_list_route(router: APIRouter, routes: AdminRoutes) -> None:
 
 
 def _add_change_routes(router: APIRouter, routes: AdminRoutes) -> None:
-    check_origin = Depends(routes.check_origin)
-    current_session = Depends(routes.current_session)
+    check_origin = Depends(routes.guards.check_origin)
+    current_session = Depends(routes.guards.current_session)
     change_account = Depends(provide(routes.change_account))
 
     @router.post(
@@ -241,8 +239,8 @@ def _add_change_routes(router: APIRouter, routes: AdminRoutes) -> None:
 
 
 def _add_create_route(router: APIRouter, routes: AdminRoutes) -> None:
-    check_origin = Depends(routes.check_origin)
-    current_session = Depends(routes.current_session)
+    check_origin = Depends(routes.guards.check_origin)
+    current_session = Depends(routes.guards.current_session)
     create_account = Depends(provide(routes.create_account))
 
     @router.post("/v1/admin/accounts", status_code=HTTPStatus.CREATED, dependencies=[check_origin])
@@ -259,8 +257,8 @@ def _add_create_route(router: APIRouter, routes: AdminRoutes) -> None:
 
 
 def _add_reset_route(router: APIRouter, routes: AdminRoutes) -> None:
-    check_origin = Depends(routes.check_origin)
-    current_session = Depends(routes.current_session)
+    check_origin = Depends(routes.guards.check_origin)
+    current_session = Depends(routes.guards.current_session)
     reset_password = Depends(provide(routes.reset_password))
 
     @router.post(

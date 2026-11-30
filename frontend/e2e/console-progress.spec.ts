@@ -13,7 +13,7 @@ const getSessionRequest = { method: "GET", path: "/v1/sessions/current" } as con
 const listTicketsRequest = { method: "GET", path: "/v1/console/tickets" } as const;
 const getTicketRequest = { method: "GET", path: "/v1/console/tickets/*" } as const;
 
-/** The fallback poll of the workspace (src/features/console-tickets/model/polling.ts). */
+/** The fallback poll of the workspace (src/features/console/model/polling.ts). */
 const FALLBACK_POLL_MS = 30_000;
 
 /** The path of the workspace read of the ticket of the examples. */

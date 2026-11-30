@@ -136,7 +136,7 @@ describe("createAppDependencies, expired session", () => {
 
     await expect(
       queryClient.query({
-        queryKey: ["shop-orders", "order", "ORD-1"],
+        queryKey: ["shop", "order", "ORD-1"],
         queryFn: () => Promise.reject(unauthenticated),
       }),
     ).rejects.toBe(unauthenticated);

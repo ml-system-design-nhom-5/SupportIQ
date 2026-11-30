@@ -21,7 +21,7 @@ from app.generated import (
 from app.idempotency import StoredResponse, parse_idempotency_key
 from app.platform.web import (
     IDEMPOTENCY_KEY_HEADER,
-    RequestDependency,
+    WebGuards,
     parse_json_body,
     provide,
     render_json,
@@ -58,15 +58,13 @@ class ConsoleActionRoutes:
         create_proposal: Reply proposals.
         send_reply: Replies.
         create_escalation: Escalations.
-        check_origin: The `Origin` check of state-changing routes.
-        current_session: The session of a request.
+        guards: The `Origin` check and the session of a request.
     """
 
     create_proposal: CreateReplyProposal
     send_reply: SendReply
     create_escalation: CreateEscalation
-    check_origin: RequestDependency[None]
-    current_session: RequestDependency[AuthenticatedSession]
+    guards: WebGuards[AuthenticatedSession]
 
 
 def render_sent_reply(record: ReplyRecord) -> StoredResponse:
@@ -122,13 +120,13 @@ def build_console_actions_router(routes: ConsoleActionRoutes) -> APIRouter:
 
 
 def _add_reply_route(router: APIRouter, routes: ConsoleActionRoutes) -> None:
-    current_session = Depends(routes.current_session)
+    current_session = Depends(routes.guards.current_session)
     send_reply = Depends(provide(routes.send_reply))
 
     @router.post(
         "/v1/console/tickets/{ticket_id}/replies",
         status_code=HTTPStatus.CREATED,
-        dependencies=[Depends(routes.check_origin)],
+        dependencies=[Depends(routes.guards.check_origin)],
     )
     async def handle_send_reply(
         ticket_id: str,
@@ -146,13 +144,13 @@ def _add_reply_route(router: APIRouter, routes: ConsoleActionRoutes) -> None:
 
 
 def _add_proposal_route(router: APIRouter, routes: ConsoleActionRoutes) -> None:
-    current_session = Depends(routes.current_session)
+    current_session = Depends(routes.guards.current_session)
     create_proposal = Depends(provide(routes.create_proposal))
 
     @router.post(
         "/v1/console/tickets/{ticket_id}/reply-proposals",
         status_code=HTTPStatus.CREATED,
-        dependencies=[Depends(routes.check_origin)],
+        dependencies=[Depends(routes.guards.check_origin)],
     )
     async def handle_create_reply_proposal(
         ticket_id: str,
@@ -170,13 +168,13 @@ def _add_proposal_route(router: APIRouter, routes: ConsoleActionRoutes) -> None:
 
 
 def _add_escalation_route(router: APIRouter, routes: ConsoleActionRoutes) -> None:
-    current_session = Depends(routes.current_session)
+    current_session = Depends(routes.guards.current_session)
     create_escalation = Depends(provide(routes.create_escalation))
 
     @router.post(
         "/v1/console/tickets/{ticket_id}/escalations",
         status_code=HTTPStatus.CREATED,
-        dependencies=[Depends(routes.check_origin)],
+        dependencies=[Depends(routes.guards.check_origin)],
     )
     async def handle_create_escalation(
         ticket_id: str,
