@@ -82,8 +82,7 @@ def add_filler(text: str, rng: random.Random) -> str:
 
 PRODUCTS = ["bed sheet set", "wireless earbuds", "rice cooker", "phone case", "running shoes", "desk lamp",
             "air fryer", "backpack", "blender", "office chair", "water bottle", "laptop stand"]
-ORDER_WORDS = re.compile(r"\b(my|the|an|this|that)\s+(order|purchase|package|parcel|shipment|delivery)\b", re.I)
-_ORDER_WORDS = ORDER_WORDS
+_ORDER_WORDS = re.compile(r"\b(my|the|an|this|that)\s+(order|purchase|package|parcel|shipment|delivery)\b", re.I)
 
 
 def random_order_id(rng: random.Random) -> str:
@@ -130,11 +129,11 @@ def keywordize(text: str, rng: random.Random) -> str:
 OPS: list[Callable[[str, random.Random], str]] = [inject_entities, add_typos, lowercase_strip, abbreviate, add_filler, keywordize]
 
 
-_PLACEHOLDER_ANY_CASE = re.compile(r"\[(" + "|".join((*PLACEHOLDER_TYPES, "MASK")) + r")\]", re.I)
+_PLACEHOLDER_ANY_CASE = re.compile(r"\[(" + "|".join(PLACEHOLDER_TYPES) + r")\]", re.I)
 
 
 def restore_placeholders(text: str) -> str:
-    """Placeholders and ``[MASK]`` are structural sentinels, so noise never changes their case."""
+    """Placeholders are inserted by ``backend``, not typed by the customer, so noise never changes their case."""
     return _PLACEHOLDER_ANY_CASE.sub(lambda match: f"[{match.group(1).upper()}]", text)
 
 

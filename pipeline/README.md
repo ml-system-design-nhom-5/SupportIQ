@@ -154,6 +154,6 @@ python -m pipeline.evaluation.run_evaluation \
 
 ### 4.6. Kiểm thử Tự động (Unit Tests)
 ```bash
-pytest tests/unit/test_preparation.py tests/unit/test_training.py tests/unit/test_evaluation_ml.py -v
+pytest pipeline/tests/unit/test_preparation.py pipeline/tests/unit/test_training.py pipeline/tests/unit/test_evaluation_ml.py -v
 ```
 *(Toàn bộ các unit tests kiểm tra data contract, no leakage, fold layout, inference bundle, evaluation lineage, atomic manifest, và hold-out test isolation đều vượt qua 100%)*

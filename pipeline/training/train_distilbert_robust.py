@@ -274,7 +274,7 @@ def oos_metrics(model: torch.nn.Module, tokenizer, oos: pd.DataFrame, in_logits:
 
 def _with_extra(base: pd.DataFrame, extra: pd.DataFrame | None, *, variants_per_row: int, augment_fraction: float,
                 extra_variants: int, seed: int, oos: pd.DataFrame | None = None, oos_variants: int = 2) -> pd.DataFrame:
-    """Bitext rows + their noise, extra rows and out-of-domain rows."""
+    """Bitext rows + their noise, extra product-semantics rows and out-of-domain rows, each with noisy copies."""
     parts = [base, augment_frame(base, variants_per_row=variants_per_row, fraction=augment_fraction, seed=seed)]
     for frame, n_variants, offset in ((extra, extra_variants, 7), (oos, oos_variants, 11)):
         if frame is not None and len(frame):
@@ -419,7 +419,7 @@ def run_robust_training(
         fold_start = time.time()
         base = train_dev[train_dev["fold"] != fold].reset_index(drop=True)
         val_clean = train_dev[train_dev["fold"] == fold].reset_index(drop=True)
-        train_df = _with_extra(base, extra, seed=seed + fold, fold_id=f"fold_{fold}", **extra_kwargs)
+        train_df = _with_extra(base, extra, seed=seed + fold, **extra_kwargs)
         # Different seed: validation noise must not be the same draws the model trained on.
         val_noisy = augment_frame(val_clean, variants_per_row=1, seed=seed + 1000 + fold)
         print(f"\n>>> Fold {fold}: train {len(train_df)} (incl. augmentation) | val {len(val_clean)} clean + {len(val_noisy)} noisy", flush=True)
@@ -479,7 +479,7 @@ def run_robust_training(
 
     # Final model: CV refits on every development row; single keeps the validation fold out.
     final_base = train_dev if protocol == "cv" else train_dev[train_dev["fold"] != val_fold].reset_index(drop=True)
-    final_train = _with_extra(final_base, extra, seed=seed, fold_id="final", **extra_kwargs)
+    final_train = _with_extra(final_base, extra, seed=seed, **extra_kwargs)
     refit_start = time.time()
     print(f"\n>>> Final fit: {len(final_base)} Bitext rows, {len(final_train)} rows incl. augmentation and extra data", flush=True)
     model, final_losses = _fit_model(pretrained_path, tokenizer, final_train, classes, device, seed=seed, tag="Final", **fit_kwargs)

@@ -1,6 +1,6 @@
 # Hướng dẫn Kiểm thử (Testing Guide) — Pipeline & Unit Tests
 
-Thư mục `tests/` dành riêng cho việc kiểm thử đơn vị và kiểm thử chất lượng của phân hệ học máy độc lập (`pipeline/`):
+Thư mục `pipeline/tests/` dành riêng cho việc kiểm thử đơn vị và kiểm thử chất lượng của phân hệ học máy độc lập (`pipeline/`):
 - **Tiền xử lý & Chuẩn hóa (`pipeline.preparation.preprocessing`)**: `test_placeholders.py`, `test_clause_split.py`.
 - **Chuẩn bị dữ liệu (`pipeline/preparation/`)**: `test_preparation.py`, `test_intent_extra.py`.
 - **Huấn luyện mô hình (`pipeline/training/`)**: `test_augment.py`, `test_training.py`, `test_distilbert_cv.py`.

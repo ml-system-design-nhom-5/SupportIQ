@@ -168,7 +168,7 @@ sample_matrix = loaded_pipeline.transform(["Where is my order {{Tracking Number}
 
 ```bash
 # Chạy toàn bộ 13 unit tests
-pytest tests/unit/test_preparation.py -v
+pytest pipeline/tests/unit/test_preparation.py -v
 ```
 
 Các bài test tự động bao gồm:
