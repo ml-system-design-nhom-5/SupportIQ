@@ -1,6 +1,6 @@
 # Repository checks and CI
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-29
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-01
 
 How to run the repository-wide checks locally, which GitHub Actions workflows run them, and the convention that every workflow file follows. Read it before you add hooks to `.pre-commit-config.yaml` or a workflow to `.github/workflows/`. The contract tooling itself is described in [contracts/README.md](../../contracts/README.md).
 
@@ -76,10 +76,10 @@ Each tool is justified here, as [WF-27](../rules/workflow.md#dependencies) requi
 
 pre-commit installs the runtimes of the hooks at the versions in `default_language_version`: Go 1.27.3 for gitleaks and actionlint, and Node.js 24.22.2 for markdownlint-cli2.
 
-Some files are outside some hooks ([ADR-0028, Checks](../decisions/0028-repository-layout-for-the-pull-request-into-main.md#checks); [ADR-0031, Checks and CI](../decisions/0031-retiring-apps-and-the-evaluation-runners-of-main.md#checks-and-ci); [ADR-0032](../decisions/0032-deleting-the-intent-policy-file-of-main.md)). Each exclusion is written on its hook, and the top-level `exclude` skips only generated code:
+Some files are outside some hooks ([ADR-0028, Checks](../decisions/0028-repository-layout-for-the-pull-request-into-main.md#checks); [ADR-0031, Checks and CI](../decisions/0031-retiring-apps-and-the-evaluation-runners-of-main.md#checks-and-ci); [ADR-0032](../decisions/0032-deleting-the-intent-policy-file-of-main.md); [ADR-0037](../decisions/0037-deleting-pipeline-artifacts-and-root-tests.md)). Each exclusion is written on its hook, and the top-level `exclude` skips only generated code:
 
-- The parts of `main` that remain, `pipeline/`, `artifacts/`, `tests/`, `pytest.ini`, nine documents of `docs/`, and the data folders of `main` in `data/`, are outside every hook that could change or refuse them, through `files: *outside-kept-parts`. markdownlint-cli2 therefore skips the 8 Markdown files of those data folders. Both gitleaks hooks still check them.
-- The hooks that fix files also skip the frozen data of this repository, through `exclude: *frozen-data`: every file of `data/raw/` and every data file of `data/benchmarks/escalation/`. The READMEs there are still checked. `.gitattributes` turns off line-end conversion for `data/**` and `artifacts/**`.
+- The parts of `main` that remain, nine documents of `docs/` and the data folders of `main` in `data/`, are outside every hook that could change or refuse them, through `files: *outside-kept-parts`. markdownlint-cli2 therefore skips the 8 Markdown files of those data folders. Both gitleaks hooks still check them.
+- The hooks that fix files also skip the frozen data of this repository, through `exclude: *frozen-data`: every file of `data/raw/` and every data file of `data/benchmarks/escalation/`. The READMEs there are still checked. `.gitattributes` turns off line-end conversion for `data/**`.
 
 ## Set up pre-commit
 

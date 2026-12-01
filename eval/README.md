@@ -2,7 +2,7 @@
 
 `eval/` holds the release command of `ai-service`, the gate run records and published manifests of its releases, and the output of KB ingestion ([ADR-0028, Copies deleted from `build/join-main`](../docs/decisions/0028-repository-layout-for-the-pull-request-into-main.md#copies-deleted-from-buildjoin-main), statement 3). The release command reaches `ai-service` only through its HTTP contract, the public interface of its package, or the formats of the model artifact and the release manifest, never through its internals ([ADR-0021, Where the code of `main` goes](../docs/decisions/0021-repository-layout-and-ai-ml-migration.md#where-the-code-of-main-goes), statement 1).
 
-The evaluation code of `main` that remains is in [`pipeline/evaluation/`](../pipeline/evaluation/README.md), and the test and scenario sets are in `data/benchmarks/`, both kept at their paths ([ADR-0028, Kept parts of `main`](../docs/decisions/0028-repository-layout-for-the-pull-request-into-main.md#kept-parts-of-main); [ADR-0031, What is retired](../docs/decisions/0031-retiring-apps-and-the-evaluation-runners-of-main.md#what-is-retired)).
+The test and scenario sets of `main` remain in `data/benchmarks/` ([ADR-0028, Kept parts of `main`](../docs/decisions/0028-repository-layout-for-the-pull-request-into-main.md#kept-parts-of-main)), while the retired offline scripts in `pipeline/evaluation/` were archived to GitHub Release `baselines-03-11-2026-00` and removed from the repository ([ADR-0037](../docs/decisions/0037-deleting-pipeline-artifacts-and-root-tests.md)).
 
 ## Layout
 
@@ -44,5 +44,5 @@ The release command builds a candidate release manifest, runs the gate on exactl
 - The routing results of `main` came from its second routing (`decide_route`), not from the routing that served (ADR-0021, What `main` holds).
 - `main` recorded that some labels of the 156 cases of `system/v1` are disputed between Bitext intents that are close in meaning, and that the noisy set (84 cases in 5 variants, 420 rows) and the out-of-scope set (80 cases) are small and show only a direction (`git show 19ece5d:docs/autoeval.md`).
 - The first release, `release-2026-11-18-02`, serves no KB document, so every policy question abstains with it ([ADR-0021, KB ingestion](../docs/decisions/0021-repository-layout-and-ai-ml-migration.md#kb-ingestion)). The release in use, `release-2026-11-23-01`, serves KB v2.1, whose versions all expire on 2026-12-31 ([`data/raw/kb/v2.1/README.md`](../data/raw/kb/v2.1/README.md)).
-- No file of `pipeline/` or `tests/` builds an LLM client ([ADR-0031, The temporary rules end](../docs/decisions/0031-retiring-apps-and-the-evaluation-runners-of-main.md#the-temporary-rules-end)).
+- No kept file builds an LLM client ([ADR-0031, The temporary rules end](../docs/decisions/0031-retiring-apps-and-the-evaluation-runners-of-main.md#the-temporary-rules-end); [ADR-0037](../docs/decisions/0037-deleting-pipeline-artifacts-and-root-tests.md)).
 - No load test of NFR-08 exists yet, and the product-value study of NFR-11 has not been run: no result claims a measured gain in handling time.

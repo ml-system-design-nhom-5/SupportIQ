@@ -1,6 +1,6 @@
 # SupportIQ overview
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-30
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-01
 
 The whole system on one page, for new members and for presentations. Each point is a short summary that links to its source, and the source wins when they differ ([documentation handbook](README.md#single-source-of-truth)).
 
@@ -25,7 +25,7 @@ Three components talk only through two versioned contracts ([ADR-0001](decisions
 | [`backend`](../backend/README.md) | The ticket lifecycle, the suggestion job queue, pseudonymization, roles and the authority rule, the only path that sends a reply, the audit log, reports, and the simulated commerce data ([ADR-0001, Responsibilities](decisions/0001-system-architecture.md#responsibilities), [ADR-0011](decisions/0011-deployment-and-runtime-topology.md#suggestion-job-queue)) | Classify intents, choose documents, or write drafts |
 | [`ai-service`](../ai-service/README.md) | Intent classification, retrieval and reranking of KB document versions, the routing recommendation, and drafts with citations, on pseudonymized text. It serves one release manifest at a time and calls only the LLM provider hosts on the egress allow-list ([ADR-0005](decisions/0005-intent-independent-retrieval.md), [DATA-56](rules/data-and-ml.md#models-and-artifacts), [ADR-0010, Egress control](decisions/0010-pseudonymization-and-egress-control.md#egress-control)) | Send anything to a customer, perform a transaction, or read the data of `backend` |
 | [`contracts/`](../contracts/README.md) | The `backend` contract and the `ai-service` contract, with their examples, changelog, and mocks. A change at a component boundary starts here ([contract rules](rules/contracts.md#contract-first-process)) | — |
-| [`ml/`](../ml/README.md) | The run records of the intent model that `ai-service` serves, in `ml/runs/` ([DATA-30](rules/data-and-ml.md#experiments-and-reproducibility)). The training code of `main` is in `pipeline/` | Serve requests (ARCH-08) |
+| [`ml/`](../ml/README.md) | The run records of the intent model that `ai-service` serves, in `ml/runs/` ([DATA-30](rules/data-and-ml.md#experiments-and-reproducibility)) | Serve requests (ARCH-08) |
 | [`eval/`](../eval/README.md) | The release command of `ai-service`, the records of the offline evaluation gate, the published release manifests, and the pinned file that names the release in use ([ADR-0021, Release and the offline evaluation gate](decisions/0021-repository-layout-and-ai-ml-migration.md#release-and-the-offline-evaluation-gate), [ADR-0030](decisions/0030-release-archives-and-the-modal-function-of-ai-service.md)) | Serve requests (ARCH-08), or reach `ai-service` through its internals |
 
 ## Main flow

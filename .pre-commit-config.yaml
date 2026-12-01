@@ -23,17 +23,15 @@ repos:
     hooks:
       # The kept parts of main are outside every hook that could change or refuse them, except
       # gitleaks (ADR-0028, Checks, statements 1 to 4; ADR-0031, Checks and CI, statement 3;
-      # ADR-0032). It is a files pattern because a hook takes one exclude, and three of these
-      # hooks already exclude the frozen data.
+      # ADR-0032; ADR-0037). It is a files pattern because a hook takes one exclude, and three of
+      # these hooks already exclude the frozen data.
       # TODO(#42): the kept parts follow no engineering rule yet; this pattern goes when they do
       # (ADR-0028, Follow-ups).
       - id: check-added-large-files
         args: [--enforce-all, --maxkb=500]
         files: &outside-kept-parts |
           (?x)^(?!
-            (artifacts|pipeline|tests)/
-            | pytest\.ini$
-            | data/(benchmarks/(?!escalation/)|business/|datasets/|intent/|knowledge/)
+            data/(benchmarks/(?!escalation/)|business/|datasets/|intent/|knowledge/)
             | docs/(
                 ARCHITECTURE\.md | images/image1\.png | images/image2\.png | CHỦ\ ĐỀ\ 1\.md
                 | AI_PIPELINE_METRIC_IMPROVEMENTS\.md | autoeval\.md | data-quality\.md
