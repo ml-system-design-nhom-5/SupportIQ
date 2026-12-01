@@ -1,0 +1,8 @@
+{
+  "format": "supportiq-case-set-approval/interim-1",
+  "set": "escalation/interim-v3",
+  "status": "frozen",
+  "cases_sha256": "8e838418671d9db3e5b9b2f5046b97116bcca7bf9f66eb50ae76a3fd231241b2",
+  "approved_by": "project lead",
+  "approved_on": "2026-12-01"
+}

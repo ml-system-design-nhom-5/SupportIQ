@@ -26,6 +26,7 @@ from tests.unit.gate.fakes import SET_NAME, approval_document, write_set
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[5]
 REPOSITORY_SET = REPOSITORY_ROOT / "data" / "benchmarks" / "escalation" / "interim-v1"
+INTERIM_V3_SET = REPOSITORY_ROOT / "data" / "benchmarks" / "escalation" / "interim-v3"
 SHA256 = "a" * 64
 FROZEN = Approval(
     case_set=SET_NAME,
@@ -74,6 +75,17 @@ def test_the_repository_set_is_frozen_for_its_bytes() -> None:
     assert approval.status is ApprovalStatus.FROZEN
     assert approval.cases_sha256 == hashlib.sha256(cases_path.read_bytes()).hexdigest()
     assert approval.approved_on == date(2026, 11, 17)
+
+
+def test_the_interim_v3_set_is_frozen_for_its_bytes() -> None:
+    cases_path = INTERIM_V3_SET / "cases.json"
+
+    approval = check_cases_approved(read_cases_file(cases_path), cases_path)
+
+    assert approval.status is ApprovalStatus.FROZEN
+    assert approval.case_set == "escalation/interim-v3"
+    assert approval.cases_sha256 == hashlib.sha256(cases_path.read_bytes()).hexdigest()
+    assert approval.approved_on == date(2026, 12, 1)
 
 
 def test_a_frozen_set_is_approved(tmp_path: Path) -> None:

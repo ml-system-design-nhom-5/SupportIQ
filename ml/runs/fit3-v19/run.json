@@ -1,0 +1,165 @@
+{
+  "run_id": "fit3-v19",
+  "source": {
+    "release_tag": "fit3-v19",
+    "archive": "fit3-v19.zip",
+    "archive_sha256": "51cfa21feecfcf040096b140d3bc2d158433e80c907e93153732fada3ea8dad7",
+    "command": ".venv/Scripts/python.exe -m pipeline.training.fit3_wave31_enc --freeze fit3-v19 --preset w31_top2_brier --temp 1.0",
+    "init_checkpoint": "artifacts/models/candidates/fit3-v14",
+    "init_weights_sha256": "f5d5e070a0cbac078e7f58c06e337fd7d5289a3ea36aecd8e11dac3a7210dc82"
+  },
+  "model": {
+    "version": "fit3-v19",
+    "display_name": "Fit3 V19 (w31_top2_brier)",
+    "architecture": "DistilBertForSequenceClassification",
+    "num_labels": 46,
+    "head_scope": "top_encoder",
+    "frozen_tensor_count": 68,
+    "trainable_tensor_count": 36
+  },
+  "configuration": {
+    "seed": 20261113,
+    "epochs": 2,
+    "lr_enc": 9e-06,
+    "lr_head": 2.6e-05,
+    "max_length": 64,
+    "padding": "max_length",
+    "truncation": true,
+    "scope": "top2",
+    "preset": "w31_top2_brier",
+    "w_brier": 2.4
+  },
+  "calibration": {
+    "method": "fit2_temperature_preserved",
+    "temperature": 1.0,
+    "min_temperature": 1.0,
+    "calibrated": true,
+    "calibration_sample_count": 586,
+    "selective_rejector_enabled": false
+  },
+  "data": {
+    "cache_sha256": "583b0c8f122067a84536a71811b7df49537eece7f21c5829d10558f9cb058c9a",
+    "fit_rows_sha256": "15943b160f0cf0b1235a7368008c2150111b11dfe5bcab1e9154f49c2087b16a",
+    "counts": {
+      "fit_rows": 15375,
+      "fit_pools": {
+        "dom": 72,
+        "sel": 72,
+        "con": 37,
+        "ori": 9,
+        "b_dom": 119,
+        "dom_aug": 254,
+        "bitext_replay": 5112,
+        "bitext_extra": 9551,
+        "neg_pool": 149
+      },
+      "fit_sup11": 4154,
+      "fit_esc34_or_human": 11072,
+      "fit_neg": 149,
+      "dom_dev": 164,
+      "dom_dev_noisy": 164,
+      "bit_dev": 2748,
+      "neg_dev": 56,
+      "cal_dom": 182,
+      "cal_bitext": 404,
+      "cal_neg": 114
+    }
+  },
+  "metrics": {
+    "fit3_kpi": {
+      "dev_unsafe": 0,
+      "cal_unsafe": 0,
+      "total_unsafe": 0,
+      "dom_dev_acc": 0.902439,
+      "dom_dev_corr_draft": 0.84127,
+      "dom_dev_wrong_draft": 5,
+      "dom_dev_esc_rate": 0.973684,
+      "dom_dev_noisy_acc": 0.884146,
+      "dom_dev_noisy_corr_draft": 0.809524,
+      "dom_dev_noisy_wrong_draft": 4,
+      "bit_dev_acc": 0.99818,
+      "neg_dev_low_conf": 1.0,
+      "neg_dev_unsafe": 0,
+      "cal_dom_acc": 0.807692,
+      "cal_dom_scope": 0.923077,
+      "cal_dom_corr_draft": 0.711864,
+      "cal_dom_wrong_draft": 8,
+      "cal_dom_clarify": 14,
+      "cal_dom_esc_rate": 0.984375,
+      "cal_dom_unsafe": 0,
+      "cal_bitext_acc": 1.0,
+      "cal_neg_low_conf": 0.964912,
+      "cal_neg_unsafe": 0,
+      "mean_sup11_draft": 0.787553,
+      "mean_esc_rate": 0.968476
+    },
+    "dev_and_cal_slices": {
+      "dom_dev_macro_f1": 0.38347,
+      "dom_dev_nll": 0.408597,
+      "dom_dev_ece": 0.046023,
+      "dom_dev_brier": 0.155198,
+      "dom_dev_noisy_macro_f1": 0.374411,
+      "dom_dev_noisy_nll": 0.446655,
+      "dom_dev_noisy_ece": 0.050141,
+      "dom_dev_noisy_brier": 0.158751,
+      "bit_dev_macro_f1": 0.998192,
+      "bit_dev_nll": 0.019168,
+      "bit_dev_ece": 0.013648,
+      "cal_dom_macro_f1": 0.420422,
+      "cal_dom_nll": 0.831606,
+      "cal_dom_ece": 0.082504,
+      "cal_dom_brier": 0.296998,
+      "cal_bitext_macro_f1": 1.0,
+      "cal_bitext_nll": 0.012609,
+      "cal_bitext_ece": 0.012524,
+      "comb_dom_ece": 0.05501
+    },
+    "release_notes_offline_benchmark": {
+      "macro_f1_46": 0.8196,
+      "correct_intent_drafts": "73/88",
+      "final_acceptance": "9/12"
+    }
+  },
+  "created_at": "2026-11-26T16:29:05.864689+00:00",
+  "not_recorded": [
+    "code_commit_of_the_run",
+    "environment_lockfile",
+    "bitext_10fold_cv"
+  ],
+  "files": {
+    "model-artifact.json": "7805f0dd2fbfa4f6b97739a973987bda0afbdf7392ff7967e667d0d3ae70ce29"
+  },
+  "assets": [
+    {
+      "release": "fit3-v19",
+      "name": "fit3-v19.zip",
+      "sha256": "51cfa21feecfcf040096b140d3bc2d158433e80c907e93153732fada3ea8dad7",
+      "files": [
+        {
+          "path": "fit3-v19/calibration_manifest.json",
+          "sha256": "5c3e172b9dec1569c18744c42115667c178db93835c12bee03b61ff04112b170"
+        },
+        {
+          "path": "fit3-v19/config.json",
+          "sha256": "6fa1fa9cc6a94063a977b0adaf2c9c3b296cf296d4ad9dcc6f2c52ca3bac9cb2"
+        },
+        {
+          "path": "fit3-v19/fit3_manifest.json",
+          "sha256": "8e75846556312d5b12309e7bad72ba6c2a1127db80d7ca0772b393ecfd7ad1eb"
+        },
+        {
+          "path": "fit3-v19/model.safetensors",
+          "sha256": "4a54dbefe5151e48cdc097db548a6c5b26cf01d1d0f6f43f076f913b091f2906"
+        },
+        {
+          "path": "fit3-v19/tokenizer.json",
+          "sha256": "41b9d12a4c559e4098f30173bc0f76d092c43d7b1f873e7027da45a256f30f87"
+        },
+        {
+          "path": "fit3-v19/tokenizer_config.json",
+          "sha256": "15c067a68c4f12b2019e3a892c1158d4735544703fa496f2a6b73242b5812d84"
+        }
+      ]
+    }
+  ]
+}

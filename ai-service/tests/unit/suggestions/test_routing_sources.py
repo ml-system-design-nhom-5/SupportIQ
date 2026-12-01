@@ -1,8 +1,8 @@
-"""The routing configuration of the first release is a valid routing asset (ADR-0025, DATA-58).
+"""The routing configurations of `ai-service/routing/` are valid assets (ADR-0025, ADR-0036).
 
 The release command copies `ai-service/routing/<routing_version>/routing.json` into the routing
-asset of a release. The first version holds the values of `main`, which were not tuned, and all
-53 sensitive terms of `main` (ADR-0025).
+asset of a release. Each untuned version holds the values of `main`, which were not tuned, and
+all 53 sensitive terms of `main` (ADR-0025), for the model version it names (ADR-0036).
 """
 
 from collections import Counter
@@ -19,9 +19,12 @@ from app.suggestions.domain import (
 )
 from tests.unit.release.release_folder import JsonDocument, with_changes, write_release
 
-ROUTING_VERSION = "main-untuned-v1"
-MODEL_VERSION = "v1.0.0"
-ROUTING_SOURCE = Path(__file__).parents[3] / "routing" / ROUTING_VERSION / "routing.json"
+ROUTING_SOURCES = Path(__file__).parents[3] / "routing"
+ROUTING_MODELS = {
+    "main-untuned-v1": "v1.0.0",
+    "main-untuned-v2": "fit3-v19",
+}
+ROUTING_VERSIONS = sorted(ROUTING_MODELS)
 FRAUD = AuthorityCategory.SUSPECTED_FRAUD
 LEGAL = AuthorityCategory.LEGAL_CLAIM
 DISPUTE = AuthorityCategory.TRANSACTION_DISPUTE
@@ -85,34 +88,48 @@ MAIN_TERMS = (
 )
 
 
-def _name_the_first_routing_version(document: JsonDocument) -> None:
-    document["assets"]["routing"]["version"] = ROUTING_VERSION
-
-
 @pytest.fixture
-def routing(tmp_path: Path) -> RoutingConfiguration:
-    assets = with_changes({"routing": {"routing/routing.json": ROUTING_SOURCE.read_bytes()}})
-    manifest = write_release(tmp_path, change=_name_the_first_routing_version, assets=assets)
+def routing(tmp_path: Path, routing_version: str) -> tuple[str, RoutingConfiguration]:
+    model_version = ROUTING_MODELS[routing_version]
+
+    def name_the_routing_version(document: JsonDocument) -> None:
+        document["assets"]["routing"]["version"] = routing_version
+        document["assets"]["model"]["version"] = model_version
+        document["assets"]["routing"]["model_version"] = model_version
+
+    source = ROUTING_SOURCES / routing_version / "routing.json"
+    assets = with_changes({"routing": {"routing/routing.json": source.read_bytes()}})
+    manifest = write_release(tmp_path, change=name_the_routing_version, assets=assets)
     files = verify_release(manifest).asset_files("routing")
-    return read_routing_configuration(files, MODEL_VERSION)
+    return routing_version, read_routing_configuration(files, model_version)
 
 
-def test_the_routing_source_is_the_only_file_of_its_version() -> None:
-    assert [path.name for path in ROUTING_SOURCE.parent.iterdir()] == ["routing.json"]
+def test_the_routing_sources_are_exactly_the_versions_that_these_tests_check() -> None:
+    assert sorted(path.name for path in ROUTING_SOURCES.iterdir()) == ROUTING_VERSIONS
 
 
-def test_the_first_routing_configuration_holds_the_values_of_main_for_v1_0_0(
-    routing: RoutingConfiguration,
+@pytest.mark.parametrize("routing_version", ROUTING_VERSIONS)
+def test_the_routing_source_is_the_only_file_of_its_version(routing_version: str) -> None:
+    assert [path.name for path in (ROUTING_SOURCES / routing_version).iterdir()] == ["routing.json"]
+
+
+@pytest.mark.parametrize("routing_version", ROUTING_VERSIONS)
+def test_each_routing_configuration_holds_the_values_of_main_for_its_model(
+    routing: tuple[str, RoutingConfiguration],
 ) -> None:
-    assert (routing.version, routing.model_version) == (ROUTING_VERSION, MODEL_VERSION)
+    routing_version, configuration = routing
+    assert (configuration.version, configuration.model_version) == (
+        routing_version,
+        ROUTING_MODELS[routing_version],
+    )
     assert (
-        routing.min_top_probability,
-        routing.min_top_two_gap,
-        routing.rerank_weight,
-        routing.high_band_min_probability,
-        routing.sensitive_intent_min_probability,
+        configuration.min_top_probability,
+        configuration.min_top_two_gap,
+        configuration.rerank_weight,
+        configuration.high_band_min_probability,
+        configuration.sensitive_intent_min_probability,
     ) == (0.7, 0.1, 0.15, 0.9, 0.1)
-    assert routing.sensitive_intents == {
+    assert configuration.sensitive_intents == {
         IntentName("cancel_order"),
         IntentName("request_refund"),
         IntentName("return_product"),
@@ -120,11 +137,13 @@ def test_the_first_routing_configuration_holds_the_values_of_main_for_v1_0_0(
     }
 
 
-def test_the_first_routing_configuration_keeps_the_53_terms_of_main_with_their_categories(
-    routing: RoutingConfiguration,
+@pytest.mark.parametrize("routing_version", ROUTING_VERSIONS)
+def test_each_routing_configuration_keeps_the_53_terms_of_main_with_their_categories(
+    routing: tuple[str, RoutingConfiguration],
 ) -> None:
+    _routing_version, configuration = routing
     # Each term exactly, so a typo or a term in another category fails (ADR-0025).
-    assert sorted((term.term, term.category) for term in routing.sensitive_terms) == list(
+    assert sorted((term.term, term.category) for term in configuration.sensitive_terms) == list(
         MAIN_TERMS
     )
     assert Counter(category for _term, category in MAIN_TERMS) == {
