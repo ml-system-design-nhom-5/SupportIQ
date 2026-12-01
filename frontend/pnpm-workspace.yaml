@@ -5,6 +5,11 @@
 allowBuilds:
   esbuild: false
 
+# WF-31: ESLint 9.39.5 pulls cross-spawn 7.0.6 (GHSA-ghv9-86vm-4v8m, critical). 7.1.0 is the
+# patched minor release within ESLint's ^7.0.0 range.
+overrides:
+  eslint>cross-spawn: 7.1.0
+
 # WF-31: picomatch 4.0.7 (GHSA-fc5q-39xc-vjpf, high, a ReDoS) comes through Vite, Vitest,
 # tinyglobby, @rollup/pluginutils, and dependency-cruiser, all development tools. No patched
 # version exists. The ReDoS needs a glob that an attacker chooses, and these tools read globs

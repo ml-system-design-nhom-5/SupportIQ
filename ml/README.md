@@ -9,6 +9,7 @@ DATA-30 requires every run to record its run ID, configuration, code commit, dat
 | Run | Holds |
 |---|---|
 | [`runs/distilbert_cv/`](runs/distilbert_cv/README.md) | The training report and the 10-fold cross-validation of the DistilBERT model `v1.0.0`, which `ai-service` serves first, and the `artifact.json` of that model asset, which the model artifact of `ai-service` points to. Its weights, configuration, and tokenizer are assets of the releases `v1.0.0-model` and `v2.0.0-model`, checked against the checksums that `main` pinned |
+| [`runs/fit3-v19/`](runs/fit3-v19/README.md) | The provenance summary, dev/calibration slice metrics, and `model-artifact.json` of the DistilBERT model `fit3-v19` ([ADR-0036](../docs/decisions/0036-intent-model-fit3-v19-release.md)), whose weights, configuration, and tokenizer are in the GitHub Pre-release `fit3-v19` (`fit3-v19.zip`) |
 
 The record was written from the files of `main`; no value comes from a new run ([ADR-0021, Large files and data](../docs/decisions/0021-repository-layout-and-ai-ml-migration.md#large-files-and-data), statement 2). Its `fold_metrics.csv` is a byte copy of `artifacts/training/distilbert_cv/fold_metrics.csv`, kept on purpose as part of the frozen record (ADR-0028, Copies deleted, statement 5).
 

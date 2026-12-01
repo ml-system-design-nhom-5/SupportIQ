@@ -1,6 +1,6 @@
 # Architecture decision records
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-29
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-01
 
 An architecture decision record (ADR) captures one significant decision: its context, the options, what we chose, and what it costs. This page lists every ADR and explains the process. Writing rules are in the [documentation handbook](../README.md#adrs).
 
@@ -43,6 +43,7 @@ An architecture decision record (ADR) captures one significant decision: its con
 | [0033](0033-deleting-the-scripts-folder-of-main.md) | Deleting `scripts/` of `main` | Accepted | 2026-11-25 |
 | [0034](0034-head-requests-on-the-readiness-check.md) | HEAD requests on the readiness check of `backend` | Accepted | 2026-11-29 |
 | [0035](0035-automatic-deploy-after-a-merge-into-main.md) | Automatic deploy after a merge into `main` | Accepted | 2026-11-29 |
+| [0036](0036-intent-model-fit3-v19-release.md) | Serving intent model `fit3-v19` in a new release | Accepted | 2026-12-01 |
 
 Notes on the index:
 
@@ -69,6 +70,7 @@ Notes on the index:
 - [ADR-0033](0033-deleting-the-scripts-folder-of-main.md) was accepted on 2026-11-25 by the project lead. It deletes `scripts/clean_test_cache.ps1`, the last script of `main`, and replaces the passages of [ADR-0031](0031-retiring-apps-and-the-evaluation-runners-of-main.md) that its section [Passages of other ADRs that this ADR replaces](0033-deleting-the-scripts-folder-of-main.md#passages-of-other-adrs-that-this-adr-replaces) lists. The rest of ADR-0031 still holds.
 - [ADR-0034](0034-head-requests-on-the-readiness-check.md) was accepted on 2026-11-29 by the project lead. It replaces two passages of [ADR-0016](0016-hosting-on-free-tiers.md): the words "sends `GET /health/ready`" of `backend` on Render, statement 5, and "keep-alive: GET /health/ready" of the flowchart in Overview, which both become `HEAD /health/ready`. The rest of ADR-0016 still holds.
 - [ADR-0035](0035-automatic-deploy-after-a-merge-into-main.md) was accepted on 2026-11-29 by the project lead. It replaces the passages of [ADR-0016](0016-hosting-on-free-tiers.md) that its Decision lists: `backend` on Render, statement 2, and Migrations and one-off commands, items 3 and 4; in Secrets, where `DATABASE_URL_OWNER` lives and the row of the deploy hook URL; the deploy hook in both diagrams of Overview; and Consequences, Negative, the last item, with the words "before it calls the deploy hook" in Validation. A merge into `main` migrates in `deploy.yml`, and Render and Pages deploy with their own auto-deploy. The rest of ADR-0016 still holds.
+- [ADR-0036](0036-intent-model-fit3-v19-release.md) was accepted on 2026-12-01 by the project lead. It extends [ADR-0025, Exception to DATA-58](0025-routing-configuration-of-the-first-release.md#exception-to-data-58), statement 1, from `main-untuned-v1` only to `main-untuned-v1` and `main-untuned-v2`, until [#15](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/15) closes, and records a temporary exception to DATA-57 item 2 and DATA-20 for the `fit3-v19` release until the DATA-20 protocol is approved and [#32](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/32) / [#34](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/34) close. The rest of ADR-0025, ADR-0027, and ADR-0030 still holds.
 
 ## Lifecycle
 
