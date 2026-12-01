@@ -7,8 +7,11 @@ allowBuilds:
 
 # Prism 5.16.0 pulls lodash 4.17.21 through postman-collection (GHSA-r5fr-rjxr-66jc, high;
 # GHSA-xxjr-mmjv-4gpg). 4.18.1 is the same major version and is already in the tree.
+# ESLint 10.14.0 pulls cross-spawn 7.0.6 (GHSA-ghv9-86vm-4v8m, critical, WF-31). 7.1.0 is
+# the patched minor release within ESLint's ^7.0.0 range.
 overrides:
   postman-collection>lodash: 4.18.1
+  eslint>cross-spawn: 7.1.0
 
 # WF-31: Prism 5.16.0 pulls @faker-js/faker 5.5.3 through postman-collection
 # (GHSA-qxc2-j82w-r537, high). The fix, 10.5.0, breaks postman-collection at load time.
