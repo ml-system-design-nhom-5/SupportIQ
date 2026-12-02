@@ -138,7 +138,17 @@ This changes LOG-24 in four places, in the same PR as the code ([RULE-06](../rul
 2. The record body is the `message` of LOG-14; every other field becomes an attribute, and `trace_id` and `span_id` become the trace context of the record, so Grafana links each log line to its trace.
 3. Records at `info` and above are exported. `debug` stays off in shared environments ([LOG-15](../rules/logging-and-observability.md#levels)).
 4. Records of the loggers under `opentelemetry` are written to stdout only. An export failure then cannot produce log records that are exported and fail again.
-5. The log modules of OpenTelemetry Python are not declared stable ([Background](#background)). Only the telemetry setup module imports them, and the versions stay pinned at 1.45.x. An upgrade of OpenTelemetry Python is a PR of its own. If pyright reports these imports as private usage, each import gets an inline suppression with its reason ([RULE-04](../rules/README.md#suppressions)).
+
+### Shutdown
+
+Render stops the free instance of `backend` after 15 minutes without traffic, unless the keep-alive reaches it ([ADR-0016](../decisions/0016-hosting-on-free-tiers.md#backend-on-render)), and Modal stops an idle container of `ai-service` after 20 minutes ([ADR-0018, Platform and scaling](../decisions/0018-hosting-of-ai-service-on-modal.md#platform-and-scaling)). Metrics wait up to one export interval in the process, so a stop without a flush would lose up to 60 s of readings, and the spans and log records of the last batch.
+
+1. At the end of the lifespan, after its existing shutdown steps, the composition root flushes and shuts down the tracer, meter, and logger providers, in that order.
+2. The three flushes share one deadline of `OTLP_EXPORT_TIMEOUT_MS`. When it passes, the rest is dropped and the shutdown continues; a flush never keeps the process alive.
+3. With `TELEMETRY_EXPORTER=none`, nothing is flushed.
+4. Phase B applies the same steps to `ai-service`.
+5. Writing the stdout line stays synchronous, as today; only the export runs in the background, in the batch log record processor. A slow or unavailable destination therefore never delays a request, and a crash loses at most the records not yet exported, never a stdout line. An asynchronous stdout writer was not chosen: it would lose the last lines before a crash, which are the ones that explain it.
+6. The log modules of OpenTelemetry Python are not declared stable ([Background](#background)). Only the telemetry setup module imports them, and the versions stay pinned at 1.45.x. An upgrade of OpenTelemetry Python is a PR of its own. If pyright reports these imports as private usage, each import gets an inline suppression with its reason ([RULE-04](../rules/README.md#suppressions)).
 
 ### Dashboards
 
@@ -188,6 +198,22 @@ Before phase B, the ai-service dashboard shows only what `backend` measures of i
 3. In Grafana Cloud, an Editor creates the folder "SupportIQ", imports each file into it in the Grafana interface, and sets System overview as the home dashboard. A dashboard changed in the interface is exported and committed (LOG-26).
 4. A check script, `deploy/observability/check_dashboards.py`, uses only the Python standard library and runs as a pre-commit hook on the dashboard files: it fails when a panel has no unit (LOG-28), when the UID is not the fixed one, when the tag `supportiq` or the links bar is missing, or when a panel names a data source other than the variables ([RULE-03](../rules/README.md#enforcement); the [repository checks guide](../guides/repository-checks.md) lists it).
 
+### Thresholds on panels
+
+Alerts are thresholds on panels, and nobody is paged ([LOG-32](../rules/logging-and-observability.md#alerts-and-retention)). A panel turns red when its value over the time range of the dashboard crosses the threshold. A threshold comes from a requirement where one exists; a guardrail counter that should stay at 0 turns red at its first occurrence.
+
+| Panel | Slice | Threshold | Decision it informs | Owner | First action |
+|---|---|---|---|---|---|
+| End-to-end p95 (System overview) | Suggestions triggered by `ticket_created`, without `cancelled` | > 12 s (NFR-08) | The region and `min_containers` of `ai-service` ([ADR-0018, Validation](../decisions/0018-hosting-of-ai-service-on-modal.md#validation)) | Owner of `ai-service` | Open AI pipeline: compare the step p95 with the cold starts in the trace of a slow suggestion |
+| End-to-end p50 (System overview) | The same | > 4 s (NFR-08) | The same | Owner of `ai-service` | The same |
+| HTTP `5xx` share (System overview, Backend) | All routes of `backend`, then the route variable | > 1 % (NFR-08) | Whether a release of `backend` is rolled back | Owner of `backend` | Filter the Backend dashboard by route, open the newest `error` line and its trace |
+| AI error rate (System overview) | Draft parts `unavailable` or `llm_unavailable` | > 1 % (the error rate of NFR-08) | Whether staff fall back to manual handling too often (NFR-07) | Owner of `ai-service` | Split by reason code on AI pipeline: `ai_service_unavailable` points to Modal, `llm_unavailable` and `budget_exceeded` to the LLM call |
+| Pseudonymization failures (AI pipeline) | `outcome=failed` | > 0 | The detectors and the pre-send check ([ADR-0029](../decisions/0029-rule-based-detectors-and-a-pre-send-check.md)) | Security reviewer | Find the `pseudonymization.failed` line and its error type through the trace of the suggestion |
+| Masks applied (AI pipeline) | All types | > 0 | Whether pseudonymization missed a value ([SEC-06](../rules/security-and-privacy.md#data-sent-to-llm-providers), NFR-06) | Security reviewer | Find the suggestion through its trace and read its `mask_count_by_type` in the `backend` records, to see which kind of value pseudonymization missed |
+| Job lease expirations (AI pipeline) | All jobs | > 0 | The lease and timeout settings of the suggestion job queue ([ADR-0011](../decisions/0011-deployment-and-runtime-topology.md#suggestion-job-queue)) | Owner of `backend` | Open the trace of the expired job and check where its time went |
+
+The owners are roles until the team names a person for each ([Open questions](#open-questions)).
+
 ### Grafana links in dev mode
 
 - Local run with `--observability`: `deploy/local/compose.yaml` passes to `frontend`, whose dev server keeps dev mode available ([local run design](local-run.md#ports-and-settings)):
@@ -228,6 +254,7 @@ The product guardrails are not affected: telemetry never decides, sends, or bloc
 | A request path holds an order ID | `http.route` holds the route template; the raw path, the query, and `server.address` are not kept by the View | The same guardrail test reads the attributes of `http.server.request.duration` |
 | An attribute outside the table reaches a metric | The View drops it | Unit test of the metrics adapter with an extra attribute |
 | A transaction rolls back | No metric is recorded | Unit tests of each call site with a failing commit |
+| The process stops with readings, spans, or log records not yet exported | The lifespan flushes the three providers within one deadline of `OTLP_EXPORT_TIMEOUT_MS`, then drops the rest ([Shutdown](#shutdown)) | Integration test: a reading recorded just before shutdown reaches an in-memory exporter; with a blocking exporter, shutdown ends within the deadline |
 | An export fails and logs about it | The `opentelemetry` loggers write to stdout only, so the failure is not exported again | Unit test of the log handler with a record of an `opentelemetry` logger |
 | Grafana Cloud refuses data over a free-tier limit | Same as a refused export | The series count of the local run is recorded before the first export to Grafana Cloud ([Testing and evaluation](#testing-and-evaluation)) |
 | The dashboard provisioning file is wrong in the local run | Grafana starts without the dashboards; telemetry still arrives | `deploy/local/tests/smoke-check.sh` asks Grafana for each of the six UIDs and for the home dashboard with `--observability` |
@@ -253,7 +280,7 @@ Required tests ([TEST-01](../rules/testing.md#required-tests-per-change)):
 - Unit tests of the log handler: the exported record equals the stdout line, its trace context is set, `debug` is not exported, and `opentelemetry` records are not exported.
 - Settings tests for the new and renamed settings.
 - The guardrail tests: `test_no_confidential_data_in_telemetry.py` and `test_no_confidential_data_in_workflow_telemetry.py` cover exported logs and metrics; `test_outbound_destinations.py` names `otlp_endpoint` instead of `otlp_traces_endpoint`.
-- An integration test with failing and blocking exporters (LOG-02).
+- An integration test with failing and blocking exporters (LOG-02), and the shutdown test of [Shutdown](#shutdown).
 - The dashboard check script with a valid file and one file per failure it detects.
 - `deploy/local/tests/test-local-run.sh` for the new settings and the Grafana links; `smoke-check.sh` for the dashboard UIDs.
 - Phase B: the tests that ADR-0038, Validation, lists.
@@ -316,4 +343,5 @@ Phase A does not depend on ADR-0038. The work runs in parallel streams that own 
 ## Open questions
 
 - Who is the second approver for the PRs that change the telemetry redaction (SEC-35)?
+- Who owns each threshold of [Thresholds on panels](#thresholds-on-panels)? The table names roles: the owners of `backend` and `ai-service`, and a security reviewer.
 - The OTLP host of the Grafana Cloud stack, known once the stack exists ([ADR-0016, Open questions](../decisions/0016-hosting-on-free-tiers.md#open-questions)).
