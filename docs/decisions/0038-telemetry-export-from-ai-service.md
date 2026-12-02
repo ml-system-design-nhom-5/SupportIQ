@@ -125,7 +125,7 @@ flowchart LR
 ### Follow-ups
 
 - The [telemetry export and dashboards design](../design/telemetry-export-and-dashboards.md) decides the settings, the attribute allow-list, which component emits each metric of [LOG-24](../rules/logging-and-observability.md#metrics) without counting anything twice, and the dashboards.
-- The PR that accepts this ADR updates SEC-40 ([RULE-06](../rules/README.md#changing-a-rule)), the term Egress allow-list in the [glossary](../glossary.md), the index notes in [decisions/README.md](README.md), the [`ai-service` README](../../ai-service/README.md), and the [deploy guide](../../deploy/README.md): the Modal Secret, the token scopes, and step 9 of Setup order.
+- The PR that accepts this ADR updates SEC-08 and SEC-40 ([RULE-06](../rules/README.md#changing-a-rule)), the term Egress allow-list in the [glossary](../glossary.md), and the index notes in [decisions/README.md](README.md). The [`ai-service` README](../../ai-service/README.md) and the [deploy guide](../../deploy/README.md) (the Modal Secret, the token scopes, and step 9 of Setup order) describe the running system, so they change in the implementation PR of `ai-service`.
 - The telemetry host is added to the allow-list after the Grafana Cloud stack exists, with two approvals.
 
 ## Pros and cons of the options

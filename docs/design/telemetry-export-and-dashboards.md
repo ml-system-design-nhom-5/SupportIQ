@@ -3,12 +3,12 @@
 - **Status:** In review
 - **Owner:** Project lead
 - **Reviewers:** Project lead; the owners of `backend`, `ai-service`, and `deploy/`; a second approver for the telemetry redaction ([SEC-35](../rules/security-and-privacy.md#security-review))
-- **Last reviewed:** 2026-12-02
+- **Last reviewed:** 2026-12-03
 - **Related:** FR-07, FR-10, NFR-08, NFR-10, NFR-11; [ADR-0007](../decisions/0007-observability-stack.md), [ADR-0016](../decisions/0016-hosting-on-free-tiers.md#telemetry-on-grafana-cloud), [ADR-0038](../decisions/0038-telemetry-export-from-ai-service.md) (Proposed); [logging and observability rules](../rules/logging-and-observability.md); [#2](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/2), [#27](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/27)
 
 ## Summary
 
-Today only the traces of `backend` leave a process, the local run is the only place that receives them, and no dashboard exists. This design completes the telemetry of [ADR-0007](../decisions/0007-observability-stack.md) in two phases. Phase A, which needs no new decision: `backend` exports metrics and logs next to its traces, emits every metric of [LOG-24](../rules/logging-and-observability.md#metrics) from data it already holds, and six dashboards, the four of [LOG-27](../rules/logging-and-observability.md#dashboards) and one per component, become files in the repository, loaded into the local Grafana and imported into Grafana Cloud, with System overview as the home screen. Phase B, only after [ADR-0038](../decisions/0038-telemetry-export-from-ai-service.md) is Accepted: `ai-service` exports the spans of its pipeline steps, its own step metrics, and its logs. Developers get one Grafana screen for both the local run and the deployed demo; managers keep the report of FR-10, which never reads telemetry ([LOG-33](../rules/logging-and-observability.md#alerts-and-retention)).
+Today only the traces of `backend` leave a process, the local run is the only place that receives them, and no dashboard exists. This design completes the telemetry of [ADR-0007](../decisions/0007-observability-stack.md) as one goal, built in parallel streams. It names two phases only because phase B also needs [ADR-0038](../decisions/0038-telemetry-export-from-ai-service.md). Phase A, which needs no new decision: `backend` exports metrics and logs next to its traces, emits every metric of [LOG-24](../rules/logging-and-observability.md#metrics) from data it already holds, and six dashboards, the four of [LOG-27](../rules/logging-and-observability.md#dashboards) and one per component, become files in the repository, loaded into the local Grafana and imported into Grafana Cloud, with System overview as the home screen. Phase B, only after [ADR-0038](../decisions/0038-telemetry-export-from-ai-service.md) is Accepted: `ai-service` exports the spans of its pipeline steps, its own step metrics, and its logs. Developers get one Grafana screen for both the local run and the deployed demo; managers keep the report of FR-10, which never reads telemetry ([LOG-33](../rules/logging-and-observability.md#alerts-and-retention)).
 
 ## Goals and non-goals
 
@@ -234,6 +234,7 @@ Phase B starts only when ADR-0038 is Accepted. It follows ADR-0038 statement by 
 5. The spans are the step spans of LOG-20 with the attributes of LOG-21. The span processor keeps only its allow-list, as in `backend`.
 6. The metrics are `http.server.request.duration` and `supportiq.pipeline.step.duration` with the step names of LOG-20. Token counts and cost stay span attributes on `generate_draft` (LOG-21), never metrics of `ai-service`, because `backend` counts them.
 7. The logs follow the rules of [Logs of `backend`](#logs-of-backend), through the logging setup of `ai-service`, which already has the same allow-list and redaction ([ADR-0038, Content](../decisions/0038-telemetry-export-from-ai-service.md#content), statement 4).
+8. The local run with `--observability` sets `TELEMETRY_EXPORTER=otlp` and `OTLP_ENDPOINT=http://otel-lgtm:4318` for `ai-service` too, as for `backend`. The local destination needs no host on `telemetry_hosts` ([ADR-0038, Destination and egress](../decisions/0038-telemetry-export-from-ai-service.md#destination-and-egress), statement 4), so the local run shows the spans, metrics, and logs of `ai-service` before the Grafana Cloud stack exists.
 
 ### Data and contracts
 
@@ -324,20 +325,20 @@ Accepted with this design, in the implementation PRs:
 
 ## Rollout
 
-Phase A does not depend on ADR-0038. The work runs in parallel streams that own disjoint files; one session owns every shared file and merges the streams.
+The goal is one: phases A and B together. Once this design is Approved and ADR-0038 is Accepted, the four streams below start together. If ADR-0038 is still Proposed when this design is approved, S1 to S3 start and S4 waits. The streams own disjoint files. S1 to S3 share one branch, where one session owns every shared file and merges the streams; S4 has a branch of its own.
 
 | Stream | Owns | Depends on |
 |---|---|---|
-| Main session | `backend/app/platform/settings.py`, `backend/app/platform/adapters/telemetry.py`, `backend/app/composition_root/`, `backend/.env.example`, the guardrail tests, `docs/`, `backend/README.md` | This design approved |
-| S1: metrics of `backend` | A new metrics port in `backend/app/platform/domain/`, a new metrics adapter in `backend/app/platform/adapters/`, the call sites in `suggestions/`, `pseudonymization/`, and `tickets/`, and their unit tests | The port signature, fixed first by the main session |
-| S2: logs of `backend` | A new log export module in `backend/app/platform/adapters/` and its unit tests; the hook in `logging_setup.py` | The settings of the main session |
-| S3: dashboards and the local run | `deploy/observability/`, `deploy/local/`, `.pre-commit-config.yaml` for the check, `docs/guides/local-run.md`, `deploy/README.md` | The metric names of [Metrics](#metrics); real data from S1 to check the queries |
+| Main session | `backend/app/platform/settings.py`, `backend/app/platform/adapters/telemetry.py` with the metrics adapter, `backend/app/composition_root/`, `backend/.env.example`, the guardrail tests, `docs/`, `backend/README.md` | This design approved; the metrics adapter starts once S1 has written the port |
+| S1: metrics of `backend` | The new metrics port in `backend/app/platform/domain/` with its fake, written first from the table of [Metrics](#metrics); the call sites in `suggestions/`, `pseudonymization/`, and `tickets/`, and their unit tests | Nothing; the port follows the table of [Metrics](#metrics) |
+| S2: logs of `backend` | A new log export module in `backend/app/platform/adapters/` and its unit tests; the hook in `logging_setup.py` | The setting names of [Settings of `backend`](#settings-of-backend) |
+| S3: dashboards and the local run | `deploy/observability/`, `deploy/local/` with the telemetry settings of both components, `.pre-commit-config.yaml` for the check, `docs/guides/local-run.md`, `deploy/README.md` | The metric and setting names of this design; real data from S1 and S4 to check the queries |
 | S4: `ai-service` (phase B) | `ai-service/` only | ADR-0038 Accepted |
 
-1. Streams write and run unit tests only. The main session runs the full `backend` tests against PostgreSQL and the local run with `--observability`, one at a time, because both are heavy for the development machine.
-2. Phase A lands on one branch, committed per stream after review. The PR needs two approvals (SEC-35).
+1. Streams write and run unit tests only. The heavy checks, the full `backend` tests against PostgreSQL, the `ai-service` tests that load models, and the local run with `--observability`, run one at a time and never in parallel.
+2. The work lands in two PRs that each stay reviewable ([WF-11](../rules/workflow.md#pull-requests)): `backend` with `deploy/` (S1 to S3), then `ai-service` (S4). Each branch is committed per stream after review, and each PR needs two approvals (SEC-35).
 3. After the merge: the project lead creates the Grafana Cloud stack and the token, sets `TELEMETRY_EXPORTER`, `OTLP_ENDPOINT`, and `OTLP_AUTHORIZATION_HEADER` on Render, creates the folder "SupportIQ", imports the six dashboards, sets System overview as the home dashboard, sets the three Grafana links in the Pages project and redeploys `frontend`, and checks one trace, one log line, one metric, and each link in Grafana Cloud ([deploy guide, First-deploy checklist](../../deploy/README.md#first-deploy-checklist)).
-4. Phase B lands in its own PR after ADR-0038 is Accepted, then the telemetry host is added to `telemetry_hosts` by a PR with two approvals, and `ai-service` is redeployed on Modal.
+4. On the deployed demo, `ai-service` exports nothing until the telemetry host is added to `telemetry_hosts` by a PR with two approvals, after the stack exists; then `ai-service` is redeployed on Modal. The local run needs no such PR.
 5. Rollback: `TELEMETRY_EXPORTER=none` on Render, or on Modal in phase B, stops every export without a code change.
 
 ## Open questions
