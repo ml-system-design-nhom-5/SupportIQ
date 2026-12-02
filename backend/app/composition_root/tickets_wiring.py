@@ -46,7 +46,10 @@ from app.tickets.adapters.proposal_store import PostgresReplyProposalStore
 from app.tickets.adapters.reply_store import PostgresReplyStore
 from app.tickets.adapters.ticket_state_store import PostgresTicketStateStore
 from app.tickets.adapters.ticket_store import PostgresTicketStore
-from app.tickets.api.console import ConsoleTicketRoutes, build_console_tickets_router
+from app.tickets.api.console import (
+    ConsoleTicketRoutes,
+    build_console_tickets_router,
+)
 from app.tickets.api.console_action_routes import (
     ConsoleActionRoutes,
     build_console_actions_router,
@@ -61,6 +64,7 @@ from app.tickets.api.shop import (
     build_shop_tickets_router,
     render_created_ticket,
 )
+from app.tickets.application import GetSuggestionDeveloperDetails
 
 # The mappings of commerce and suggestions that the console's views reuse (CODE-55).
 CONSOLE_VIEW_MAPPERS = ConsoleViewMappers(
@@ -140,7 +144,7 @@ def wire_tickets(
     """
     return (
         _wire_shop(settings, session_factory, shared, accounts, suggestions),
-        *_wire_console(session_factory, shared, accounts, suggestions),
+        *_wire_console(settings, session_factory, shared, accounts, suggestions),
     )
 
 
@@ -176,6 +180,7 @@ def _wire_shop(
 
 
 def _wire_console(
+    _settings: Settings,
     session_factory: async_sessionmaker[AsyncSession],
     shared: SharedPorts,
     accounts: AccountsWiring,
@@ -191,6 +196,7 @@ def _wire_console(
             create_suggestion=suggestions.create_suggestion,
             guards=accounts.guards,
             views=CONSOLE_VIEW_MAPPERS,
+            get_suggestion_developer_details=GetSuggestionDeveloperDetails(transactions, ports),
         )
     )
     return tickets_router, _build_console_actions_router(transactions, ports, accounts)

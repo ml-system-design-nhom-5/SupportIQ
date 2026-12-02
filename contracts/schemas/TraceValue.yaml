@@ -1,0 +1,18 @@
+description: >-
+  One recorded value of a trace stage: a label, a count, a version, a score, a flag, or a list
+  of labels. Data class: Internal.
+oneOf:
+  - type: string
+    maxLength: 200
+    description: "A label or a version. Data class: Internal."
+  - type: number
+    description: "A count, a score, or a threshold. Data class: Internal."
+  - type: boolean
+    description: "A flag. Data class: Internal."
+  - type: array
+    maxItems: 20
+    items:
+      type: string
+      maxLength: 200
+      description: "One label. Data class: Internal."
+    description: "A list of labels, such as reason codes. Data class: Internal."

@@ -49,7 +49,13 @@ from tests.unit.composition_root.fakes import (
     FakeClassifier,
     load_fake_models,
 )
-from tests.unit.drafting.fakes import ScriptedNetwork, answer, error_response, gemini_response
+from tests.unit.drafting.fakes import (
+    ScriptedNetwork,
+    answer,
+    error_response,
+    gemini_response,
+    judge_pass_payload,
+)
 from tests.unit.platform.fakes import LLM_ENVIRONMENT, RecordedEvent, RecordingEventRecorder
 from tests.unit.release.fakes import EXAMPLE_VERSIONS
 from tests.unit.release.release_folder import verified_release
@@ -142,7 +148,15 @@ async def test_the_retrieval_settings_choose_the_documents_and_the_passages(
     document_count: int,
     source_count: int,
 ) -> None:
-    network = ScriptedNetwork([gemini_response(answer("Refunds go to the card [S1].", ("S1",)))])
+    network = ScriptedNetwork(
+        [
+            gemini_response(answer("Refunds go to the card [S1].", ("S1",))),
+            gemini_response(
+                judge_pass_payload(),
+                usage={"promptTokenCount": 0, "candidatesTokenCount": 0},
+            ),
+        ]
+    )
     services = _services(source, _settings(**changes), network)
 
     analysis = await services.pipeline.analyze(REQUEST, source.current())
@@ -157,7 +171,13 @@ async def test_the_llm_settings_shape_the_call_and_the_prices_give_its_cost(
     source: VerifiedReleaseSource,
 ) -> None:
     network = ScriptedNetwork(
-        [gemini_response(answer("Refunds go to the card [S1].", ("S1",)), usage=USAGE)]
+        [
+            gemini_response(answer("Refunds go to the card [S1].", ("S1",)), usage=USAGE),
+            gemini_response(
+                judge_pass_payload(),
+                usage={"promptTokenCount": 0, "candidatesTokenCount": 0},
+            ),
+        ]
     )
     # A Gemini 2.5 model, the only kind that takes a temperature.
     settings = _settings(
@@ -173,7 +193,7 @@ async def test_the_llm_settings_shape_the_call_and_the_prices_give_its_cost(
     assert isinstance(outcome, DraftReady)
     # 100 000 tokens at 1 000, and 50 000 at 2 000, per million tokens.
     assert outcome.details.llm_usage == LlmUsage(100_000, 50_000, 200)
-    (request,) = network.requests
+    request = network.requests[0]
     assert request.url.path.endswith(f"/models/{settings.gemini_model}:generateContent")
     assert request.headers["x-goog-api-key"] == settings.gemini_api_key.get_secret_value()
     configuration = network.payloads()[0]["generationConfig"]
@@ -203,13 +223,26 @@ async def test_the_llm_is_called_at_most_the_attempts_of_the_setting(
 async def test_an_attempt_gets_what_remains_of_the_budget_of_the_setting(
     source: VerifiedReleaseSource,
 ) -> None:
-    network = ScriptedNetwork([gemini_response(answer("Refunds go to the card [S1].", ("S1",)))])
-    settings = _settings(llm_budget_ms=1_000, llm_attempt_timeout_ms=1_000)
+    network = ScriptedNetwork(
+        [
+            gemini_response(answer("Refunds go to the card [S1].", ("S1",))),
+            gemini_response(
+                judge_pass_payload(),
+                usage={"promptTokenCount": 0, "candidatesTokenCount": 0},
+            ),
+        ]
+    )
+    settings = _settings(
+        llm_budget_ms=1_000,
+        llm_attempt_timeout_ms=1_000,
+        judge_attempt_timeout_ms=1_000,
+        judge_min_regen_remaining_ms=1_000,
+    )
 
     await _services(source, settings, network).pipeline.draft(REQUEST, source.current())
 
     # One reading of the clock passed between the deadline and the attempt.
-    (request,) = network.requests
+    request = network.requests[0]
     assert request.extensions["timeout"]["read"] == 1 - CLOCK_STEP_SECONDS
 
 
@@ -217,7 +250,15 @@ async def test_an_attempt_gets_what_remains_of_the_budget_of_the_setting(
 async def test_a_retry_waits_the_backoff_of_the_settings(source: VerifiedReleaseSource) -> None:
     unavailable = error_response(HTTPStatus.SERVICE_UNAVAILABLE)
     network = ScriptedNetwork(
-        [unavailable, unavailable, gemini_response(answer("Refunds go to the card [S1].", ("S1",)))]
+        [
+            unavailable,
+            unavailable,
+            gemini_response(answer("Refunds go to the card [S1].", ("S1",))),
+            gemini_response(
+                judge_pass_payload(),
+                usage={"promptTokenCount": 0, "candidatesTokenCount": 0},
+            ),
+        ]
     )
     settings = _settings(llm_max_attempts=3, llm_backoff_base_ms=250, llm_backoff_max_ms=300)
     timing = FakeTiming()
@@ -241,9 +282,15 @@ async def test_an_uncited_segment_is_checked_against_the_setting(
     kind: type[DraftReady | NoDraft],
     codes: tuple[str, ...],
 ) -> None:
-    # "Hello!" is an uncited segment of 6 characters.
+    # "Check." is a non-greeting uncited segment of 6 characters.
     network = ScriptedNetwork(
-        [gemini_response(answer("Hello!\n\nRefunds go to the card [S1].", ("S1",)))]
+        [
+            gemini_response(answer("Check.\n\nRefunds go to the card [S1].", ("S1",))),
+            gemini_response(
+                judge_pass_payload(),
+                usage={"promptTokenCount": 0, "candidatesTokenCount": 0},
+            ),
+        ]
     )
     settings = _settings(grounding_uncited_segment_max_chars=max_chars)
 
@@ -331,7 +378,10 @@ def _load_unindexable_models(
     artifact: ModelArtifact, index: IndexConfiguration, cpu_threads: int
 ) -> ReleaseModels:
     del artifact, index, cpu_threads
-    return ReleaseModels(classifier=FakeClassifier(), encoder=_UnindexableEncoder())
+    return ReleaseModels(
+        classifier=FakeClassifier(),
+        encoder=_UnindexableEncoder(),
+    )
 
 
 def test_an_encoder_that_cannot_index_the_kb_refuses_the_release(

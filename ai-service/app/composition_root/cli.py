@@ -186,7 +186,8 @@ def build_candidate_application(
     settings = load_settings(events, release_manifest_path=manifest_path)
     allow_list = packaged_egress_allow_list()
     release_source = verify_candidate(manifest_path)
-    assets = _load_release(release_source, settings, events)
+    # A candidate carries the judge instructions that the gate evaluates it with.
+    assets = _load_release(release_source, settings, events, require_judge_prompt=True)
     # The application closes this client at shutdown; the writer of the gate never uses it.
     egress_client = create_egress_client(allow_list)
     services = build_candidate_services(assets, settings, events, ports, SYSTEM_TIMING)
@@ -194,10 +195,19 @@ def build_candidate_application(
 
 
 def _load_release(
-    release_source: VerifiedReleaseSource, settings: Settings, events: EventRecorder
+    release_source: VerifiedReleaseSource,
+    settings: Settings,
+    events: EventRecorder,
+    *,
+    require_judge_prompt: bool = False,
 ) -> ReleaseAssets:
     assets = read_release_assets(
-        release_source, settings, load_release_models, events, SYSTEM_TIMING
+        release_source,
+        settings,
+        load_release_models,
+        events,
+        SYSTEM_TIMING,
+        require_judge_prompt=require_judge_prompt,
     )
     events.record(EventName.RELEASE_LOADED, release_id=release_source.manifest.release_id)
     return assets

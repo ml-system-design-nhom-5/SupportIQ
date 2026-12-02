@@ -170,6 +170,7 @@ At the first deploy, also check what the unit tests cannot: that `backend` recei
 | `@radix-ui/react-dropdown-menu` | 2.2.1 | MIT | The account menu: an accessible menu button with keyboard navigation and focus return (UI-31) |
 | `@radix-ui/react-label` | 2.1.17 | MIT | The accessible form label |
 | `@radix-ui/react-popover` | 1.3.1 | MIT | The popover of the order chip in the console (console UI design, Order chip). This version uses the same `@radix-ui/react-popper` 1.4.0 as Tooltip and DropdownMenu |
+| `@radix-ui/react-tabs` | 1.2.1 | MIT | The tabs of the Developer details modal: roving focus, the arrow keys, Home, and End, and the `tab` and `tabpanel` roles and links, which no other Radix package gives (UI-31) |
 | `@radix-ui/react-tooltip` | 1.4.1 | MIT | The accessible tooltip |
 | `@tanstack/react-query` | 5.105.3 | MIT | Server state: cache, paging, retries, and invalidation |
 | `class-variance-authority` | 0.7.1 | Apache-2.0 | Variant classes of primitives, as in shadcn/ui |

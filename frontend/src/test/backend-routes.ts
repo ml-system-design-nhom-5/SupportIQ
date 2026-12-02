@@ -44,6 +44,10 @@ export const getConsoleTicketRoute: FakeRoute = {
   method: "GET",
   path: /^\/v1\/console\/tickets\/[^/]+$/,
 };
+export const getSuggestionDeveloperDetailsRoute: FakeRoute = {
+  method: "GET",
+  path: /^\/v1\/console\/tickets\/[^/]+\/suggestions\/[^/]+\/developer-details$/,
+};
 export const recordTicketViewRoute: FakeRoute = {
   method: "POST",
   path: /^\/v1\/console\/tickets\/[^/]+\/views$/,
