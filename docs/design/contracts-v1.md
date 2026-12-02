@@ -434,6 +434,7 @@ Both contracts are new at version `1.0.0`. No consumer exists yet, so there is n
 | `missing_information` | The request needs information that is in neither the message nor the order context | ESC-04 |
 | `source_review_overdue` | A document version that the analysis retrieved is past its review deadline under the KB freshness rules | ESC-04 (`STALE`), as a warning |
 | `grounding_failed` | The draft made claims its sources do not support | ESC-05: the LLM output is unusable |
+| `judge_rejected` | The runtime judge rejected the draft after its one regeneration ([judge alignment design](judge-alignment-and-honest-outcomes.md)) | ESC-05: the LLM output is unusable |
 | `llm_unavailable` | LLM timeout, error, or rate limit, a call refused because its host is not on the egress allow-list, or an open circuit breaker | ESC-05 |
 | `llm_invalid_output` | The LLM output failed schema validation, or it contained a placeholder that was not in the prompt | ESC-05 |
 | `budget_exceeded` | The latency budget ran out before drafting | ESC-05 |
@@ -449,7 +450,7 @@ Which codes lead to a draft, an abstention, or an escalation recommendation is d
 - `human_agent_requested` produces `escalation_recommended` without `requires_authority`;
 - `requires_authority` never prevents retrieval, and any draft that carries it contains supporting information only;
 - `source_review_overdue` is only a warning and never causes an abstention. It is raised only for document versions whose source provides `last_reviewed_at` ([KB data contract](#kb-data-contract-contractskb-contractmd));
-- every failure of the drafting step inside `ai-service` (`llm_unavailable`, `llm_invalid_output`, `grounding_failed`, `budget_exceeded`) ends with the draft status `llm_unavailable`, and the reason code says which. The project lead decided this on 2026-11-12; the AI and ML code on `org/main` already does it.
+- every failure of the drafting step inside `ai-service` (`llm_unavailable`, `llm_invalid_output`, `grounding_failed`, `judge_rejected`, `budget_exceeded`) ends with the draft status `llm_unavailable`, and the reason code says which. The project lead decided this on 2026-11-12; the AI and ML code on `org/main` already does it.
 
 The reason code `requires_authority` is the only source of the authority flag; no separate boolean is sent.
 

@@ -1,10 +1,10 @@
 # Design: Telemetry export and dashboards
 
-- **Status:** In review
+- **Status:** Approved
 - **Owner:** Project lead
-- **Reviewers:** Project lead; the owners of `backend`, `ai-service`, and `deploy/`; a second approver for the telemetry redaction ([SEC-35](../rules/security-and-privacy.md#security-review))
+- **Reviewers:** Project lead; FatPandaC8, the second approver for the telemetry redaction ([SEC-35](../rules/security-and-privacy.md#security-review)); the owners of `backend`, `ai-service`, and `deploy/`
 - **Last reviewed:** 2026-12-03
-- **Related:** FR-07, FR-10, NFR-08, NFR-10, NFR-11; [ADR-0007](../decisions/0007-observability-stack.md), [ADR-0016](../decisions/0016-hosting-on-free-tiers.md#telemetry-on-grafana-cloud), [ADR-0039](../decisions/0039-telemetry-export-from-ai-service.md) (Proposed); [logging and observability rules](../rules/logging-and-observability.md); [#2](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/2), [#27](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/27)
+- **Related:** FR-07, FR-10, NFR-08, NFR-10, NFR-11; [ADR-0007](../decisions/0007-observability-stack.md), [ADR-0016](../decisions/0016-hosting-on-free-tiers.md#telemetry-on-grafana-cloud), [ADR-0039](../decisions/0039-telemetry-export-from-ai-service.md), [ADR-0038](../decisions/0038-ai-service-changes-with-the-fit3-v19-release.md), [developer observability design](developer-observability.md); [logging and observability rules](../rules/logging-and-observability.md); [#2](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/2), [#27](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/27)
 
 ## Summary
 
@@ -92,13 +92,15 @@ The settings of one signal become the settings of all three. Grafana Cloud has n
 
 | Setting | Values and default | Replaces |
 |---|---|---|
-| `TELEMETRY_EXPORTER` | `none` (default): spans, metrics, and logs stay in the process; `otlp`: all three are exported | `TRACE_EXPORTER` |
-| `OTLP_ENDPOINT` | The base URL. Each exporter adds the path of its signal: `/v1/traces`, `/v1/metrics`, `/v1/logs`. Required when `TELEMETRY_EXPORTER` is `otlp` | `OTLP_TRACES_ENDPOINT`, which held the full traces URL |
-| `OTLP_AUTHORIZATION_HEADER` | Secret; unchanged, sent by all three exporters. Refused at startup with an endpoint that is not `https` | — |
+| `TELEMETRY_EXPORTER` | `none` (default): spans, metrics, and logs stay in the process; `otlp`: all three are exported to an `https` endpoint; `otlp_local`: all three are exported over plain HTTP to `otel-lgtm` or a loopback address, for the local run only ([SEC-28](../rules/security-and-privacy.md#transport-and-runtime)) | `TRACE_EXPORTER` |
+| `OTLP_ENDPOINT` | The base URL. Each exporter adds the path of its signal: `/v1/traces`, `/v1/metrics`, `/v1/logs`. Required unless `TELEMETRY_EXPORTER` is `none` | `OTLP_TRACES_ENDPOINT`, which held the full traces URL |
+| `OTLP_AUTHORIZATION_HEADER` | Secret; unchanged, sent by all three exporters. Refused at startup unless `TELEMETRY_EXPORTER` is `otlp` | — |
 | `OTLP_EXPORT_TIMEOUT_MS` | Unchanged, 10,000 by default, for each export of each signal | — |
 | `OTLP_METRIC_EXPORT_INTERVAL_MS` | New, 60,000 by default: one data point per series per minute | — |
 
-The local run sets `TELEMETRY_EXPORTER=otlp` and `OTLP_ENDPOINT=http://otel-lgtm:4318` with `--observability`. The deployed demo sets `OTLP_ENDPOINT` to the OTLP endpoint of the stack without a signal path, such as `https://otlp-gateway-<region>.grafana.net/otlp`.
+The local run sets `TELEMETRY_EXPORTER=otlp_local` and `OTLP_ENDPOINT=http://otel-lgtm:4318` with `--observability`; nothing else sets `otlp_local`. The deployed demo sets `TELEMETRY_EXPORTER=otlp` and `OTLP_ENDPOINT` to the OTLP endpoint of the stack without a signal path, such as `https://otlp-gateway-<region>.grafana.net/otlp`. Startup stops with `settings.invalid` when `otlp` has an endpoint that is not `https`, or when `otlp_local` has a host other than `otel-lgtm` or a loopback address.
+
+In both components, the resource of spans, metrics, and log records is built from fixed values (`service.name` and the service version), and the SDK reads no `OTEL_*` variable from the environment, neither `OTEL_RESOURCE_ATTRIBUTES` and `OTEL_SERVICE_NAME` nor an exporter setting ([ADR-0039, Instrumentation and dependencies](../decisions/0039-telemetry-export-from-ai-service.md#instrumentation-and-dependencies)).
 
 ### Metrics
 
@@ -228,13 +230,14 @@ The owners are roles until the team names a person for each ([Open questions](#o
 Phase B starts only when ADR-0039 is Accepted. It follows ADR-0039 statement by statement:
 
 1. The allow-list file becomes `egress-allow-list.v2.json` with two lists, `llm_hosts` and `telemetry_hosts`. `telemetry_hosts` is empty until the Grafana Cloud stack exists.
-2. The egress module creates the telemetry client: from `create_egress_client` bound to `telemetry_hosts`, or, for the local run, a client that reaches only `otel-lgtm` or a loopback address over plain HTTP without an authorization header.
+2. The egress module creates the telemetry client: from `create_egress_client` bound to `telemetry_hosts` for `otlp`, or, for `otlp_local` only, a client that reaches only `otel-lgtm` or a loopback address over plain HTTP without an authorization header. The Modal entry point refuses to start with `otlp_local`.
 3. A span exporter, a metric exporter, and a log exporter encode with `encode_spans`, `encode_metrics`, and `encode_logs` of `opentelemetry-exporter-otlp-proto-common` and post with the telemetry client, with `Content-Type: application/x-protobuf` and the export timeout. A failure drops the batch.
 4. The settings are the five settings of `backend` above, with the same names and meanings. `OTLP_AUTHORIZATION_HEADER` is a Modal Secret on Modal. Startup stops with `settings.invalid` in the cases of ADR-0039, Destination and egress, statement 5.
-5. The spans are the step spans of LOG-20 with the attributes of LOG-21. The span processor keeps only its allow-list, as in `backend`.
-6. The metrics are `http.server.request.duration` and `supportiq.pipeline.step.duration` with the step names of LOG-20. Token counts and cost stay span attributes on `generate_draft` (LOG-21), never metrics of `ai-service`, because `backend` counts them.
-7. The logs follow the rules of [Logs of `backend`](#logs-of-backend), through the logging setup of `ai-service`, which already has the same allow-list and redaction ([ADR-0039, Content](../decisions/0039-telemetry-export-from-ai-service.md#content), statement 4).
-8. The local run with `--observability` sets `TELEMETRY_EXPORTER=otlp` and `OTLP_ENDPOINT=http://otel-lgtm:4318` for `ai-service` too, as for `backend`. The local destination needs no host on `telemetry_hosts` ([ADR-0039, Destination and egress](../decisions/0039-telemetry-export-from-ai-service.md#destination-and-egress), statement 4), so the local run shows the spans, metrics, and logs of `ai-service` before the Grafana Cloud stack exists.
+5. The spans are the step spans of LOG-20 with the attributes of LOG-21, plus `judge_draft` and `regenerate_draft` for the runtime judge of [ADR-0038](../decisions/0038-ai-service-changes-with-the-fit3-v19-release.md), the stage `llm_judge` of the pipeline trace of the [developer observability design](developer-observability.md). This PR adds both names to LOG-20. The span processor keeps only its allow-list, as in `backend`.
+6. `opentelemetry-instrumentation-fastapi` creates the server span of each request, continues a valid `traceparent`, and records `http.server.request.duration` with the stable HTTP conventions, as in `backend`. It replaces the hand-written extraction in `trace_context.py`, which keeps only reading the current trace ID for log lines and Problem Details ([ADR-0039, Instrumentation and dependencies](../decisions/0039-telemetry-export-from-ai-service.md#instrumentation-and-dependencies)).
+7. The metrics are `http.server.request.duration` and `supportiq.pipeline.step.duration` with the step names of LOG-20. Token counts and cost stay span attributes on `generate_draft` (LOG-21), never metrics of `ai-service`, because `backend` counts them.
+8. The logs follow the rules of [Logs of `backend`](#logs-of-backend), through the logging setup of `ai-service`, which already has the same allow-list and redaction ([ADR-0039, Content](../decisions/0039-telemetry-export-from-ai-service.md#content), statement 4).
+9. The local run with `--observability` sets `TELEMETRY_EXPORTER=otlp_local` and `OTLP_ENDPOINT=http://otel-lgtm:4318` for `ai-service` too, as for `backend`. The local destination needs no host on `telemetry_hosts` ([ADR-0039, Destination and egress](../decisions/0039-telemetry-export-from-ai-service.md#destination-and-egress), statement 4), so the local run shows the spans, metrics, and logs of `ai-service` before the Grafana Cloud stack exists.
 
 ### Data and contracts
 
@@ -250,7 +253,7 @@ The product guardrails are not affected: telemetry never decides, sends, or bloc
 | Failure | Behavior | Test |
 |---|---|---|
 | The destination is down, refuses, or times out | Each exporter drops its batch after `OTLP_EXPORT_TIMEOUT_MS`; requests answer as without export (LOG-02) | Integration test with exporters that raise and that block: the request answers with the same status, and no exception reaches it |
-| `TELEMETRY_EXPORTER=otlp` without `OTLP_ENDPOINT`, or `OTLP_AUTHORIZATION_HEADER` with an endpoint that is not `https` | `settings.invalid` names the setting, never its value, and `backend` does not start | Settings unit tests, as for the settings of today |
+| `TELEMETRY_EXPORTER` is `otlp` or `otlp_local` without `OTLP_ENDPOINT`; `otlp` with an endpoint that is not `https`; `otlp_local` with a host other than `otel-lgtm` or a loopback address; `OTLP_AUTHORIZATION_HEADER` with any value other than `otlp`; `otlp_local` in the Modal entry point of `ai-service` | `settings.invalid` names the setting, never its value, and the component does not start | Settings unit tests, as for the settings of today, and a test of the Modal entry point |
 | A log record holds Confidential text | The exported record has the fields of the stdout line after the allow-list and the redaction | The guardrail test `test_no_confidential_data_in_telemetry.py` covers exported logs and metrics with an in-memory log exporter and metric reader, with its samples of message text, display names, order IDs in URLs, addresses, passwords, and a cookie value (TEST-26) |
 | A request path holds an order ID | `http.route` holds the route template; the raw path, the query, and `server.address` are not kept by the View | The same guardrail test reads the attributes of `http.server.request.duration` |
 | An attribute outside the table reaches a metric | The View drops it | Unit test of the metrics adapter with an extra attribute |
@@ -292,10 +295,12 @@ Measured and recorded in the [local run guide](../guides/local-run.md), in a loc
 - the memory of `backend` with `TELEMETRY_EXPORTER=otlp` and with `none`, with `docker stats`, against the RAM part of NFR-08;
 - that every panel of the six dashboards shows data, or names why it cannot yet (for example the latency per step of LOG-20 before phase B).
 
+After the first deploy of phase B with export on, the cold start and the memory in use of the Modal function are measured with `TELEMETRY_EXPORTER=otlp` and with `none`, and recorded in the [deploy guide](../../deploy/README.md) ([ADR-0039, Validation](../decisions/0039-telemetry-export-from-ai-service.md#validation)).
+
 ## Observability
 
 - No new event. Export failures are logged by the OpenTelemetry SDK through its own loggers, which the logging setup forwards as `log.forwarded` to stdout only ([Logs of `backend`](#logs-of-backend), statement 4).
-- No new span in phase A. Phase B adds the spans of LOG-20 in `ai-service`.
+- No new span in phase A. Phase B adds the spans of LOG-20 in `ai-service`, with `judge_draft` and `regenerate_draft`.
 - The metrics are those of [Metrics](#metrics). The `backend` README lists them next to its events.
 
 ## Security and privacy
@@ -306,6 +311,8 @@ Measured and recorded in the [local run guide](../guides/local-run.md), in a loc
 - The Grafana Cloud token of `backend` gets the scopes `traces:write`, `metrics:write`, and `logs:write` and no other ([SEC-13](../rules/security-and-privacy.md#secrets)); step 9 of the deploy guide changes from `traces:write` only. The token of `ai-service` is separate (ADR-0039, Secrets).
 - The changes to the logging setup and the span, log, and metric redaction are telemetry redaction, so their PRs need two approvals ([SEC-35](../rules/security-and-privacy.md#security-review)).
 - Grafana Cloud sign-in stays as ADR-0016 decides: 2 named Editors and 1 shared Viewer.
+- Plain HTTP carries telemetry only with `otlp_local`, which only the local run sets; every other export uses TLS ([SEC-28](../rules/security-and-privacy.md#transport-and-runtime)).
+- The resource of every signal is built from fixed values, so no environment variable adds an attribute that the allow-lists do not cover.
 
 ## Changes to approved documents
 
@@ -314,7 +321,8 @@ Accepted with this design, in the implementation PRs:
 | Document | Change |
 |---|---|
 | [Logging and observability rules](../rules/logging-and-observability.md), LOG-24 | The four changes of [Metrics](#metrics) |
-| [Backend foundation design](backend-foundation.md), settings table | `trace_exporter` becomes `telemetry_exporter`, for spans, metrics, and logs |
+| [Logging and observability rules](../rules/logging-and-observability.md), LOG-20 | `judge_draft` and `regenerate_draft` join the steps of `ai-service`, in the PR of `ai-service` |
+| [Backend foundation design](backend-foundation.md), settings table | `trace_exporter` becomes `telemetry_exporter` with `none`, `otlp`, and `otlp_local`, for spans, metrics, and logs |
 | [Local run design, Observability profile](local-run.md#observability-profile) | The bullet "Only what exists today is exported" is replaced by this design: `backend` exports all three signals, the dashboards are loaded, and `frontend` gets the Grafana links |
 | [Deploy guide](../../deploy/README.md) | Step 9: the token scopes, the renamed settings, and the import of the dashboards. The Pages settings: `VITE_DEV_MODE` as it is set today, and the three Grafana links |
 | [Console UI design, Frontend settings](console-ui.md#frontend-settings) | The row `VITE_DEV_MODE`: the demo deployment has dev mode available, as the project lead stated on 2026-12-02 |
@@ -343,6 +351,5 @@ The goal is one: phases A and B together. Once this design is Approved and ADR-0
 
 ## Open questions
 
-- Who is the second approver for the PRs that change the telemetry redaction (SEC-35)?
 - Who owns each threshold of [Thresholds on panels](#thresholds-on-panels)? The table names roles: the owners of `backend` and `ai-service`, and a security reviewer.
-- The OTLP host of the Grafana Cloud stack, known once the stack exists ([ADR-0016, Open questions](../decisions/0016-hosting-on-free-tiers.md#open-questions)).
+- The OTLP host of the Grafana Cloud stack, known once the stack exists ([ADR-0039, Open questions](../decisions/0039-telemetry-export-from-ai-service.md#open-questions)).

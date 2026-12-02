@@ -33,6 +33,7 @@ OPERATIONS_WITH_ROLES = (
     "createReplyProposal",
     "sendReply",
     "createEscalation",
+    "getSuggestionDeveloperDetails",
     "getSuggestionEvents",
     "getConsoleKbDocumentVersion",
     "getConsoleReport",
@@ -59,6 +60,7 @@ SUPPORT_OPERATIONS = (
     "recordTicketView",
     "createSuggestion",
     "sendReply",
+    "getSuggestionDeveloperDetails",
     "getSuggestionEvents",
     "getConsoleKbDocumentVersion",
 )

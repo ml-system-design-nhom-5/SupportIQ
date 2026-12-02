@@ -1,0 +1,197 @@
+{
+  "summary": "Developer details of a draft that the judge rejected after its regeneration",
+  "description": "The judge returned `pass`, the critical gate on policy compliance turned it into `fail`, and the one regeneration failed again. The regeneration attempt keeps the lengths of both drafts and the findings of the judge, never draft text (ESC-05).",
+  "value": {
+    "suggestion_id": "c187679c-cbc0-4761-85e5-7015f6c3b4a2",
+    "trace_id": "56cbd34c422ab90bccf63313d41d1102",
+    "ticket_id": "TCK-1010",
+    "has_defect": false,
+    "evaluation": {
+      "provider": "google",
+      "model": "gemini-2.5-flash",
+      "verdict": "fail",
+      "initial_verdict": "pass",
+      "has_critical_gate_override": true,
+      "scores": {
+        "factual_grounding": 0.9,
+        "intent_alignment": 0.8,
+        "completeness": 0.8,
+        "consistency": 0.9,
+        "policy_compliance": 0.4
+      },
+      "has_critical_policy_violation": false,
+      "can_pass_critical_gates": false,
+      "issues": [
+        "The draft promises a refund that needs a manager decision."
+      ],
+      "regeneration_count": 1,
+      "execution_duration_ms": 1630,
+      "evaluated_at": "2026-11-05T08:12:36Z",
+      "final_decision": "judge_rejected",
+      "regeneration_attempts": [
+        {
+          "attempt_number": 1,
+          "original_draft_char_count": 212,
+          "regenerated_draft_char_count": 198,
+          "judge_feedback": {
+            "failed_criteria": [
+              "policy_compliance"
+            ],
+            "issues": [
+              "The draft promises a refund that needs a manager decision."
+            ]
+          },
+          "subsequent_evaluation": {
+            "verdict": "fail",
+            "has_critical_policy_violation": false,
+            "can_pass_critical_gates": false,
+            "issues": [
+              "The draft promises a refund that needs a manager decision."
+            ],
+            "execution_duration_ms": 790
+          },
+          "final_outcome": "fail"
+        }
+      ]
+    },
+    "pipeline_trace": {
+      "total_duration_ms": 7400,
+      "stages": [
+        {
+          "stage_id": "text_normalization",
+          "name": "Text normalization",
+          "status": "success",
+          "duration_ms": 0,
+          "inputs": {
+            "rule": "normalize_placeholders"
+          },
+          "outputs": {
+            "normalized": true
+          }
+        },
+        {
+          "stage_id": "distilbert_inference",
+          "name": "DistilBERT inference",
+          "status": "success",
+          "duration_ms": 120,
+          "inputs": {
+            "model_version": "intent-model-sample-1"
+          },
+          "outputs": {
+            "top_intent": "refund_status"
+          }
+        },
+        {
+          "stage_id": "intent_classification",
+          "name": "Intent classification",
+          "status": "success",
+          "duration_ms": 4,
+          "inputs": {
+            "intent": "refund_status"
+          },
+          "outputs": {
+            "intent": "refund_status",
+            "is_in_scope": true,
+            "recommendation": "draft"
+          }
+        },
+        {
+          "stage_id": "knowledge_retrieval",
+          "name": "Knowledge retrieval",
+          "status": "success",
+          "duration_ms": 52,
+          "inputs": {
+            "top_k": 2
+          },
+          "outputs": {
+            "document_count": 2
+          }
+        },
+        {
+          "stage_id": "draft_generation",
+          "name": "Gemini writer",
+          "status": "success",
+          "duration_ms": 3205,
+          "inputs": {
+            "intent": "refund_status"
+          },
+          "outputs": {
+            "is_clarification": false
+          }
+        },
+        {
+          "stage_id": "grounding_validation",
+          "name": "Grounding validation",
+          "status": "success",
+          "duration_ms": 1,
+          "inputs": {
+            "citation_count": 2
+          },
+          "outputs": {
+            "grounded": true
+          }
+        },
+        {
+          "stage_id": "llm_judge",
+          "name": "Gemini Judge",
+          "status": "success",
+          "duration_ms": 1630,
+          "inputs": {
+            "model": "gemini-2.5-flash",
+            "provider": "google"
+          },
+          "outputs": {
+            "initial_verdict": "pass",
+            "verdict": "fail"
+          }
+        },
+        {
+          "stage_id": "critical_gates",
+          "name": "Critical gates",
+          "status": "success",
+          "duration_ms": 0,
+          "inputs": {
+            "min_score": 0.7
+          },
+          "outputs": {
+            "can_pass_critical_gates": false,
+            "has_critical_policy_violation": false
+          }
+        },
+        {
+          "stage_id": "regeneration",
+          "name": "Regeneration",
+          "status": "success",
+          "duration_ms": 2410,
+          "inputs": {
+            "attempt": 1
+          },
+          "outputs": {
+            "regenerated": true
+          }
+        },
+        {
+          "stage_id": "final_decision",
+          "name": "Final decision",
+          "status": "success",
+          "duration_ms": 0,
+          "outputs": {
+            "outcome_status": "no_draft",
+            "reason_codes": [
+              "judge_rejected"
+            ]
+          }
+        }
+      ],
+      "stage_durations": {
+        "classification_ms": 124,
+        "retrieval_ms": 52,
+        "writer_ms": 3205,
+        "grounding_validation_ms": 1,
+        "judge_ms": 1630,
+        "regeneration_ms": 2410,
+        "total_ms": 7400
+      }
+    }
+  }
+}

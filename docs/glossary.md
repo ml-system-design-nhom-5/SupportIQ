@@ -70,6 +70,7 @@ The canonical meaning of every domain term. Code, contracts, docs, and UI use th
 | `synthetic-dev-only` | Label for development data that does not come from the approved source. Never used as policy or in evaluation reports. | — |
 | Ticket | A customer request and everything that happens to it until it is closed. | case, request (reserved for HTTP requests), conversation |
 | Trace | The end-to-end record of one operation across components, identified by a trace ID and propagated with the W3C `traceparent` header ([ADR-0007](decisions/0007-observability-stack.md)). | — |
+| Window Voting | Classifying every window of a message on its own, and pooling the distributions into one, with more weight for a confident window. Retrieval, the sensitive-term check, and drafting always read the whole message ([Window Voting](features/window-voting.md)). | chunking, ensemble |
 
 ## Acronyms
 

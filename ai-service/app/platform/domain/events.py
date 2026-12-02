@@ -32,6 +32,10 @@ class EventName(StrEnum):
     SERVICE_TOKEN_REJECTED = "service_token.rejected"  # noqa: S105  # an event name
     ANALYSIS_COMPLETED = "analysis.completed"
     DRAFT_GENERATED = "draft.generated"
+    DRAFT_JUDGED = "draft.judged"
+    DRAFT_JUDGE_FAILED = "draft.judge_failed"
+    DRAFT_JUDGE_REJECTED = "draft.judge_rejected"
+    DRAFT_REGENERATED = "draft.regenerated"
     DRAFT_ABSTAINED = "draft.abstained"
     ESCALATION_RECOMMENDED = "escalation.recommended"
     LLM_CALL_FAILED = "llm.call_failed"
@@ -105,6 +109,18 @@ EVENT_DESCRIPTIONS: Mapping[EventName, EventDescription] = MappingProxyType(
         # Abstention and escalation are correct behavior, not failures (LOG-16).
         EventName.DRAFT_GENERATED: EventDescription(
             EventLevel.INFO, "Draft generated, and it passed its checks"
+        ),
+        EventName.DRAFT_JUDGED: EventDescription(
+            EventLevel.INFO, "Draft evaluated by the runtime LLM judge"
+        ),
+        EventName.DRAFT_JUDGE_FAILED: EventDescription(
+            EventLevel.WARNING, "Runtime LLM judge failed technically, so no draft is returned"
+        ),
+        EventName.DRAFT_JUDGE_REJECTED: EventDescription(
+            EventLevel.WARNING, "No draft, because the runtime LLM judge rejected it"
+        ),
+        EventName.DRAFT_REGENERATED: EventDescription(
+            EventLevel.INFO, "Draft regenerated once after failing runtime LLM judge"
         ),
         EventName.DRAFT_ABSTAINED: EventDescription(
             EventLevel.INFO, "No draft, because the AI abstained"

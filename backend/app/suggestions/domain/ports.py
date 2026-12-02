@@ -21,6 +21,7 @@ from app.suggestions.domain.ai_results import (
     SuggestionRequest,
 )
 from app.suggestions.domain.completions import PartCompletion
+from app.suggestions.domain.developer_details import SuggestionDeveloperDetails
 from app.suggestions.domain.jobs import ClaimedJob, LockedJob
 from app.suggestions.domain.kb_documents import (
     KbDocumentId,
@@ -174,6 +175,20 @@ class SuggestionStore(Protocol):
         Raises:
             UnexpectedFailureError: A stored part breaks an invariant, a stored text is no value
                 of its enum, or a stored result no longer matches the contract: a defect.
+        """
+        ...
+
+    async def load_developer_details(
+        self, ticket_id: SuggestionTicketId, suggestion_id: SuggestionId
+    ) -> SuggestionDeveloperDetails | None:
+        """Load the developer details of one suggestion of a ticket.
+
+        Args:
+            ticket_id: The ticket.
+            suggestion_id: The suggestion.
+
+        Returns:
+            The details, or None when the suggestion is unknown or belongs to another ticket.
         """
         ...
 

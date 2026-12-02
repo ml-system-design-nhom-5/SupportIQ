@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from app.accounts import AccountId, Principal, SupportPrincipal
 from app.commerce import AddressedOrder, Order
 from app.platform import OperationId, TransactionRunner
+from app.suggestions import SuggestionDeveloperDetails, SuggestionId, SuggestionTicketId
 from app.tickets.application.console_ports import (
     ConsolePorts,
     ConsoleStores,
@@ -215,3 +216,62 @@ def _next_position(
     if moment is None:
         return None
     return ConsoleTicketPosition(status, moment, last.ticket_id)
+
+
+class GetSuggestionDeveloperDetails:
+    """Read the developer details of one suggestion, for `staff` and `manager` only (UI-35).
+
+    Dev mode is a display preference of the console, not a permission, so the role alone
+    decides access. The details hold no draft text (ESC-05).
+    """
+
+    def __init__(self, transactions: TransactionRunner[ConsoleStores], ports: ConsolePorts) -> None:
+        """Build the use case with its transaction runner and ports.
+
+        Args:
+            transactions: The transaction runner.
+            ports: The authorizer.
+        """
+        self._transactions = transactions
+        self._ports = ports
+
+    def authorize(self, principal: Principal) -> SupportPrincipal:
+        """Allow only staff and managers.
+
+        Args:
+            principal: The caller.
+
+        Returns:
+            The caller as staff or a manager.
+        """
+        return self._ports.authorizer.require_support(
+            principal, OperationId.GET_SUGGESTION_DEVELOPER_DETAILS
+        )
+
+    async def execute(
+        self,
+        support: SupportPrincipal,
+        ticket_id: TicketId,
+        suggestion_id: SuggestionId,
+    ) -> SuggestionDeveloperDetails:
+        """Load the developer details of `suggestion_id` on `ticket_id`.
+
+        Args:
+            support: The authorized caller.
+            ticket_id: The ticket.
+            suggestion_id: The suggestion.
+
+        Returns:
+            The details.
+
+        Raises:
+            TicketNotFoundError: The suggestion is unknown or belongs to another ticket.
+        """
+        del support
+        async with self._transactions.begin() as transaction:
+            details = await transaction.stores.suggestions.load_developer_details(
+                SuggestionTicketId(ticket_id), suggestion_id
+            )
+        if details is None:
+            raise TicketNotFoundError
+        return details

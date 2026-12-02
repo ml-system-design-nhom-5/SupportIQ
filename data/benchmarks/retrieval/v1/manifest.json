@@ -1,0 +1,26 @@
+{
+  "version": "retrieval-v1",
+  "design_doc": "docs/design/retrieval-eval-nfr03.md",
+  "kb_version": "v2.1",
+  "kb_sha256": "e74786e082062e76830a7cf55b77c66ac3a15060aaa68971adf826edd57315b7",
+  "provenance": "agent-authored synthetic benchmark pending team spot-review (DATA-03, DQ-01)",
+  "checksum_status": "frozen",
+  "counts": {
+    "cases.jsonl": 850,
+    "answerable_clean": 350,
+    "answerable_noisy": 150,
+    "answerable_hard_or_cross_doc": 200,
+    "negative_unanswerable": 150,
+    "lifecycle_cases.jsonl": 150,
+    "lifecycle_expired": 50,
+    "lifecycle_missing": 50,
+    "lifecycle_conflicting": 50,
+    "total": 1000
+  },
+  "files": {
+    "AUTHORING.md": "ce6fd0ece2b3a42711c022c03857af6acba3968770793f48eb0c0bfc192f5814",
+    "cases.jsonl": "98e5455f69b7ec8b0cba06bf42fa83ca591eccab29971ba3315e77caddec7e9f",
+    "lifecycle_cases.jsonl": "972b2169918b9beb9df93932f83e82c94f26a61d3d8303ee96a3dfb4ea0ea7a6",
+    "lifecycle_kb_fixtures.json": "f5ad24bba71dbfd398541673dc24ec229b6f50cc68f461297ee9b48fa122bcb2"
+  }
+}

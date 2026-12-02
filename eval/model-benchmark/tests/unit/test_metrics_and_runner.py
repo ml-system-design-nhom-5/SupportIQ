@@ -16,9 +16,7 @@ from supportiq_benchmark.domain import (
     SENSITIVE_INTENTS,
     BenchmarkCase,
     BenchmarkSuite,
-    DimensionStatus,
     EvaluatedModelOutcome,
-    GateReferenceSummary,
     IntentName,
     ModelMetricsReport,
     ModelPrediction,
@@ -59,11 +57,9 @@ MINI_LABELS: tuple[IntentName, ...] = (
 )
 
 ZERO_VALUE = 0.0
-ZERO_INT = 0
 ONE_INT = 1
 TWO_INT = 2
 THREE_INT = 3
-RETRIEVAL_ROW_INDEX = 2
 HALF_VALUE = 0.5
 PERFECT_SCORE = 1.0
 TWO_THIRDS_APPROX = 2.0 / 3.0
@@ -82,12 +78,7 @@ EXPECTED_BRIER_FOUR_CLASS = 0.055
 REL_TOL = 1e-4
 DUPLICATE_THRESHOLD = 0.70
 CALIBRATION_BINS = 15
-GATE_PASS_COUNT = 26
-GATE_TOTAL_COUNT = 26
-GUARDRAIL_PASS_COUNT = 12
-GUARDRAIL_TOTAL_COUNT = 12
 EXPECTED_OUTCOME_COUNT = 3
-EXPECTED_DIMENSION_ROW_COUNT = 8
 
 
 def _default_thresholds() -> RoutingThresholds:
@@ -415,19 +406,9 @@ def test_evaluate_inventory_renders_tables_and_handles_missing_and_margin_models
             reason="archive not found locally",
         ),
     )
-    gate_ref = GateReferenceSummary(
-        release_id="release-2026-12-01-01",
-        escalation_passed=GATE_PASS_COUNT,
-        escalation_total=GATE_TOTAL_COUNT,
-        guardrails_passed=GUARDRAIL_PASS_COUNT,
-        guardrails_total=GUARDRAIL_TOTAL_COUNT,
-        llm_calls=ZERO_INT,
-        outcome="pass",
-    )
     run_config = BenchmarkRunConfig(
         cpu_threads=TWO_INT,
         thresholds=_default_thresholds(),
-        gate_reference=gate_ref,
     )
 
     run_output = evaluate_inventory(suite, inventory, run_config)
@@ -439,7 +420,6 @@ def test_evaluate_inventory_renders_tables_and_handles_missing_and_margin_models
     assert isinstance(first_outcome, EvaluatedModelOutcome)
     assert isinstance(second_outcome, EvaluatedModelOutcome)
     assert isinstance(third_outcome, UnavailableModelOutcome)
-    assert len(run_output.dimension_rows) == EXPECTED_DIMENSION_ROW_COUNT
 
     first_report: ModelMetricsReport = first_outcome.report
     second_report: ModelMetricsReport = second_outcome.report
@@ -452,12 +432,9 @@ def test_evaluate_inventory_renders_tables_and_handles_missing_and_margin_models
     rendered = run_output.rendered_report
     assert "Table 1:" in rendered
     assert "Table 2:" in rendered
-    assert "Table 3:" in rendered
+    assert "Table 3:" not in rendered
     assert "N/A" in rendered
     assert "MISSING" in rendered
-    assert "release-2026-12-01-01" in rendered
-    assert "NOT_EVALUATED" in rendered
-    assert run_output.dimension_rows[RETRIEVAL_ROW_INDEX].status is DimensionStatus.NOT_EVALUATED
 
     serialized = serialize_run_result(run_output)
     dumped = json.dumps(serialized)

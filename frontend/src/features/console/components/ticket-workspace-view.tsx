@@ -182,7 +182,10 @@ export function TicketWorkspaceView({
                 openSource(toSourceSelection(source, source), opener);
               }}
             />
-            <DeveloperDetailsPanel suggestion={workspace.suggestion} />
+            <DeveloperDetailsPanel
+              suggestion={workspace.suggestion}
+              ticketId={workspace.ticketId}
+            />
           </>
         }
         sidebarColumn={sidebarColumn}

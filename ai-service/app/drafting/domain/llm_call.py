@@ -8,9 +8,12 @@ send themselves (FR-04).
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import ClassVar, Protocol
+from typing import TYPE_CHECKING, ClassVar, Protocol
 
 from app.platform import AiServiceError, ErrorCode
+
+if TYPE_CHECKING:
+    from app.drafting.domain.judge import RegenerationFeedback
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +68,7 @@ class DraftRequest:
     policy_sources: tuple[PolicySource, ...]
     order_facts: tuple[OrderFact, ...]
     requires_authority: bool
+    regeneration_feedback: "RegenerationFeedback | None" = None
 
 
 @dataclass(frozen=True, slots=True)

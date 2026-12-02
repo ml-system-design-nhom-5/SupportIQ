@@ -1,0 +1,10 @@
+description: >-
+  A verdict of the runtime judge. `pass` accepts the draft, `flag` accepts it with a warning for
+  staff, `fail` rejects it, and `insufficient` means that the evidence did not allow a verdict.
+  Consumers show an unknown value as an unspecified verdict (CON-22). Data class: Internal.
+type: string
+enum:
+  - pass
+  - flag
+  - fail
+  - insufficient

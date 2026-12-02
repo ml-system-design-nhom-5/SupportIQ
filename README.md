@@ -71,8 +71,8 @@ sequenceDiagram
 The remaining historical data and documents of `main` are kept at their paths ([ADR-0028](docs/decisions/0028-repository-layout-for-the-pull-request-into-main.md), [ADR-0031](docs/decisions/0031-retiring-apps-and-the-evaluation-runners-of-main.md), [ADR-0037](docs/decisions/0037-deleting-pipeline-artifacts-and-root-tests.md)). Decisions are recorded in [docs/decisions/](docs/decisions/README.md), and contract changes in the [contracts changelog](contracts/CHANGELOG.md).
 
 - `frontend`, `backend`, `ai-service`, `ml/`, `eval/`, `contracts/`, and `deploy/` exist, each with its README ([Repository layout](#repository-layout)).
-- Two releases of `ai-service` are published, each after a passed run of the offline evaluation gate, with its gate run record and its manifest in [eval/releases/](eval/releases/). The first, `release-2026-11-18-02`, serves no KB document. The release in use, `release-2026-11-23-01`, serves the 14 policy documents of KB v2.1, so a request can get a draft: when the routing recommends one, or after staff choose the intent ([ai-service README, Known limits](ai-service/README.md#known-limits)).
-- Each published release is one release archive on GitHub Releases, and the pinned file names the release in use. The release command downloads and checks it for the Modal deploy and for the local run, and `ai-service/modal_app.py` deploys it on Modal ([ADR-0030](docs/decisions/0030-release-archives-and-the-modal-function-of-ai-service.md); [release command README, Release download](eval/release/README.md#release-download)). The pinned file names `release-2026-11-23-01`, which serves the demo deployment on Modal since 2026-11-26 ([deploy README, Runs by hand](deploy/README.md#runs-by-hand)).
+- Two releases of `ai-service` are published, each after a passed run of the offline evaluation gate, with its gate run record and its manifest in [eval/releases/](eval/releases/). The first, `release-2026-11-18-02`, serves no KB document. Releases from `release-2026-11-23-01` onward serve the 14 policy documents of KB v2.1, so a request can get a draft: when the routing recommends one, or after staff choose the intent ([ai-service README, Known limits](ai-service/README.md#known-limits)).
+- Each published release is one release archive on GitHub Releases, and [eval/releases/pinned-release.txt](eval/releases/pinned-release.txt) names the release in use (`release-2026-12-01-01`). The release command downloads and checks it for the Modal deploy and for the local run, and `ai-service/modal_app.py` deploys it on Modal ([ADR-0030](docs/decisions/0030-release-archives-and-the-modal-function-of-ai-service.md); [release command README, Release download](eval/release/README.md#release-download)). The demo deployment on Modal serves through the release process ([deploy README, Runs by hand](deploy/README.md#runs-by-hand)).
 - The demo runs on the free plans of [ADR-0016](docs/decisions/0016-hosting-on-free-tiers.md) since 2026-11-26: `frontend` on Cloudflare Pages, `backend` on Render, PostgreSQL on Supabase, and `ai-service` on Modal. A merge into `main` migrates the database and deploys `backend` and `frontend`; `ai-service` is deployed by hand ([ADR-0035](docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md)). Grafana Cloud is not set up yet ([deploy README](deploy/README.md)).
 - Follow-ups are the [open issues labeled `tech-debt`](https://github.com/ml-system-design-nhom-5/SupportIQ/issues?q=is%3Aissue%20is%3Aopen%20label%3Atech-debt).
 
@@ -89,7 +89,7 @@ The remaining historical data and documents of `main` are kept at their paths ([
 | [`backend/`](backend/README.md) | Sign-in, the read-only shop, the ticket workflow behind `/console`, internal accounts, the simulated commerce data, the pseudonym maps, and the audit log |
 | [`ai-service/`](ai-service/README.md) | The AI pipeline for `backend`: intent classification, retrieval of KB document versions, the routing recommendation, and LLM drafting with citations |
 | [`ml/`](ml/README.md) | The run records of the intent model that `ai-service` serves, in `ml/runs/` |
-| [`eval/`](eval/README.md) | The release command, the gate run records and published manifests of the releases in `eval/releases/`, and the output of KB ingestion |
+| [`eval/`](eval/README.md) | The release command (`eval/release/`), gate run records and manifests (`eval/releases/`), KB ingestion outputs, ML/retrieval benchmarks ([`eval/model-benchmark/`](eval/model-benchmark/README.md)), and whole-system NFR aggregation ([`eval/system-eval/`](eval/system-eval/README.md)) |
 | [`deploy/`](deploy/README.md) | The setup of the demo on free plans: the setup order, the settings of each platform, and the checks before and after the first deploy; and, in `deploy/local/`, the local run of the whole system ([local run guide](docs/guides/local-run.md)) |
 | `data/` | Data committed unchanged: the KB versions in `data/raw/kb/<kb_version>/`, the interim escalation cases in `data/benchmarks/escalation/`, and the data of `main`: its other test and scenario sets in `data/benchmarks/`, and `data/business/`, `data/datasets/`, `data/intent/`, and `data/knowledge/`. Downloaded datasets, such as Bitext, are not committed ([DATA-06 to DATA-08](docs/rules/data-and-ml.md#data-layout)) |
 
@@ -97,19 +97,157 @@ Historical baseline runs of `main` are archived on GitHub Releases ([ADR-0037](d
 
 ## Run and test on your machine
 
-One command starts the whole system with Docker, on Linux, macOS, and WSL2 on Windows: PostgreSQL 17, `backend` with the simulated demo data, `frontend` at <http://localhost:5173>, and `ai-service` with the newest published release, which it downloads once; `--without-ai` leaves the AI out. The [local run guide](docs/guides/local-run.md) gives the requirements, the demo accounts, the Gemini key, the releases, and how to stop it.
+Follow these steps in order on a clean machine to install prerequisites, start the full SupportIQ system locally, try the main workflow, and reproduce the component and system-level evaluation suites. Detailed troubleshooting and reference options live in the [local run guide](docs/guides/local-run.md).
+
+### 1. Install prerequisites
+
+1. **Operating system and clone location:** Use Linux, macOS, or **Windows with WSL2** (enable Docker Desktop WSL integration for your distribution in **Settings → Resources → WSL integration**). On WSL2, clone the repository inside your Linux home directory (for example `~/SupportIQ`) rather than under `/mnt/<drive>/`. Keeping the clone in the Linux filesystem prevents slow Python virtualenv extraction across the Windows mount, line-ending mismatches in Prettier (`CRLF` vs `LF`), and Windows-vs-Linux path errors in Node tools ([local run guide, Requirements](docs/guides/local-run.md#requirements)). Run all commands below as your normal user, never as `root` or with `sudo`.
+2. **Docker:** Install Docker Engine `>= 25` with Docker Compose `>= 2.20.2` (`docker compose`) and BuildKit (`docker buildx`). Give Docker Desktop or Colima at least **4 GiB of RAM** when running with AI (3 GiB is below the minimum).
+3. **Python toolchain (`uv`):** Install [uv](https://docs.astral.sh/uv/) `0.11.11` or later (it installs and manages Python `3.14.4` pinned in [`.python-version`](.python-version)).
+4. **Node.js and pnpm:** Install Node.js `24.22.2` ([`.nvmrc`](.nvmrc)) inside the same Linux/WSL2 shell (not a separate Windows install), then enable the pinned pnpm version (`12.16.1`):
+
+   ```bash
+   corepack enable pnpm
+   ```
+
+5. **Optional tools for full system evaluation:** Install [Grafana k6](https://grafana.com/docs/k6/latest/set-up/install-k6/) (on Ubuntu/WSL2, use the official `apt` repository instead of `snap` so `k6` can read files under your clone cleanly) for `NFR-08` load tests, and optionally `gitleaks` for secret scanning.
+
+### 2. Start and configure the full local system
+
+Run one command from the repository root. On the first start, `local-run.sh` asks for confirmation (`Proceed? [y/N]`), creates `.local-run/` with randomly generated database, service, and demo-account passwords, builds the container images, migrates PostgreSQL 17, and automatically seeds all simulated demo data and accounts (`backend seed --if-empty`).
+
+#### Mode A — Full system with AI (recommended)
+
+Requires a Gemini API key (free-tier AI Studio keys are allowed for local simulated testing only; never enter real personal data, per [local run guide, With AI](docs/guides/local-run.md#with-ai)). Export `GEMINI_API_KEY` in your shell or let the interactive prompt save it to `.local-run/gemini.env`, then run:
 
 ```bash
 deploy/local/local-run.sh start
 ```
 
-Each part also runs on its own. Set it up and run it as its README states; the commands below come from those READMEs.
+The first start downloads the pinned `ai-service` release named in [eval/releases/pinned-release.txt](eval/releases/pinned-release.txt) into `~/.cache/supportiq/releases/` and compiles the `ai-service` image (if Docker Desktop hits a bytecode-compile timeout at this step, allocate more CPUs/RAM in Docker Desktop Resources and run `start` again).
 
-- **`frontend`** ([Set up](frontend/README.md#set-up), [Run](frontend/README.md#run), [Test](frontend/README.md#test)): `pnpm run dev:mock` serves the app at <http://localhost:5173> against the Prism mock of the `backend` contract, on Linux, macOS, and WSL2 on Windows. The mock answers every sign-in with the customer of the examples, so a browser reaches the shop but not the console or the admin area. `pnpm run dev` proxies to the `backend` that `SUPPORTIQ_BACKEND_URL` names instead ([Settings](frontend/README.md#settings)). `pnpm test` runs every test.
-- **`contracts/`** ([Set up](contracts/README.md#set-up), [Commands](contracts/README.md#commands)): `pnpm run check` checks both contracts. `pnpm run mock` serves the `backend` contract as a mock at `http://127.0.0.1:4010`, and `pnpm run mock:ai-service` serves the `ai-service` contract at `http://127.0.0.1:4012`, which `backend` can call during development ([The `ai-service` mock](contracts/README.md#the-ai-service-mock)).
-- **`backend`** ([Set up](backend/README.md#set-up), [Run and test](backend/README.md#run-and-test)): one replica and every test run against PostgreSQL 17, with the settings of `backend/.env`, made from `.env.example`. The README sets up PostgreSQL 17 with Homebrew. The unit tests need no database: `uv run pytest tests/unit`.
-- **`ai-service`** ([Set up](ai-service/README.md#set-up), [Run and test](ai-service/README.md#run-and-test)): `uv run pytest` runs the tests on Linux, macOS, and Windows; without torch, the tests that need it are skipped. `ai-service serve` loads the real model, so it runs only on Linux, because torch is locked for Linux only ([ADR-0021, Python and dependencies](docs/decisions/0021-repository-layout-and-ai-ml-migration.md#python-and-dependencies)). It also needs the files of a published release on the machine; without them it does not start.
-- **The release command in `eval/release/`** ([Set up](eval/release/README.md#set-up), [Run and test](eval/release/README.md#run-and-test)): `uv run --project eval/release pytest eval/release` runs its tests from the repository root. The offline evaluation gate runs in Docker.
+#### Mode B — Local system without AI (no API key, lower RAM)
+
+```bash
+deploy/local/local-run.sh start --without-ai
+```
+
+In this mode, `ai-service` does not start and every ticket enters manual handling.
+
+#### Ports, status, and stop
+
+- Web UI (`frontend`): <http://localhost:5173> (or <http://127.0.0.1:5173>)
+- Backend API (`backend`): `http://127.0.0.1:8000`
+- AI service (`ai-service`, Mode A only): `http://127.0.0.1:8001`
+- PostgreSQL 17: `127.0.0.1:5434` (override with `LOCAL_DB_PORT=<port>` before `start`)
+
+Useful lifecycle commands:
+
+```bash
+deploy/local/local-run.sh status
+deploy/local/local-run.sh logs backend
+deploy/local/local-run.sh stop
+```
+
+`stop` keeps the PostgreSQL volume so your local state remains intact across restarts. If you switched repository folders on the same machine and see `.local-run/secrets.env is missing, but the volume ... holds the database of an earlier start`, follow [local run guide, Remove the local data](docs/guides/local-run.md#remove-the-local-data) before starting fresh.
+
+### 3. Try the demo workflow
+
+The seed creates simulated accounts across all four roles ([backend README, Demo accounts](backend/README.md#demo-accounts)):
+
+| Role | Demo login names | Password key in `.local-run/secrets.env` |
+|---|---|---|
+| `customer` | `customer-1`, `customer-2`, `customer-3` | `SEED_PASSWORD_CUSTOMER` |
+| `staff` | `staff-1`, `staff-2` | `SEED_PASSWORD_STAFF` |
+| `manager` | `manager-1`, `manager-2` | `SEED_PASSWORD_MANAGER` |
+| `admin` | `admin-1`, `admin-2` | `SEED_PASSWORD_ADMIN` |
+
+Print your generated demo passwords in your terminal (never commit or share `.local-run/secrets.env`):
+
+```bash
+grep '^SEED_PASSWORD_' .local-run/secrets.env
+```
+
+Try the end-to-end human-in-the-loop flow at <http://localhost:5173>:
+
+1. Sign in as `customer-1`, open `/shop`, pick a simulated order, and submit a support request.
+2. Sign out and sign in as `staff-1` at `/console` to inspect the predicted intent, confidence, retrieved KB citations, warnings, and AI draft (or abstain/escalation recommendation).
+3. Edit, approve, reject, escalate, or submit a refund/dispute ticket for approval.
+4. Sign in as `manager-1` to approve/send authority-required replies and view `/console/reports` (including latency and recorded LLM cost), or `admin-1` to manage accounts and view deployed asset versions at `/admin`.
+
+### 4. Run component checks and tests standalone
+
+To install JavaScript dependencies once for `contracts/` and `frontend/` (including Chromium for Playwright E2E tests):
+
+```bash
+pnpm --dir contracts install --frozen-lockfile
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend exec playwright install chromium
+```
+
+Each component can then be verified independently ([repository checks](docs/guides/repository-checks.md)):
+
+- **`contracts/`** ([Set up](contracts/README.md#set-up), [Commands](contracts/README.md#commands)): `pnpm --dir contracts run check` lints OpenAPI specs, custom rules, and examples; `pnpm --dir contracts run check:mock` verifies both Prism mocks.
+- **`frontend/`** ([Set up](frontend/README.md#set-up), [Run](frontend/README.md#run), [Test](frontend/README.md#test)): `pnpm --dir frontend run check` checks formatting, lint, types, boundaries, and the generated API client; `pnpm --dir frontend test` runs unit tests, Storybook axe tests, and Playwright UI flows (`pnpm --dir frontend exec playwright test --workers=2` keeps memory bounded alongside Docker). `pnpm --dir frontend run dev:mock` serves the UI against the Prism mock at <http://localhost:5173>.
+- **`backend/`** ([Set up](backend/README.md#set-up), [Run and test](backend/README.md#run-and-test)): `(cd backend && uv run pytest tests/unit)` runs without PostgreSQL. To run the full PostgreSQL integration and Schemathesis suites against the running local Compose database, follow [local run guide, Run the backend tests against the local database](docs/guides/local-run.md#run-the-backend-tests-against-the-local-database) (pass `-n 4` on high-core laptops to avoid saturating the single local Postgres container).
+- **`ai-service/`** ([Set up](ai-service/README.md#set-up), [Run and test](ai-service/README.md#run-and-test)): `(cd ai-service && uv sync --locked --group deploy && uv run --locked --group deploy pytest)` runs fast offline tests without downloading PyTorch; add `--group torch` on Linux when running the PyTorch test group or serving locally.
+- **`eval/release/`** ([Set up](eval/release/README.md#set-up), [Run and test](eval/release/README.md#run-and-test)): `uv run --project eval/release pytest eval/release` runs release-tool tests; the offline evaluation gate runs in Docker.
+
+### 5. Reproduce ML, retrieval, and system NFR evaluations
+
+SupportIQ separates model/retrieval evaluation ([`eval/model-benchmark/`](eval/model-benchmark/README.md)) from whole-system NFR aggregation ([`eval/system-eval/`](eval/system-eval/README.md)):
+
+#### Step A — Run ML and retrieval benchmarks (`NFR-01`, `NFR-02`, `NFR-03`)
+
+```bash
+uv sync --locked --project eval/model-benchmark --group torch
+uv run --project eval/model-benchmark --group torch supportiq-benchmark --json-out /tmp/ml-eval.json
+uv run --project eval/model-benchmark --group torch supportiq-retrieval-eval --json-out /tmp/retrieval-nfr03.json
+```
+
+#### Step B — Run offline system evaluation (no live stack or LLM calls required)
+
+Collects `ai-service` and `backend` unit tests, `pip-audit`, `pnpm audit`, `gitleaks`, Playwright UI action checks (`NFR-11`), and pinned gate evidence into `/tmp/supportiq-system-eval/system-eval.json` (pass `--ml-json` / `--retrieval-json` to reuse Step A outputs):
+
+```bash
+uv sync --locked --project eval/system-eval
+bash eval/system-eval/scripts/collect_system_eval.sh \
+  --ml-json /tmp/ml-eval.json \
+  --retrieval-json /tmp/retrieval-nfr03.json
+```
+
+#### Step C — Run full live system evaluation (`NFR-06`, `NFR-08`, `NFR-10`, live Postgres tests)
+
+1. Ensure the full stack with AI (`deploy/local/local-run.sh start`) and `k6` are running and available.
+2. Export the generated demo passwords and local database URLs in your shell (do not commit `.local-run/secrets.env`):
+
+   ```bash
+   export CUSTOMER_PASS="$(sed -n 's/^SEED_PASSWORD_CUSTOMER=//p' .local-run/secrets.env)"
+   export STAFF_PASS="$(sed -n 's/^SEED_PASSWORD_STAFF=//p' .local-run/secrets.env)"
+   export MANAGER_PASS="$(sed -n 's/^SEED_PASSWORD_MANAGER=//p' .local-run/secrets.env)"
+   export DATABASE_URL_OWNER="postgresql+asyncpg://supportiq_owner:$(sed -n 's/^LOCAL_DB_OWNER_PASSWORD=//p' .local-run/secrets.env)@127.0.0.1:$(cat .local-run/db-port)/supportiq"
+   export DATABASE_URL_APP="postgresql+asyncpg://supportiq_app:$(sed -n 's/^LOCAL_DB_APP_PASSWORD=//p' .local-run/secrets.env)@127.0.0.1:$(cat .local-run/db-port)/supportiq"
+   ```
+
+3. Run the automated collector in live mode (`BACKEND_TEST_WORKERS=4` and `PLAYWRIGHT_WORKERS=2` are applied by default to keep local CPU/RAM stable; override via environment variables if needed). With `--with-redteam`, total LLM-eligible traffic stays bounded to ~20 requests (`5` `k6 baseline` + `10` `k6 concurrent` + `5` `promptfoo` probes), while `k6 peak50` tests `50` concurrent VUs using `non_llm` cases plus `docker stats`:
+
+   ```bash
+   bash eval/system-eval/scripts/collect_system_eval.sh \
+     --ml-json /tmp/ml-eval.json \
+     --retrieval-json /tmp/retrieval-nfr03.json \
+     --live --with-redteam
+   ```
+
+4. To recompute the NFR coverage table from already-collected reports in `/tmp/supportiq-system-eval` without repeating tests or calling the LLM again, pass `--aggregate-only`:
+
+   ```bash
+   bash eval/system-eval/scripts/collect_system_eval.sh \
+     --ml-json /tmp/ml-eval.json \
+     --retrieval-json /tmp/retrieval-nfr03.json \
+     --aggregate-only
+   ```
+
+Manual evaluations that require human participants (`NFR-04` 2-grader groundedness rubric and the `>= 30`-request handling-time comparison in `NFR-11` via `--user-study-decisions`) remain `NOT_EVALUATED` or `PARTIAL` until operator-supplied records are provided ([`eval/system-eval/README.md`](eval/system-eval/README.md)).
 
 ## Documentation
 

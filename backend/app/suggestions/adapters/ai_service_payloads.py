@@ -290,6 +290,14 @@ def _to_draft_outcome(model: contract.DraftOutcome) -> DraftOutcome:
                 outcome.llm_usage.cost_micro_usd,
             )
         ),
+        evaluation=(
+            outcome.evaluation if isinstance(outcome.evaluation, contract.JudgeEvaluation) else None
+        ),
+        pipeline_trace=(
+            outcome.pipeline_trace
+            if isinstance(outcome.pipeline_trace, contract.PipelineTrace)
+            else None
+        ),
     )
     match outcome:
         case contract.DraftReadyOutcome():
@@ -361,7 +369,12 @@ def _to_reason_codes(
 
 
 def _to_reason_code(code: contract.AiServiceReasonCode | contract.AiReasonCode) -> AiReasonCode:
-    reason_code = AiReasonCode(code.value)
+    try:
+        reason_code = AiReasonCode(code.value)
+    except ValueError as error:
+        # The generated model accepted a code that the domain does not list: the domain lags
+        # behind the contract, which the parity test of the reason codes catches.
+        raise AiServiceContractError from error
     if reason_code in _BACKEND_ONLY_REASON_CODES:
         raise AiServiceContractError
     return reason_code

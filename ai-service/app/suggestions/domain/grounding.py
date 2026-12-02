@@ -23,13 +23,16 @@ from app.suggestions.domain.masking import placeholders_in
 
 GROUNDING_FAILED = ReasonCode("grounding_failed")
 LLM_INVALID_OUTPUT = ReasonCode("llm_invalid_output")
-_CITATION = re.compile(r"\[(S\d+)\]")
+# A citation of one source, `[S1]`, or of several, `[S1, S2]`; both name the same sources.
+_CITATION = re.compile(r"\[(S\d+(?:\s*,\s*S\d+)*)\]")
+_SOURCE_ID = re.compile(r"S\d+")
 # A citation with the spaces before it, which go with it when it is removed.
-_CITATION_WITH_SPACES = re.compile(r"\s*\[S\d+\]")
+_CITATION_WITH_SPACES = re.compile(r"\s*\[S\d+(?:\s*,\s*S\d+)*\]")
 # The longest draft of the contract, its segments joined as `backend` joins them (`Draft`).
 MAX_DRAFT_CHARS = 2_000
 _PARAGRAPH_SEPARATOR = "\n\n"
 _PARAGRAPH_BREAK = re.compile(r"\n\s*\n")
+_ZERO_CENTS = ".00"
 # A statement that needs a source: an amount, a period, or a term of refunds, returns, fees,
 # or warranties (the pattern of `main`).
 _FACTUAL_COMMITMENT = re.compile(
@@ -45,6 +48,12 @@ _POLICY_CLAIM = re.compile(
     r"|within \d+ (?:business |working )?(?:hours?|days?|weeks?|months?))\b",
     re.IGNORECASE,
 )
+
+
+def _cited_ids(text: str) -> list[str]:
+    # Every source ID that the citations of `text` name, in order, with repeats.
+    return [key for group in _CITATION.findall(text) for key in _SOURCE_ID.findall(group)]
+
 
 type _Source = PolicySource | OrderFact
 
@@ -85,7 +94,7 @@ def check_draft(
     sources: dict[str, _Source] = {
         source.source_id: source for source in (*request.policy_sources, *request.order_facts)
     }
-    inline = _CITATION.findall(written.text)
+    inline = _cited_ids(written.text)
     if (
         not set(inline) <= sources.keys()
         or set(written.cited_source_ids) != set(inline)
@@ -110,7 +119,7 @@ def _segment(
     is_clarification: bool,
     uncited_max_chars: int,
 ) -> DraftSegment:
-    ids = tuple(dict.fromkeys(_CITATION.findall(paragraph)))
+    ids = tuple(dict.fromkeys(_cited_ids(paragraph)))
     text = " ".join(_CITATION_WITH_SPACES.sub("", paragraph).split())
     if not text:
         raise DraftCheckError(GROUNDING_FAILED)
@@ -129,8 +138,16 @@ def _segment(
 
 
 def _states_value(text: str, value: str) -> bool:
-    # The whole value, in any case, with no letter or digit joined to it on either side.
-    pattern = r"(?<!\w)" + re.escape(value) + r"(?!\w)"
+    # The whole value, in any case, with no letter or digit joined to it on either side. An
+    # amount with zero cents, `$25.00`, may also be written `$25`, but not as the start of
+    # another amount, such as `$25.50` or `$25,000`.
+    if _mentions(text, value):
+        return True
+    return value.endswith(_ZERO_CENTS) and _mentions(text, value.removesuffix(_ZERO_CENTS))
+
+
+def _mentions(text: str, value: str) -> bool:
+    pattern = r"(?<!\w)" + re.escape(value) + r"(?!\w|[.,]\d)"
     return re.search(pattern, text, re.IGNORECASE) is not None
 
 

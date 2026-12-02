@@ -92,6 +92,7 @@ CONSOLE_OPERATIONS = (
     "createReplyProposal",
     "sendReply",
     "createEscalation",
+    "getSuggestionDeveloperDetails",
     "getSuggestionEvents",
     "getConsoleKbDocumentVersion",
     "getConsoleReport",
@@ -134,6 +135,7 @@ OK_STATUSES = {
     "createReplyProposal": HTTPStatus.CREATED,
     "sendReply": HTTPStatus.CREATED,
     "createEscalation": HTTPStatus.CREATED,
+    "getSuggestionDeveloperDetails": HTTPStatus.OK,
     "getSuggestionEvents": HTTPStatus.NO_CONTENT,
     "getConsoleKbDocumentVersion": HTTPStatus.OK,
     "getConsoleReport": HTTPStatus.OK,
@@ -211,6 +213,7 @@ OUTCOMES: tuple[Outcome, ...] = (
             "createReplyProposal",
             "sendReply",
             "createEscalation",
+            "getSuggestionDeveloperDetails",
             "getSuggestionEvents",
         )
     ),

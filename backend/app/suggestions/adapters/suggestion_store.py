@@ -27,6 +27,7 @@ from app.suggestions.adapters.ai_service_payloads import (
     parse_stored_order_context,
     to_request_body,
 )
+from app.suggestions.adapters.developer_details_payload import developer_details
 from app.suggestions.adapters.tables import (
     SuggestionJobRow,
     SuggestionPartRow,
@@ -47,6 +48,7 @@ from app.suggestions.domain import (
     PartStatus,
     PendingPart,
     Suggestion,
+    SuggestionDeveloperDetails,
     SuggestionId,
     SuggestionPart,
     SuggestionProgress,
@@ -216,6 +218,48 @@ class PostgresSuggestionStore:
             # Backend stored only values that matched the contract, so one that no longer parses
             # is a defect of backend, not a failure of ai-service: `500`, logged once (ERR-05).
             raise UnexpectedFailureError from error
+
+    async def load_developer_details(
+        self, ticket_id: SuggestionTicketId, suggestion_id: SuggestionId
+    ) -> SuggestionDeveloperDetails | None:
+        """Load the developer details of one suggestion of a ticket.
+
+        Args:
+            ticket_id: The ticket.
+            suggestion_id: The suggestion.
+
+        Returns:
+            The details, or None when the suggestion is unknown or belongs to another ticket.
+        """
+        try:
+            suggestion_uuid = UUID(str(suggestion_id))
+        except ValueError:
+            return None
+        row = (
+            await self._session.execute(
+                select(SuggestionRow).where(
+                    SuggestionRow.suggestion_id == suggestion_uuid,
+                    SuggestionRow.ticket_id == str(ticket_id),
+                )
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            return None
+        draft_part = (
+            await self._session.execute(
+                select(SuggestionPartRow).where(
+                    SuggestionPartRow.suggestion_id == suggestion_uuid,
+                    SuggestionPartRow.part == SuggestionPart.DRAFT.value,
+                )
+            )
+        ).scalar_one_or_none()
+        result = None if draft_part is None else draft_part.result
+        return developer_details(
+            SuggestionId(str(row.suggestion_id)),
+            TraceId(row.trace_id),
+            SuggestionTicketId(row.ticket_id),
+            result,
+        )
 
 
 class PostgresSuggestionJobStore:

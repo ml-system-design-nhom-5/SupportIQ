@@ -10,6 +10,7 @@ __all__ = (
     "BundleLoadError",
     "ChecksumMismatchError",
     "DownloadFailedError",
+    "RetrievalEvalError",
     "TaxonomyMismatchError",
 )
 
@@ -38,6 +39,27 @@ class BenchmarkConfigError(BenchmarkError):
     @classmethod
     def gate_run_not_found(cls, gate_run_path: Path) -> Self:
         return cls(f"Invalid benchmark configuration: Gate run file not found at {gate_run_path}")
+
+    @classmethod
+    def retrieval_summary_not_found(cls, summary_path: Path) -> Self:
+        return cls(
+            f"Invalid benchmark configuration: Retrieval summary file not found at {summary_path}"
+        )
+
+    @classmethod
+    def missing_bge_encoder(cls, source: Path | str) -> Self:
+        return cls(
+            "Invalid benchmark configuration: BAAI/bge-small-en-v1.5 encoder unavailable "
+            f"at {source}"
+        )
+
+    @classmethod
+    def invalid_http_target(cls, url: str) -> Self:
+        return cls(f"Invalid benchmark configuration: ai-service URL must use http/https: {url!r}")
+
+    @classmethod
+    def missing_service_token(cls) -> Self:
+        return cls("Invalid benchmark configuration: service token required with --ai-service-url")
 
 
 class BenchmarkIntegrityError(BenchmarkError):
@@ -83,6 +105,57 @@ class BenchmarkIntegrityError(BenchmarkError):
     @classmethod
     def invalid_json_object(cls, path: Path) -> Self:
         return cls(f"Benchmark integrity check failed for {path}: expected JSON object")
+
+    @classmethod
+    def missing_kb_file(cls, kb_path: Path) -> Self:
+        return cls(f"Benchmark integrity check failed for {kb_path}: missing approved_kb file")
+
+    @classmethod
+    def invalid_kb_document(cls, kb_path: Path, doc_index: int) -> Self:
+        return cls(
+            f"Benchmark integrity check failed for {kb_path}: invalid KB record at index "
+            f"{doc_index}"
+        )
+
+    @classmethod
+    def unfrozen_retrieval_manifest(cls, manifest_path: Path) -> Self:
+        return cls(
+            f"Benchmark integrity check failed for {manifest_path}: manifest is unfrozen "
+            "(run `uv run supportiq-retrieval-eval --freeze-manifest`)"
+        )
+
+    @classmethod
+    def unknown_kb_doc_id(cls, path: Path, doc_id: str) -> Self:
+        return cls(
+            f"Benchmark integrity check failed for {path}: unknown KB document ID {doc_id!r}"
+        )
+
+    @classmethod
+    def overlap_with_intent_v2(cls, path: Path, case_id: str) -> Self:
+        return cls(
+            f"Benchmark integrity check failed for {path}: case {case_id} overlaps intent/v2 "
+            "normalized text (DATA-25)"
+        )
+
+    @classmethod
+    def duplicate_retrieval_case(cls, path: Path, case_id: str) -> Self:
+        return cls(
+            f"Benchmark integrity check failed for {path}: duplicate case id or text ({case_id})"
+        )
+
+    @classmethod
+    def invalid_retrieval_counts(cls, path: Path, expected: int, observed: int) -> Self:
+        return cls(
+            f"Benchmark integrity check failed for {path}: expected {expected} cases, got "
+            f"{observed}"
+        )
+
+    @classmethod
+    def invalid_timestamp(cls, path: Path, raw_timestamp: str) -> Self:
+        return cls(
+            f"Benchmark integrity check failed for {path}: invalid ISO-8601 UTC timestamp "
+            f"{raw_timestamp!r}"
+        )
 
 
 class ChecksumMismatchError(BenchmarkError):
@@ -193,3 +266,29 @@ class TaxonomyMismatchError(BenchmarkError):
             f"Label taxonomy mismatch for {model_id}: "
             f"missing {missing_count} canonical labels (first: {first_missing})"
         )
+
+
+class RetrievalEvalError(BenchmarkError):
+    """Raised when offline encoder inference or HTTP retrieval evaluation fails."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(detail)
+
+    @classmethod
+    def encoder_failed(cls, detail: str) -> Self:
+        return cls(f"Retrieval encoder inference failed: {detail}")
+
+    @classmethod
+    def encoder_dimension_mismatch(cls, expected_dim: int, observed_dim: int) -> Self:
+        return cls(
+            f"Retrieval encoder vector dimension mismatch: expected {expected_dim}, "
+            f"got {observed_dim}"
+        )
+
+    @classmethod
+    def encoder_zero_norm(cls) -> Self:
+        return cls("Retrieval encoder produced a non-finite or zero-norm embedding vector")
+
+    @classmethod
+    def http_analysis_failed(cls, url: str, detail: str) -> Self:
+        return cls(f"HTTP analysis request failed for {url}: {detail}")

@@ -27,6 +27,20 @@ export { ConsoleShell } from "@/design-system/components/console-shell";
 export { CopyableText } from "@/design-system/components/copyable-text";
 export { CustomerOrders } from "@/design-system/components/customer-orders";
 export { DateText } from "@/design-system/components/date-text";
+export {
+  CodeBlock,
+  MetricCard,
+  MetricGrid,
+  RowBetween,
+  ScoreBar,
+  SplitGrid,
+  SurfaceCard,
+} from "@/design-system/components/developer-blocks";
+export type {
+  DeveloperModalProps,
+  DeveloperModalTab,
+} from "@/design-system/components/developer-modal";
+export { DeveloperModal } from "@/design-system/components/developer-modal";
 export type { DisclosurePanelProps } from "@/design-system/components/disclosure-panel";
 export { DisclosurePanel } from "@/design-system/components/disclosure-panel";
 export type { DraftTextTone } from "@/design-system/components/draft-text";

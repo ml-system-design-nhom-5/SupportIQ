@@ -336,7 +336,7 @@ def test_cli_main_runs_offline_prints_tables_and_writes_json(
     assert exit_code == EXIT_SUCCESS
     assert "Table 1:" in captured.out
     assert "Table 2:" in captured.out
-    assert "Table 3:" in captured.out
+    assert "Table 3:" not in captured.out
     assert "MultinomialNB (03-11)" in captured.out
     assert "LogReg (03-11)" in captured.out
     assert "LinearSVC (03-11)" in captured.out
