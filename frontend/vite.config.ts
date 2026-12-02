@@ -7,6 +7,8 @@
  * Content Security Policy, which names the wake origin when `VITE_BACKEND_WAKE_ORIGIN` is set
  * (backend wake-up design, rule 10).
  */
+import { fileURLToPath } from "node:url";
+
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -25,7 +27,7 @@ const sharedConfig: ViteUserConfig = {
   // The Content Security Policy refuses `data:` fonts, so no asset is inlined.
   build: { assetsInlineLimit: 0 },
   resolve: {
-    alias: { "@": new URL("./src", import.meta.url).pathname },
+    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
   test: {
     coverage: {

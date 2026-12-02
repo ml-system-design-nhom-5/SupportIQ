@@ -2,24 +2,19 @@
 
 import argparse
 import json
-import logging
-import os
 import sys
-import warnings
 from collections.abc import Sequence
 from pathlib import Path
 
 from supportiq_benchmark.adapters import (
     find_baseline_model_dir,
     load_bitext_holdout_suite,
-    load_gate_reference,
     load_intent_v2_suite,
     load_legacy_baseline_model,
     load_transformer_model,
     resolve_baselines_root,
     resolve_fit3_directory,
     resolve_v1_directory,
-    silence_transformers_logs,
 )
 from supportiq_benchmark.application import (
     BenchmarkRunConfig,
@@ -27,12 +22,19 @@ from supportiq_benchmark.application import (
     evaluate_inventory,
     serialize_run_result,
 )
+from supportiq_benchmark.composition_root._common import (
+    DEFAULT_THREADS,
+    EXIT_ERROR,
+    EXIT_SUCCESS,
+    discover_repo_root,
+    extract_release_token,
+    silence_library_logs,
+)
 from supportiq_benchmark.domain import (
     DEFAULT_MIN_TOP_PROBABILITY,
     DEFAULT_MIN_TOP_TWO_GAP,
     SENSITIVE_INTENTS,
     FetchPolicy,
-    GateReferenceSummary,
     IntentName,
     ModelProvenanceKind,
     ModelSpec,
@@ -55,16 +57,11 @@ from supportiq_benchmark.errors import (
 __all__ = ("main",)
 
 _DEFAULT_HF_MODEL = "abdulmuinnn/supportpilot-distilbert"
-_DEFAULT_THREADS = 4
-_DEFAULT_GATE_REL_PATH = Path("eval") / "releases" / "release-2026-12-01-01" / "gate-run.json"
 _BASELINE_SPECS = (
     ("multinomial_nb", "MultinomialNB (03-11)"),
     ("logistic_regression", "LogReg (03-11)"),
     ("linear_svm", "LinearSVC (03-11)"),
 )
-_REPO_ROOT_PARENT_DEPTH = 5
-_EXIT_SUCCESS = 0
-_EXIT_ERROR = 2
 
 
 class _BenchmarkNamespace(argparse.Namespace):
@@ -77,9 +74,8 @@ class _BenchmarkNamespace(argparse.Namespace):
     include_v1: bool = False
     v1_path: str | None = None
     bitext_test: str | None = None
-    gate_run: str | None = None
     normalize_placeholders: bool = False
-    threads: int = _DEFAULT_THREADS
+    threads: int = DEFAULT_THREADS
     offline: bool = False
     verbose: bool = False
     json_out: str | None = None
@@ -93,15 +89,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         namespace=_BenchmarkNamespace(),
     )
     if not args.verbose:
-        _silence_library_logs()
+        silence_library_logs()
 
     try:
-        repo_root = _discover_repo_root(args.repo_root)
-        release_token = os.environ.get("SUPPORTIQ_RELEASE_TOKEN") or os.environ.get("GITHUB_TOKEN")
-        return _execute_benchmark(args, repo_root=repo_root, release_token=release_token)
+        repo_root = discover_repo_root(args.repo_root)
+        return _execute_benchmark(
+            args,
+            repo_root=repo_root,
+            release_token=extract_release_token(),
+        )
     except BenchmarkError as error:
         sys.stderr.write(f"Error: {error}\n")
-        return _EXIT_ERROR
+        return EXIT_ERROR
 
 
 def _execute_benchmark(
@@ -121,7 +120,6 @@ def _execute_benchmark(
         fetch_policy=fetch_policy,
         release_token=release_token,
     )
-    gate_summary = _resolve_gate_summary(args.gate_run, repo_root)
     thresholds = RoutingThresholds(
         min_top_probability=DEFAULT_MIN_TOP_PROBABILITY,
         min_top_two_gap=DEFAULT_MIN_TOP_TWO_GAP,
@@ -131,7 +129,6 @@ def _execute_benchmark(
     run_config = BenchmarkRunConfig(
         cpu_threads=args.threads,
         thresholds=thresholds,
-        gate_reference=gate_summary,
     )
     primary_result = evaluate_inventory(suite, inventory, run_config)
     sys.stdout.write(primary_result.rendered_report)
@@ -151,7 +148,7 @@ def _execute_benchmark(
         export_path = Path(args.json_out)
         export_path.parent.mkdir(parents=True, exist_ok=True)
         export_path.write_text(json.dumps(export_payload, indent=2) + "\n", encoding="utf-8")
-    return _EXIT_SUCCESS
+    return EXIT_SUCCESS
 
 
 def _build_inventory(
@@ -355,53 +352,9 @@ def _safe_load_transformer(
     return LoadedModelEntry(spec=spec, classifier=classifier, training_texts=training_texts)
 
 
-def _resolve_gate_summary(
-    explicit_path: str | None,
-    repo_root: Path,
-) -> GateReferenceSummary | None:
-    candidate = Path(explicit_path) if explicit_path else (repo_root / _DEFAULT_GATE_REL_PATH)
-    if not candidate.is_file():
-        return None
-    return load_gate_reference(candidate)
-
-
-def _discover_repo_root(explicit_root: str | None) -> Path:
-    if explicit_root is not None:
-        return Path(explicit_root).resolve()
-    current = Path.cwd().resolve()
-    for candidate in (current, *current.parents):
-        if (candidate / "contracts" / "schemas" / "IntentLabel.yaml").is_file():
-            return candidate
-    return Path(__file__).resolve().parents[_REPO_ROOT_PARENT_DEPTH]
-
-
-def _silence_library_logs() -> None:
-    os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
-    os.environ.setdefault("HF_HUB_VERBOSITY", "error")
-    os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
-    os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
-    for logger_name in (
-        "transformers",
-        "huggingface_hub",
-        "httpx",
-        "httpcore",
-        "filelock",
-        "urllib3",
-        "torch",
-    ):
-        logging.getLogger(logger_name).setLevel(logging.ERROR)
-    warnings.filterwarnings("ignore", category=FutureWarning)
-    warnings.filterwarnings(
-        "ignore",
-        category=UserWarning,
-        module=r"^(transformers|huggingface_hub|torch)(\.|$)",
-    )
-    silence_transformers_logs()
-
-
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Run SupportIQ objective intent-classifier benchmark tables."
+        description="Run SupportIQ offline ML intent-classifier comparison (Tables 1-2)."
     )
     parser.add_argument("--repo-root", default=None, help="Repository root path")
     parser.add_argument("--baselines-path", default=None, help="Extracted baselines folder")
@@ -410,13 +363,12 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--include-v1", action="store_true", help="Include v1.0.0 DistilBERT")
     parser.add_argument("--v1-path", default=None, help="Extracted v1.0.0 folder")
     parser.add_argument("--bitext-test", default=None, help="Optional Bitext hold-out CSV")
-    parser.add_argument("--gate-run", default=None, help="Optional gate-run.json path")
     parser.add_argument(
         "--normalize-placeholders",
         action="store_true",
         help="Strip numbered suffixes like [ORDER_ID_1] -> [ORDER_ID] for all models",
     )
-    parser.add_argument("--threads", type=int, default=_DEFAULT_THREADS, help="CPU thread count")
+    parser.add_argument("--threads", type=int, default=DEFAULT_THREADS, help="CPU thread count")
     parser.add_argument("--offline", action="store_true", help="Use local cache only")
     parser.add_argument("--verbose", action="store_true", help="Show library logs")
     parser.add_argument("--json-out", default=None, help="Write JSON results to file")
