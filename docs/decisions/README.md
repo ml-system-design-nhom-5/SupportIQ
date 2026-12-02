@@ -1,6 +1,6 @@
 # Architecture decision records
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-01
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-02
 
 An architecture decision record (ADR) captures one significant decision: its context, the options, what we chose, and what it costs. This page lists every ADR and explains the process. Writing rules are in the [documentation handbook](../README.md#adrs).
 
@@ -45,6 +45,7 @@ An architecture decision record (ADR) captures one significant decision: its con
 | [0035](0035-automatic-deploy-after-a-merge-into-main.md) | Automatic deploy after a merge into `main` | Accepted | 2026-11-29 |
 | [0036](0036-intent-model-fit3-v19-release.md) | Serving intent model `fit3-v19` in a new release | Accepted | 2026-12-01 |
 | [0037](0037-deleting-pipeline-artifacts-and-root-tests.md) | Archiving baseline runs and deleting `pipeline/`, `artifacts/`, and root `tests/` | Accepted | 2026-12-01 |
+| [0038](0038-telemetry-export-from-ai-service.md) | Telemetry export from `ai-service` | Proposed | 2026-12-02 |
 
 Notes on the index:
 
