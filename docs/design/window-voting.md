@@ -1,6 +1,6 @@
 # Design: Window Voting
 
-- **Status:** In review
+- **Status:** Approved
 - **Owner:** ai-service
 - **Reviewers:** owners of `ai-service`, `backend`, `frontend`, and the contracts gatekeeper
 - **Last reviewed:** 2026-12-03
