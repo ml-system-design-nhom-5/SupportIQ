@@ -1,0 +1,28 @@
+{
+  "format": "supportiq-model-artifact/interim-1",
+  "model_version": "fit3-v19",
+  "preprocessing": {
+    "max_length": 64,
+    "padding": "max_length",
+    "truncation": true
+  },
+  "training_data_manifest_sha256": "583b0c8f122067a84536a71811b7df49537eece7f21c5829d10558f9cb058c9a",
+  "metrics_summary": {
+    "run_id": "fit3-v19",
+    "metrics": {
+      "bit_dev_accuracy": 0.99818,
+      "bit_dev_macro_f1": 0.998192,
+      "bit_dev_ece": 0.013648,
+      "dom_dev_accuracy": 0.902439,
+      "dom_dev_ece": 0.046023,
+      "dom_dev_noisy_accuracy": 0.884146,
+      "dom_dev_noisy_ece": 0.050141,
+      "cal_dom_accuracy": 0.807692,
+      "cal_dom_ece": 0.082504,
+      "cal_bitext_accuracy": 1.0,
+      "cal_bitext_ece": 0.012524,
+      "comb_dom_ece": 0.05501
+    }
+  },
+  "calibration": null
+}
