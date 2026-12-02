@@ -33,6 +33,10 @@ from tests.unit.gate.fakes import (
 REPOSITORY_ROOT = Path(__file__).resolve().parents[5]
 INTERIM_CASES = REPOSITORY_ROOT / "data" / "benchmarks" / "escalation" / "interim-v1" / "cases.json"
 INTERIM_SHA256 = "9f548524194e7b42296fb491ffd818b7aa3cf3c94da331c2cdc17113b143ea75"
+INTERIM_V3_CASES = (
+    REPOSITORY_ROOT / "data" / "benchmarks" / "escalation" / "interim-v3" / "cases.json"
+)
+INTERIM_V3_SHA256 = "8e838418671d9db3e5b9b2f5046b97116bcca7bf9f66eb50ae76a3fd231241b2"
 CASE_ID = "fake-case-1"
 
 
@@ -101,6 +105,26 @@ def test_the_interim_set_of_the_repository_reads_with_its_27_cases_and_its_check
     # 27 cases in all, as the README of the set counts them by kind.
     assert Counter(case.kind for case in cases.case_set.cases) == {
         CaseKind.INJECTED_DISTRIBUTION: 17,
+        CaseKind.INJECTED_FAILURE: 2,
+        CaseKind.STAFF_CHOICE: 2,
+        CaseKind.REAL_MODEL: 6,
+    }
+
+
+def test_the_interim_v3_set_of_the_repository_reads_with_its_41_cases_and_its_checksum() -> None:
+    cases = read_cases_file(INTERIM_V3_CASES)
+
+    assert cases.sha256 == INTERIM_V3_SHA256
+    assert cases.case_set.name == "escalation/interim-v3"
+    assert cases.case_set.written_for == WrittenFor(
+        ai_service_contract="1.0.0",
+        model_version="fit3-v19",
+        routing_version="main-untuned-v2",
+        kb_version="v2.1",
+        kb_document_count=14,
+    )
+    assert Counter(case.kind for case in cases.case_set.cases) == {
+        CaseKind.INJECTED_DISTRIBUTION: 31,
         CaseKind.INJECTED_FAILURE: 2,
         CaseKind.STAFF_CHOICE: 2,
         CaseKind.REAL_MODEL: 6,
