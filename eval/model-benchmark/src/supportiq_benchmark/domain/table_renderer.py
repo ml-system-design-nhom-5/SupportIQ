@@ -7,10 +7,9 @@ from supportiq_benchmark.domain.models import (
     EvaluatedModelOutcome,
     ModelOutcome,
     RoutingThresholds,
-    SystemDimensionRow,
 )
 
-__all__ = ("render_terminal_report",)
+__all__ = ("format_table", "render_terminal_report")
 
 _DEFAULT_DECIMAL_FORMAT = "{:.4f}"
 _PERCENT_FORMAT = "{:.1f}%"
@@ -29,9 +28,8 @@ def render_terminal_report(
     thresholds: RoutingThresholds,
     cpu_threads: int,
     outcomes: Sequence[ModelOutcome],
-    dimension_rows: Sequence[SystemDimensionRow],
 ) -> str:
-    """Format benchmark summary header and all three clean terminal tables."""
+    """Format ML intent benchmark summary header and clean Tables 1 and 2."""
     sections = [
         _render_header(suite, thresholds, cpu_threads),
         "",
@@ -40,9 +38,6 @@ def render_terminal_report(
         "",
         "Table 2: ML Robustness, Safety & CPU Latency",
         _render_robustness_table(outcomes),
-        "",
-        "Table 3: 8-Dimension System Coverage (Live ML + Honest Unmeasured Boundaries)",
-        _render_dimension_table(dimension_rows),
         _render_unavailable_notes(outcomes),
     ]
     return "\n".join(line for line in sections if line is not None).rstrip() + "\n"
@@ -108,7 +103,7 @@ def _render_quality_table(outcomes: Sequence[ModelOutcome]) -> str:
                 "-",
             )
         )
-    return _format_table(
+    return format_table(
         headers,
         rows,
         right_align_indices=frozenset(range(_QUALITY_NUMERIC_START, _QUALITY_COL_COUNT)),
@@ -158,20 +153,11 @@ def _render_robustness_table(outcomes: Sequence[ModelOutcome]) -> str:
                 "-",
             )
         )
-    return _format_table(
+    return format_table(
         headers,
         rows,
         right_align_indices=frozenset(range(_ROBUSTNESS_NUMERIC_START, _ROBUSTNESS_COL_COUNT)),
     )
-
-
-def _render_dimension_table(dimension_rows: Sequence[SystemDimensionRow]) -> str:
-    headers = ("Dimension", "Req", "Target", "Observed", "Status")
-    rows = [
-        (row.dimension, row.requirement, row.target, row.observed, row.status.value)
-        for row in dimension_rows
-    ]
-    return _format_table(headers, rows, right_align_indices=frozenset())
 
 
 def _render_unavailable_notes(outcomes: Sequence[ModelOutcome]) -> str | None:
@@ -185,12 +171,13 @@ def _render_unavailable_notes(outcomes: Sequence[ModelOutcome]) -> str | None:
     return "\nNotes:\n" + "\n".join(missing_notes)
 
 
-def _format_table(
+def format_table(
     headers: tuple[str, ...],
     rows: Sequence[tuple[str, ...]],
     *,
     right_align_indices: frozenset[int],
 ) -> str:
+    """Format an ASCII box table with configurable right-aligned numeric columns."""
     widths = [len(header) for header in headers]
     for row in rows:
         for idx, cell in enumerate(row):

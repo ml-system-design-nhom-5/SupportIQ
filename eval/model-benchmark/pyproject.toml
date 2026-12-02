@@ -15,6 +15,7 @@ dependencies = [
 
 [project.scripts]
 supportiq-benchmark = "supportiq_benchmark.composition_root:main"
+supportiq-retrieval-eval = "supportiq_benchmark.composition_root:retrieval_main"
 
 [dependency-groups]
 torch = ["torch==2.15.0 ; sys_platform == 'linux'"]

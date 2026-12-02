@@ -9,7 +9,6 @@ from supportiq_benchmark.domain.taxonomy import IntentName, ScoreKind
 __all__ = (
     "BenchmarkCase",
     "BenchmarkSuite",
-    "DimensionStatus",
     "EvaluatedModelOutcome",
     "GateReferenceSummary",
     "ModelMetricsReport",
@@ -19,8 +18,8 @@ __all__ = (
     "ModelSpec",
     "NoiseCase",
     "OosCase",
+    "RetrievalReferenceSummary",
     "RoutingThresholds",
-    "SystemDimensionRow",
     "UnavailableModelOutcome",
 )
 
@@ -32,14 +31,6 @@ class ModelProvenanceKind(StrEnum):
     DOMAIN_AND_OOD_REFINED = "domain_plus_bitext"
     EXTERNAL_HF_UNVERIFIED = "external_hf"
     LOCAL_CUSTOM = "local_custom"
-
-
-class DimensionStatus(StrEnum):
-    """Evaluation status across the 8 system quality dimensions."""
-
-    MEASURED = "MEASURED"
-    GATE_REF = "GATE_REF"
-    NOT_EVALUATED = "NOT_EVALUATED"
 
 
 @dataclass(frozen=True, slots=True)
@@ -168,11 +159,12 @@ class GateReferenceSummary:
 
 
 @dataclass(frozen=True, slots=True)
-class SystemDimensionRow:
-    """Row in the 8-dimension system quality coverage table."""
+class RetrievalReferenceSummary:
+    """Optional verified NFR-03 summary loaded from `supportiq-retrieval-eval --json-out`."""
 
-    dimension: str
-    requirement: str
-    target: str
-    observed: str
-    status: DimensionStatus
+    dataset_name: str
+    overall_recall_at_3_base: float
+    overall_recall_at_3_reranked: float
+    lifecycle_passed: int
+    lifecycle_total: int
+    passed_target: bool

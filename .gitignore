@@ -54,3 +54,7 @@ coverage/
 
 # Operating system
 .DS_Store
+
+# Temporary files moved by eval/system-eval/scripts/collect_system_eval.sh
+frontend/playwright-report.tmp.json
+eval/system-eval/redteam/promptfoo-results.tmp.json
