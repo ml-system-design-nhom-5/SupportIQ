@@ -17,6 +17,7 @@ const knownReasonCodes: ReadonlySet<string> = new Set([
   "missing_information",
   "source_review_overdue",
   "grounding_failed",
+  "judge_rejected",
   "judge_flagged",
   "llm_unavailable",
   "llm_invalid_output",

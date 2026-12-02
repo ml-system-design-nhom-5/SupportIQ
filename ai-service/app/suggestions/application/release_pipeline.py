@@ -109,6 +109,7 @@ from app.suggestions.domain.usage import UsageOutOfRangeError, contract_usage
 SIGNAL_DISAGREEMENT = ReasonCode("signal_disagreement")
 MISSING_INFORMATION = ReasonCode("missing_information")
 JUDGE_FLAGGED = ReasonCode("judge_flagged")
+JUDGE_REJECTED = ReasonCode("judge_rejected")
 _NO_MASKS = MaskCounts(email=0, phone=0, card=0)
 _UNAVAILABLE = ReasonCode(LlmFailure.UNAVAILABLE.value)
 _INVALID_OUTPUT = ReasonCode(LlmFailure.INVALID_OUTPUT.value)
@@ -177,6 +178,7 @@ class _NoDraftKind:
 _LLM_FAILED = _NoDraftKind(NoDraftStatus.LLM_UNAVAILABLE, EventName.LLM_CALL_FAILED)
 _CHECK_FAILED = _NoDraftKind(NoDraftStatus.LLM_UNAVAILABLE, EventName.GROUNDING_CHECK_FAILED)
 _UNANSWERABLE = _NoDraftKind(NoDraftStatus.ABSTAINED, EventName.DRAFT_ABSTAINED)
+_JUDGE_REJECTED = _NoDraftKind(NoDraftStatus.LLM_UNAVAILABLE, EventName.DRAFT_JUDGE_REJECTED)
 # The final reason code alone chooses the kind, so each code always leads to the same event
 # (LOG-19; contracts v1 design, Reason codes): a failure at the provider, an output that is
 # unusable, or sources that the LLM found insufficient.
@@ -186,6 +188,7 @@ _NO_DRAFT_KINDS: Mapping[ReasonCode, _NoDraftKind] = MappingProxyType(
         _INVALID_OUTPUT: _CHECK_FAILED,
         _BUDGET_EXCEEDED: _LLM_FAILED,
         GROUNDING_FAILED: _CHECK_FAILED,
+        JUDGE_REJECTED: _JUDGE_REJECTED,
         NO_VALID_DOCUMENT: _UNANSWERABLE,
         MISSING_INFORMATION: _UNANSWERABLE,
     }
@@ -716,10 +719,10 @@ class ReleasePipeline:
                 ),
             )
         else:
-            outcome = self._grounding_failed_outcome(ctx, judge_res, trace_ctx, judge_ms)
+            outcome = self._judge_rejected_outcome(ctx, judge_res, trace_ctx, judge_ms)
         return outcome
 
-    def _grounding_failed_outcome(
+    def _judge_rejected_outcome(
         self,
         ctx: _JudgeContext,
         judge_res: _JudgeResult,
@@ -727,17 +730,17 @@ class ReleasePipeline:
         judge_ms: int,
     ) -> NoDraft:
         eval_model = self._build_judge_evaluation(
-            judge_res, judge_ms, ctx.judge, final_decision="grounding_failed"
+            judge_res, judge_ms, ctx.judge, final_decision="judge_rejected"
         )
         fallback_trace = self._build_pipeline_trace(
             trace_ctx,
             "no_draft",
-            (GROUNDING_FAILED,),
+            (JUDGE_REJECTED,),
             self._elapsed_ms(ctx.drafting.started),
         )
         return self._no_draft(
             ctx.drafting,
-            GROUNDING_FAILED,
+            JUDGE_REJECTED,
             ctx.budget.usage,
             _DraftMeta(
                 evaluation=eval_model,

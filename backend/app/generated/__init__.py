@@ -181,6 +181,7 @@ class AiReasonCode(StrEnum):
     missing_information = "missing_information"
     source_review_overdue = "source_review_overdue"
     grounding_failed = "grounding_failed"
+    judge_rejected = "judge_rejected"
     judge_flagged = "judge_flagged"
     llm_unavailable = "llm_unavailable"
     llm_invalid_output = "llm_invalid_output"

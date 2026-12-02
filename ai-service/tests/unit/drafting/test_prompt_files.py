@@ -1,10 +1,11 @@
-"""The prompts of a release are its two prompt files, read as they are (DATA-38)."""
+"""The prompts of a release are its prompt files, read as they are (DATA-38)."""
 
 from pathlib import Path
 
 import pytest
 
 from app.drafting.adapters.prompt_files import (
+    DEFAULT_JUDGE_SYSTEM_INSTRUCTIONS,
     DraftingPrompts,
     read_drafting_prompts,
 )
@@ -52,3 +53,31 @@ def test_a_prompts_asset_that_breaks_its_format_is_refused(tmp_path: Path, name:
     error = asset_refusal(lambda: read_drafting_prompts(files))
 
     assert (error.asset, error.file_path) == ("prompts", file_path)
+
+
+JUDGE_PATH = "prompts/judge-system.txt"
+
+
+def test_a_judge_prompt_replaces_the_built_in_judge_instructions(tmp_path: Path) -> None:
+    changes: AssetFileChanges = {"prompts": {JUDGE_PATH: b"A fake judge prompt.\n"}}
+    files = verified_release(tmp_path, changes).asset_files("prompts")
+
+    prompts = read_drafting_prompts(files, require_judge=True)
+
+    assert prompts.judge_instructions == "A fake judge prompt.\n"
+
+
+def test_a_release_without_a_judge_prompt_keeps_the_built_in_instructions(
+    tmp_path: Path,
+) -> None:
+    files = verified_release(tmp_path).asset_files("prompts")
+
+    assert read_drafting_prompts(files).judge_instructions == DEFAULT_JUDGE_SYSTEM_INSTRUCTIONS
+
+
+def test_a_candidate_without_a_judge_prompt_is_refused(tmp_path: Path) -> None:
+    files = verified_release(tmp_path).asset_files("prompts")
+
+    error = asset_refusal(lambda: read_drafting_prompts(files, require_judge=True))
+
+    assert (error.asset, error.file_path) == ("prompts", None)

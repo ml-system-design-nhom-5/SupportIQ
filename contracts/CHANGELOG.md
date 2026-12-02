@@ -4,6 +4,14 @@ All notable changes to the contracts in this folder. The format follows [Keep a 
 
 ## `backend.openapi.yaml`
 
+### [1.5.0] - 2026-12-02
+
+Adds the reason code of the [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md). The change is compatible (CON-19): a new enum value in responses, which consumers map to an unspecified reason (CON-22).
+
+#### Added
+
+- `judge_rejected` in `AiReasonCode`: the runtime judge rejected the draft after its one regeneration, although the draft passed the grounding check.
+
 ### [1.4.0] - 2026-11-29
 
 Adds `HEAD` on the readiness check of [ADR-0034](../docs/decisions/0034-head-requests-on-the-readiness-check.md), because the keep-alive monitor of the demo sends only `HEAD` and got `405`, so it never ran the database check. The change is compatible (CON-19): one new operation. `/health/live` stays `GET` only.
@@ -113,6 +121,14 @@ Contract PR 2. The first version of the `frontend` ↔ `backend` contract, for t
 - An example file for every outcome of every operation, in `examples/<operationId>/` and, for the shared error responses, in `examples/problems/`.
 
 ## `ai-service.openapi.yaml`
+
+### [1.1.0] - 2026-12-02
+
+Adds the reason code of the [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md). The change is compatible (CON-19): a new enum value in responses.
+
+#### Added
+
+- `judge_rejected` in `AiReasonCode`, and the example `createDraft/judge-rejected.json`.
 
 ### [1.0.0] - 2026-11-12
 

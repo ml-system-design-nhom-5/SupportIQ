@@ -61,6 +61,7 @@ REASON_CODE_ORDER = tuple(
         "missing_information",
         "source_review_overdue",
         "grounding_failed",
+        "judge_rejected",
         "llm_unavailable",
         "llm_invalid_output",
         "budget_exceeded",

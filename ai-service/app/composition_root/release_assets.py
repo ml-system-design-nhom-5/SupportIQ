@@ -174,6 +174,8 @@ def read_release_assets(
     load_models: ModelLoader,
     events: EventRecorder,
     timing: Timing,
+    *,
+    require_judge_prompt: bool = False,
 ) -> ReleaseAssets:
     """Read and check every asset of a verified release, then load its models and its KB.
 
@@ -183,6 +185,8 @@ def read_release_assets(
         load_models: The loader of the two models.
         events: Where `model.loaded` and `kb.loaded` are recorded (LOG-19).
         timing: The clock of the loading time.
+        require_judge_prompt: Refuse a prompts asset without `judge-system.txt`, as for a
+            candidate release.
 
     Returns:
         The assets, ready to wire.
@@ -201,7 +205,9 @@ def read_release_assets(
     routing = read_routing_configuration(source.asset_files("routing"), versions.model_version)
     check_sensitive_intents(routing, frozenset(artifact.labels))
     index = read_index_configuration(source.asset_files("index"), versions.kb_version)
-    prompts = read_drafting_prompts(source.asset_files("prompts"))
+    prompts = read_drafting_prompts(
+        source.asset_files("prompts"), require_judge=require_judge_prompt
+    )
     started = timing.monotonic()
     models = load_models(artifact, index, settings.model_cpu_threads)
     events.record(

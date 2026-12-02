@@ -40,9 +40,26 @@ class DraftingPrompts:
     judge_instructions: str = DEFAULT_JUDGE_SYSTEM_INSTRUCTIONS
 
 
-def read_drafting_prompts(files: AssetFiles) -> DraftingPrompts:
-    """Read the prompts asset of a verified release."""
-    if len(files.files) not in (len(_BASE_PROMPT_FILE_NAMES), len(_ALL_PROMPT_FILE_NAMES)):
+def read_drafting_prompts(files: AssetFiles, *, require_judge: bool = False) -> DraftingPrompts:
+    """Read the prompts asset of a verified release.
+
+    Args:
+        files: The files of the prompts asset.
+        require_judge: Refuse an asset without `judge-system.txt`. A candidate release must
+            carry the judge instructions it is evaluated with; a release published before the
+            judge prompt existed keeps the built-in default.
+
+    Returns:
+        The prompts of the release.
+
+    Raises:
+        ReleaseInvalidError: The asset holds other files, or lacks the judge prompt when it is
+            required.
+    """
+    allowed = (len(_ALL_PROMPT_FILE_NAMES),)
+    if not require_judge:
+        allowed = (len(_BASE_PROMPT_FILE_NAMES), *allowed)
+    if len(files.files) not in allowed:
         raise files.invalid()
     judge_instructions = DEFAULT_JUDGE_SYSTEM_INSTRUCTIONS
     if len(files.files) == len(_ALL_PROMPT_FILE_NAMES):

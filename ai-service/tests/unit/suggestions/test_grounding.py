@@ -193,3 +193,26 @@ def test_an_uncited_segment_may_be_exactly_as_long_as_the_limit() -> None:
 
     assert check_draft(fitting, FULL_REQUEST, MAX_CHARS)
     assert _rejection(too_long) == GROUNDING_FAILED
+
+
+def test_a_grouped_citation_counts_as_one_citation_per_source() -> None:
+    grouped = _written("Your parcel is in_transit, deliveries take days [S1, S2].", "S1", "S2")
+    single = _written("Your parcel is in_transit, deliveries take days [S1] [S2].", "S1", "S2")
+
+    draft = check_draft(grouped, FULL_REQUEST, MAX_CHARS)
+
+    assert draft == check_draft(single, FULL_REQUEST, MAX_CHARS)
+    assert draft.segments[0].text == "Your parcel is in_transit, deliveries take days."
+    assert draft.segments[0].citation_ids == ("S1", "S2")
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        _written("Deliveries take a few days [S1, S9].", "S1", "S9"),
+        _written("Deliveries take a few days [S1,S2].", "S1"),
+        _written("Your refund is pending [S1, S3].", "S1", "S3"),
+    ],
+)
+def test_a_grouped_citation_fails_as_its_single_citations_would(written: WrittenDraft) -> None:
+    assert _rejection(written) == GROUNDING_FAILED
