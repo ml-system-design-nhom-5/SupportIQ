@@ -445,11 +445,6 @@ parse_start_options() {
   if [ "$is_without_ai" = true ]; then
     if [ -n "$release_id_option" ] || [ -n "$release_folder" ]; then usage; fi
     is_with_ai=false
-  elif [ -z "$release_id_option" ] && [ -z "$release_folder" ]; then
-    local default_local_release="$STATE_DIR/release-fit3-v19"
-    if [ -d "$default_local_release" ] && [ -f "$default_local_release/$RELEASE_MANIFEST" ]; then
-      release_folder="$default_local_release"
-    fi
   fi
 }
 

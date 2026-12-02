@@ -1,6 +1,6 @@
 # Design: Judge alignment and honest no-draft outcomes
 
-- **Status:** Draft
+- **Status:** Approved
 - **Owner:** SupportIQ maintainers
 - **Reviewers:** Contracts gatekeeper, ML maintainers, security reviewer (SEC-35, for the prompt)
 - **Last reviewed:** 2026-12-02
@@ -45,11 +45,11 @@ The judge issues included "Draft is written as an internal note instead of respo
 | Component | Change |
 |---|---|
 | `ai-service/prompts/` | A new prompt version adds `judge-system.txt`. It states that when `requires_authority` is true the draft is supporting information for a manager, and it must be judged on accuracy, citations, and the absence of decisions or promises, not on addressing the customer. |
-| `eval/release` | The prompts asset accepts and requires `judge-system.txt`, so a release always carries the judge instructions it was evaluated with. |
-| `ai-service` `drafting` | `prompt_files.py` reads `judge-system.txt`; the built-in default stays only for releases published before this change. |
+| `eval/release` | The prompts asset accepts and requires `judge-system.txt`, so a release always carries the judge instructions it was evaluated with. The gate wires a judge into every candidate, as `serve` does; it fails closed and calls no provider, so the verdicts of the judge are measured apart from the gate. |
+| `ai-service` `drafting` | `prompt_files.py` reads `judge-system.txt`. A release published before this change uses the built-in instructions, which are the text of `grounded-v5/judge-system.txt`; a unit test keeps the two equal, so every release is judged with the aligned instructions. The judge runs for every release; no setting or release asset turns it off. |
 | `ai-service` `suggestions` | A final judge rejection returns the new reason code `judge_rejected`. The trace marks `grounding_validation` as `SUCCESS` when the check passed, and `llm_judge` and `critical_gates` with the real verdict. `grounding_validation` is `FAILED` only when `check_draft` raised. |
-| `ai-service` `grounding.py` | Citations are parsed from `[S1]` and from a grouped form `[S1, S2]` (comma and optional spaces). Every other check stays the same. |
-| `contracts/` | `AiReasonCode` gains `judge_rejected`; examples and both generated model sets follow. |
+| `ai-service` `grounding.py` | Citations are parsed from `[S1]` and from a grouped form `[S1, S2]` (comma and optional spaces). Every other check stays the same: a segment without a citation never states an amount, a period, or a term of refunds, returns, fees, or warranties, whatever greeting it starts with. An amount with zero cents, `$25.00`, may be stated as `$25`, but never matches a longer amount such as `$25.50`. |
+| `contracts/` | `AiReasonCode` gains `judge_rejected` and `judge_flagged`; examples and both generated model sets follow. `backend` lists both codes, and a unit test keeps its reason codes equal to those of the contracts. |
 | `backend`, `frontend` | Regenerated models; the reason code is shown with a label. No behavior change. |
 
 ### Flow
@@ -135,7 +135,12 @@ No path sends a reply or performs a transaction (FR-04, FR-06); every draft stil
 3. Prompt version with `judge-system.txt`; release tool requires it.
 4. Publish a candidate release and pass the gate.
 
-Rollback: revert the code commits; a release without the judge prompt keeps working with the built-in default.
+Rollback: revert the code commits. Rolling back the pinned release does not turn the judge off, because a release without the judge prompt uses the built-in instructions.
+
+## Decisions
+
+1. **The judge runs for every release.** A release without `judge-system.txt` is judged with the built-in instructions, which equal those of `grounded-v5`; there is no setting that turns the judge off. Decided on 2026-12-02 by the project lead.
+2. **The grounding check has no greeting exception.** A greeting or a closing passes without a citation only within `GROUNDING_UNCITED_SEGMENT_MAX_CHARS` and without a commitment, as on `main`. Decided on 2026-12-02 by the project lead.
 
 ## Open questions
 

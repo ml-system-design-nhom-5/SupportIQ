@@ -14,6 +14,7 @@ from pydantic import MISSING
 from app import generated as contract
 from app.platform.web import format_timestamp
 from app.release.api import asset_versions_body
+from app.suggestions.api.trace_bodies import judge_evaluation_body, pipeline_trace_body
 from app.suggestions.domain import (
     Analysis,
     AnalysisWarning,
@@ -92,16 +93,8 @@ def draft_outcome_body(outcome: DraftOutcome) -> contract.DraftOutcome:
                     step_latencies=_latencies_body(details.step_latencies),
                     mask_count_by_type=_mask_counts_body(details),
                     llm_usage=_llm_usage_body(details.llm_usage),
-                    evaluation=(
-                        ev
-                        if (ev := _coerce_evaluation(details.evaluation)) is not None
-                        else MISSING
-                    ),
-                    pipeline_trace=(
-                        pt
-                        if (pt := _coerce_pipeline_trace(details.pipeline_trace)) is not None
-                        else MISSING
-                    ),
+                    evaluation=_evaluation_body(details),
+                    pipeline_trace=_pipeline_trace_body(details),
                 )
             )
         case NoDraft():
@@ -115,34 +108,20 @@ def draft_outcome_body(outcome: DraftOutcome) -> contract.DraftOutcome:
                     step_latencies=_latencies_body(details.step_latencies),
                     mask_count_by_type=_mask_counts_body(details),
                     llm_usage=_llm_usage_body(details.llm_usage),
-                    evaluation=(
-                        ev
-                        if (ev := _coerce_evaluation(details.evaluation)) is not None
-                        else MISSING
-                    ),
-                    pipeline_trace=(
-                        pt
-                        if (pt := _coerce_pipeline_trace(details.pipeline_trace)) is not None
-                        else MISSING
-                    ),
+                    evaluation=_evaluation_body(details),
+                    pipeline_trace=_pipeline_trace_body(details),
                 )
             )
 
 
-def _coerce_evaluation(value: object) -> contract.JudgeEvaluation | None:
-    if isinstance(value, contract.JudgeEvaluation):
-        return value
-    if isinstance(value, Mapping):
-        return contract.JudgeEvaluation.model_validate(value)
-    return None
+def _evaluation_body(details: OutcomeDetails) -> contract.JudgeEvaluation | MISSING:
+    evaluation = details.evaluation
+    return MISSING if evaluation is None else judge_evaluation_body(evaluation)
 
 
-def _coerce_pipeline_trace(value: object) -> contract.PipelineTrace | None:
-    if isinstance(value, contract.PipelineTrace):
-        return value
-    if isinstance(value, Mapping):
-        return contract.PipelineTrace.model_validate(value)
-    return None
+def _pipeline_trace_body(details: OutcomeDetails) -> contract.PipelineTrace | MISSING:
+    trace = details.pipeline_trace
+    return MISSING if trace is None else pipeline_trace_body(trace)
 
 
 def _intent_body(intent: ModelIntent | StaffIntent) -> contract.ModelIntent | contract.StaffIntent:

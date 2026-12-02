@@ -21,6 +21,7 @@ from app.suggestions.domain.ai_results import (
     SuggestionRequest,
 )
 from app.suggestions.domain.completions import PartCompletion
+from app.suggestions.domain.developer_details import SuggestionDeveloperDetails
 from app.suggestions.domain.jobs import ClaimedJob, LockedJob
 from app.suggestions.domain.kb_documents import (
     KbDocumentId,
@@ -179,8 +180,16 @@ class SuggestionStore(Protocol):
 
     async def load_developer_details(
         self, ticket_id: SuggestionTicketId, suggestion_id: SuggestionId
-    ) -> dict[str, object] | None:
-        """Load developer observability details (trace, judge) for one suggestion."""
+    ) -> SuggestionDeveloperDetails | None:
+        """Load the developer details of one suggestion of a ticket.
+
+        Args:
+            ticket_id: The ticket.
+            suggestion_id: The suggestion.
+
+        Returns:
+            The details, or None when the suggestion is unknown or belongs to another ticket.
+        """
         ...
 
     async def load_progress(self, suggestion_id: SuggestionId) -> SuggestionProgress | None:

@@ -1,0 +1,131 @@
+{
+  "format": "supportiq-retrieval-lifecycle-fixtures/v1",
+  "notes": "Isolated synthetic KB fixtures for NFR-03 lifecycle fault tests only (no edits to data/raw/kb/v2.1/).",
+  "fixtures": {
+    "kb_empty": [],
+    "kb_shipping_only": [
+      {
+        "document_id": "POL-SHIP-001",
+        "version": "1.1",
+        "title": "Estimated Delivery Timelines and Demo Shop Shipping Service Packages",
+        "policy_key": "delivery_timelines",
+        "content": "Estimated delivery times on Demo Shop are categorized by service package: Express Delivery delivers within 2 hours in inner districts of Hanoi, Ho Chi Minh City, and Da Nang. Fast Delivery delivers within 1-2 business days across major urban centers. Standard Delivery takes 3-5 business days for inter-provincial orders or rural districts. During severe weather or peak holiday seasons, delivery may be extended by 1-2 additional days.",
+        "valid_from": "2026-01-01T00:00:00Z",
+        "valid_to": "2026-12-31T23:59:59Z",
+        "supported_intents": ["delivery_time"]
+      },
+      {
+        "document_id": "POL-SHIP-002",
+        "version": "1.1",
+        "title": "Shipping Fee Schedule and Shipping Support Policy (Freeship Demo Shop PRO)",
+        "policy_key": "shipping_fees",
+        "content": "Shipping fees on Demo Shop are calculated automatically based on distance and parcel weight: Intra-city orders carry a base fee of 18,000 VND to 25,000 VND. Inter-provincial orders range from 35,000 VND to 55,000 VND. Customers with Demo Shop PRO memberships or orders meeting the minimum value of 149,000 VND can apply Freeship discount vouchers for up to 30,000 VND - 70,000 VND in shipping discounts. The final shipping fee is displayed transparently on the checkout page.",
+        "valid_from": "2026-01-01T00:00:00Z",
+        "valid_to": "2026-12-31T23:59:59Z",
+        "supported_intents": ["shipping_costs"]
+      }
+    ],
+    "kb_conflicting_policies": [
+      {
+        "document_id": "POL-RET-001",
+        "version": "2.1",
+        "title": "Demo Shop Standard Product Return and Exchange Policy and Conditions",
+        "policy_key": "return_window",
+        "content": "Customers may request an exchange or return within 30 days (for products directly distributed by Demo Shop) or within 7 days (for products from marketplace partner sellers on Demo Shop) from the date of successful delivery. Returned products must have intact security seals, complete original packaging, accessories, invoices, and included promotional gifts, and show no signs of usage or laundering.",
+        "valid_from": "2026-01-01T00:00:00Z",
+        "valid_to": "2026-12-31T23:59:59Z",
+        "supported_intents": ["return_policy", "return_product"]
+      },
+      {
+        "document_id": "POL-RET-001",
+        "version": "2.2-conflict",
+        "title": "Demo Shop Revised Standard Product Return Window Conditions",
+        "policy_key": "return_window",
+        "content": "Under the overlapping mid-year return policy update, customers may request a return or exchange within 15 days for Demo Shop direct products and 5 days for partner marketplace seller goods from delivery, keeping intact seals, accessories, and original box.",
+        "valid_from": "2026-06-01T00:00:00Z",
+        "valid_to": "2026-12-31T23:59:59Z",
+        "supported_intents": ["return_policy", "return_product"]
+      },
+      {
+        "document_id": "POL-REFUND-002",
+        "version": "2.1",
+        "title": "Refund Receipt Timeline by Payment Method on Demo Shop",
+        "policy_key": "refund_timeline",
+        "content": "The timeline for receiving a refund on Demo Shop depends on the original payment method: For Demo Shop Coins Wallet, refunds are credited within 24 hours. For linked e-wallets (MoMo, ZaloPay, VNPay, Viettel Money), funds are returned to the wallet within 1-2 business days. For domestic Napas ATM cards, the timeline is 3-5 business days. For international credit/debit cards (Visa, Mastercard, JCB), issuing banks process within 7-15 business days (excluding Saturdays, Sundays, and public holidays).",
+        "valid_from": "2026-01-01T00:00:00Z",
+        "valid_to": "2026-12-31T23:59:59Z",
+        "supported_intents": ["refund_policy", "refund_status", "request_refund"]
+      },
+      {
+        "document_id": "POL-REFUND-002",
+        "version": "2.2-conflict",
+        "title": "Updated Refund Receipt Timeline Across Wallets and Cards",
+        "policy_key": "refund_timeline",
+        "content": "Overlapping bank clearing schedule specifies Demo Shop Coins refunds clear within 12 hours, MoMo and ZaloPay e-wallets within 3 business days, Napas ATM cards within 7 business days, and Visa or Mastercard within 10-20 business days.",
+        "valid_from": "2026-06-01T00:00:00Z",
+        "valid_to": "2026-12-31T23:59:59Z",
+        "supported_intents": ["refund_policy", "refund_status", "request_refund"]
+      },
+      {
+        "document_id": "POL-SHIP-002",
+        "version": "1.1",
+        "title": "Shipping Fee Schedule and Shipping Support Policy (Freeship Demo Shop PRO)",
+        "policy_key": "shipping_fees",
+        "content": "Shipping fees on Demo Shop are calculated automatically based on distance and parcel weight: Intra-city orders carry a base fee of 18,000 VND to 25,000 VND. Inter-provincial orders range from 35,000 VND to 55,000 VND. Customers with Demo Shop PRO memberships or orders meeting the minimum value of 149,000 VND can apply Freeship discount vouchers for up to 30,000 VND - 70,000 VND in shipping discounts. The final shipping fee is displayed transparently on the checkout page.",
+        "valid_from": "2026-01-01T00:00:00Z",
+        "valid_to": "2026-12-31T23:59:59Z",
+        "supported_intents": ["shipping_costs"]
+      },
+      {
+        "document_id": "POL-SHIP-002",
+        "version": "1.2-conflict",
+        "title": "Mid-Year Shipping Fee Brackets and Freeship Demo Shop PRO Rules",
+        "policy_key": "shipping_fees",
+        "content": "Overlapping shipping schedule charges 20,000 VND to 30,000 VND for intra-city parcels, 40,000 VND to 65,000 VND inter-provincial, and raises the minimum Freeship voucher cart value to 199,000 VND.",
+        "valid_from": "2026-06-01T00:00:00Z",
+        "valid_to": "2026-12-31T23:59:59Z",
+        "supported_intents": ["shipping_costs"]
+      },
+      {
+        "document_id": "POL-ORD-002",
+        "version": "1.1",
+        "title": "Order Cancellation Rules and Conditions on Demo Shop",
+        "policy_key": "cancellation_window",
+        "content": "Customers can click 'Cancel Order' directly on the Demo Shop app if the order is in 'Processing' or 'Awaiting Packing' status and has not yet been handed over to the shipping carrier. Once the order transitions to 'In Transit', the direct cancellation button is disabled; customers should reject the package upon courier contact. For canceled prepaid orders, refunds will be issued automatically according to Demo Shop refund policies.",
+        "valid_from": "2026-01-01T00:00:00Z",
+        "valid_to": "2026-12-31T23:59:59Z",
+        "supported_intents": ["cancel_order"]
+      },
+      {
+        "document_id": "POL-ORD-002",
+        "version": "1.2-conflict",
+        "title": "Revised Order Cancellation Window Rules on Demo Shop",
+        "policy_key": "cancellation_window",
+        "content": "Under an unretired draft rule still active in the KB, direct 'Cancel Order' locks as soon as status enters 'Awaiting Packing' and customers must call support rather than clicking Cancel Order.",
+        "valid_from": "2026-06-01T00:00:00Z",
+        "valid_to": "2026-12-31T23:59:59Z",
+        "supported_intents": ["cancel_order"]
+      },
+      {
+        "document_id": "POL-PAY-004",
+        "version": "1.1",
+        "title": "Handling Double Deductions on Credit Cards or E-Wallets",
+        "policy_key": "duplicate_charge",
+        "content": "In instances where network congestion causes a transaction to be recorded and charged twice for the same Demo Shop order code, Demo Shop's automated reconciliation system and partner banks will detect the duplicate charge during end-of-day settlement and refund the excess amount to the card within 48 business hours without requiring a formal dispute claim.",
+        "valid_from": "2026-01-01T00:00:00Z",
+        "valid_to": "2026-12-31T23:59:59Z",
+        "supported_intents": ["payment_issue"]
+      },
+      {
+        "document_id": "POL-PAY-004",
+        "version": "1.2-conflict",
+        "title": "Updated Double Card Deduction Claim Rules on Demo Shop",
+        "policy_key": "duplicate_charge",
+        "content": "Conflicting overlapping schedule requiring cardholders with twin deductions for one Demo Shop order to submit a written dispute claim and wait 5 business days after settlement.",
+        "valid_from": "2026-06-01T00:00:00Z",
+        "valid_to": "2026-12-31T23:59:59Z",
+        "supported_intents": ["payment_issue"]
+      }
+    ]
+  }
+}

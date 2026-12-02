@@ -36,6 +36,7 @@ from app.suggestions.domain.completions import (
     build_part_audit_data,
     build_unavailable_completion,
 )
+from app.suggestions.domain.developer_details import JsonObject, SuggestionDeveloperDetails
 from app.suggestions.domain.errors import (
     MANUAL_MODE_STATE,
     AiServiceContractError,
@@ -138,6 +139,7 @@ __all__ = [
     "IntentLabel",
     "InvalidTicketStateError",
     "JobState",
+    "JsonObject",
     "KbDocumentCitation",
     "KbDocumentId",
     "KbDocumentVersion",
@@ -173,6 +175,7 @@ __all__ = [
     "StreamEndReason",
     "StreamSettings",
     "Suggestion",
+    "SuggestionDeveloperDetails",
     "SuggestionId",
     "SuggestionJobStore",
     "SuggestionPart",

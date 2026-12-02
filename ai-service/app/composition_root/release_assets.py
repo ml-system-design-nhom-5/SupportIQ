@@ -147,12 +147,14 @@ class CandidatePorts:
         classifier: Takes the intent model of the candidate and returns the one to use.
         search: Takes the search of the candidate and returns the one to use.
         writer: The LLM step to use instead of the Gemini client.
+        judge: The runtime judge to use instead of the Gemini judge. It is required, so a
+            candidate runs the same pipeline as `serve`, the judge included.
     """
 
     classifier: Callable[[IntentClassifier], IntentClassifier]
     search: Callable[[DocumentSearch], DocumentSearch]
     writer: DraftWriter
-    judge: DraftJudge | None = None
+    judge: DraftJudge
 
 
 @dataclass(frozen=True, slots=True)

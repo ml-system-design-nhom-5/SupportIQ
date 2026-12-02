@@ -81,3 +81,11 @@ def test_a_candidate_without_a_judge_prompt_is_refused(tmp_path: Path) -> None:
     error = asset_refusal(lambda: read_drafting_prompts(files, require_judge=True))
 
     assert (error.asset, error.file_path) == ("prompts", None)
+
+
+def test_the_built_in_judge_instructions_are_those_of_the_latest_prompts() -> None:
+    # A release without its own judge prompt is judged as `grounded-v5` judges (judge alignment
+    # design), so the built-in text never drifts from the file.
+    latest = Path(__file__).parents[3] / "prompts" / "grounded-v5" / "judge-system.txt"
+
+    assert latest.read_text(encoding="utf-8") == DEFAULT_JUDGE_SYSTEM_INSTRUCTIONS
