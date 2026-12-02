@@ -8,7 +8,7 @@
 
 ## Summary
 
-Today only the traces of `backend` leave a process, the local run is the only place that receives them, and no dashboard exists. This design completes the telemetry of [ADR-0007](../decisions/0007-observability-stack.md) in two phases. Phase A, which needs no new decision: `backend` exports metrics and logs next to its traces, emits every metric of [LOG-24](../rules/logging-and-observability.md#metrics) from data it already holds, and the four dashboards of [LOG-27](../rules/logging-and-observability.md#dashboards) become files in the repository, loaded into the local Grafana and imported into Grafana Cloud. Phase B, only after [ADR-0038](../decisions/0038-telemetry-export-from-ai-service.md) is Accepted: `ai-service` exports the spans of its pipeline steps and its own step metrics. Developers get one Grafana screen for both the local run and the deployed demo; managers keep the report of FR-10, which never reads telemetry ([LOG-33](../rules/logging-and-observability.md#alerts-and-retention)).
+Today only the traces of `backend` leave a process, the local run is the only place that receives them, and no dashboard exists. This design completes the telemetry of [ADR-0007](../decisions/0007-observability-stack.md) in two phases. Phase A, which needs no new decision: `backend` exports metrics and logs next to its traces, emits every metric of [LOG-24](../rules/logging-and-observability.md#metrics) from data it already holds, and six dashboards, the four of [LOG-27](../rules/logging-and-observability.md#dashboards) and one per component, become files in the repository, loaded into the local Grafana and imported into Grafana Cloud, with System overview as the home screen. Phase B, only after [ADR-0038](../decisions/0038-telemetry-export-from-ai-service.md) is Accepted: `ai-service` exports the spans of its pipeline steps, its own step metrics, and its logs. Developers get one Grafana screen for both the local run and the deployed demo; managers keep the report of FR-10, which never reads telemetry ([LOG-33](../rules/logging-and-observability.md#alerts-and-retention)).
 
 ## Goals and non-goals
 
@@ -16,17 +16,17 @@ Today only the traces of `backend` leave a process, the local run is the only pl
 
 - `backend` exports traces, metrics, and logs over OTLP to one destination, with the redaction of LOG-29 and LOG-30 on every signal.
 - Every metric of LOG-24 exists, and each one is emitted by exactly one component, so no dashboard counts an event twice.
-- The four dashboards of LOG-27 are JSON files in the repository, every panel states its unit, and the target lines come from the requirements (LOG-26, LOG-28).
+- One home screen and one dashboard per topic, all in one Grafana folder: the four dashboards of LOG-27 and one per component are JSON files in the repository, every panel states its unit, and the target lines come from the requirements (LOG-26, LOG-28).
 - The local run with `--observability` loads the dashboards and gives `frontend` the Grafana links of dev mode.
 - The deployed demo sends the same telemetry to Grafana Cloud once the stack exists ([deploy guide, Setup order](../../deploy/README.md#setup-order), step 9).
-- Phase B: one trace shows the pipeline steps of `ai-service` (LOG-20 to LOG-22, #27).
+- Phase B: one trace shows the pipeline steps of `ai-service` with its log lines (LOG-01, LOG-20 to LOG-22, #27).
 
 ### Non-goals
 
 - A monitoring screen inside SupportIQ. Grafana is the one screen (ADR-0007), the admin area only links to it in dev mode ([admin UI design](admin-ui.md#developer-details-in-the-admin-area)), and an admin never sees ticket data ([ADR-0012](../decisions/0012-roles-v1.md)).
 - Changing the report of FR-10 or computing it from telemetry.
 - Telemetry from `frontend` ([LOG-04](../rules/logging-and-observability.md#setup)).
-- Logs of `ai-service` in Grafana ([ADR-0038, Signals](../decisions/0038-telemetry-export-from-ai-service.md#signals), statement 2).
+- One dashboard per HTTP route. The Backend and ai-service dashboards filter by a route variable instead.
 - Alerting that notifies a person. Alerts stay thresholds on panels ([LOG-32](../rules/logging-and-observability.md#alerts-and-retention)).
 - An OpenTelemetry collector between the components and Grafana Cloud ([ADR-0016](../decisions/0016-hosting-on-free-tiers.md#telemetry-on-grafana-cloud), statement 1).
 
@@ -38,7 +38,7 @@ Today only the traces of `backend` leave a process, the local run is the only pl
 - The local run starts `grafana/otel-lgtm:0.41.0` with `--observability`, and `backend` sends its traces to `http://otel-lgtm:4318/v1/traces` ([local run design, Observability profile](local-run.md#observability-profile)).
 - Grafana Cloud is not set up yet ([deploy guide](../../deploy/README.md)). Its free tier allows 10,000 active metric series, 50 GB of logs and 50 GB of traces per month, and 14 days of retention ([ADR-0016, Platforms](../decisions/0016-hosting-on-free-tiers.md#platforms)).
 - The FastAPI instrumentation 0.66b2 in `backend` follows the old HTTP conventions unless `OTEL_SEMCONV_STABILITY_OPT_IN` contains `http` (`opentelemetry/instrumentation/_semconv.py`). Under the old conventions it emits `http.server.duration` in milliseconds, not the `http.server.request.duration` in seconds that LOG-24 names.
-- The logs API and SDK of OpenTelemetry Python 1.45.2 live in the modules `opentelemetry._logs` and `opentelemetry.sdk._logs`, and the OTLP/HTTP log exporter in `opentelemetry.exporter.otlp.proto.http._log_exporter`. Their names start with an underscore because the project has not declared them stable.
+- The logs API and SDK of OpenTelemetry Python 1.45.2 live in the modules `opentelemetry._logs` and `opentelemetry.sdk._logs`, and the OTLP/HTTP log exporter in `opentelemetry.exporter.otlp.proto.http._log_exporter`. Their names start with an underscore because the project has not declared them stable. Its changelog states that stabilizing the log signal "would require making deprecations and breaking changes"; the newest release, 1.45.3 of 2026-12-01, keeps them as they are ([OpenTelemetry Python changelog](https://github.com/open-telemetry/opentelemetry-python/blob/main/CHANGELOG.md), read on 2026-12-02).
 
 ## Design
 
@@ -47,8 +47,8 @@ Today only the traces of `backend` leave a process, the local run is the only pl
 | Component | Phase | Responsibility |
 |---|---|---|
 | `backend` | A | Exports traces, metrics, and logs. Emits every metric of LOG-24 except the step metrics of `ai-service`. Redacts every signal in its one telemetry setup module (LOG-03) |
-| `ai-service` | B | Exports the spans of LOG-20 and its own `http.server.request.duration` and `supportiq.pipeline.step.duration`, through its egress module (ADR-0038) |
-| `deploy/observability/` | A | The four dashboard files, the provisioning file of the local Grafana, and the check of the dashboard files |
+| `ai-service` | B | Exports the spans of LOG-20, its logs, and its own `http.server.request.duration` and `supportiq.pipeline.step.duration`, through its egress module (ADR-0038) |
+| `deploy/observability/` | A | The six dashboard files, the provisioning file of the local Grafana, and the check of the dashboard files |
 | `deploy/local/` | A | Loads the dashboards into `otel-lgtm`, passes the new settings, and gives `frontend` the Grafana links |
 | `frontend` | A | No code change. The settings `VITE_GRAFANA_TRACE_URL`, `VITE_GRAFANA_SYSTEM_OVERVIEW_URL`, and `VITE_GRAFANA_AI_PIPELINE_URL` exist and are tested ([console UI design](console-ui.md#frontend-settings), [admin UI design](admin-ui.md#developer-details-in-the-admin-area)) |
 | Grafana Cloud | A | One stack receives the telemetry of the deployed demo; the dashboards are imported in its interface |
@@ -70,8 +70,8 @@ flowchart LR
     MR -->|"OTLP/HTTP /v1/metrics"| DEST["Telemetry destination:<br/>otel-lgtm or Grafana Cloud"]
     LR -->|"OTLP/HTTP /v1/logs"| DEST
     SR -->|"OTLP/HTTP /v1/traces"| DEST
-    AI["ai-service (phase B)"] -->|"spans and step metrics,<br/>through its egress module"| DEST
-    DEST -->|"PromQL, LogQL, TraceQL"| DASH["Four dashboards"]
+    AI["ai-service (phase B)"] -->|"spans, step metrics, and logs,<br/>through its egress module"| DEST
+    DEST -->|"PromQL, LogQL, TraceQL"| DASH["Six dashboards,<br/>System overview as home"]
     MR -.->|"destination down, slow, or over a limit:<br/>batch dropped after the timeout"| DROP["Dropped; requests unaffected"]
     LR -.->|"same"| DROP
     SR -.->|"same"| DROP
@@ -84,7 +84,7 @@ flowchart LR
 4. The logging setup builds each record once, with the fields of LOG-09 after the allow-list and the redaction. It writes the JSON line to stdout and passes the same fields to a batch log processor.
 5. The redacting span processor passes finished spans to the trace exporter, as today.
 6. The three exporters send OTLP/HTTP with protobuf to the destination, each with the export timeout. A failure drops the batch and never reaches a request (LOG-02).
-7. Grafana reads the three stores, and the four dashboards query them.
+7. Grafana reads the three stores, and the six dashboards query them.
 
 ### Settings of `backend`
 
@@ -138,11 +138,29 @@ This changes LOG-24 in four places, in the same PR as the code ([RULE-06](../rul
 2. The record body is the `message` of LOG-14; every other field becomes an attribute, and `trace_id` and `span_id` become the trace context of the record, so Grafana links each log line to its trace.
 3. Records at `info` and above are exported. `debug` stays off in shared environments ([LOG-15](../rules/logging-and-observability.md#levels)).
 4. Records of the loggers under `opentelemetry` are written to stdout only. An export failure then cannot produce log records that are exported and fail again.
-5. The log modules of OpenTelemetry Python are not declared stable ([Background](#background)). Only the telemetry setup module imports them, and the versions stay pinned. If pyright reports these imports as private usage, each import gets an inline suppression with its reason ([RULE-04](../rules/README.md#suppressions)).
+5. The log modules of OpenTelemetry Python are not declared stable ([Background](#background)). Only the telemetry setup module imports them, and the versions stay pinned at 1.45.x. An upgrade of OpenTelemetry Python is a PR of its own. If pyright reports these imports as private usage, each import gets an inline suppression with its reason ([RULE-04](../rules/README.md#suppressions)).
 
 ### Dashboards
 
-The files are `deploy/observability/dashboards/system-overview.json`, `ai-pipeline.json`, `staff-outcomes.json`, and `ticket-trace.json`. Each dashboard has a fixed UID, `supportiq-system-overview`, `supportiq-ai-pipeline`, `supportiq-staff-outcomes`, and `supportiq-ticket-trace`, so links stay valid after an import. Data sources are dashboard variables of type data source, chosen by type (Prometheus, Loki, Tempo), so one file works in `otel-lgtm` and in Grafana Cloud without editing.
+One home screen and one dashboard per topic:
+
+```mermaid
+flowchart TD
+    HOME["System overview<br/>(home screen)"] -->|"link tile"| AIP["AI pipeline"]
+    HOME -->|"link tile"| STO["Staff outcomes"]
+    HOME -->|"link tile"| TT["Ticket trace"]
+    HOME -->|"link tile"| BE["Backend"]
+    HOME -->|"link tile"| AIS["ai-service"]
+    AIP -->|"links bar: every dashboard<br/>of the folder SupportIQ"| HOME
+    BE -->|"a trace ID of a slow or failed request"| TT
+    AIS -->|"a trace ID of a slow or failed request"| TT
+```
+
+1. The six dashboards are in one Grafana folder, "SupportIQ". Every dashboard carries the tag `supportiq` and a links bar of the dashboards with that tag, so each screen reaches every other.
+2. System overview is the home screen: the home dashboard of the local Grafana, set by the provisioning of the local run, and of the Grafana Cloud stack, set by an Editor in the preferences of the organization. Its first row holds one tile per other dashboard.
+3. The Backend and ai-service dashboards have a variable `route`, filled from the values of `http.route`, so one dashboard covers every route of its component. No dashboard exists per route.
+4. The files are `deploy/observability/dashboards/system-overview.json`, `ai-pipeline.json`, `staff-outcomes.json`, `ticket-trace.json`, `backend.json`, and `ai-service.json`. Each dashboard has a fixed UID, `supportiq-` followed by the file name without `.json`, so links stay valid after an import.
+5. Data sources are dashboard variables of type data source, chosen by type (Prometheus, Loki, Tempo), so one file works in `otel-lgtm` and in Grafana Cloud without editing.
 
 | Dashboard | Panels | Source | Unit | Target line |
 |---|---|---|---|---|
@@ -159,12 +177,16 @@ The files are `deploy/observability/dashboards/system-overview.json`, `ai-pipeli
 | Staff outcomes | Approve, edit, reject, and escalate rates by intent | `supportiq.staff.decisions` | % | — |
 | | Staff reason codes by decision | `supportiq.staff.reason_codes` | {reason_code} | — |
 | | Handling time p50, assisted against manual | `supportiq.ticket.handling.duration` | s | Assisted 20 % below manual, NFR-11 |
-| Ticket trace | Variables `ticket_id` and `trace_id`. A trace search by the span attribute `ticket_id` (LOG-07), the trace of `trace_id`, and its log lines from Loki filtered by `trace_id` | Tempo, Loki | — | — |
+| Ticket trace | Variables `ticket_id` and `trace_id`. A trace search by the span attribute `ticket_id` (LOG-07), the trace of `trace_id`, and its log lines from Loki filtered by `trace_id`, of `backend` and, in phase B, of `ai-service` | Tempo, Loki | — | — |
+| Backend | Requests per second, `5xx` share, and p50 and p95 latency, by route; log lines per level; the newest `warning` and `error` lines with their trace IDs | `http.server.request.duration` of `backend`, Loki | req/s, %, s, {line} | 1 % on the `5xx` share, NFR-08 |
+| ai-service | The same panels for `ai-service`, plus p50 and p95 per pipeline step | `http.server.request.duration` and `supportiq.pipeline.step.duration` of `ai-service`, Loki | req/s, %, s, ms, {line} | — |
+
+Before phase B, the ai-service dashboard shows only what `backend` measures of it: the step durations of `analysis`, `llm`, and `total`, and the calls that failed. Its other panels name phase B as the reason they are empty.
 
 1. The PromQL names follow the translation of OTLP names that each destination applies, such as dots to underscores and a `_total` suffix for counters. The implementation reads the real names in the local Prometheus before it writes a query, and checks them again in Grafana Cloud.
 2. In the local run, `otel-lgtm` loads the files through a Grafana provisioning file, `deploy/observability/provisioning/dashboards.yaml`, mounted read-only with the dashboard folder. The implementation checks the provisioning path of the image `0.41.0` before it writes the mount.
-3. In Grafana Cloud, an Editor imports each file in the Grafana interface. A dashboard changed in the interface is exported and committed (LOG-26).
-4. A check script, `deploy/observability/check_dashboards.py`, uses only the Python standard library and runs as a pre-commit hook on the dashboard files: it fails when a panel has no unit (LOG-28), when the UID is not the fixed one, or when a panel names a data source other than the variables ([RULE-03](../rules/README.md#enforcement); the [repository checks guide](../guides/repository-checks.md) lists it).
+3. In Grafana Cloud, an Editor creates the folder "SupportIQ", imports each file into it in the Grafana interface, and sets System overview as the home dashboard. A dashboard changed in the interface is exported and committed (LOG-26).
+4. A check script, `deploy/observability/check_dashboards.py`, uses only the Python standard library and runs as a pre-commit hook on the dashboard files: it fails when a panel has no unit (LOG-28), when the UID is not the fixed one, when the tag `supportiq` or the links bar is missing, or when a panel names a data source other than the variables ([RULE-03](../rules/README.md#enforcement); the [repository checks guide](../guides/repository-checks.md) lists it).
 
 ### Grafana links in dev mode
 
@@ -181,10 +203,11 @@ Phase B starts only when ADR-0038 is Accepted. It follows ADR-0038 statement by 
 
 1. The allow-list file becomes `egress-allow-list.v2.json` with two lists, `llm_hosts` and `telemetry_hosts`. `telemetry_hosts` is empty until the Grafana Cloud stack exists.
 2. The egress module creates the telemetry client: from `create_egress_client` bound to `telemetry_hosts`, or, for the local run, a client that reaches only `otel-lgtm` or a loopback address over plain HTTP without an authorization header.
-3. A span exporter and a metric exporter encode with `encode_spans` and `encode_metrics` of `opentelemetry-exporter-otlp-proto-common` and post with the telemetry client, with `Content-Type: application/x-protobuf` and the export timeout. A failure drops the batch.
+3. A span exporter, a metric exporter, and a log exporter encode with `encode_spans`, `encode_metrics`, and `encode_logs` of `opentelemetry-exporter-otlp-proto-common` and post with the telemetry client, with `Content-Type: application/x-protobuf` and the export timeout. A failure drops the batch.
 4. The settings are the five settings of `backend` above, with the same names and meanings. `OTLP_AUTHORIZATION_HEADER` is a Modal Secret on Modal. Startup stops with `settings.invalid` in the cases of ADR-0038, Destination and egress, statement 5.
 5. The spans are the step spans of LOG-20 with the attributes of LOG-21. The span processor keeps only its allow-list, as in `backend`.
 6. The metrics are `http.server.request.duration` and `supportiq.pipeline.step.duration` with the step names of LOG-20. Token counts and cost stay span attributes on `generate_draft` (LOG-21), never metrics of `ai-service`, because `backend` counts them.
+7. The logs follow the rules of [Logs of `backend`](#logs-of-backend), through the logging setup of `ai-service`, which already has the same allow-list and redaction ([ADR-0038, Content](../decisions/0038-telemetry-export-from-ai-service.md#content), statement 4).
 
 ### Data and contracts
 
@@ -207,7 +230,7 @@ The product guardrails are not affected: telemetry never decides, sends, or bloc
 | A transaction rolls back | No metric is recorded | Unit tests of each call site with a failing commit |
 | An export fails and logs about it | The `opentelemetry` loggers write to stdout only, so the failure is not exported again | Unit test of the log handler with a record of an `opentelemetry` logger |
 | Grafana Cloud refuses data over a free-tier limit | Same as a refused export | The series count of the local run is recorded before the first export to Grafana Cloud ([Testing and evaluation](#testing-and-evaluation)) |
-| The dashboard provisioning file is wrong in the local run | Grafana starts without the dashboards; telemetry still arrives | `deploy/local/tests/smoke-check.sh` asks Grafana for each UID with `--observability` |
+| The dashboard provisioning file is wrong in the local run | Grafana starts without the dashboards; telemetry still arrives | `deploy/local/tests/smoke-check.sh` asks Grafana for each of the six UIDs and for the home dashboard with `--observability` |
 | Phase B: a telemetry host outside `telemetry_hosts`, or the Gemini host, is called by the telemetry client | Refused before connecting, batch dropped | The guardrail test of SEC-40 in `ai-service` (ADR-0038, Validation) |
 
 ## Alternatives considered
@@ -217,7 +240,9 @@ The product guardrails are not affected: telemetry never decides, sends, or bloc
 - **Count each reason code on the outcome metric, as LOG-24 lists it.** A suggestion with three reason codes would count three times in every sum by status, unlike the report. Two metrics keep both sums right.
 - **Let `ai-service` emit the LLM and mask metrics in phase B.** `ai-service` sees them first, but `backend` already receives them in the contract, and two emitters would count every draft twice. `backend` stays the only emitter, and phase A does not wait for ADR-0038.
 - **Collect the stdout logs with a collector, such as Grafana Alloy, instead of exporting them from the process.** It avoids the unstable log modules, but it adds a container in the local run and a service on Render, which ADR-0016 excludes, and Render keeps no collector of its own.
-- **Provision the Grafana Cloud dashboards from the command line or with a script.** It removes the manual import, but it needs an API token with write access to dashboards and code to maintain; Grafana's own import covers four files.
+- **One dashboard per HTTP route.** Each screen would be small, but dozens of files would repeat the same panels and change together. A `route` variable on the Backend and ai-service dashboards gives the same view per route from one file.
+- **Keep the logs of `ai-service` in the Modal logs only.** It was the first draft of ADR-0038. The logs of `ai-service` pass the same redaction as those of `backend`, which this design exports, and `ai-service` receives only pseudonymized text, so the team chose one screen for both ([ADR-0038, Pros and cons](../decisions/0038-telemetry-export-from-ai-service.md#pros-and-cons-of-the-options)).
+- **Provision the Grafana Cloud dashboards from the command line or with a script.** It removes the manual import, but it needs an API token with write access to dashboards and code to maintain; Grafana's own import covers six files.
 
 ## Testing and evaluation
 
@@ -237,7 +262,7 @@ Measured and recorded in the [local run guide](../guides/local-run.md), in a loc
 
 - the number of active metric series in the local Prometheus, against the 10,000 series of the Grafana Cloud free tier;
 - the memory of `backend` with `TELEMETRY_EXPORTER=otlp` and with `none`, with `docker stats`, against the RAM part of NFR-08;
-- that every panel of the four dashboards shows data, or names why it cannot yet (for example the latency per step of LOG-20 before phase B).
+- that every panel of the six dashboards shows data, or names why it cannot yet (for example the latency per step of LOG-20 before phase B).
 
 ## Observability
 
@@ -249,7 +274,7 @@ Measured and recorded in the [local run guide](../guides/local-run.md), in a loc
 
 - Data classes: only Internal data leaves a component in telemetry: IDs, versions, statuses, reason codes, counts, durations, and route templates ([SEC-01](../rules/security-and-privacy.md#data-classification)). Message, draft, reply, and staff note text, names, order IDs, addresses, placeholder values, and secrets never do ([LOG-29](../rules/logging-and-observability.md#privacy-in-telemetry)).
 - What leaves `backend`: spans as today, plus metrics and the redacted log records, to the telemetry destination in its settings, which [SEC-40](../rules/security-and-privacy.md#transport-and-runtime) already allows. The outbound guardrail test keeps that destination the only telemetry host.
-- What leaves `ai-service`: nothing in phase A; in phase B, what ADR-0038 allows.
+- What leaves `ai-service`: nothing in phase A; in phase B, its spans, metrics, and redacted log records, as ADR-0038 allows.
 - The Grafana Cloud token of `backend` gets the scopes `traces:write`, `metrics:write`, and `logs:write` and no other ([SEC-13](../rules/security-and-privacy.md#secrets)); step 9 of the deploy guide changes from `traces:write` only. The token of `ai-service` is separate (ADR-0038, Secrets).
 - The changes to the logging setup and the span, log, and metric redaction are telemetry redaction, so their PRs need two approvals ([SEC-35](../rules/security-and-privacy.md#security-review)).
 - Grafana Cloud sign-in stays as ADR-0016 decides: 2 named Editors and 1 shared Viewer.
@@ -284,7 +309,7 @@ Phase A does not depend on ADR-0038. The work runs in parallel streams that own 
 
 1. Streams write and run unit tests only. The main session runs the full `backend` tests against PostgreSQL and the local run with `--observability`, one at a time, because both are heavy for the development machine.
 2. Phase A lands on one branch, committed per stream after review. The PR needs two approvals (SEC-35).
-3. After the merge: the project lead creates the Grafana Cloud stack and the token, sets `TELEMETRY_EXPORTER`, `OTLP_ENDPOINT`, and `OTLP_AUTHORIZATION_HEADER` on Render, imports the four dashboards, sets the three Grafana links in the Pages project and redeploys `frontend`, and checks one trace, one log line, one metric, and each link in Grafana Cloud ([deploy guide, First-deploy checklist](../../deploy/README.md#first-deploy-checklist)).
+3. After the merge: the project lead creates the Grafana Cloud stack and the token, sets `TELEMETRY_EXPORTER`, `OTLP_ENDPOINT`, and `OTLP_AUTHORIZATION_HEADER` on Render, creates the folder "SupportIQ", imports the six dashboards, sets System overview as the home dashboard, sets the three Grafana links in the Pages project and redeploys `frontend`, and checks one trace, one log line, one metric, and each link in Grafana Cloud ([deploy guide, First-deploy checklist](../../deploy/README.md#first-deploy-checklist)).
 4. Phase B lands in its own PR after ADR-0038 is Accepted, then the telemetry host is added to `telemetry_hosts` by a PR with two approvals, and `ai-service` is redeployed on Modal.
 5. Rollback: `TELEMETRY_EXPORTER=none` on Render, or on Modal in phase B, stops every export without a code change.
 
