@@ -1,7 +1,7 @@
-# ADR-0038: Star ratings of support replies in the shop
+# ADR-0041: Star ratings of support replies in the shop
 
 - **Status:** Proposed
-- **Date:** 2026-12-02
+- **Date:** 2026-12-03
 - **Deciders:** project lead, frontend engineer, backend engineer, contracts gatekeeper
 - **Related:** [ADR-0013](0013-shop-demo-with-read-only-catalog.md), [ADR-0006](0006-staff-feedback-and-reason-codes.md), [ADR-0012](0012-roles-v1.md), [requirements](../product/requirements.md) (FR-04, FR-07, FR-10, NFR-09), [reply ratings design](../design/reply-ratings.md), [shop UI design](../design/shop-ui.md), [console UI design](../design/console-ui.md#reports)
 

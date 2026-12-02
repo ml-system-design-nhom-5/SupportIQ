@@ -17,7 +17,7 @@ type IconButtonProps = {
   readonly isExpanded?: boolean;
   readonly onClick: () => void;
   /** The button element, for a script that moves the focus to it (UI-30). */
-  readonly ref?: Ref<HTMLButtonElement>;
+  readonly ref?: Ref<HTMLButtonElement> | undefined;
 };
 
 /**

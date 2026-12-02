@@ -33,7 +33,7 @@ class TicketStore(Protocol):
         ...
 
     async def insert_reply_rating(self, record: ReplyRatingRecord) -> bool:
-        """Insert the rating of a reply, unless the ticket has one already (ADR-0038).
+        """Insert the rating of a reply, unless the ticket has one already (ADR-0041).
 
         Returns:
             True when the rating was inserted, False when the ticket had one.

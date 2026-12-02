@@ -1,5 +1,5 @@
 /**
- * The rating of a support reply against the Prism mock (reply ratings design, Screens; ADR-0038),
+ * The rating of a support reply against the Prism mock (reply ratings design, Screens; ADR-0041),
  * at phone and desktop width: the customer chooses stars under a reply, sends them once with an
  * `Idempotency-Key`, and reads the sent rating, which takes the focus.
  */

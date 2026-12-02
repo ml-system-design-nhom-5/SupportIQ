@@ -17,7 +17,7 @@ info:
     `HEAD` of ADR-0034. Version 1.5.0 adds the reason code `judge_rejected` of the
     [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md). Version
     1.6.0 adds `createShopTicketRating` and the reply ratings of the report, from the
-    [reply ratings design](../docs/design/reply-ratings.md) (ADR-0038).
+    [reply ratings design](../docs/design/reply-ratings.md) (ADR-0041).
     `HEAD` of ADR-0034. Version 1.5.0 adds the reason codes `judge_rejected` and
     `judge_flagged` of the
     [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md), and
@@ -595,7 +595,7 @@ paths:
       summary: Rate the reply of one of the caller's tickets
       description: >-
         Records the customer's rating of the reply to one of their tickets, from 1 to 5 stars
-        (ADR-0038). Role: `customer`. `backend` checks in this order: the role (`403`); the
+        (ADR-0041). Role: `customer`. `backend` checks in this order: the role (`403`); the
         ticket is one of the caller's shop tickets (`404`, the same answer as `getShopTicket`,
         SEC-17); the `Idempotency-Key`; staff sent the reply and the ticket has no rating yet
         (`409 invalid-ticket-state`); then the body (`422`). A rating never
@@ -2684,7 +2684,7 @@ components:
       maximum: 5
     CreateShopTicketRatingRequest:
       description: >-
-        The customer's rating of the reply to their ticket (ADR-0038). It has no text. Data
+        The customer's rating of the reply to their ticket (ADR-0041). It has no text. Data
         class: Internal.
       type: object
       additionalProperties: false
@@ -2767,7 +2767,7 @@ components:
           $ref: '#/components/schemas/ShopTicketRating'
           description: >-
             The customer's rating of the reply. Present exactly when the customer rated it,
-            which is possible only once `customer_status` is `replied` (ADR-0038). Data class:
+            which is possible only once `customer_status` is `replied` (ADR-0041). Data class:
             Internal.
     ShopReplyView:
       description: >-
@@ -4805,7 +4805,7 @@ components:
                 Tickets in `manual` mode. Data class: Internal.
         reply_ratings:
           description: >-
-            The customers' ratings of replies, counted by `rated_at` in the period (ADR-0038).
+            The customers' ratings of replies, counted by `rated_at` in the period (ADR-0041).
             It holds aggregates only, never the rating of one ticket. Data class: Internal.
           type: object
           required:

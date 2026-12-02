@@ -26,7 +26,7 @@ async function openRepliedTicket() {
   return { ...rendered, replied };
 }
 
-describe("The rating of a reply (ADR-0038)", () => {
+describe("The rating of a reply (ADR-0041)", () => {
   it("offers the stars under a reply only, with Send rating disabled until a choice", async () => {
     const { replied } = await openRepliedTicket();
     const list = screen.getByRole("list", { name: "Tickets about this order" });

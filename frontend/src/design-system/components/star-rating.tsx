@@ -1,5 +1,5 @@
 /**
- * The rating of a support reply in the shop (reply ratings design, Screens; ADR-0038): five stars
+ * The rating of a support reply in the shop (reply ratings design, Screens; ADR-0041): five stars
  * to choose and Send rating, then the read-only stars of the sent rating. The stars are a native
  * radio group, so Tab reaches the group and the arrow keys move the choice (UI-30). Each star has
  * the name "1 star" to "5 stars", and the chosen value shows as text, so the meaning does not

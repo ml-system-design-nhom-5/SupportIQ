@@ -349,7 +349,7 @@ The page shows the fields of `getConsoleReport` for a chosen period ([contracts 
 | Tickets | Created, assisted; Created, manual; Closed, assisted; Closed, manual | Tickets |
 | Draft decisions | Approved; Edited; Rejected | Replies, each with its share |
 | Speed | End-to-end latency p50; End-to-end latency p95; Tickets measured for latency; Handling time p50, assisted; Handling time p50, manual; Closed tickets measured, assisted; Closed tickets measured, manual | Seconds, or minutes and seconds; tickets |
-| Reply ratings | Ratings; Average, such as "4.2 out of 5", or "No ratings"; 5 stars down to 1 star ([reply ratings design](reply-ratings.md), ADR-0038) | Ratings |
+| Reply ratings | Ratings; Average, such as "4.2 out of 5", or "No ratings"; 5 stars down to 1 star ([reply ratings design](reply-ratings.md), ADR-0041) | Ratings |
 | AI health and cost | AI error rate; LLM cost, total; LLM cost per suggestion that called the LLM; Suggestions that called the LLM | A share with the failed and the counted suggestions; US dollars; suggestions |
 | Escalations by staff reason | Escalations, then one row per staff reason code | Escalations |
 | AI outcomes | One row per completed draft status, with `llm_unavailable` apart from `unavailable` ([Status presentations](#status-presentations-ui-12)) | Suggestions |

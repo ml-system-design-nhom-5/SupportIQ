@@ -30,7 +30,7 @@ type TicketItemProps = {
   readonly createdAt: string;
   /** The reply; absent until staff send it. */
   readonly reply?: TicketItemReply;
-  /** The rating of the reply, or the stars to rate it, under the reply (ADR-0038). */
+  /** The rating of the reply, or the stars to rate it, under the reply (ADR-0041). */
   readonly rating?: ReactNode;
 };
 

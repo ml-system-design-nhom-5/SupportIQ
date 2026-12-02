@@ -164,7 +164,7 @@ uv run datamodel-codegen --profile ai-service
 - To add a migration, add one file to [`migrations/versions/`](app/migrations/versions/) that follows `r0001_foundation_schema.py`: one schema change, raw SQL, the privileges of every new table, and a working downgrade (PY-40). `tests/integration/schema/test_migration.py` runs upgrade and downgrade.
 - Every table of the backend is listed in [`migrations/tables.py`](app/migrations/tables.py), which `reset` empties.
 - Migration `r0003` adds the tables of the ticket workflow ([design, Tables](../docs/design/backend-ticket-workflow.md#tables)). Triggers keep a final suggestion part and a stored request unchanged, and let `tickets.status` change only along the state machine. `supportiq_app` may only select and insert pseudonym maps, replies, proposals, escalations, and staff decisions.
-- Migration `r0004` adds `reply_ratings` and the audit event type `reply.rated` ([reply ratings design](../docs/design/reply-ratings.md#data-and-contracts), ADR-0038). `supportiq_app` may only select and insert ratings, so a rating never changes.
+- Migration `r0004` adds `reply_ratings` and the audit event type `reply.rated` ([reply ratings design](../docs/design/reply-ratings.md#data-and-contracts), ADR-0041). `supportiq_app` may only select and insert ratings, so a rating never changes.
 
 ### TLS to the database
 
@@ -214,7 +214,7 @@ Every log line is one JSON object on standard output, with the attributes of an 
 | `account.password_changed` | An account changes its own password, with whether its other sessions ended |
 | `password_change.failed`, `password_change.throttled` | A password change refused because the current password was wrong, or because the login name reached the sign-in failure limit |
 | `ticket.created` | A customer creates a ticket, with `ticket_id` |
-| `reply.rated` | A customer rates the reply of a ticket, with `ticket_id` (ADR-0038) |
+| `reply.rated` | A customer rates the reply of a ticket, with `ticket_id` (ADR-0041) |
 | `ticket.viewed`, `ticket.manual_handling_started` | Staff open a ticket; the AI of a ticket could not run, with the reason code |
 | `suggestion.requested`, `suggestion.superseded`, `suggestion.part_cancelled`, `suggestion.completed` | A suggestion is created, replaced by a newer one, has its running calls cancelled, or ends with its draft status |
 | `suggestion_job.claimed`, `suggestion_job.lease_expired`, `suggestion_job.failed` | The claim loop claims a job, ends a job without attempts left, or logs a failure once and goes on |

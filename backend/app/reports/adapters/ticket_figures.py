@@ -125,7 +125,7 @@ class PostgresTicketFigures:
         )
 
     async def load_reply_ratings(self, period: ReportPeriod) -> ReplyRatings:
-        """Count the customers' ratings of replies of the period, by star value (ADR-0038).
+        """Count the customers' ratings of replies of the period, by star value (ADR-0041).
 
         The query reads the star value and the time only, never the ticket or the account.
         """

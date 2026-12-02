@@ -1,4 +1,4 @@
-"""Rating the reply of a shop ticket over HTTP against PostgreSQL (ADR-0038, SEC-17, ERR-15).
+"""Rating the reply of a shop ticket over HTTP against PostgreSQL (ADR-0041, SEC-17, ERR-15).
 
 A customer rates the reply of their own ticket once, with 1 to 5 stars, after staff sent it. The
 rating, its audit entry, and the stored response commit together, and nothing can change it.

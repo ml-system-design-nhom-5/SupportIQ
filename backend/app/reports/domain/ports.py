@@ -53,7 +53,7 @@ class TicketFigures(Protocol):
         ...
 
     async def load_reply_ratings(self, period: ReportPeriod) -> ReplyRatings:
-        """Count the customers' ratings of replies of the period, by star value (ADR-0038)."""
+        """Count the customers' ratings of replies of the period, by star value (ADR-0041)."""
         ...
 
 

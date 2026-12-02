@@ -1,4 +1,4 @@
-"""The shop's ticket use cases: write to support, read tickets, and rate a reply (ADR-0038)."""
+"""The shop's ticket use cases: write to support, read tickets, and rate a reply (ADR-0041)."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -314,7 +314,7 @@ class RateShopTicketPorts:
 
 
 class RateShopTicket:
-    """Record the customer's rating of a reply (`createShopTicketRating`, ADR-0038).
+    """Record the customer's rating of a reply (`createShopTicketRating`, ADR-0041).
 
     The check order of the contract: the role, the ticket is the caller's shop ticket, the
     idempotency record, then the reply was sent and the ticket has no rating yet. The rating,
