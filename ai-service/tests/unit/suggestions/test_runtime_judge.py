@@ -21,6 +21,7 @@ from app.drafting import (
     WrittenDraft,
 )
 from app.intent import IntentDistribution
+from app.platform.domain.events import EventName
 from app.retrieval import DocumentMatch
 from app.suggestions.application.release_pipeline import (
     JUDGE_FLAGGED,
@@ -162,6 +163,7 @@ def _pipeline(
     *,
     dist: IntentDistribution | None = None,
     clock: _Clock | None = None,
+    events: RecordingEventRecorder | None = None,
 ) -> ReleasePipeline:
     return ReleasePipeline(
         PipelinePorts(
@@ -179,7 +181,7 @@ def _pipeline(
             uncited_segment_max_chars=120,
             prices=PRICES,
         ),
-        RecordingEventRecorder(),
+        events or RecordingEventRecorder(),
         clock or _Clock(),
     )
 
@@ -249,7 +251,7 @@ async def test_fail_after_regeneration_rejects_without_second_retry() -> None:
 
     assert isinstance(outcome, NoDraft)
     assert outcome.status is NoDraftStatus.LLM_UNAVAILABLE
-    assert outcome.details.reason_codes == (ReasonCode("grounding_failed"),)
+    assert outcome.details.reason_codes == (ReasonCode("judge_rejected"),)
     assert len(writer.requests) == _TWO_CALLS
     assert len(judge.requests) == _TWO_CALLS
 
@@ -370,3 +372,24 @@ async def test_requires_authority_preserved_from_routing_not_judge() -> None:
     assert isinstance(outcome, DraftReady)
     assert ReasonCode("requires_authority") in outcome.details.reason_codes
     assert judge.requests[0].requires_authority is True
+
+
+@pytest.mark.anyio
+async def test_a_judge_rejection_is_reported_as_such_and_not_as_a_grounding_failure() -> None:
+    events = RecordingEventRecorder()
+    writer = _Writer([_reply(), _reply()])
+    judge = _Judge([_verdict(JudgeStatus.FAIL), _verdict(JudgeStatus.FAIL)])
+    outcome = await _pipeline(writer, judge, events=events).draft(_input(), EXAMPLE_RELEASE)
+
+    assert isinstance(outcome, NoDraft)
+    names = [event.name for event in events.events]
+    assert EventName.DRAFT_JUDGE_REJECTED in names
+    assert EventName.GROUNDING_CHECK_FAILED not in names
+    trace = outcome.details.pipeline_trace
+    assert trace is not None
+    stages = {stage["stage_id"]: stage for stage in trace["stages"]}  # type: ignore[index]
+    assert stages["grounding_validation"]["status"] == "SUCCESS"
+    assert stages["llm_judge"]["status"] != "NOT_EXECUTED"
+    evaluation = outcome.details.evaluation
+    assert isinstance(evaluation, dict)
+    assert evaluation["final_decision"] == "judge_rejected"

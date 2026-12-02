@@ -140,7 +140,7 @@ def build_pipeline_trace(
     t = ctx.timings or (ctx.drafting.timings if ctx.drafting is not None else StageTimings())
     stages: list[dict[str, object]] = [
         *_trace_analysis_stages(ctx.analysis, t),
-        *_trace_draft_stages(ctx, t),
+        *_trace_draft_stages(ctx, t, reason_codes),
         *_trace_judge_stages(ctx, t, judge_critical_score_min),
         {
             "stage_id": "final_decision",
@@ -241,7 +241,9 @@ def _trace_analysis_stages(
     ]
 
 
-def _trace_draft_stages(ctx: TraceContext, t: StageTimings) -> list[dict[str, object]]:
+def _trace_draft_stages(
+    ctx: TraceContext, t: StageTimings, reason_codes: tuple[ReasonCode, ...]
+) -> list[dict[str, object]]:
     stages: list[dict[str, object]] = []
     if ctx.reply is not None:
         stages.append(
@@ -293,7 +295,7 @@ def _trace_draft_stages(ctx: TraceContext, t: StageTimings) -> list[dict[str, ob
                 "name": "Grounding validation",
                 "status": "FAILED",
                 "duration_ms": t.grounding_ms,
-                "error_details": "Draft citation check failed",
+                "error_details": _check_failure_details(reason_codes),
             }
         )
     else:
@@ -307,6 +309,20 @@ def _trace_draft_stages(ctx: TraceContext, t: StageTimings) -> list[dict[str, ob
             }
         )
     return stages
+
+
+_CHECK_FAILURE_DETAILS = {
+    "grounding_failed": "Draft citation check failed",
+    "llm_invalid_output": "Draft output check failed",
+}
+
+
+def _check_failure_details(reason_codes: tuple[ReasonCode, ...]) -> str:
+    # Name the check that stopped the draft, so a rejection is never shown as another one.
+    for code in reason_codes:
+        if (details := _CHECK_FAILURE_DETAILS.get(str(code))) is not None:
+            return details
+    return "Draft check failed"
 
 
 def _trace_judge_stages(

@@ -74,6 +74,7 @@ class AiReasonCode(StrEnum):
     MISSING_INFORMATION = "missing_information"
     SOURCE_REVIEW_OVERDUE = "source_review_overdue"
     GROUNDING_FAILED = "grounding_failed"
+    JUDGE_REJECTED = "judge_rejected"
     LLM_UNAVAILABLE = "llm_unavailable"
     LLM_INVALID_OUTPUT = "llm_invalid_output"
     BUDGET_EXCEEDED = "budget_exceeded"

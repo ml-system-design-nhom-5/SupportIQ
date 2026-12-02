@@ -34,6 +34,7 @@ class EventName(StrEnum):
     DRAFT_GENERATED = "draft.generated"
     DRAFT_JUDGED = "draft.judged"
     DRAFT_JUDGE_FAILED = "draft.judge_failed"
+    DRAFT_JUDGE_REJECTED = "draft.judge_rejected"
     DRAFT_REGENERATED = "draft.regenerated"
     DRAFT_ABSTAINED = "draft.abstained"
     ESCALATION_RECOMMENDED = "escalation.recommended"
@@ -114,6 +115,9 @@ EVENT_DESCRIPTIONS: Mapping[EventName, EventDescription] = MappingProxyType(
         ),
         EventName.DRAFT_JUDGE_FAILED: EventDescription(
             EventLevel.WARNING, "Runtime LLM judge failed technically, so no draft is returned"
+        ),
+        EventName.DRAFT_JUDGE_REJECTED: EventDescription(
+            EventLevel.WARNING, "No draft, because the runtime LLM judge rejected it"
         ),
         EventName.DRAFT_REGENERATED: EventDescription(
             EventLevel.INFO, "Draft regenerated once after failing runtime LLM judge"

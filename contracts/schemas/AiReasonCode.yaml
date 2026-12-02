@@ -20,6 +20,8 @@ description: >-
   `source_review_overdue`: a document version is past its review deadline under the KB freshness
   rules; a warning only, never a reason to abstain (ESC-04).
   `grounding_failed`: the draft made claims that its sources do not support (ESC-05).
+  `judge_rejected`: the runtime LLM-as-a-Judge evaluator rejected the draft after its one
+  regeneration, although the draft passed the grounding check (ESC-05).
   `judge_flagged`: the runtime LLM-as-a-Judge evaluator flagged minor issues or uncertainty for
   staff attention; a warning only, emitted in `Analysis.warnings`.
   `llm_unavailable`: the LLM timed out, failed, or was rate-limited, a call to a host that is not
@@ -46,6 +48,7 @@ enum:
   - missing_information
   - source_review_overdue
   - grounding_failed
+  - judge_rejected
   - judge_flagged
   - llm_unavailable
   - llm_invalid_output

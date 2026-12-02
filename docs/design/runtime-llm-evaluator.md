@@ -77,7 +77,7 @@ flowchart TD
     InsuffCheck -->|missing_customer_info & is_clarification=False| Abstain
 
     Judge1 -->|FAIL| BudgetCheck{"budget.remaining() >= 4,000 ms?"}
-    BudgetCheck -->|No| RejectGrounding["Reject: NoDraft (grounding_failed)"]
+    BudgetCheck -->|No| RejectGrounding["Reject: NoDraft (judge_rejected)"]
     BudgetCheck -->|Yes| Gen2["Generation 2 (with bounded RegenerationFeedback)"]
     Gen2 -->|LlmCallError| NoDraftErr
     Gen2 -->|DraftReply| Det2["check_draft()"]
@@ -107,7 +107,7 @@ flowchart TD
 |---|---|---|
 | `PASS` | `DraftReady` (`draft_ready`) | Existing routing codes |
 | `FLAG` | `DraftReady` (`draft_ready`) | `AnalysisWarning(warning_id=f"warning-{n}", reason_code="judge_flagged")` + `staff_note` |
-| `FAIL` (exhausted or budget skipped) | `NoDraft` (`llm_unavailable`) | `grounding_failed` |
+| `FAIL` (exhausted or budget skipped) | `NoDraft` (`llm_unavailable`) | `judge_rejected` |
 | `INSUFFICIENT` (`missing_source_evidence` or non-clarification) | `NoDraft` (`abstained`) | `missing_information` / `no_valid_document` + `staff_note` |
 | `INSUFFICIENT` (`missing_customer_info` & `is_clarification=True`) | `DraftReady` (`is_clarification=True`) | `missing_information` |
 | Technical Judge error / wall-clock overrun | `NoDraft` (`llm_unavailable`) | `llm_unavailable`, `llm_invalid_output`, or `budget_exceeded` |
@@ -124,8 +124,8 @@ flowchart TD
 | `DraftJudge` timeout / HTTP error / overrun | Fail closed: `NoDraft(llm_unavailable)` with `llm_unavailable` or `budget_exceeded` | Unit test: Judge timeout & overrun |
 | `DraftJudge` malformed JSON / invalid enum | Fail closed: `NoDraft(llm_unavailable)` with `llm_invalid_output` | Unit test: invalid JSON/enum |
 | Critical score `< 0.7` or `critical_policy_violation` | Force `FAIL` regardless of other scores | Unit test: critical gate non-compensable |
-| `FAIL` with `budget.remaining() < 4_000 ms` | Skip `Generation 2`; return `NoDraft(llm_unavailable, grounding_failed)` | Unit test: insufficient regen budget |
-| `Evaluation 2` returns non-`PASS` | Reject: `NoDraft(llm_unavailable, grounding_failed)` (max 1 regen) | Unit test: regen `FLAG`/`FAIL` rejected |
+| `FAIL` with `budget.remaining() < 4_000 ms` | Skip `Generation 2`; return `NoDraft(llm_unavailable, judge_rejected)` | Unit test: insufficient regen budget |
+| `Evaluation 2` returns non-`PASS` | Reject: `NoDraft(llm_unavailable, judge_rejected)` (max 1 regen) | Unit test: regen `FLAG`/`FAIL` rejected |
 | `INSUFFICIENT` (`missing_source_evidence`) | No regen; return `NoDraft(abstained)` with `staff_note` | Unit test: `INSUFFICIENT` no regen |
 | `staff_note` has unknown placeholder (`ADR-0010`) | Fail closed: `NoDraft(llm_unavailable, llm_invalid_output)` | Unit test: `staff_note` placeholder check |
 

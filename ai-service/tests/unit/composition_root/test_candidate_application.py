@@ -38,6 +38,9 @@ from tests.unit.platform.fakes import LLM_ENVIRONMENT
 from tests.unit.release.fakes import EXAMPLE_VERSIONS
 from tests.unit.release.release_folder import with_changes, write_release
 
+# A candidate must carry the judge instructions that the gate evaluates it with.
+_JUDGE_PROMPT = {"prompts": {"prompts/judge-system.txt": b"A fake judge prompt for tests.\n"}}
+
 BASE_URL = "http://ai-service.test"
 SERVICE_TOKEN = "service-token-for-the-gate-tests"
 SERVICE_TOKEN_HEADERS = {"Authorization": f"Bearer {SERVICE_TOKEN}"}
@@ -153,7 +156,9 @@ async def test_a_candidate_is_served_in_process_with_the_ports_of_the_gate(
     log = io.StringIO()
 
     app = build_candidate_application(
-        write_release(tmp_path, gate_run=False), ports.candidate_ports(), log
+        write_release(tmp_path, gate_run=False, assets=with_changes(_JUDGE_PROMPT)),
+        ports.candidate_ports(),
+        log,
     )
     response = await _post(app, "/v1/analyses")
 
@@ -173,7 +178,9 @@ async def test_a_candidate_is_served_in_process_with_the_ports_of_the_gate(
 async def test_the_writer_of_the_gate_replaces_the_llm_step(tmp_path: Path) -> None:
     # With KB documents mapped to `track_order`, a draft reaches the LLM step.
     ports = RecordingPorts()
-    manifest = write_release(tmp_path, gate_run=False, assets=with_changes(KB_RELEASE_CHANGES))
+    manifest = write_release(
+        tmp_path, gate_run=False, assets=with_changes({**KB_RELEASE_CHANGES, **_JUDGE_PROMPT})
+    )
     keep_the_model = CandidatePorts(classifier=_unchanged, search=ports.search, writer=ports)
 
     app = build_candidate_application(manifest, keep_the_model, io.StringIO())
@@ -204,7 +211,9 @@ async def test_a_port_of_the_gate_that_fails_is_a_failure_of_the_candidate(
     failing_search = CandidatePorts(classifier=_unchanged, search=_failing, writer=ports)
 
     app = build_candidate_application(
-        write_release(tmp_path, gate_run=False), failing_search, io.StringIO()
+        write_release(tmp_path, gate_run=False, assets=with_changes(_JUDGE_PROMPT)),
+        failing_search,
+        io.StringIO(),
     )
     response = await _post(app, "/v1/analyses")
 
@@ -213,7 +222,7 @@ async def test_a_port_of_the_gate_that_fails_is_a_failure_of_the_candidate(
 
 
 def test_a_candidate_whose_files_do_not_match_is_refused(tmp_path: Path) -> None:
-    manifest = write_release(tmp_path, gate_run=False)
+    manifest = write_release(tmp_path, gate_run=False, assets=with_changes(_JUDGE_PROMPT))
     weights = tmp_path / "model" / "model.safetensors"
     data = bytearray(weights.read_bytes())
     data[0] ^= 1
@@ -225,6 +234,16 @@ def test_a_candidate_whose_files_do_not_match_is_refused(tmp_path: Path) -> None
     assert refused.value.reason is ReleaseInvalidReason.CHECKSUM_MISMATCH
 
 
+def test_a_candidate_without_a_judge_prompt_is_refused(tmp_path: Path) -> None:
+    manifest = write_release(tmp_path, gate_run=False)
+
+    with pytest.raises(ReleaseInvalidError) as refused:
+        build_candidate_application(manifest, RecordingPorts().candidate_ports(), io.StringIO())
+
+    assert refused.value.reason is ReleaseInvalidReason.ASSET_INVALID
+    assert refused.value.asset == "prompts"
+
+
 @pytest.mark.anyio
 async def test_the_candidate_is_the_only_manifest_and_needs_no_manifest_setting(
     tmp_path: Path,
@@ -232,7 +251,9 @@ async def test_the_candidate_is_the_only_manifest_and_needs_no_manifest_setting(
     # The environment of the gate holds no RELEASE_MANIFEST_PATH, and the replica reports the
     # versions of the candidate that the gate named.
     app = build_candidate_application(
-        write_release(tmp_path, gate_run=False), RecordingPorts().candidate_ports(), io.StringIO()
+        write_release(tmp_path, gate_run=False, assets=with_changes(_JUDGE_PROMPT)),
+        RecordingPorts().candidate_ports(),
+        io.StringIO(),
     )
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url=BASE_URL) as client:
@@ -250,7 +271,9 @@ def test_missing_settings_stop_the_gate_before_the_candidate_is_read(
 
     with pytest.raises(SettingsInvalidError):
         build_candidate_application(
-            write_release(tmp_path, gate_run=False), RecordingPorts().candidate_ports(), log
+            write_release(tmp_path, gate_run=False, assets=with_changes(_JUDGE_PROMPT)),
+            RecordingPorts().candidate_ports(),
+            log,
         )
 
     assert _events(log) == ["settings.invalid"]

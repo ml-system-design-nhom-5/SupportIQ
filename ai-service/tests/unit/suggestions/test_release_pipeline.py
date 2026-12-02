@@ -638,6 +638,7 @@ OUTCOME_EVENTS = frozenset(
         EventName.ESCALATION_RECOMMENDED,
         EventName.LLM_CALL_FAILED,
         EventName.GROUNDING_CHECK_FAILED,
+        EventName.DRAFT_JUDGE_REJECTED,
     }
 )
 # The fake model: 0.3 s to analyze, 1.5 s for the LLM.
@@ -775,3 +776,35 @@ async def test_the_classifier_the_authority_check_and_the_writer_read_the_whole_
     assert [request.message for request in model.requests] == [message]
     trace = outcome.details.pipeline_trace
     assert isinstance(trace, dict)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("reply", "details"),
+    [
+        (
+            dataclasses.replace(
+                GROUNDED, text="Your parcel is late [S2].", cited_source_ids=("S2",)
+            ),
+            "Draft citation check failed",
+        ),
+        (
+            dataclasses.replace(
+                GROUNDED,
+                text="Your order [ORDER_ID_9] ships daily [S1].",
+                cited_source_ids=("S1",),
+            ),
+            "Draft output check failed",
+        ),
+    ],
+)
+async def test_the_trace_names_the_check_that_stopped_the_draft(
+    reply: WrittenDraft, details: str
+) -> None:
+    outcome = await _pipeline(FakeModel(reply=reply)).draft(_request(), EXAMPLE_RELEASE)
+
+    trace = outcome.details.pipeline_trace
+    assert isinstance(trace, dict)
+    stages = {stage["stage_id"]: stage for stage in trace["stages"]}  # type: ignore[index]
+    assert stages["grounding_validation"]["status"] == "FAILED"
+    assert stages["grounding_validation"]["error_details"] == details
