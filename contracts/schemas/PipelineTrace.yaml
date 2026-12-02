@@ -1,7 +1,7 @@
 description: >-
-  The unified execution trace of one drafting call, stage by stage, in chronological order. Every
-  outcome carries the same stages: the ones that did not run say `NOT_EXECUTED` instead of
-  disappearing, and a failed stage keeps its failure. Data class: Internal.
+  The trace of one drafting call, stage by stage, in the order of the pipeline. Every outcome
+  carries the same stages: the ones that did not run say `not_executed` instead of disappearing,
+  and a failed stage keeps its reason code. Data class: Internal.
 type: object
 required:
   - total_duration_ms
@@ -20,7 +20,7 @@ properties:
     description: >-
       The stages in chronological order: text normalization, DistilBERT inference,
       intent classification, knowledge retrieval, Gemini writer, grounding validation,
-      Gemini Judge, critical gates, regeneration, and final decision. Data class: Confidential.
+      Gemini Judge, critical gates, regeneration, and final decision. Data class: Internal.
   stage_durations:
     type: object
     description: >-

@@ -24,7 +24,16 @@ from app.composition_root import (
     build_candidate_application,
     cli,
 )
-from app.drafting import DraftReply, DraftRequest, LlmCallError, LlmFailure
+from app.drafting import (
+    DraftReply,
+    DraftRequest,
+    JudgeCallError,
+    JudgeFailure,
+    JudgeRequest,
+    JudgeVerdict,
+    LlmCallError,
+    LlmFailure,
+)
 from app.intent import IntentClassifier, IntentDistribution
 from app.release.manifest import ReleaseInvalidError, ReleaseInvalidReason
 from app.retrieval import DocumentMatch, DocumentSearch, RetrievalError
@@ -96,7 +105,19 @@ class RecordingPorts:
         Returns:
             The ports that record.
         """
-        return CandidatePorts(classifier=self.classifier, search=self.search, writer=self)
+        return CandidatePorts(
+            classifier=self.classifier, search=self.search, writer=self, judge=_FailingJudge()
+        )
+
+
+class _FailingJudge:
+    @property
+    def model_name(self) -> str:
+        return "judge-of-the-test"
+
+    def evaluate(self, request: JudgeRequest, timeout_seconds: float) -> JudgeVerdict:
+        del request, timeout_seconds
+        raise JudgeCallError(JudgeFailure.UNAVAILABLE)
 
 
 class _SureClassifier:
@@ -181,7 +202,9 @@ async def test_the_writer_of_the_gate_replaces_the_llm_step(tmp_path: Path) -> N
     manifest = write_release(
         tmp_path, gate_run=False, assets=with_changes({**KB_RELEASE_CHANGES, **_JUDGE_PROMPT})
     )
-    keep_the_model = CandidatePorts(classifier=_unchanged, search=ports.search, writer=ports)
+    keep_the_model = CandidatePorts(
+        classifier=_unchanged, search=ports.search, writer=ports, judge=_FailingJudge()
+    )
 
     app = build_candidate_application(manifest, keep_the_model, io.StringIO())
     response = await _post(app, "/v1/drafts")
@@ -208,7 +231,9 @@ async def test_a_port_of_the_gate_that_fails_is_a_failure_of_the_candidate(
     tmp_path: Path,
 ) -> None:
     ports = RecordingPorts()
-    failing_search = CandidatePorts(classifier=_unchanged, search=_failing, writer=ports)
+    failing_search = CandidatePorts(
+        classifier=_unchanged, search=_failing, writer=ports, judge=_FailingJudge()
+    )
 
     app = build_candidate_application(
         write_release(tmp_path, gate_run=False, assets=with_changes(_JUDGE_PROMPT)),

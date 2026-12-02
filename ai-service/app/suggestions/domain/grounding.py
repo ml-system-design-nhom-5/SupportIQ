@@ -32,6 +32,7 @@ _CITATION_WITH_SPACES = re.compile(r"\s*\[S\d+(?:\s*,\s*S\d+)*\]")
 MAX_DRAFT_CHARS = 2_000
 _PARAGRAPH_SEPARATOR = "\n\n"
 _PARAGRAPH_BREAK = re.compile(r"\n\s*\n")
+_ZERO_CENTS = ".00"
 # A statement that needs a source: an amount, a period, or a term of refunds, returns, fees,
 # or warranties (the pattern of `main`).
 _FACTUAL_COMMITMENT = re.compile(
@@ -47,28 +48,11 @@ _POLICY_CLAIM = re.compile(
     r"|within \d+ (?:business |working )?(?:hours?|days?|weeks?|months?))\b",
     re.IGNORECASE,
 )
-_MAX_SAFE_UNCITED_CHARS = 150
-_SAFE_UNCITED_PATTERNS = re.compile(
-    r"\b(hello|hi|dear customer|good (?:morning|afternoon|evening)|"
-    r"thank you for (?:contacting|reaching out to|choosing)|"
-    r"please let (?:us|me) know if you (?:have (?:any|other|any other) questions|"
-    r"need (?:any|further|anything) (?:assistance|else)?)|"
-    r"best regards|sincerely|demo shop (?:support|customer care)(?: team)?)\b",
-    re.IGNORECASE,
-)
 
 
 def _cited_ids(text: str) -> list[str]:
     # Every source ID that the citations of `text` name, in order, with repeats.
     return [key for group in _CITATION.findall(text) for key in _SOURCE_ID.findall(group)]
-
-
-def _is_safe_uncited_sentence(text: str) -> bool:
-    if len(text) > _MAX_SAFE_UNCITED_CHARS:
-        return False
-    if _POLICY_CLAIM.search(text):
-        return False
-    return bool(_SAFE_UNCITED_PATTERNS.search(text))
 
 
 type _Source = PolicySource | OrderFact
@@ -140,11 +124,8 @@ def _segment(
     if not text:
         raise DraftCheckError(GROUNDING_FAILED)
     if not ids:
-        is_safe = _is_safe_uncited_sentence(text)
-        too_long = not is_clarification and (
-            len(text) > _MAX_SAFE_UNCITED_CHARS if is_safe else len(text) > uncited_max_chars
-        )
-        if too_long or (_FACTUAL_COMMITMENT.search(text) and not is_safe):
+        too_long = not is_clarification and len(text) > uncited_max_chars
+        if too_long or _FACTUAL_COMMITMENT.search(text):
             raise DraftCheckError(GROUNDING_FAILED)
     facts = [source for key in ids if isinstance(source := sources[key], OrderFact)]
     if not all(_states_value(text, fact.value) for fact in facts):
@@ -157,16 +138,17 @@ def _segment(
 
 
 def _states_value(text: str, value: str) -> bool:
-    # The whole value, in any case, with no letter or digit joined to it on either side.
-    pattern = r"(?<!\w)" + re.escape(value) + r"(?!\w)"
-    if re.search(pattern, text, re.IGNORECASE) is not None:
+    # The whole value, in any case, with no letter or digit joined to it on either side. An
+    # amount with zero cents, `$25.00`, may also be written `$25`, but not as the start of
+    # another amount, such as `$25.50` or `$25,000`.
+    if _mentions(text, value):
         return True
-    if value.endswith(".00"):
-        short_val = value[:-3]
-        short_pattern = r"(?<!\w)" + re.escape(short_val) + r"(?!\w)"
-        if re.search(short_pattern, text, re.IGNORECASE) is not None:
-            return True
-    return False
+    return value.endswith(_ZERO_CENTS) and _mentions(text, value.removesuffix(_ZERO_CENTS))
+
+
+def _mentions(text: str, value: str) -> bool:
+    pattern = r"(?<!\w)" + re.escape(value) + r"(?!\w|[.,]\d)"
+    return re.search(pattern, text, re.IGNORECASE) is not None
 
 
 def _citation(source: _Source) -> Citation:

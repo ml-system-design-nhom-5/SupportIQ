@@ -75,9 +75,11 @@ info:
     changes follow CON-19 and CON-20. Consumers ignore unknown response fields (CON-21) and map
     unknown enum values to a safe default (CON-22): an unknown draft status means manual
     handling, and an unknown reason code is shown as an unspecified reason. Version 1.1.0 adds
-    the reason code `judge_rejected` of the
-    [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md), a
-    compatible new enum value in responses.
+    the reason codes `judge_rejected` and `judge_flagged` of the
+    [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md), and the
+    optional `evaluation` and `pipeline_trace` of a draft outcome of the
+    [runtime LLM-as-a-Judge design](../docs/design/runtime-llm-evaluator.md): compatible new
+    enum values and response fields.
 servers:
   - url: /
     description: >-
@@ -196,6 +198,8 @@ paths:
                   $ref: ./examples/createDraft/grounding-failed.json
                 judge-rejected:
                   $ref: ./examples/createDraft/judge-rejected.json
+                judge-flagged:
+                  $ref: ./examples/createDraft/judge-flagged.json
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '422':
@@ -962,6 +966,14 @@ components:
           maximum: 10000000
     JudgeScores:
       $ref: ./schemas/JudgeScores.yaml
+    JudgeVerdict:
+      $ref: ./schemas/JudgeVerdict.yaml
+    JudgeCriterion:
+      $ref: ./schemas/JudgeCriterion.yaml
+    TraceValue:
+      $ref: ./schemas/TraceValue.yaml
+    TraceStageStatus:
+      $ref: ./schemas/TraceStageStatus.yaml
     RegenerationAttempt:
       $ref: ./schemas/RegenerationAttempt.yaml
     JudgeEvaluation:

@@ -1,93 +1,91 @@
 /**
- * The "Developer details" entry at the bottom of the AI sidebar (UI-35): shows the trace ID and
- * a button to open the full Developer Details modal (Pipeline Trace, LLM Judge).
+ * The "Developer details" section at the bottom of the AI sidebar (console UI design, Workspace
+ * regions; UI-35): the trace ID with its Grafana link when one is set up, the suggestion and its
+ * trigger, and for each part the raw status, the reason codes, the versions, and the latencies.
+ * Values are rendered as text, as `backend` sent them; IDs and versions are in monospace (UI-08).
+ * A button opens the large modal with the pipeline trace and the judge evaluation.
  */
-import { Code } from "lucide-react";
 import { useState } from "react";
 
-import { Button, DescriptionList, Heading, Identifier, Stack, TraceId } from "@/design-system";
-import type { SuggestionDeveloperDetailsContract } from "@/features/console/api/contract-types";
+import { DescriptionList, Heading, Identifier, Stack, TraceId } from "@/design-system";
+import { optionalField } from "@/features/backend-requests";
 import { useDeveloperDetails } from "@/features/console/api/use-developer-details";
 import { DeveloperDetailsModal } from "@/features/console/components/developer-details-modal";
-import type { DeveloperDetails } from "@/features/console/model/developer-details";
+import {
+  buildDetailLines,
+  type DetailLine,
+  type DeveloperDetails,
+} from "@/features/console/model/developer-details";
 
 /** Props of {@link DeveloperDetailsView}. */
-type DeveloperDetailsViewProps = {
+export type DeveloperDetailsViewProps = {
   readonly details: DeveloperDetails;
-  readonly ticketId?: string;
-  readonly suggestionId?: string;
+  /** The ticket of the suggestion, for the read of the modal. */
+  readonly ticketId: string;
   /** The link to the trace in Grafana; absent when no Grafana is set up. */
   readonly traceHref?: string;
-  /** Optional preloaded details for stories or tests. */
-  readonly initialRemoteDetails?: SuggestionDeveloperDetailsContract;
-  /** Whether the modal starts open (used in Storybook stories/tests). */
-  readonly isDefaultOpen?: boolean;
 };
 
-function buildOptionalModalProps(
-  traceHref: string | undefined,
-  remoteDetails: SuggestionDeveloperDetailsContract | undefined,
-  error: unknown,
-) {
-  return {
-    ...(traceHref === undefined ? {} : { traceHref }),
-    ...(remoteDetails === undefined ? {} : { remoteDetails }),
-    ...(error ? { error } : {}),
-  };
-}
-
 /**
- * Render the developer details trigger card and its large modal.
+ * Render the developer details of a suggestion and the button of its modal.
+ *
+ * @param props - The details, the ticket, and the trace link.
+ * @returns The section.
  */
-export function DeveloperDetailsView({
-  details,
-  ticketId = "",
-  suggestionId = details.suggestionId,
-  traceHref,
-  initialRemoteDetails,
-  isDefaultOpen = false,
-}: DeveloperDetailsViewProps) {
-  const [isOpen, setIsOpen] = useState(isDefaultOpen);
-  const isEnabled = isOpen && initialRemoteDetails === undefined && ticketId.length > 0;
-  const query = useDeveloperDetails({ ticketId, suggestionId, isEnabled });
-  const remoteDetails = initialRemoteDetails ?? query.data;
-  const optionalProps = buildOptionalModalProps(traceHref, remoteDetails, query.error);
-
+export function DeveloperDetailsView({ details, ticketId, traceHref }: DeveloperDetailsViewProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const query = useDeveloperDetails({
+    ticketId,
+    suggestionId: details.suggestionId,
+    isEnabled: isOpen,
+  });
+  const parts = [
+    { title: "Analysis", lines: buildDetailLines(details.analysis, details.analysisWarningCodes) },
+    { title: "Draft", lines: buildDetailLines(details.draft) },
+  ];
   return (
     <Stack as="section" label="Developer details" gap="3">
       <Heading level={3} size="item">
         Developer details
       </Heading>
-      <TraceId traceId={details.traceId} {...(traceHref === undefined ? {} : { traceHref })} />
+      <TraceId traceId={details.traceId} {...optionalField("traceHref", traceHref)} />
       <DescriptionList
         items={[
           { term: "Suggestion", description: <Identifier>{details.suggestionId}</Identifier> },
           { term: "Trigger", description: details.trigger },
         ]}
       />
-      <Button
-        type="button"
-        variant="secondary"
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        onClick={() => {
-          setIsOpen(true);
-        }}
-      >
-        <Code size={16} aria-hidden="true" />
-        Developer details
-      </Button>
-
+      {parts.map((part) => (
+        <Stack key={part.title} as="section" label={part.title} gap="2">
+          <Heading level={3} size="item">
+            {part.title}
+          </Heading>
+          <DescriptionList items={part.lines.map(toDescriptionItem)} />
+        </Stack>
+      ))}
       <DeveloperDetailsModal
         isOpen={isOpen}
-        onClose={() => {
-          setIsOpen(false);
-        }}
+        onOpenChange={setIsOpen}
         details={details}
         ticketId={ticketId}
+        {...optionalField("traceHref", traceHref)}
+        {...optionalField("remoteDetails", query.data)}
         isLoading={query.isLoading}
-        {...optionalProps}
+        hasFailed={query.isError}
       />
     </Stack>
   );
+}
+
+/**
+ * Turn a line into an item of the description list.
+ *
+ * @param line - The term and its value.
+ * @returns The item, with an identifier in monospace.
+ */
+function toDescriptionItem(line: DetailLine) {
+  return {
+    term: line.term,
+    description: line.isIdentifier ? <Identifier>{line.value}</Identifier> : line.value,
+  };
 }

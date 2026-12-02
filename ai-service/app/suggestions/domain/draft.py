@@ -12,6 +12,7 @@ from typing import NewType
 
 from app.release import AssetVersions
 from app.suggestions.domain.analysis import Analysis, ReasonCode, StepLatencies
+from app.suggestions.domain.trace import JudgeEvaluation, PipelineTrace
 
 # One field name of the contract's `OrderContextField`. Internal.
 OrderFieldName = NewType("OrderFieldName", str)
@@ -130,6 +131,8 @@ class OutcomeDetails:
         mask_counts: The masks applied before the LLM call.
         staff_note: A note for staff only; None when there is none.
         llm_usage: What the LLM used; None when it never answered.
+        evaluation: The evaluation of the runtime judge; None when it did not run or failed.
+        pipeline_trace: The trace of the call; None for an outcome built without one.
     """
 
     reason_codes: tuple[ReasonCode, ...]
@@ -139,8 +142,8 @@ class OutcomeDetails:
     mask_counts: MaskCounts
     staff_note: str | None = None
     llm_usage: LlmUsage | None = None
-    evaluation: object | None = None
-    pipeline_trace: object | None = None
+    evaluation: JudgeEvaluation | None = None
+    pipeline_trace: PipelineTrace | None = None
 
 
 @dataclass(frozen=True, slots=True)

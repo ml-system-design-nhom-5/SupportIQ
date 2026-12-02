@@ -43,6 +43,7 @@ __pycache__/
 *.py[cod]
 .venv/
 .pytest_cache/
+.pytest-cleanup.lock
 .ruff_cache/
 .coverage
 htmlcov/
