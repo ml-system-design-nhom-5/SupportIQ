@@ -59,5 +59,5 @@ sequenceDiagram
 | Feature | Purpose | Guide |
 |---|---|---|
 | Window Voting | Classify every window of a message with DistilBERT and pool the distributions | [Window Voting](../features/window-voting.md) |
-| Runtime LLM-as-a-Judge | Evaluate grounded drafts (`PASS`/`FLAG`/`FAIL`/`INSUFFICIENT`) and regenerate once on `FAIL` | [Runtime LLM judge](../features/runtime-llm-judge.md) |
-| Developer observability | Persist and display `PipelineTrace` and `JudgeEvaluation` | [Developer observability](../features/developer-observability.md) |
+| Runtime LLM-as-a-Judge | Evaluate grounded drafts (`PASS`/`FLAG`/`FAIL`/`INSUFFICIENT`) and regenerate once on `FAIL` | [Runtime LLM judge design](../design/runtime-llm-evaluator.md) |
+| Developer observability | Persist and display `PipelineTrace` and `JudgeEvaluation` | [Developer observability design](../design/developer-observability.md) |
