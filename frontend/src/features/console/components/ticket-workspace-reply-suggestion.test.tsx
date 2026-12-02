@@ -12,6 +12,7 @@ import {
 } from "@/test/console-screen";
 import { readOperationExample } from "@/test/contract-examples";
 import { exampleAnswer, holdAnswer } from "@/test/fake-backend";
+import { chooseOtherIntent } from "@/test/other-intent-menu";
 
 /** The suggestion that the `202` of an intent correction started. */
 const NEW_SUGGESTION_ID = readOperationExample(
@@ -179,7 +180,7 @@ describe("The focus after an action (UI-30)", () => {
     const choice = within(main).getByRole("region", { name: "Choose an intent" });
 
     await user.click(within(choice).getByRole("button", { name: "Other intent" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Cancel order" }));
+    await chooseOtherIntent(user, "Orders", "Cancel order");
 
     const strip = await within(main).findByRole("region", { name: "Intent" });
     await waitFor(() => {

@@ -59,6 +59,23 @@ describe("DataTable", () => {
     expect(within(table).getByRole("cell", { name: "Make staff" })).toBeInTheDocument();
   });
 
+  it("scrolls a wide table inside a box that keyboard users can focus (UI-32)", async () => {
+    const { user } = renderUi(
+      <DataTable
+        caption="Internal accounts"
+        columns={[{ key: "account", label: "Account", isRowHeader: true }]}
+        rows={[{ id: "1", cells: { account: "Hoa Pham" } }]}
+      />,
+    );
+
+    await user.tab();
+
+    const scrollBox = screen.getByRole("region", { name: "Internal accounts" });
+    expect(scrollBox).toHaveFocus();
+    expect(scrollBox).toHaveClass("overflow-x-auto");
+    expect(within(scrollBox).getByRole("table", { name: "Internal accounts" })).toBeInTheDocument();
+  });
+
   it("renders the header without rows when the list is empty", () => {
     renderUi(
       <DataTable
@@ -88,10 +105,12 @@ describe("DataTable, compact", () => {
     expect(within(row).getByRole("cell")).toHaveTextContent("3.6 s");
   });
 
-  it("has no panel of its own, so it fits inside a panel", () => {
+  it("has no panel of its own, only its scroll box, so it fits inside a panel", () => {
     const { container } = renderCompactTable("Speed");
 
-    expect(container.firstElementChild).toBe(screen.getByRole("table", { name: "Speed" }));
+    const scrollBox = screen.getByRole("region", { name: "Speed" });
+    expect(container.firstElementChild).toBe(scrollBox);
+    expect(scrollBox.firstElementChild).toBe(screen.getByRole("table", { name: "Speed" }));
   });
 
   it("keeps its row headers out of the focus targets, so tables can share row IDs", () => {

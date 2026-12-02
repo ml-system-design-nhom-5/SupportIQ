@@ -59,12 +59,13 @@ SCHEMA_OBJECTS = text(
     " EXISTS (SELECT FROM pg_namespace, aclexplode(nspacl) AS acl"
     " WHERE nspname = 'public' AND acl.grantee = 'supportiq_app'::regrole)"
 )
-HEAD_REVISION = "0003"
+HEAD_REVISION = "0004"
 FOUNDATION_REVISION = "0001"
 # The three trigger functions of `r0001`, the one of `r0002`, and the three of `r0003`.
 FOUNDATION_TRIGGER_FUNCTION_COUNT = 3
 TRIGGER_FUNCTION_COUNT = 7
-# The tables of `r0001`; `r0002` adds none, and `r0003` adds the eight of the ticket workflow.
+# The tables of `r0001`; `r0002` adds none, `r0003` adds the eight of the ticket workflow, and
+# `r0004` adds `reply_ratings`.
 FOUNDATION_TABLE_COUNT = 13
 NEW_EVENT_TYPE_COUNT = 3
 TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736"

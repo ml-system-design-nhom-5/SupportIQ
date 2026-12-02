@@ -52,6 +52,7 @@ ROLE_OF_OPERATION = {
     "listShopTickets": "customer",
     "createShopTicket": "customer",
     "getShopTicket": "customer",
+    "createShopTicketRating": "customer",
     # A manager may list every queue; staff get `403` for every queue but `open`.
     "listConsoleTickets": "manager",
     "getConsoleTicket": "staff",

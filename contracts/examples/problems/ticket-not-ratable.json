@@ -1,0 +1,10 @@
+{
+  "summary": "The reply was not sent yet, or the ticket was rated already",
+  "value": {
+    "type": "urn:supportiq:problem:invalid-ticket-state",
+    "title": "Invalid ticket state",
+    "status": 409,
+    "detail": "The ticket has no reply to rate, or its reply was rated already.",
+    "trace_id": "0c4a7f1e9b2d4c6a8e1f3b5d7a9c2e40"
+  }
+}

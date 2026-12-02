@@ -14,7 +14,7 @@ const bubbleVariants = cva("flex max-w-9/10 flex-col gap-1 rounded-lg px-4 py-3 
   variants: {
     author: {
       customer: "bg-background",
-      support: "border border-l-4 border-border border-l-success bg-surface",
+      support: "border border-l-4 border-border border-l-success bg-success-subtle/35",
     },
   },
 });

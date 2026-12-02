@@ -282,6 +282,7 @@ function ConsoleColumns({ inbox, sidebar, sidebarMark }: ConsoleColumnsProps) {
           </InboxPanel>
         }
         inboxColumn={{ ...inboxState, onChange: setInboxState }}
+        aiDetailsColumn={{ ...sidebarState, onChange: setSidebarState }}
       >
         <WorkspaceLayout
           header={<TicketHeaderSkeleton />}

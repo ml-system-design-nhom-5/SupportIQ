@@ -14,6 +14,8 @@ from app.tickets.application.shop_tickets import (
     CreateShopTicketPorts,
     GetShopTicket,
     ListShopTickets,
+    RateShopTicket,
+    RateShopTicketPorts,
     ShopTicketStores,
 )
 from app.tickets.application.ticket_views import RecordTicketView
@@ -30,6 +32,8 @@ __all__ = [
     "GetSuggestionDeveloperDetails",
     "ListConsoleTickets",
     "ListShopTickets",
+    "RateShopTicket",
+    "RateShopTicketPorts",
     "RecordTicketView",
     "SendReply",
     "ShopTicketStores",

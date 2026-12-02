@@ -4,12 +4,21 @@ import { describe, expect, it, vi } from "vitest";
 import { IntentChoice } from "@/design-system/components/intent-choice";
 import { IntentStrip } from "@/design-system/components/intent-strip";
 import type { IntentCorrection } from "@/design-system/components/other-intent-menu";
+import { chooseOtherIntent } from "@/test/other-intent-menu";
 import { renderUi } from "@/test/render-app";
 
-/** The intents of Other intent in these tests. */
-const otherIntents = [
-  { value: "cancel_order", name: "Cancel order" },
-  { value: "track_order", name: "Track order" },
+/** The groups of Other intent in these tests, in two sections. */
+const otherIntentSections = [
+  [
+    {
+      name: "Orders",
+      intents: [
+        { value: "cancel_order", name: "Cancel order" },
+        { value: "track_order", name: "Track order" },
+      ],
+    },
+  ],
+  [{ name: "Not a supported intent", intents: [{ value: "add_product", name: "Add product" }] }],
 ];
 
 /** A candidate that staff can choose, and one whose intent this version does not know. */
@@ -41,7 +50,12 @@ function renderCorrectableStrip(overrides: Partial<IntentCorrection> = {}) {
       intentName="Refund status"
       confidence={{ band: "high", probability: 0.91 }}
       candidates={candidates}
-      correction={{ otherIntents, isSending: false, onUseIntent: handleUseIntent, ...overrides }}
+      correction={{
+        otherIntentSections,
+        isSending: false,
+        onUseIntent: handleUseIntent,
+        ...overrides,
+      }}
     />,
   );
   return { handleUseIntent, user };
@@ -58,7 +72,7 @@ function renderChoiceWithUse(isSending: boolean) {
   const { user } = renderUi(
     <IntentChoice
       candidates={choiceCandidates}
-      correction={{ otherIntents, isSending, onUseIntent: handleUseIntent }}
+      correction={{ otherIntentSections, isSending, onUseIntent: handleUseIntent }}
     />,
   );
   return { handleUseIntent, user };
@@ -85,9 +99,36 @@ describe("IntentStrip with a correction", () => {
     const { handleUseIntent, user } = renderCorrectableStrip();
 
     await user.click(screen.getByRole("button", { name: "Other intent" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Track order" }));
+    await chooseOtherIntent(user, "Orders", "Track order");
 
     expect(handleUseIntent).toHaveBeenCalledWith("track_order");
+  });
+
+  it("lists the groups of Other intent, with a separator between the sections", async () => {
+    const { user } = renderCorrectableStrip();
+
+    await user.click(screen.getByRole("button", { name: "Other intent" }));
+
+    const menu = await screen.findByRole("menu", { name: "Other intent" });
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Orders", "Not a supported intent"]);
+    expect(within(menu).getByRole("separator")).toBeInTheDocument();
+  });
+
+  it("opens a group and uses an intent with the keyboard only (UI-30)", async () => {
+    const { handleUseIntent, user } = renderCorrectableStrip();
+
+    screen.getByRole("button", { name: "Other intent" }).focus();
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menu", { name: "Other intent" });
+    await user.keyboard("{ArrowDown}{ArrowRight}");
+    await screen.findByRole("menuitem", { name: "Add product" });
+    await user.keyboard("{Enter}");
+
+    expect(handleUseIntent).toHaveBeenCalledWith("add_product");
   });
 
   it("disables the candidates and the intents of Other intent while a correction is sending", async () => {
@@ -96,6 +137,7 @@ describe("IntentStrip with a correction", () => {
     const candidate = screen.getByRole("button", { name: "Use Request refund 5%" });
     await user.click(candidate);
     await user.click(screen.getByRole("button", { name: "Other intent" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Orders" }));
 
     expect(candidate).toHaveAttribute("aria-disabled", "true");
     expect(await screen.findByRole("menuitem", { name: "Track order" })).toHaveAttribute(
@@ -126,7 +168,7 @@ describe("IntentStrip with a correction", () => {
       <IntentStrip
         intentName="Request refund"
         candidates={[]}
-        correction={{ otherIntents, isSending: false, onUseIntent: vi.fn() }}
+        correction={{ otherIntentSections, isSending: false, onUseIntent: vi.fn() }}
       />,
     );
 
@@ -174,7 +216,7 @@ describe("IntentChoice with Other intent", () => {
     const { handleUseIntent, user } = renderChoiceWithUse(false);
 
     await user.click(screen.getByRole("button", { name: "Other intent" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Track order" }));
+    await chooseOtherIntent(user, "Orders", "Track order");
 
     expect(handleUseIntent).toHaveBeenCalledExactlyOnceWith("track_order");
   });
@@ -202,6 +244,8 @@ describe("IntentChoice with Other intent", () => {
 
     await user.keyboard("{Enter}");
     await screen.findByRole("menu", { name: "Other intent" });
+    await user.keyboard("{ArrowRight}");
+    await screen.findByRole("menu", { name: "Orders" });
     await user.keyboard("track{Enter}");
 
     expect(handleUseIntent).toHaveBeenCalledExactlyOnceWith("track_order");
@@ -211,8 +255,7 @@ describe("IntentChoice with Other intent", () => {
     const { handleUseIntent, user } = renderChoiceWithUse(true);
 
     await user.click(screen.getByRole("button", { name: "Other intent" }));
-    const intent = await screen.findByRole("menuitem", { name: "Track order" });
-    await user.click(intent);
+    const intent = await chooseOtherIntent(user, "Orders", "Track order");
 
     expect(intent).toHaveAttribute("aria-disabled", "true");
     expect(handleUseIntent).not.toHaveBeenCalled();

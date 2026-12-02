@@ -5,16 +5,19 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import Row, Select, and_, collate, insert, or_, select
+from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts import CustomerId
 from app.commerce import OrderId
 from app.platform import is_storable_text
 from app.platform.persistence import BYTE_ORDER_COLLATION
-from app.tickets.adapters.tables import CustomerMessageRow, ReplyRow, TicketRow
+from app.tickets.adapters.tables import CustomerMessageRow, ReplyRatingRow, ReplyRow, TicketRow
 from app.tickets.domain import (
+    ReplyRatingRecord,
     ShopReply,
     ShopTicket,
+    ShopTicketRating,
     ShopTicketRecord,
     TicketId,
     TicketPosition,
@@ -60,6 +63,29 @@ class PostgresTicketStore:
         )
         return TicketId(ticket_id)
 
+    async def insert_reply_rating(self, record: ReplyRatingRecord) -> bool:
+        """Insert the rating of a reply, unless the ticket has one already (ADR-0038).
+
+        A second request that passed the check of the use case at the same moment inserts
+        nothing, so two tabs never get a database error.
+
+        Returns:
+            True when the rating was inserted, False when the ticket had one.
+        """
+        result = await self._session.execute(
+            upsert(ReplyRatingRow)
+            .values(
+                rating_id=record.rating_id,
+                ticket_id=record.ticket_id,
+                stars=record.rating.stars,
+                rated_by_account_id=UUID(record.rated_by_account_id),
+                rated_at=record.rating.rated_at,
+            )
+            .on_conflict_do_nothing(index_elements=[ReplyRatingRow.ticket_id])
+            .returning(ReplyRatingRow.rating_id)
+        )
+        return result.scalar_one_or_none() is not None
+
     async def load_shop_ticket(
         self, customer_id: CustomerId, ticket_id: TicketId
     ) -> ShopTicket | None:
@@ -80,7 +106,10 @@ class PostgresTicketStore:
         row = result.one_or_none()
         if row is None:
             return None
-        return _to_shop_ticket(row, await self._load_replies((row.ticket_id,)))
+        ticket_ids = (row.ticket_id,)
+        return _to_shop_ticket(
+            row, await self._load_replies(ticket_ids), await self._load_ratings(ticket_ids)
+        )
 
     async def load_shop_tickets(
         self,
@@ -114,8 +143,10 @@ class PostgresTicketStore:
                 statement.order_by(TicketRow.created_at.desc(), ticket_order).limit(limit)
             )
         ).all()
-        replies = await self._load_replies(tuple(row.ticket_id for row in rows))
-        return tuple(_to_shop_ticket(row, replies) for row in rows)
+        ticket_ids = tuple(row.ticket_id for row in rows)
+        replies = await self._load_replies(ticket_ids)
+        ratings = await self._load_ratings(ticket_ids)
+        return tuple(_to_shop_ticket(row, replies, ratings) for row in rows)
 
     async def _load_replies(self, ticket_ids: tuple[str, ...]) -> Mapping[str, ShopReply]:
         if not ticket_ids:
@@ -126,6 +157,16 @@ class PostgresTicketStore:
             )
         )
         return {row.ticket_id: ShopReply(row.body, row.sent_at) for row in rows}
+
+    async def _load_ratings(self, ticket_ids: tuple[str, ...]) -> Mapping[str, ShopTicketRating]:
+        if not ticket_ids:
+            return {}
+        rows = await self._session.execute(
+            select(ReplyRatingRow.ticket_id, ReplyRatingRow.stars, ReplyRatingRow.rated_at).where(
+                ReplyRatingRow.ticket_id.in_(ticket_ids)
+            )
+        )
+        return {row.ticket_id: ShopTicketRating(row.stars, row.rated_at) for row in rows}
 
 
 def _select_shop_tickets(customer_id: CustomerId) -> Select[_ShopTicketColumns]:
@@ -146,7 +187,9 @@ def _select_shop_tickets(customer_id: CustomerId) -> Select[_ShopTicketColumns]:
 
 
 def _to_shop_ticket(
-    row: Row[_ShopTicketColumns], reply_by_ticket: Mapping[str, ShopReply]
+    row: Row[_ShopTicketColumns],
+    reply_by_ticket: Mapping[str, ShopReply],
+    rating_by_ticket: Mapping[str, ShopTicketRating],
 ) -> ShopTicket:
     # The constraint `tickets_shop_tickets_have_an_order` gives every shop ticket an order.
     return ShopTicket(
@@ -155,4 +198,5 @@ def _to_shop_ticket(
         row.body,
         row.created_at,
         reply_by_ticket.get(row.ticket_id),
+        rating_by_ticket.get(row.ticket_id),
     )

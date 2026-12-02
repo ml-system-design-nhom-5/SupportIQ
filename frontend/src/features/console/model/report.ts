@@ -61,6 +61,7 @@ export function toConsoleReport(report: ConsoleReportContract): ConsoleReport {
     "ai_error_rate",
     "llm_cost_micro_usd",
     "handling_time",
+    "reply_ratings",
   ]);
   requireMembers(report.period, ["start_at", "end_at"]);
   requireMembers(report.ai_outcomes, ["by_draft_status", "by_reason_code"]);
@@ -73,6 +74,7 @@ export function toConsoleReport(report: ConsoleReportContract): ConsoleReport {
       buildTicketsSection(report.ticket_counts),
       buildDraftDecisionsSection(report.draft_decisions),
       buildSpeedSection(report),
+      buildReplyRatingsSection(report.reply_ratings),
       buildAiHealthAndCostSection(report),
       buildEscalationsSection(report.escalations),
       buildAiOutcomesSection(report.ai_outcomes.by_draft_status),
@@ -171,6 +173,50 @@ function buildSpeedSection(report: ConsoleReportContract): ReportSection {
     figures: [
       ...buildLatencyFigures(report.end_to_end_latency),
       ...buildHandlingTimeFigures(report.handling_time),
+    ],
+    emptyText: NO_FIGURES_TEXT,
+  };
+}
+
+/** What the average says when the period has no rating (reply ratings design, Screens). */
+const NO_RATINGS_TEXT = "No ratings";
+
+/**
+ * Build the customers' ratings of replies (ADR-0038): the count, the average, and one row per star
+ * value from 5 down to 1, in the order that `backend` sent them.
+ *
+ * @param ratings - The `reply_ratings` of the report.
+ * @returns The section.
+ */
+function buildReplyRatingsSection(ratings: ConsoleReportContract["reply_ratings"]): ReportSection {
+  requireMembers(ratings, ["rating_count", "by_stars"]);
+  for (const item of ratings.by_stars) {
+    requireMembers(item, ["stars", "rating_count"]);
+  }
+  return {
+    id: "reply_ratings",
+    title: "Reply ratings",
+    figures: [
+      buildFigure({
+        id: "ratings",
+        label: "Ratings",
+        value: formatCountOf(ratings.rating_count, "rating"),
+      }),
+      buildFigure({
+        id: "average",
+        label: "Average",
+        value:
+          ratings.average_stars === undefined
+            ? NO_RATINGS_TEXT
+            : `${ratings.average_stars.toFixed(1)} out of 5`,
+      }),
+      ...ratings.by_stars.map((item) =>
+        buildFigure({
+          id: `stars-${String(item.stars)}`,
+          label: item.stars === 1 ? "1 star" : `${String(item.stars)} stars`,
+          value: formatCountOf(item.rating_count, "rating"),
+        }),
+      ),
     ],
     emptyText: NO_FIGURES_TEXT,
   };

@@ -83,7 +83,7 @@ export function FormDialog({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-20 bg-text/40" />
         <DialogPrimitive.Content
-          className="fixed top-1/2 left-1/2 z-20 flex max-h-screen w-full max-w-form-dialog -translate-1/2 flex-col gap-4 overflow-y-auto rounded-lg bg-surface-raised p-6 shadow-lg"
+          className="fixed top-1/2 left-1/2 z-20 flex max-h-screen w-full max-w-form-dialog -translate-1/2 flex-col gap-4 overflow-y-auto rounded-lg border border-border bg-surface-raised p-6 shadow-lg"
           {...(text.description === undefined ? { "aria-describedby": undefined } : {})}
           onCloseAutoFocus={(event) => {
             returnFocusAfterDialog(event, returnFocus);
@@ -99,7 +99,7 @@ export function FormDialog({
           )}
           <form noValidate className="flex flex-col gap-4" onSubmit={handleSubmit}>
             {children}
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 border-t border-border pt-4">
               <DialogPrimitive.Close asChild>
                 <Button variant="secondary" disabled={isPending}>
                   Cancel
