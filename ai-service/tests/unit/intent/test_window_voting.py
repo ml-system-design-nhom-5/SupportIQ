@@ -129,6 +129,36 @@ def test_a_confident_window_outvotes_several_unsure_windows() -> None:
     assert pooled.probabilities[0].label == "track_order"
 
 
+def test_the_window_peaks_hold_the_highest_probability_of_each_intent() -> None:
+    windows = [_distribution(0.9, 0.05, 0.05), _distribution(0.3, 0.6, 0.1)]
+
+    pooled = pool_distributions(windows, _LABELS)
+
+    assert pooled.window_peaks == (
+        IntentProbability("track_order", 0.9),
+        IntentProbability("cancel_order", 0.6),
+        IntentProbability("refund_policy", 0.1),
+    )
+
+
+def test_an_unsure_window_is_diluted_in_the_pool_but_keeps_its_peak() -> None:
+    sure = _distribution(0.95, 0.025, 0.025)
+    unsure = _distribution(0.35, 0.3, 0.35)
+
+    pooled = pool_distributions([sure, sure, sure, unsure], _LABELS)
+
+    assert pooled.probability_of("cancel_order") < 0.1  # noqa: PLR2004  # the threshold of FR-06
+    assert pooled.highest_probability_of("cancel_order") == 0.3  # noqa: PLR2004
+
+
+def test_a_distribution_that_was_not_pooled_reads_its_own_probability() -> None:
+    distribution = _distribution(0.7, 0.2, 0.1)
+
+    assert distribution.window_peaks == ()
+    assert distribution.highest_probability_of("cancel_order") == 0.2  # noqa: PLR2004
+    assert distribution.highest_probability_of("unknown") == 0.0
+
+
 def test_a_distribution_with_a_zero_probability_is_pooled() -> None:
     pooled = pool_distributions(
         [_distribution(1.0, 0.0, 0.0), _distribution(0.0, 1.0, 0.0)], _LABELS
@@ -155,3 +185,21 @@ def test_the_pooled_distribution_covers_every_label_once_and_sums_to_one(
     probabilities = [entry.probability for entry in pooled.probabilities]
     assert math.fsum(probabilities) == pytest.approx(1)
     assert probabilities == sorted(probabilities, reverse=True)
+
+
+@given(
+    st.lists(
+        st.lists(st.floats(min_value=-50, max_value=50), min_size=3, max_size=3),
+        min_size=2,
+        max_size=8,
+    )
+)
+def test_a_window_peak_is_never_below_the_pooled_probability(logits: list[list[float]]) -> None:
+    windows = [distribution_from_logits(row, _LABELS) for row in logits]
+
+    pooled = pool_distributions(windows, _LABELS)
+
+    for label in _LABELS:
+        peak = max(window.probability_of(label) for window in windows)
+        assert pooled.highest_probability_of(label) == peak
+        assert peak >= pooled.probability_of(label) - 1e-12
