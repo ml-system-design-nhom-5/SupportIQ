@@ -1,42 +1,49 @@
 description: >-
-  The LLM-as-a-Judge evaluation of one draft. Every value is what the evaluator returned or what
-  the critical gates computed from it; nothing is inferred. Data class: Confidential.
+  The evaluation of one draft by the runtime judge. Every value is what the judge returned or
+  what the critical gates computed from it; nothing is inferred. A judge call that failed has no
+  evaluation: its trace stage says why. Data class: Confidential.
 type: object
 required:
   - provider
   - model
   - verdict
+  - initial_verdict
+  - has_critical_gate_override
   - scores
   - has_critical_policy_violation
   - can_pass_critical_gates
   - regeneration_count
   - execution_duration_ms
+  - evaluated_at
+  - final_decision
 properties:
   provider:
     type: string
     minLength: 1
     description: >-
-      The evaluation provider identifier, for example `google`. Data class: Internal.
+      The provider of the judge model, for example `google`. Data class: Internal.
   model:
     type: string
     minLength: 1
     description: >-
-      The evaluator model identifier that answered, for example `gemini-2.5-flash`. Data class:
-      Internal.
+      The judge model that answered, for example `gemini-2.5-flash`. Data class: Internal.
   verdict:
-    type: string
-    enum:
-      - PASS
-      - FLAG
-      - FAIL
-      - INSUFFICIENT
+    $ref: ./JudgeVerdict.yaml
     description: >-
-      The verdict of the judge for this attempt, after the critical gates. `PASS` accepts the
-      draft, `FLAG` accepts it with a warning, `FAIL` rejects it, and `INSUFFICIENT` means the
-      evidence did not allow a verdict. Data class: Internal.
+      The verdict of the last evaluation, after the critical gates. Data class: Internal.
+  initial_verdict:
+    $ref: ./JudgeVerdict.yaml
+    description: >-
+      The verdict that the judge returned for the last evaluation, before the critical gates.
+      Data class: Internal.
+  has_critical_gate_override:
+    type: boolean
+    description: >-
+      Whether the critical gates changed the verdict that the judge returned. Data class:
+      Internal.
   scores:
     $ref: ./JudgeScores.yaml
-    description: "Numerical quality scores from the judge. Data class: Internal."
+    description: "The scores of the last evaluation. Data class: Internal."
   has_critical_policy_violation:
     type: boolean
     description: >-
@@ -45,88 +52,71 @@ properties:
   can_pass_critical_gates:
     type: boolean
     description: >-
-      Whether the non-compensable critical gates on factual grounding and policy compliance
-      passed. Data class: Internal.
+      Whether the critical gates on factual grounding and policy compliance passed. Data class:
+      Internal.
   insufficiency_type:
     type: string
     enum:
       - missing_source_evidence
       - missing_customer_info
     description: >-
-      Why the verdict is `INSUFFICIENT`. Present exactly when `verdict` is `INSUFFICIENT`. Data
+      Why the verdict is `insufficient`. Present exactly when `verdict` is `insufficient`. Data
       class: Internal.
   issues:
     type: array
     maxItems: 5
     items:
       type: string
-      description: "One issue identified by the judge. Data class: Confidential."
+      minLength: 1
+      maxLength: 160
+      description: "One issue that the judge named. Data class: Confidential."
     description: >-
-      The issues the judge named, at most five, each at most 160 characters. Absent when it
-      named none. Data class: Confidential.
+      The issues that the judge named, at most five. Absent when it named none. Data class:
+      Confidential.
   unsupported_claims:
     type: array
     maxItems: 5
     items:
       type: string
-      description: "One unsupported claim identified by the judge. Data class: Confidential."
+      minLength: 1
+      maxLength: 160
+      description: "One claim of the draft that the judge found unsupported. Data class: Confidential."
     description: >-
-      The claims of the draft that the judge found unsupported, at most five, each at most 160
-      characters. Absent when it found none. Data class: Confidential.
+      The claims of the draft that the judge found unsupported, at most five. Absent when it
+      found none. Data class: Confidential.
   regeneration_count:
     type: integer
     minimum: 0
     maximum: 1
     description: >-
-      The number of regeneration attempts that ran before this evaluation, from 0 to 1. Data
-      class: Internal.
+      The number of regenerations that ran before the last evaluation, 0 or 1. Data class:
+      Internal.
   execution_duration_ms:
     type: integer
     minimum: 0
     description: >-
-      The time the judge call took, in milliseconds. Data class: Internal.
-  execution_status:
-    type: string
-    enum:
-      - EXECUTED
-      - FAILED
-      - TIMED_OUT
-      - NOT_EXECUTED
-    description: >-
-      Execution status of the judge evaluation. Data class: Internal.
+      The time of every judge call of the request together, in milliseconds. Data class:
+      Internal.
   evaluated_at:
-    type: string
-    format: date-time
-    description: >-
-      UTC timestamp when the evaluation completed. Data class: Internal.
-  initial_verdict:
-    type: string
-    enum:
-      - PASS
-      - FLAG
-      - FAIL
-      - INSUFFICIENT
-    description: >-
-      The initial verdict returned by the judge before critical gate overrides or regeneration.
-      Data class: Internal.
-  has_critical_gate_override:
-    type: boolean
-    description: >-
-      True when the critical gates overrode the initial judge verdict. Data class: Internal.
+    $ref: ./Timestamp.yaml
+    description: "When the last evaluation ended. Data class: Internal."
   final_decision:
     type: string
+    enum:
+      - draft_ready
+      - abstained
+      - judge_rejected
+      - llm_unavailable
     description: >-
-      Final system decision after judge evaluation and critical gates. Data class: Internal.
-  reasoning:
-    type:
-      - string
-      - 'null'
-    description: >-
-      Judge reasoning when produced by the provider. Data class: Confidential.
+      What the pipeline did after the evaluation: `draft_ready` showed the draft, `abstained`
+      asked staff for information, `judge_rejected` discarded the draft after its one
+      regeneration, and `llm_unavailable` discarded it because the judge output was unusable.
+      Consumers show an unknown value as an unspecified decision (CON-22). Data class: Internal.
   regeneration_attempts:
     type: array
+    maxItems: 1
     items:
       $ref: ./RegenerationAttempt.yaml
-      description: "One regeneration attempt record. Data class: Confidential."
     description: >-
-      History of regeneration attempts triggered by FAIL verdicts. Data class: Confidential.
+      The regeneration that a `fail` verdict started, if any. Absent when none ran. Data class:
+      Confidential.

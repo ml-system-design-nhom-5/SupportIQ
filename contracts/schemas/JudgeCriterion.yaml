@@ -1,0 +1,10 @@
+description: >-
+  A criterion that the runtime judge scores, as `JudgeScores` names it. `factual_grounding` and
+  `policy_compliance` are the critical gates. Data class: Internal.
+type: string
+enum:
+  - factual_grounding
+  - intent_alignment
+  - completeness
+  - consistency
+  - policy_compliance

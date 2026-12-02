@@ -71,7 +71,6 @@ ALLOWED_ATTRIBUTES = frozenset(
         "judge_ms",
         "regen_count",
         "regen_outcome",
-        "judge_error_category",
         "factual_grounding_bps",
         "intent_alignment_bps",
         "completeness_bps",

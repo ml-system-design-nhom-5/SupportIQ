@@ -281,7 +281,7 @@ export interface paths {
         };
         /**
          * Read developer details for a suggestion
-         * @description Returns the pipeline trace and LLM-as-a-Judge evaluation for one suggestion. Read-only for `staff` and `manager` in dev mode.
+         * @description Returns the pipeline trace and the runtime judge evaluation of one suggestion of the ticket, for `staff` and `manager`. The console asks for it only in dev mode (UI-35); dev mode is a display preference, not a permission, so the role alone decides access. The details never hold the text of a draft: the shown draft is in `getConsoleTicket`, and a rejected draft is never shown (ESC-05). `404` when the ticket or the suggestion does not exist, or the suggestion is not one of the ticket.
          */
         get: operations["getSuggestionDeveloperDetails"];
         put?: never;
@@ -1617,129 +1617,136 @@ export interface components {
             /** @description Whether the draft complies with store policy and limits on commitments. Data class: Internal. */
             policy_compliance: number;
         };
-        /** @description One regeneration attempt triggered by a FAIL verdict from the LLM-as-a-Judge. Data class: Confidential. */
+        /**
+         * @description A verdict of the runtime judge. `pass` accepts the draft, `flag` accepts it with a warning for staff, `fail` rejects it, and `insufficient` means that the evidence did not allow a verdict. Consumers show an unknown value as an unspecified verdict (CON-22). Data class: Internal.
+         * @enum {string}
+         */
+        JudgeVerdict: "pass" | "flag" | "fail" | "insufficient";
+        /**
+         * @description A criterion that the runtime judge scores, as `JudgeScores` names it. `factual_grounding` and `policy_compliance` are the critical gates. Data class: Internal.
+         * @enum {string}
+         */
+        JudgeCriterion: "factual_grounding" | "intent_alignment" | "completeness" | "consistency" | "policy_compliance";
+        /** @description One recorded value of a trace stage: a label, a count, a version, a score, a flag, or a list of labels. Data class: Internal. */
+        TraceValue: string | number | boolean | string[];
+        /**
+         * @description Whether a trace stage ran and how it ended. Consumers show an unknown value as an unspecified status (CON-22). Data class: Internal.
+         * @enum {string}
+         */
+        TraceStageStatus: "success" | "failed" | "skipped" | "not_executed";
+        /** @description One regeneration that a `fail` verdict of the runtime judge started. It never holds the text of a draft: a rejected draft is never shown (ESC-05), so only its length and the findings of the judge are kept. Data class: Confidential. */
         RegenerationAttempt: {
-            /** @description 1-based regeneration attempt index. Data class: Internal. */
+            /** @description The number of the attempt, from 1. Data class: Internal. */
             attempt_number: number;
-            /** @description Masked draft text evaluated before regeneration. Data class: Confidential. */
-            original_draft: string;
-            /** @description Structured feedback passed from the judge to the writer. Data class: Confidential. */
+            /** @description The length in characters of the rejected draft that started the regeneration. Data class: Internal. */
+            original_draft_char_count: number;
+            /** @description The length in characters of the regenerated draft. Absent when the writer produced no draft that passed the grounding check. Data class: Internal. */
+            regenerated_draft_char_count?: number;
+            /** @description What the judge told the writer. Data class: Confidential. */
             judge_feedback: {
-                /** @description Criteria that failed critical gates or thresholds. Data class: Internal. */
-                failed_criteria?: string[];
-                /** @description Issues reported by the judge. Data class: Confidential. */
+                /** @description The criteria below the critical score. Data class: Internal. */
+                failed_criteria: components["schemas"]["JudgeCriterion"][];
+                /** @description The issues that the judge named. Absent when it named none. Data class: Confidential. */
                 issues?: string[];
-                /** @description Unsupported claims reported by the judge. Data class: Confidential. */
+                /** @description The claims that the judge found unsupported. Absent when it found none. Data class: Confidential. */
                 unsupported_claims?: string[];
             };
-            /** @description Masked draft text produced by regeneration, or null if generation failed. Data class: Confidential. */
-            regenerated_draft?: string | null;
-            /** @description Evaluation outcome of the regenerated draft, or null if evaluation did not run. Data class: Confidential. */
+            /** @description The evaluation of the regenerated draft. Absent when the regenerated draft never reached the judge. Data class: Confidential. */
             subsequent_evaluation?: {
-                /**
-                 * @description Verdict of the subsequent evaluation. Data class: Internal.
-                 * @enum {string}
-                 */
-                verdict?: "PASS" | "FLAG" | "FAIL" | "INSUFFICIENT";
-                /** @description Whether the subsequent evaluation found a critical policy violation. Data class: Internal. */
-                has_critical_policy_violation?: boolean;
-                /** @description Whether the subsequent evaluation passed critical gates. Data class: Internal. */
-                can_pass_critical_gates?: boolean;
-                /** @description Issues from the subsequent evaluation. Data class: Confidential. */
+                /** @description The verdict after the critical gates. Data class: Internal. */
+                verdict: components["schemas"]["JudgeVerdict"];
+                /** @description Whether the judge found a critical policy violation. Data class: Internal. */
+                has_critical_policy_violation: boolean;
+                /** @description Whether the critical gates passed. Data class: Internal. */
+                can_pass_critical_gates: boolean;
+                /** @description The issues that the judge named. Absent when it named none. Data class: Confidential. */
                 issues?: string[];
-                /** @description Unsupported claims from the subsequent evaluation. Data class: Confidential. */
+                /** @description The claims that the judge found unsupported. Absent when it found none. Data class: Confidential. */
                 unsupported_claims?: string[];
-                /** @description Duration of the subsequent evaluation in milliseconds. Data class: Internal. */
-                execution_duration_ms?: number;
-            } | null;
-            /** @description Final outcome of this regeneration attempt. Data class: Internal. */
-            final_outcome: string;
-        };
-        /** @description The LLM-as-a-Judge evaluation of one draft. Every value is what the evaluator returned or what the critical gates computed from it; nothing is inferred. Data class: Confidential. */
-        JudgeEvaluation: {
-            /** @description The evaluation provider identifier, for example `google`. Data class: Internal. */
-            provider: string;
-            /** @description The evaluator model identifier that answered, for example `gemini-2.5-flash`. Data class: Internal. */
-            model: string;
+                /** @description The time of the judge call, in milliseconds. Data class: Internal. */
+                execution_duration_ms: number;
+            };
             /**
-             * @description The verdict of the judge for this attempt, after the critical gates. `PASS` accepts the draft, `FLAG` accepts it with a warning, `FAIL` rejects it, and `INSUFFICIENT` means the evidence did not allow a verdict. Data class: Internal.
+             * @description The verdict of the regenerated draft, or `not_evaluated` when it never reached the judge. Consumers show an unknown value as an unspecified outcome (CON-22). Data class: Internal.
              * @enum {string}
              */
-            verdict: "PASS" | "FLAG" | "FAIL" | "INSUFFICIENT";
-            /** @description Numerical quality scores from the judge. Data class: Internal. */
+            final_outcome: "pass" | "flag" | "fail" | "insufficient" | "not_evaluated";
+        };
+        /** @description The evaluation of one draft by the runtime judge. Every value is what the judge returned or what the critical gates computed from it; nothing is inferred. A judge call that failed has no evaluation: its trace stage says why. Data class: Confidential. */
+        JudgeEvaluation: {
+            /** @description The provider of the judge model, for example `google`. Data class: Internal. */
+            provider: string;
+            /** @description The judge model that answered, for example `gemini-2.5-flash`. Data class: Internal. */
+            model: string;
+            /** @description The verdict of the last evaluation, after the critical gates. Data class: Internal. */
+            verdict: components["schemas"]["JudgeVerdict"];
+            /** @description The verdict that the judge returned for the last evaluation, before the critical gates. Data class: Internal. */
+            initial_verdict: components["schemas"]["JudgeVerdict"];
+            /** @description Whether the critical gates changed the verdict that the judge returned. Data class: Internal. */
+            has_critical_gate_override: boolean;
+            /** @description The scores of the last evaluation. Data class: Internal. */
             scores: components["schemas"]["JudgeScores"];
             /** @description Whether the judge found a critical policy violation or an unauthorized commitment. Data class: Internal. */
             has_critical_policy_violation: boolean;
-            /** @description Whether the non-compensable critical gates on factual grounding and policy compliance passed. Data class: Internal. */
+            /** @description Whether the critical gates on factual grounding and policy compliance passed. Data class: Internal. */
             can_pass_critical_gates: boolean;
             /**
-             * @description Why the verdict is `INSUFFICIENT`. Present exactly when `verdict` is `INSUFFICIENT`. Data class: Internal.
+             * @description Why the verdict is `insufficient`. Present exactly when `verdict` is `insufficient`. Data class: Internal.
              * @enum {string}
              */
             insufficiency_type?: "missing_source_evidence" | "missing_customer_info";
-            /** @description The issues the judge named, at most five, each at most 160 characters. Absent when it named none. Data class: Confidential. */
+            /** @description The issues that the judge named, at most five. Absent when it named none. Data class: Confidential. */
             issues?: string[];
-            /** @description The claims of the draft that the judge found unsupported, at most five, each at most 160 characters. Absent when it found none. Data class: Confidential. */
+            /** @description The claims of the draft that the judge found unsupported, at most five. Absent when it found none. Data class: Confidential. */
             unsupported_claims?: string[];
-            /** @description The number of regeneration attempts that ran before this evaluation, from 0 to 1. Data class: Internal. */
+            /** @description The number of regenerations that ran before the last evaluation, 0 or 1. Data class: Internal. */
             regeneration_count: number;
-            /** @description The time the judge call took, in milliseconds. Data class: Internal. */
+            /** @description The time of every judge call of the request together, in milliseconds. Data class: Internal. */
             execution_duration_ms: number;
+            /** @description When the last evaluation ended. Data class: Internal. */
+            evaluated_at: components["schemas"]["Timestamp"];
             /**
-             * @description Execution status of the judge evaluation. Data class: Internal.
+             * @description What the pipeline did after the evaluation: `draft_ready` showed the draft, `abstained` asked staff for information, `judge_rejected` discarded the draft after its one regeneration, and `llm_unavailable` discarded it because the judge output was unusable. Consumers show an unknown value as an unspecified decision (CON-22). Data class: Internal.
              * @enum {string}
              */
-            execution_status?: "EXECUTED" | "FAILED" | "TIMED_OUT" | "NOT_EXECUTED";
-            /**
-             * Format: date-time
-             * @description UTC timestamp when the evaluation completed. Data class: Internal.
-             */
-            evaluated_at?: string;
-            /**
-             * @description The initial verdict returned by the judge before critical gate overrides or regeneration. Data class: Internal.
-             * @enum {string}
-             */
-            initial_verdict?: "PASS" | "FLAG" | "FAIL" | "INSUFFICIENT";
-            /** @description True when the critical gates overrode the initial judge verdict. Data class: Internal. */
-            has_critical_gate_override?: boolean;
-            /** @description Final system decision after judge evaluation and critical gates. Data class: Internal. */
-            final_decision?: string;
-            /** @description Judge reasoning when produced by the provider. Data class: Confidential. */
-            reasoning?: string | null;
-            /** @description History of regeneration attempts triggered by FAIL verdicts. Data class: Confidential. */
+            final_decision: "draft_ready" | "abstained" | "judge_rejected" | "llm_unavailable";
+            /** @description The regeneration that a `fail` verdict started, if any. Absent when none ran. Data class: Confidential. */
             regeneration_attempts?: components["schemas"]["RegenerationAttempt"][];
         };
-        /** @description One stage of the unified pipeline trace. A stage that did not run keeps its place with the status `NOT_EXECUTED`, so the order of the stages is the same for every outcome. Data class: Internal. */
+        /** @description One stage of the pipeline trace. A stage that did not run keeps its place with the status `not_executed`, so the order of the stages is the same for every outcome. Data class: Internal. */
         TraceStage: {
-            /** @description The machine identifier of the stage, such as `intent_classification`. Data class: Internal. */
-            stage_id: string;
-            /** @description The human-readable name of the stage. Data class: Internal. */
-            name: string;
             /**
-             * @description The execution status: `SUCCESS`, `FAILED`, `SKIPPED`, or `NOT_EXECUTED`. Data class: Internal.
+             * @description The stage. Consumers show an unknown value by its `name` (CON-22). Data class: Internal.
              * @enum {string}
              */
-            status: "SUCCESS" | "FAILED" | "SKIPPED" | "NOT_EXECUTED";
-            /** @description The time the stage took, in milliseconds; 0 when it did not run. Data class: Internal. */
+            stage_id: "text_normalization" | "distilbert_inference" | "intent_classification" | "knowledge_retrieval" | "draft_generation" | "grounding_validation" | "llm_judge" | "critical_gates" | "regeneration" | "final_decision";
+            /** @description The name of the stage for people. Data class: Internal. */
+            name: string;
+            /** @description Whether the stage ran and how it ended. Data class: Internal. */
+            status: components["schemas"]["TraceStageStatus"];
+            /** @description The time of the stage, in milliseconds; 0 when it did not run. Data class: Internal. */
             duration_ms: number;
-            /** @description The inputs of the stage as recorded, with no customer message and no draft text. Absent when the stage took none. Data class: Confidential. */
+            /** @description What the stage received, as counts, versions, and labels; never a message, a prompt, or a draft. Absent when the stage took none. Data class: Internal. */
             inputs?: {
-                [key: string]: unknown;
+                [key: string]: components["schemas"]["TraceValue"];
             };
-            /** @description The outputs of the stage as recorded. Absent when the stage produced none. Data class: Confidential. */
+            /** @description What the stage produced, as counts, versions, and labels; never a draft. Absent when the stage produced none. Data class: Internal. */
             outputs?: {
-                [key: string]: unknown;
+                [key: string]: components["schemas"]["TraceValue"];
             };
-            /** @description The failure detail of a stage with the status `FAILED`. Data class: Internal. */
-            error_details?: string;
-            /** @description Why a stage was skipped or did not run. Data class: Internal. */
-            reason?: string;
+            /** @description Why the stage failed. Present exactly when `status` is `failed`. Data class: Internal. */
+            failure_reason_code?: components["schemas"]["AiReasonCode"];
+            /**
+             * @description Why the stage did not run. Present exactly when `status` is `not_executed` or `skipped`. Consumers show an unknown value as an unspecified reason (CON-22). Data class: Internal.
+             * @enum {string}
+             */
+            skip_reason?: "routing_did_not_recommend_a_draft" | "no_draft_to_check" | "no_draft_to_judge" | "no_evaluation_to_gate" | "no_regeneration_needed";
         };
-        /** @description The unified execution trace of one drafting call, stage by stage, in chronological order. Every outcome carries the same stages: the ones that did not run say `NOT_EXECUTED` instead of disappearing, and a failed stage keeps its failure. Data class: Internal. */
+        /** @description The trace of one drafting call, stage by stage, in the order of the pipeline. Every outcome carries the same stages: the ones that did not run say `not_executed` instead of disappearing, and a failed stage keeps its reason code. Data class: Internal. */
         PipelineTrace: {
             /** @description The end-to-end time of the call, in milliseconds. Data class: Internal. */
             total_duration_ms: number;
-            /** @description The stages in chronological order: text normalization, DistilBERT inference, intent classification, knowledge retrieval, Gemini writer, grounding validation, Gemini Judge, critical gates, regeneration, and final decision. Data class: Confidential. */
+            /** @description The stages in chronological order: text normalization, DistilBERT inference, intent classification, knowledge retrieval, Gemini writer, grounding validation, Gemini Judge, critical gates, regeneration, and final decision. Data class: Internal. */
             stages: components["schemas"]["TraceStage"][];
             /** @description Separated stage durations in milliseconds so aggregate LLM time is never conflated with judge time. Data class: Internal. */
             stage_durations?: {
@@ -1759,9 +1766,12 @@ export interface components {
                 total_ms?: number;
             };
         };
-        /** @description Per-suggestion developer observability payload: unified pipeline trace and LLM-as-a-Judge evaluation. Read-only for staff and manager in dev mode. Data class: Confidential. */
+        /** @description The developer details of one suggestion: its pipeline trace and the evaluation of the runtime judge, as `ai-service` returned them. Data class: Confidential. */
         SuggestionDeveloperDetails: {
-            /** @description The suggestion identifier. Data class: Internal. */
+            /**
+             * Format: uuid
+             * @description The suggestion identifier. Data class: Internal.
+             */
             suggestion_id: string;
             /** @description The W3C trace ID of the suggestion run. Data class: Internal. */
             trace_id: string;
@@ -1769,9 +1779,9 @@ export interface components {
             ticket_id: string;
             /** @description True when the stored suggestion payload no longer matches the current contract. Data class: Internal. */
             has_defect: boolean;
-            /** @description The LLM-as-a-Judge evaluation when available. Data class: Confidential. */
+            /** @description The evaluation of the runtime judge. Absent when the judge did not run or its call failed, and when `has_defect` is true. Data class: Confidential. */
             evaluation?: components["schemas"]["JudgeEvaluation"];
-            /** @description The stage-by-stage pipeline trace when available. Data class: Confidential. */
+            /** @description The pipeline trace of the drafting call. Absent when the draft part has no result yet, and when `has_defect` is true. Data class: Internal. */
             pipeline_trace?: components["schemas"]["PipelineTrace"];
         };
         /**

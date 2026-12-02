@@ -1,0 +1,9 @@
+description: >-
+  Whether a trace stage ran and how it ended. Consumers show an unknown value as an unspecified
+  status (CON-22). Data class: Internal.
+type: string
+enum:
+  - success
+  - failed
+  - skipped
+  - not_executed

@@ -1,9 +1,9 @@
 # Design: Runtime LLM-as-a-Judge Evaluator in ai-service
 
-- **Status:** Draft
+- **Status:** Approved
 - **Owner:** FatPandaC8
 - **Reviewers:** Goldfish review panel (egm-review)
-- **Last reviewed:** 2026-11-28
+- **Last reviewed:** 2026-12-02
 - **Related:** [Requirements](../product/requirements.md) (FR-03, FR-04, FR-06, NFR-07, NFR-08), [Errors and reliability](../rules/errors-and-reliability.md) (ERR-10), [Security and privacy](../rules/security-and-privacy.md) (SEC-06, SEC-24, SEC-25, SEC-26, SEC-40), [Logging and observability](../rules/logging-and-observability.md) (LOG-09 to LOG-12, LOG-20, LOG-29), [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md)
 
 ## Summary
@@ -163,9 +163,9 @@ flowchart TD
 
 ## Observability
 
-- **Events (`LOG-11`, `LOG-12`):** Add `draft.judged`, `draft.judge_failed`, and `draft.regenerated` to `EventName` and `EVENT_DESCRIPTIONS` in [events.py](../../ai-service/app/platform/domain/events.py).
+- **Events (`LOG-11`, `LOG-12`):** Add `draft.judged`, `draft.judge_failed`, and `draft.regenerated` to `EventName` and `EVENT_DESCRIPTIONS` in [events.py](../../ai-service/app/platform/domain/events.py). A judge call that fails is recorded by `draft.judge_failed` alone, with `reason_code`, `judge_ms`, and `regen_count`; no `llm.call_failed` or `grounding.check_failed` repeats it ([LOG-17](../rules/logging-and-observability.md), [ERR-05](../rules/errors-and-reliability.md#handling-rules)).
 - **Spans (`LOG-20`):** Wrap Judge and regeneration calls in `evaluate_draft` and `regenerate_draft` spans.
-- **Attributes (`LOG-10`, `LOG-29`):** Register scalar attributes in `ALLOWED_ATTRIBUTES` in [logging_setup.py](../../ai-service/app/platform/adapters/logging_setup.py): `judge_status`, `judge_ms`, `regen_count`, `regen_outcome`, `judge_error_category`, and integer basis-point scores (`0..1000`, e.g., `factual_grounding_bps`, matching `EventAttributeValue = str | int | bool`). Never log raw messages, drafts, `staff_note`, prompts, or full LLM payloads.
+- **Attributes (`LOG-10`, `LOG-29`):** Register scalar attributes in `ALLOWED_ATTRIBUTES` in [logging_setup.py](../../ai-service/app/platform/adapters/logging_setup.py): `judge_status`, `judge_ms`, `regen_count`, `regen_outcome`, and integer basis-point scores (`0..1000`, e.g., `factual_grounding_bps`, matching `EventAttributeValue = str | int | bool`). Never log raw messages, drafts, `staff_note`, prompts, or full LLM payloads.
 
 ## Security and privacy
 

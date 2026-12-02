@@ -1,9 +1,9 @@
 # Design: Developer observability in dev mode
 
-- **Status:** Draft
+- **Status:** Approved
 - **Owner:** SupportIQ maintainers
 - **Reviewers:** Contracts gatekeeper, UI maintainers, security reviewer
-- **Last reviewed:** 2026-11-30
+- **Last reviewed:** 2026-12-02
 - **Related:** [UI rules](../rules/ui.md) (UI-35, UI-36, UI-37, UI-40), [security and privacy](../rules/security-and-privacy.md) (SEC-01, SEC-02, SEC-03, SEC-16, SEC-20), [architecture](../rules/architecture.md) (ARCH-03, ARCH-08, ARCH-12, ARCH-21, ARCH-33), [contracts](../rules/contracts.md) (CON-01, CON-08, CON-19, CON-21, CON-22), [ADR-0012](../decisions/0012-roles-v1.md), [runtime LLM-as-a-Judge design](runtime-llm-evaluator.md)
 
 ## Summary
@@ -95,9 +95,12 @@ A new read-only `GET` operation:
 
 New schemas:
 
-- `SuggestionDeveloperDetails`: `suggestion_id`, `pipeline_trace`, `evaluation`, and a `defect` marker for a stored result that no longer matches the contract.
-- `PipelineTrace` and `TraceStage`: `stage_id`, `name`, `status` (`success`, `failed`, `skipped`, `not_executed`), `duration_ms`, `inputs`, `outputs`, `error`. `skipped` renders as `NOT EXECUTED`.
-- `JudgeEvaluation` and `JudgeScores`: the fields the judge actually returned, plus `started_at`, `duration_ms`, `regeneration_count`, `final_decision`, and `initial_verdict`. Reasoning is present only when the provider produced it.
+- `SuggestionDeveloperDetails`: `suggestion_id`, `trace_id`, `ticket_id`, `has_defect`, and the optional `pipeline_trace` and `evaluation`. Both are absent when `has_defect` is true.
+- `PipelineTrace`, `TraceStage`, `TraceStageStatus`, and `TraceValue`: `stage_id` (an enum of the ten stages), `name`, `status` (`success`, `failed`, `skipped`, `not_executed`), `duration_ms`, `inputs` and `outputs` (labels, counts, versions, scores, and flags only, never a message or a draft), `failure_reason_code` (an `AiReasonCode`, exactly when `status` is `failed`), and `skip_reason` (an enum, exactly when the stage did not run).
+- `JudgeEvaluation`, `JudgeScores`, `JudgeVerdict`, `JudgeCriterion`, and `RegenerationAttempt`: the verdict and the verdict before the critical gates (`pass`, `flag`, `fail`, `insufficient`), the scores, the critical gates, the findings, `evaluated_at`, `execution_duration_ms`, `regeneration_count`, and `final_decision` (an enum). There is no reasoning field: the runtime judge returns none ([runtime LLM-as-a-Judge design](runtime-llm-evaluator.md)).
+- A `RegenerationAttempt` holds `original_draft_char_count` and `regenerated_draft_char_count`, the lengths of the two drafts, never their text. A draft that the judge rejected is never shown ([ESC-05](../product/requirements.md#41-escalation-and-fallback-rules)), and the developer details are no exception.
+
+Every enum value is `lower_snake_case` ([CON-18](../rules/contracts.md#naming)), and an absent field replaces `null` ([CON-08](../rules/contracts.md)). `backend` serves the details to `staff` and `manager` by role alone: dev mode is a display preference of the console and grants nothing, so `backend` does not and cannot check it.
 
 Every field carries its data class ([SEC-03](../rules/security-and-privacy.md#data-classification)).
 
@@ -111,10 +114,12 @@ No migration. `backend` already stores the exact `ai-service` body in `suggestio
 |---|---|---|
 | The role may not read the ticket | `403`, no data in the body | Integration test per role |
 | The suggestion is not the current one, or does not exist | `404` | Integration test |
-| The stored result no longer matches the contract | `200` with `defect`, empty trace and evaluation | Unit test with an old row |
-| A stage did not run | `status: skipped`, shown as `NOT EXECUTED` | Unit test per stage |
-| A stage failed | `status: failed` with the recorded error; later stages stay visible | Unit test |
-| The judge returned no reasoning | The reasoning field is absent, never an empty string | Contract test |
+| The stored result no longer matches the contract, such as a row stored with the text of a rejected draft | `200` with `has_defect: true`, no trace and no evaluation | Unit test with an old row |
+| A stage did not run | `status: not_executed` with its `skip_reason` | Unit test per stage |
+| A stage failed | `status: failed` with its `failure_reason_code`; later stages stay visible | Unit test |
+| The judge call failed | No `evaluation`; the `llm_judge` stage is `failed` with the reason code | Unit test |
+| The judge rejected a draft | The regeneration attempt holds the lengths of the drafts, never their text | Unit test |
+| The read of the details failed | The modal shows a fixed message, never the error text | Frontend test |
 
 The view is read-only throughout: it never sends a reply, approves a refund, changes an order, or edits data ([FR-04, FR-06](../product/requirements.md), [DATA-23](../rules/data-and-ml.md#splits-and-evaluation-protocol), [DATA-25](../rules/data-and-ml.md#leakage)).
 
@@ -152,6 +157,12 @@ The developer endpoints log the operation, the role, the suggestion identifier, 
 
 Rollback: the operations are additive and read-only; removing the routes and the sections restores the previous behavior without a migration.
 
+### Decisions
+
+1. **No text of a rejected draft.** The trace and the evaluation keep the findings of the judge and the lengths of the drafts, never their text, so a rejected draft is never shown, also not in dev mode (ESC-05). Decided on 2026-12-02 by the project lead.
+2. **No judge reasoning.** The runtime judge returns no reasoning, so the contract has no reasoning field.
+3. **Radix primitives.** The modal is a Radix Dialog and its tabs are Radix Tabs (`@radix-ui/react-tabs`), as [UI-31](../rules/ui.md) requires of interactive widgets. Decided on 2026-12-02 by the project lead.
+
 ### Open questions
 
-1. **Does the judge reasoning belong in the panel?** It is Confidential and may quote the masked customer message. The team must confirm that `staff` and `manager` may see it, or that it is shown only in a local build.
+None.

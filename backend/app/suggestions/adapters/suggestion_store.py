@@ -21,13 +21,13 @@ from app.platform.persistence import (
     parse_optional_stored_enum,
     parse_stored_enum,
 )
-from app.suggestions.adapters import generated as contract
 from app.suggestions.adapters.ai_service_payloads import (
     parse_stored_analysis,
     parse_stored_draft_outcome,
     parse_stored_order_context,
     to_request_body,
 )
+from app.suggestions.adapters.developer_details_payload import developer_details
 from app.suggestions.adapters.tables import (
     SuggestionJobRow,
     SuggestionPartRow,
@@ -48,6 +48,7 @@ from app.suggestions.domain import (
     PartStatus,
     PendingPart,
     Suggestion,
+    SuggestionDeveloperDetails,
     SuggestionId,
     SuggestionPart,
     SuggestionProgress,
@@ -220,8 +221,16 @@ class PostgresSuggestionStore:
 
     async def load_developer_details(
         self, ticket_id: SuggestionTicketId, suggestion_id: SuggestionId
-    ) -> dict[str, object] | None:
-        """Load developer observability details (trace, judge) for one suggestion."""
+    ) -> SuggestionDeveloperDetails | None:
+        """Load the developer details of one suggestion of a ticket.
+
+        Args:
+            ticket_id: The ticket.
+            suggestion_id: The suggestion.
+
+        Returns:
+            The details, or None when the suggestion is unknown or belongs to another ticket.
+        """
         try:
             suggestion_uuid = UUID(str(suggestion_id))
         except ValueError:
@@ -236,7 +245,6 @@ class PostgresSuggestionStore:
         ).scalar_one_or_none()
         if row is None:
             return None
-
         draft_part = (
             await self._session.execute(
                 select(SuggestionPartRow).where(
@@ -245,20 +253,13 @@ class PostgresSuggestionStore:
                 )
             )
         ).scalar_one_or_none()
-
-        eval_payload, trace_payload, has_defect = _extract_draft_observability(draft_part)
-
-        details: dict[str, object] = {
-            "suggestion_id": str(row.suggestion_id),
-            "trace_id": row.trace_id,
-            "ticket_id": row.ticket_id,
-            "has_defect": has_defect,
-        }
-        if eval_payload is not None:
-            details["evaluation"] = eval_payload
-        if trace_payload is not None:
-            details["pipeline_trace"] = trace_payload
-        return details
+        result = None if draft_part is None else draft_part.result
+        return developer_details(
+            SuggestionId(str(row.suggestion_id)),
+            TraceId(row.trace_id),
+            SuggestionTicketId(row.ticket_id),
+            result,
+        )
 
 
 class PostgresSuggestionJobStore:
@@ -468,26 +469,3 @@ def _oldest_claimable_job(now: datetime) -> ScalarSelect[UUID]:
         .with_for_update(skip_locked=True)
         .scalar_subquery()
     )
-
-
-def _extract_draft_observability(
-    draft_part: SuggestionPartRow | None,
-) -> tuple[dict[str, object] | None, dict[str, object] | None, bool]:
-    if draft_part is None or draft_part.result is None:
-        return None, None, False
-    try:
-        outcome = contract.DraftOutcome.model_validate(draft_part.result)
-    except Exception:
-        return None, None, True
-    root = outcome.root
-    eval_payload = (
-        root.evaluation.model_dump(mode="json", exclude_none=False)
-        if isinstance(root.evaluation, contract.JudgeEvaluation)
-        else None
-    )
-    trace_payload = (
-        root.pipeline_trace.model_dump(mode="json", exclude_none=False)
-        if isinstance(root.pipeline_trace, contract.PipelineTrace)
-        else None
-    )
-    return eval_payload, trace_payload, False

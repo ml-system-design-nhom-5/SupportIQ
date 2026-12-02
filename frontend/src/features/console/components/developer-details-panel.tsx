@@ -33,7 +33,6 @@ export function DeveloperDetailsPanel({ suggestion, ticketId }: DeveloperDetails
     <DeveloperDetailsView
       details={details}
       ticketId={ticketId}
-      suggestionId={details.suggestionId}
       {...optionalField("traceHref", traceHref)}
     />
   );
