@@ -45,6 +45,7 @@ An architecture decision record (ADR) captures one significant decision: its con
 | [0035](0035-automatic-deploy-after-a-merge-into-main.md) | Automatic deploy after a merge into `main` | Accepted | 2026-11-29 |
 | [0036](0036-intent-model-fit3-v19-release.md) | Serving intent model `fit3-v19` in a new release | Accepted | 2026-12-01 |
 | [0037](0037-deleting-pipeline-artifacts-and-root-tests.md) | Archiving baseline runs and deleting `pipeline/`, `artifacts/`, and root `tests/` | Accepted | 2026-12-01 |
+| [0038](0038-star-ratings-of-support-replies.md) | Star ratings of support replies in the shop | Proposed | 2026-12-02 |
 
 Notes on the index:
 

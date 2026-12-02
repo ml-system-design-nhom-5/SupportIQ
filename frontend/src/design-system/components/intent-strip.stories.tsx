@@ -6,11 +6,24 @@ import { IntentStrip } from "@/design-system/components/intent-strip";
 
 /** A correction from the strip, with a few intents in Other intent. */
 const correction = {
-  otherIntents: [
-    { value: "cancel_order", name: "Cancel order" },
-    { value: "request_refund", name: "Request refund" },
-    { value: "return_product", name: "Return product" },
-    { value: "track_order", name: "Track order" },
+  otherIntentSections: [
+    [
+      {
+        name: "Orders",
+        intents: [
+          { value: "cancel_order", name: "Cancel order" },
+          { value: "track_order", name: "Track order" },
+        ],
+      },
+      {
+        name: "Returns and refunds",
+        intents: [
+          { value: "request_refund", name: "Request refund" },
+          { value: "return_product", name: "Return product" },
+        ],
+      },
+    ],
+    [{ name: "Not a supported intent", intents: [{ value: "add_product", name: "Add product" }] }],
   ],
   isSending: false,
   onUseIntent: fn(),
@@ -89,6 +102,8 @@ export const OtherIntentOpen: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Other intent" }));
 
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Orders" }));
+
     await expect(await screen.findByRole("menuitem", { name: "Cancel order" })).toBeVisible();
   },
 };
@@ -104,6 +119,8 @@ export const ChooseAnIntentOtherIntentOpen: Story = {
   render: () => <IntentChoice candidates={choiceCandidates} correction={correction} />,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Other intent" }));
+
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Returns and refunds" }));
 
     await expect(await screen.findByRole("menuitem", { name: "Return product" })).toBeVisible();
   },

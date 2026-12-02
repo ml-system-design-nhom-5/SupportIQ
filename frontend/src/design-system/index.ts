@@ -90,6 +90,7 @@ export { RowListItem } from "@/design-system/components/row-list-item";
 export type { SourceListItem } from "@/design-system/components/source-list";
 export { SourceList } from "@/design-system/components/source-list";
 export { StaffNote } from "@/design-system/components/staff-note";
+export { RatedStars, StarRatingForm } from "@/design-system/components/star-rating";
 export { StateMessage } from "@/design-system/components/state-message";
 export { StatusBadge } from "@/design-system/components/status-badge";
 export { StatusBanner } from "@/design-system/components/status-banner";

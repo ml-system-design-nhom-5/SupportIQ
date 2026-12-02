@@ -16,6 +16,7 @@ from app.reports.domain.report import (
     Escalations,
     HandlingTime,
     LlmCost,
+    ReplyRatings,
     TicketCounts,
 )
 from app.reports.domain.report_rules import ReportPeriod
@@ -49,6 +50,10 @@ class TicketFigures(Protocol):
         Returns:
             The counts, overall and by staff reason code.
         """
+        ...
+
+    async def load_reply_ratings(self, period: ReportPeriod) -> ReplyRatings:
+        """Count the customers' ratings of replies of the period, by star value (ADR-0038)."""
         ...
 
 

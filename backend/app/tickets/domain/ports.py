@@ -11,6 +11,7 @@ from app.tickets.domain.escalations import Escalation
 from app.tickets.domain.proposals import ReplyProposal
 from app.tickets.domain.replies import SentReply
 from app.tickets.domain.tickets import (
+    ReplyRatingRecord,
     ShopTicket,
     ShopTicketRecord,
     TicketId,
@@ -28,6 +29,14 @@ class TicketStore(Protocol):
 
         Returns:
             The identifier that the database gave the ticket.
+        """
+        ...
+
+    async def insert_reply_rating(self, record: ReplyRatingRecord) -> bool:
+        """Insert the rating of a reply, unless the ticket has one already (ADR-0038).
+
+        Returns:
+            True when the rating was inserted, False when the ticket had one.
         """
         ...
 

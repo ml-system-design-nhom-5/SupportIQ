@@ -1,9 +1,9 @@
 # Design: Console UI
 
-- **Status:** Approved
+- **Status:** In review
 - **Owner:** frontend engineer
 - **Reviewers:** backend engineer, ML engineer, RAG engineer, contracts gatekeeper
-- **Last reviewed:** 2026-11-25
+- **Last reviewed:** 2026-12-02
 - **Related:** [Requirements](../product/requirements.md) (FR-01, FR-04 to FR-07, FR-10, NFR-08, NFR-11, ESC-01 to ESC-05), [ADR-0006](../decisions/0006-staff-feedback-and-reason-codes.md), [ADR-0008](../decisions/0008-ui-design-system.md), [ADR-0009](../decisions/0009-demo-accounts-and-cookie-sessions.md), [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md), [ADR-0012](../decisions/0012-roles-v1.md), [ADR-0014](../decisions/0014-citations-to-order-context.md), [ADR-0015](../decisions/0015-account-creation-and-password-changes.md), [ADR-0019](../decisions/0019-one-label-for-text-in-the-placeholder-syntax.md), [ADR-0022](../decisions/0022-server-sent-events-for-suggestion-progress.md), [contracts v1 design](contracts-v1.md) (revision 2), [backend ticket workflow design](backend-ticket-workflow.md), [account management design](account-management.md), [UI rules](../rules/ui.md)
 
 ## Summary
@@ -23,6 +23,8 @@ This design follows ADR-0012, ADR-0010, and ADR-0014, the last two accepted on 2
 **Revision of 2026-11-15, for [ADR-0022](../decisions/0022-server-sent-events-for-suggestion-progress.md), the decisions of phase 3, the Reports page, and dev mode:** the project lead decided these points from 2026-11-13 to 2026-11-14 and approved this revision on 2026-11-15. Its labels and rules are those of the `frontend` code of 2026-11-15. The inbox polls every 30 s, and the workspace learns the progress of a suggestion from the stream of ADR-0022 while a part is `pending`, with a poll every 30 s as the fallback ([Inbox](#inbox), [Flow](#flow)); this replaces the 15 s and 2 s intervals of the revision of 2026-11-12 (second). An escalated ticket with a ready draft shows the escalation above the draft panel; staff see an escalated ticket read-only; a manager sees the staff reason codes and note under the staff proposal; Escalate ticket stays enabled while a part is `pending`, and a manager sees it disabled with "Only staff escalate a ticket. Managers handle escalated tickets.", or with "Only staff escalate a ticket or submit a reply for approval." on an `open` ticket in manual handling, where Submit for approval is disabled too; and on a ticket that requires authority, staff who read it while it awaits approval see Submit for approval, disabled, in the place of Send reply ([Actions](#actions), [States](#states)). The [Reports](#reports) section defines the sections, the periods, and the target of the assisted handling time, and the draft status `llm_unavailable` gets its own label on the Reports page only, as the sentence that this revision adds to UI-12 allows ([Status presentations](#status-presentations-ui-12)). The developer details and the two settings of dev mode are defined ([Workspace regions](#workspace-regions), [Frontend settings](#frontend-settings)). After a send that a colleague's escalation or proposal refused, the unsent text stays visible in a read-only block with Copy ([Flow](#flow), step 6). Seven mockups are drawn again and one is added ([Rollout](#rollout), step 7). The earlier decisions are kept under [Alternatives considered](#alternatives-considered).
 
 **Revision of 2026-11-15, for the layout:** the inbox and the AI sidebar can be resized and collapsed, and a collapsed column keeps a narrow rail ([Column controls](#column-controls)). This answers the open question about collapsing the inbox. The project lead approved the direction and the dependency on 2026-11-15, and on the same day settled the width limits, approved the header name "AI details", and chose a mark for a hidden staff note on the rail of the AI sidebar; the lead approved this revision and the sentence that it adds to [UI-15](../rules/ui.md#console-interaction) on 2026-11-15 ([Rollout](#rollout), step 12). The fixed widths are kept under [Alternatives considered](#alternatives-considered).
+
+**Revision of 2026-12-02, in review, for narrow windows and the Other intent menu:** a measurement on 2026-12-02 found that below 1064 px, the sum of the column limits, the layout library squeezes the inbox and the AI sidebar under their limits while the console still draws their full content. Below that width the inbox shows one letter per line, AI details runs past the edge of the window, and the page scrolls sideways. Browser zoom reaches such widths on a 1280 px screen. This revision defines what gives way: the columns collapse to their rails on their own, the inbox first, without changing the saved preference ([Narrow windows](#narrow-windows)). It proposes a new text for [UI-33](../rules/ui.md#layout-and-performance) ([Rule change](#rule-change)). It also groups the Other intent menu by the business areas of the 12 in-scope intents ([Other intent menu](#other-intent-menu)). The earlier menu is kept under [Alternatives considered](#alternatives-considered). The fixes of the same day that need no revision (the ticket header moves the customer and the time received to a line of their own when they do not fit whole, so they are never cut; panel headers wrap; and tables scroll inside their own box) are in the `frontend` code and change no decision here.
 
 ## Goals and non-goals
 
@@ -98,6 +100,18 @@ The inbox and the AI sidebar can each be resized and collapsed, so staff can giv
 - **Dependency.** `frontend` builds the splitters with `react-resizable-panels`, the library of the Resizable component of shadcn/ui ([ADR-0008](../decisions/0008-ui-design-system.md)). The project lead approved it on 2026-11-15, and `frontend` records the reason in its dependency table ([WF-27](../rules/workflow.md#dependencies)).
 - **Risk of over-trust ([ASM-04](../product/requirements.md#6-assumptions-and-constraints)).** A collapsed AI sidebar hides the recommendation, the staff note, and the Sources list, which help staff check the draft. The warnings, the lock of Send reply until each warning is acknowledged, the citation markers with their popovers, and the Authority banner stay in the reply area and the header, so no guardrail depends on the AI sidebar. Its rail stays on screen, and one click opens it.
 
+#### Narrow windows
+
+Proposed in the revision of 2026-12-02. The columns need 1064 px with the inbox open: 200 + 16 + 520 + 16 + 280 + 32 for the limits, the splitters, and the padding. A window can be narrower than the 1280 px of UI-33, for example a 1280 px screen at 125 % zoom, which leaves 1024 px.
+
+- **What gives way, in order.** When the columns no longer fit at their limits, the inbox collapses to its rail first. If the window is still too narrow, the AI sidebar collapses to its rail next. Staff then keep the ticket and its AI evidence for as long as possible, because the evidence helps them check the draft ([ASM-04](../product/requirements.md#6-assumptions-and-constraints)). With both rails, the console needs 48 + 16 + 520 + 16 + 48 + 32 = 680 px. Below 680 px the console keeps that width and the page scrolls sideways.
+- **The preference does not change.** An automatic collapse is never saved as the account's preference ([Column controls](#column-controls), UI-15). When the window gets wider again, each column returns to the width and state that staff chose. `frontend` derives the state that it shows from two inputs, the saved preference and the width of the console, in one pure function, so there is no second flag that can go stale.
+- **Opening a rail while the window is narrow.** "Open inbox" or "Open AI details" opens the column for as long as the window stays narrow, and collapses the other side column if both cannot fit. This choice is not saved either.
+- **The rail of the AI sidebar** keeps the mark of a hidden staff note ([Column controls](#column-controls)), so staff see that a note is hidden.
+- **Focus.** When the column that holds the focus collapses on its own, the focus moves to the open button of its rail ([UI-30](../rules/ui.md#accessibility)).
+- **Never a squeezed column.** No column is ever drawn narrower than its lower limit with its full content. It is either open within its limits or a rail. While the inbox is open, its splitter stops where the ticket would get narrower than the middle column and the AI sidebar need.
+- **Token.** The least width, 680 px, is the token `--container-console` ([Design tokens](#design-tokens)).
+
 ![Layout, inbox collapsed, staff](assets/console-ui/layout-inbox-collapsed.png)
 
 ![Layout, AI details collapsed, manager](assets/console-ui/layout-sidebar-collapsed.png)
@@ -134,6 +148,25 @@ Placement rules:
 7. **Intent first.** The intent sits directly under the customer message, before the draft. A wrong intent changes which documents reach the LLM ([requirements §7](../product/requirements.md#7-risks-and-required-controls)), so staff check it first and correct it before they read the draft. The inbox also shows the intent and confidence of each ticket.
 8. **Order status stays visible.** Facts that a draft takes from the order (for example "your refund is under review") carry an order citation ([ADR-0014](../decisions/0014-citations-to-order-context.md)), so staff can see which sentences to check against the order. The statuses stay visible without a click; only the details open on demand.
 9. **Order data is not AI output.** It never carries the `ai` marker and never sits in the AI sidebar. The popover says "From order records, not AI". An order citation marker inside a draft uses neutral colors and says the same.
+
+#### Other intent menu
+
+Proposed in the revision of 2026-12-02. Other intent opens a menu of groups, not one list of every intent. The first five groups are the business areas of the 12 in-scope intents ([requirements, In-scope intents](../product/requirements.md#32-in-scope-intents)). A separator then comes before one more group for the other 34 labels, which the product does not handle:
+
+| Group | Intents |
+|---|---|
+| Orders | Track order, Cancel order |
+| Delivery | Delivery time, Delivery issue, Shipping costs |
+| Returns and refunds | Return policy, Return product, Refund policy, Request refund, Refund status |
+| Payment | Payment issue |
+| Human support | Human agent |
+| Not a supported intent | The other 34, in alphabetical order of their names |
+
+- Each group opens its intents in a submenu. The keys follow the WAI-ARIA menu pattern: the up and down arrows move, the right arrow or Enter opens a group, and the left arrow or Escape closes it ([UI-30](../rules/ui.md#accessibility)).
+- As today, the menu leaves out the intent that the strip shows. A group that this leaves empty is not shown.
+- The last group keeps an intent outside the 12 within reach. Staff then record a request that the product does not handle as what it is, and the ticket goes to manual handling ([ESC-02](../product/requirements.md#41-escalation-and-fallback-rules)), instead of being recorded as a wrong in-scope intent ([FR-01](../product/requirements.md#4-functional-requirements)).
+- The groups are a fixed mapping in `frontend`, taken from the requirements. A change to the in-scope intents changes the mapping in the same change. The contract and what staff send and what is recorded do not change.
+- The quick choices, "Not right? Use:" with the next two candidates, stay as they are.
 
 ### Inbox
 
@@ -316,6 +349,7 @@ The page shows the fields of `getConsoleReport` for a chosen period ([contracts 
 | Tickets | Created, assisted; Created, manual; Closed, assisted; Closed, manual | Tickets |
 | Draft decisions | Approved; Edited; Rejected | Replies, each with its share |
 | Speed | End-to-end latency p50; End-to-end latency p95; Tickets measured for latency; Handling time p50, assisted; Handling time p50, manual; Closed tickets measured, assisted; Closed tickets measured, manual | Seconds, or minutes and seconds; tickets |
+| Reply ratings | Ratings; Average, such as "4.2 out of 5", or "No ratings"; 5 stars down to 1 star ([reply ratings design](reply-ratings.md), ADR-0038) | Ratings |
 | AI health and cost | AI error rate; LLM cost, total; LLM cost per suggestion that called the LLM; Suggestions that called the LLM | A share with the failed and the counted suggestions; US dollars; suggestions |
 | Escalations by staff reason | Escalations, then one row per staff reason code | Escalations |
 | AI outcomes | One row per completed draft status, with `llm_unavailable` apart from `unavailable` ([Status presentations](#status-presentations-ui-12)) | Suggestions |
@@ -348,6 +382,7 @@ The page shows the fields of `getConsoleReport` for a chosen period ([contracts 
 | `success-subtle`, `warning-subtle`, `danger-subtle`, `info-subtle`, `ai-subtle` | `#F0FDF4`, `#FFFBEB`, `#FEF2F2`, `#F0F9FF`, `#F5F3FF` | Each role color on its subtle background is at least 4.7:1 |
 
 - Typography: Inter for UI text and JetBrains Mono for IDs and versions ([UI-08](../rules/ui.md#tokens)). Both are served from the `frontend` bundle, not from a third-party font server, so the Content Security Policy can keep blocking unknown origins ([SEC-23](../rules/security-and-privacy.md#input-and-output-handling)). Adding them follows the dependency rules ([WF-27](../rules/workflow.md#dependencies)).
+- Widths: the least width of the console, 680 px, is `--container-console`, proposed in the revision of 2026-12-02 ([Narrow windows](#narrow-windows)).
 - Spacing uses the steps of UI-07. Radius: 4, 6, and 8 px. Elevation: three shadow levels. Motion: 100 ms and 200 ms with `cubic-bezier(0.2, 0, 0, 1)` ([UI-09](../rules/ui.md#tokens)).
 
 ### Status presentations (UI-12)
@@ -437,6 +472,13 @@ An invalid value stops `frontend` at startup with the name of the setting ([ARCH
 - **"AI unavailable" for `llm_unavailable` on every screen:** the presentation until 2026-11-14. Replaced on the Reports page only, where the report counts `llm_unavailable` apart from `unavailable` ([Status presentations](#status-presentations-ui-12)).
 - **No unsent text after a reload into the read-only state:** the `frontend` code of 2026-11-15 showed the text only on an escalated ticket with a ready draft, and the message "Your text is kept" was then not true for the other two cases. Not kept: the project lead chose the read-only block with Copy on 2026-11-15 over dropping the words "Your text is kept" from the message, so staff can reuse their text, for example in a note to the manager.
 - **Fixed column widths, 272 px for the inbox and 340 px for the AI sidebar:** the layout until 2026-11-15. Replaced by [Column controls](#column-controls), because a fixed layout leaves the reply area no more room when staff compare a proposal with a draft or read a long message.
+- **Undefined behavior below the width of UI-33:** the layout until 2026-12-02. Replaced by [Narrow windows](#narrow-windows), because browser zoom brings a 1280 px screen below 1064 px, where the layout library squeezed columns under their limits.
+- **A fixed least width, with the page scrolling sideways below 1064 or 1280 px:** not chosen in the revision of 2026-12-02. It is the smallest change, but at 125 % zoom on a 1280 px screen the whole console would scroll sideways. It is kept as the behavior below 680 px.
+- **The AI sidebar collapses first:** not chosen, because it hides the sources and the staff note that staff need to check the draft ([ASM-04](../product/requirements.md#6-assumptions-and-constraints)).
+- **The AI sidebar as a drawer over the middle column:** not chosen, because staff could no longer compare the draft with its sources side by side.
+- **One list of every intent in Other intent:** the menu until 2026-12-02. Replaced by the [Other intent menu](#other-intent-menu), because staff had to read about 45 entries to find one of the 12 in-scope intents.
+- **Only the 12 in-scope intents in Other intent:** not chosen, because staff could not record a request outside the 12 as such.
+- **Other intent grouped by the 13 categories of the dataset:** not chosen, because staff mostly need the 12 in-scope intents, and a grouping of all 46 hides them among the others.
 - **The report label of `llm_unavailable` as an exception to UI-12 in this design:** the draft of 2026-11-15. Replaced by a sentence in UI-12 itself, because a design cannot set a rule aside ([RULE-06](../rules/README.md#changing-a-rule)).
 
 ## Testing and evaluation
@@ -485,6 +527,13 @@ An invalid value stops `frontend` at startup with the name of the setting ([ARCH
 10. Done on 2026-11-15, for the layout revision: `mockup.js` and `mockup.css` draw the column controls in three new mockups, [layout-inbox-collapsed.png](assets/console-ui/layout-inbox-collapsed.png), [layout-sidebar-collapsed.png](assets/console-ui/layout-sidebar-collapsed.png), and [layout-both-collapsed.png](assets/console-ui/layout-both-collapsed.png). The other mockups show the default widths without the splitters and the collapse buttons. After the decisions of the project lead on 2026-11-15, the two mockups with a collapsed AI sidebar were rendered again with the mark of a hidden staff note, because the draft of both holds a staff note.
 11. `frontend` builds the column controls with the width limits that the lead settled on 2026-11-15 and the mark of a hidden staff note.
 12. Done on 2026-11-15: the project lead approved both revisions of 2026-11-15 and the sentences that they add to [UI-12](../rules/ui.md#visual-semantics) and [UI-15](../rules/ui.md#console-interaction).
+13. Done on 2026-12-02: the revision of 2026-12-02 and the new text of UI-33 ([Rule change](#rule-change)) were approved, and UI-33 changed in [the UI rules](../rules/ui.md#layout-and-performance). `frontend` builds narrow windows and the Other intent menu, with a Playwright check of the console, Reports, and Accounts at 1280, 1064, 1024, 900, and 768 px that fails when an element runs past the window or past its column.
+
+### Rule change
+
+Text of UI-33, approved with the revision of 2026-12-02 and now in the UI rules ([RULE-06](../rules/README.md#changing-a-rule)):
+
+> **UI-33.** The console and the admin area target desktop widths of 1280 px and above. Below 1280 px, as with browser zoom, no content runs past the window or its column: the console columns collapse as the [console UI design](../design/console-ui.md#narrow-windows) defines, and wide tables scroll inside their own box. The shop supports widths from 360 px.
 
 ### Mockup sources
 
@@ -497,6 +546,8 @@ docs/design/assets/console-ui/render.sh
 The page loads Inter and JetBrains Mono from Google Fonts.
 
 ## Open questions
+
+- Revision of 2026-12-02: whether a short notice tells staff that a column collapsed on its own, or whether the rail alone is enough.
 
 - Keyboard movement through the inbox (arrow keys, or J and K). [UI-17](../rules/ui.md#console-interaction) forbids single-key shortcuts only for irreversible actions, so this is allowed.
 - The text of the manual-process instructions ([UI-26](../rules/ui.md#states)). The team provides it. The mockups show a stand-in line.

@@ -18,6 +18,7 @@ class OperationId(StrEnum):
     CREATE_SHOP_TICKET = "createShopTicket"
     LIST_SHOP_TICKETS = "listShopTickets"
     GET_SHOP_TICKET = "getShopTicket"
+    CREATE_SHOP_TICKET_RATING = "createShopTicketRating"
     LIST_CONSOLE_TICKETS = "listConsoleTickets"
     GET_CONSOLE_TICKET = "getConsoleTicket"
     RECORD_TICKET_VIEW = "recordTicketView"

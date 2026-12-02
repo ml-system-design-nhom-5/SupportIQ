@@ -93,4 +93,5 @@ async def _load_report(stores: ReportStores, period: ReportPeriod) -> ConsoleRep
         ai_error_rate=await stores.ai.load_ai_error_rate(period),
         llm_cost=await stores.ai.load_llm_cost(period),
         handling_time=await stores.tickets.load_handling_time(period),
+        reply_ratings=await stores.tickets.load_reply_ratings(period),
     )

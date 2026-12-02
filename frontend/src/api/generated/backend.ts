@@ -172,6 +172,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shop/tickets/{ticket_id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rate the reply of one of the caller's tickets
+         * @description Records the customer's rating of the reply to one of their tickets, from 1 to 5 stars (ADR-0038). Role: `customer`. `backend` checks in this order: the role (`403`); the ticket is one of the caller's shop tickets (`404`, the same answer as `getShopTicket`, SEC-17); the `Idempotency-Key`; staff sent the reply and the ticket has no rating yet (`409 invalid-ticket-state`); then the body (`422`). A rating never changes, and no role can change or delete it. A retry with the same `Idempotency-Key` and the same body returns the original `201`. A rating never reaches `ai-service`.
+         */
+        post: operations["createShopTicketRating"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/shop/tickets/{ticket_id}": {
         parameters: {
             query?: never;
@@ -868,6 +888,20 @@ export interface components {
             /** @description The customer's message, exactly as written. Data class: Confidential. */
             message: components["schemas"]["MessageText"];
         };
+        /** @description A rating of a reply, in whole stars from 1, the lowest, to 5, the highest. Data class: Internal. */
+        RatingStars: number;
+        /** @description The customer's rating of the reply to their ticket (ADR-0038). It has no text. Data class: Internal. */
+        CreateShopTicketRatingRequest: {
+            /** @description The rating, from 1 to 5 stars. Data class: Internal. */
+            stars: components["schemas"]["RatingStars"];
+        };
+        /** @description The customer's rating of the reply, which never changes once recorded. Data class: Internal. */
+        ShopTicketRating: {
+            /** @description The rating, from 1 to 5 stars. Data class: Internal. */
+            stars: components["schemas"]["RatingStars"];
+            /** @description When the customer rated the reply. Data class: Internal. */
+            rated_at: components["schemas"]["Timestamp"];
+        };
         /**
          * @description The status of a ticket as the customer sees it. It never shows the internal ticket state, a suggestion, a proposal, or an escalation. `received`: no reply was sent yet. `replied`: staff sent the reply, which the ticket holds. Consumers show an unknown value as `received`. Data class: Internal.
          * @enum {string}
@@ -887,6 +921,8 @@ export interface components {
             customer_status: components["schemas"]["ShopTicketStatus"];
             /** @description The reply that staff sent. Present exactly when `customer_status` is `replied`, and absent while it is `received`. Data class: Confidential. */
             reply?: components["schemas"]["ShopReplyView"];
+            /** @description The customer's rating of the reply. Present exactly when the customer rated it, which is possible only once `customer_status` is `replied` (ADR-0038). Data class: Internal. */
+            rating?: components["schemas"]["ShopTicketRating"];
         };
         /** @description The reply that staff sent to the customer. Data class: Confidential. */
         ShopReplyView: {
@@ -1589,6 +1625,22 @@ export interface components {
                 /** @description Tickets in `manual` mode. Data class: Internal. */
                 manual: components["schemas"]["ModeHandlingTime"];
             };
+            /** @description The customers' ratings of replies, counted by `rated_at` in the period (ADR-0038). It holds aggregates only, never the rating of one ticket. Data class: Internal. */
+            reply_ratings: {
+                /** @description The ratings in the period. Data class: Internal. */
+                rating_count: number;
+                /** @description The mean of the ratings in the period, from 1 to 5, rounded to two decimals. Absent when `rating_count` is 0. Data class: Internal. */
+                average_stars?: number;
+                /** @description The ratings per star value, always five entries, from 5 stars down to 1 star, including values without any rating. Data class: Internal. */
+                by_stars: components["schemas"]["StarRatingCount"][];
+            };
+        };
+        /** @description How many ratings in the period have one star value. Data class: Internal. */
+        StarRatingCount: {
+            /** @description The star value. Data class: Internal. */
+            stars: components["schemas"]["RatingStars"];
+            /** @description The ratings with this star value. Data class: Internal. */
+            rating_count: number;
         };
         /**
          * @description Whether `backend` could read the versions of `ai-service`. `available`: `ai-service` answered in time. `unavailable`: it did not answer in time, or answered with an error. Consumers treat an unknown value as `unavailable` (CON-22). Data class: Internal.
@@ -1952,6 +2004,15 @@ export interface components {
         };
         /** @description `idempotency-key-reused`: the `Idempotency-Key` was used before by the same account on the same operation with a different body or different path parameters (ERR-15). Or `invalid-ticket-state`: the ticket's state does not allow the operation, for example a `closed` ticket. Or `suggestion-pending`: a part of the current suggestion is still `pending`, so the authority flag may not be known yet. Or `suggestion-superseded`: the `suggestion_id` of the body is not the ticket's current suggestion. Nothing changed. */
         ReplyConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+        /** @description `idempotency-key-reused`: the `Idempotency-Key` was used before by the same account on the same operation with a different body or different path parameters (ERR-15). Or `invalid-ticket-state`: staff have not sent the reply yet, so there is nothing to rate, or the ticket was rated already, and a rating never changes. Nothing changed. */
+        RatingConflict: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2379,6 +2440,45 @@ export interface operations {
             403: components["responses"]["ForbiddenRoleOrOrigin"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["IdempotencyKeyReused"];
+            422: components["responses"]["InvalidRequest"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["NotReady"];
+        };
+    };
+    createShopTicketRating: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The W3C Trace Context header (ADR-0004, decision 6; LOG-05). Absent means that `backend` starts a new trace, which is the normal case because `frontend` exports no telemetry in v1 (LOG-04). `backend` also ignores a value that is not a valid `traceparent` and starts a new trace, as the W3C specification requires, so this header never causes `422`. Data class: Internal. */
+                traceparent?: components["parameters"]["Traceparent"];
+                /** @description A key that the client creates once per user action, as a UUID in lowercase hexadecimal with hyphens. A retry of the same action reuses it (TS-29). The same key with the same body and path parameters returns the original result without repeating the effect, and the same key with a different body or different path parameters returns `409 idempotency-key-reused` (ERR-15). Password fields are not compared, because no password is ever stored: on `changeOwnPassword`, `createAdminAccount`, and `resetAccountPassword`, the same key with the same other fields and a different password returns the original result. A key belongs to the signed-in account and the operation, and `backend` remembers it for at least 24 hours. Only a success is remembered: after an error response, the same key runs as a new request. A request that arrives while the first one with its key is still running waits for it, and gets `503 not-ready` if the wait exceeds the lock timeout of `backend`. A missing or malformed key returns `422`. Data class: Internal. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The identifier of one of the caller's tickets (CON-15). Data class: Internal. */
+                ticket_id: components["parameters"]["TicketId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateShopTicketRatingRequest"];
+            };
+        };
+        responses: {
+            /** @description The rating was recorded, or this is the original result of a retry. The body is the ticket with its rating. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopTicketView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["ForbiddenRoleOrOrigin"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RatingConflict"];
             422: components["responses"]["InvalidRequest"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["NotReady"];

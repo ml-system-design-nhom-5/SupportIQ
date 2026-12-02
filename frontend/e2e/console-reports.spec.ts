@@ -73,6 +73,9 @@ test("a manager opens Reports from the navigation and reads the figures of the w
   await expect(
     main.getByRole("table", { name: "Tickets" }).getByRole("row", { name: /^Created, assisted / }),
   ).toContainText("5 tickets");
+  await expect(
+    main.getByRole("table", { name: "Reply ratings" }).getByRole("row", { name: /^Average / }),
+  ).toContainText("4.0 out of 5");
   // The page scrolls on its own inside the console; at 1280 px it never scrolls sideways (UI-33).
   expect(await main.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
   await expectNoAccessibilityViolations(page);

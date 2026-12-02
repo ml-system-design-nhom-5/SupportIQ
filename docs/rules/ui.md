@@ -1,6 +1,6 @@
 # UI rules
 
-> **Status:** Active · **Owner:** frontend · **Last reviewed:** 2026-11-29
+> **Status:** Active · **Owner:** frontend · **Last reviewed:** 2026-12-02
 
 A strict design system and interaction rules, so every screen looks and behaves the same, staff can work quickly and safely, and developers can build and review UI with confidence. The console exists to help staff check the AI, not to make them trust it blindly. Design-system structure: [ADR-0008](../decisions/0008-ui-design-system.md). Shop scope: [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md). Roles: [ADR-0012](../decisions/0012-roles-v1.md).
 
@@ -119,7 +119,7 @@ flowchart TB
 
 ## Layout and performance
 
-**UI-33.** The console and the admin area target desktop widths of 1280 px and above. The shop supports widths from 360 px.
+**UI-33.** The console and the admin area target desktop widths of 1280 px and above. Below 1280 px, as with browser zoom, no content runs past the window or its column: the console columns collapse as the [console UI design](../design/console-ui.md#narrow-windows) defines, and wide tables scroll inside their own box. The shop supports widths from 360 px.
 
 **UI-34.** Every interaction gives visible feedback within 100 ms.
 

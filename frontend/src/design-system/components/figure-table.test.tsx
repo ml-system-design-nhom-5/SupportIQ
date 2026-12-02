@@ -34,6 +34,30 @@ describe("FigureTable", () => {
     ).toEqual(["3.6 s", "At most 4 s"]);
   });
 
+  it("keeps a short target such as No target on one line, and lets a long one wrap", () => {
+    renderUi(
+      <FigureTable
+        icon={Gauge}
+        title="Speed"
+        rows={[
+          { id: "count", label: "Tickets measured", value: "4 tickets", target: "No target" },
+          {
+            id: "handling",
+            label: "Handling time p50, assisted",
+            value: "17 min",
+            target: "At least 20% shorter than manual",
+          },
+        ]}
+        emptyText="No figures."
+      />,
+    );
+
+    expect(screen.getByText("No target").closest(".whitespace-nowrap")).not.toBeNull();
+    expect(
+      screen.getByText("At least 20% shorter than manual").closest(".whitespace-nowrap"),
+    ).toBeNull();
+  });
+
   it("says that there are no figures instead of showing an empty table", () => {
     renderUi(
       <FigureTable

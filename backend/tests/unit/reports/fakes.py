@@ -19,6 +19,7 @@ from app.reports import (
     LlmCost,
     ModeCounts,
     ModeHandlingTime,
+    ReplyRatings,
     ReportPeriod,
     ReportPorts,
     ReportStores,
@@ -57,6 +58,7 @@ HANDLING_TIME = HandlingTime(
     assisted=ModeHandlingTime(ticket_count=2, p50_ms=1_050_000),
     manual=ModeHandlingTime(ticket_count=0, p50_ms=None),
 )
+REPLY_RATINGS = ReplyRatings(count_by_stars={5: 2, 4: 1, 1: 1})
 RECORD = DecisionRecord(
     ticket_id=TicketId("TCK-1"),
     handling_mode=HandlingMode.MANUAL,
@@ -108,6 +110,11 @@ class FakeTicketFigures(_RecordingLoads):
         """Return `ESCALATIONS`."""
         self._load(period)
         return ESCALATIONS
+
+    async def load_reply_ratings(self, period: ReportPeriod) -> ReplyRatings:
+        """Return `REPLY_RATINGS`."""
+        self._load(period)
+        return REPLY_RATINGS
 
 
 @dataclass(slots=True)

@@ -5,7 +5,7 @@
  * unmounts the field. The field never blocks paste or autofill and never truncates: it has no
  * `maxLength`, and the form checks the length instead.
  */
-import { Eye } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 
 import { cn } from "@/design-system/primitives/class-names";
@@ -49,7 +49,7 @@ export function PasswordInput({ autoComplete, ...inputAttributes }: PasswordInpu
         aria-label={SHOW_PASSWORD_LABEL}
         aria-pressed={isShown}
         className={cn(
-          "absolute top-1/2 right-1 flex -translate-y-1/2 rounded-sm p-1 text-text-muted hover:text-text aria-pressed:text-text",
+          "absolute top-1/2 right-1 flex -translate-y-1/2 rounded-sm p-1 text-text-muted transition-colors duration-100 hover:bg-background hover:text-text aria-pressed:text-text",
           FOCUS_RING_CLASSES,
         )}
         // A click keeps the focus and the caret in the field (UI-46); the keyboard still reaches it.
@@ -60,7 +60,7 @@ export function PasswordInput({ autoComplete, ...inputAttributes }: PasswordInpu
           setIsShown(!isShown);
         }}
       >
-        <Icon icon={Eye} />
+        <Icon icon={isShown ? EyeOff : Eye} />
       </button>
     </div>
   );

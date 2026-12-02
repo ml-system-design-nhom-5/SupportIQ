@@ -225,6 +225,53 @@ class HandlingTime:
     manual: ModeHandlingTime
 
 
+# The star values of a rating, from the highest to the lowest, the order of the contract's
+# `by_stars` (ADR-0038).
+_RATING_STARS = (5, 4, 3, 2, 1)
+
+
+@dataclass(frozen=True, slots=True)
+class StarCount:
+    """How many ratings of the period have one star value."""
+
+    stars: int
+    rating_count: int
+
+
+@dataclass(frozen=True, slots=True)
+class ReplyRatings:
+    """The customers' ratings of replies, counted by `rated_at` in the period (ADR-0038).
+
+    It holds aggregates only, never the rating of one ticket.
+
+    Attributes:
+        count_by_stars: The ratings by star value; a value without a rating may be missing.
+    """
+
+    count_by_stars: Mapping[int, int]
+
+    @property
+    def rating_count(self) -> int:
+        """Return the number of ratings in the period."""
+        return sum(self.count_by_stars.get(stars, 0) for stars in _RATING_STARS)
+
+    @property
+    def average_stars(self) -> float | None:
+        """Return the mean rating, rounded to two decimals, halves upward; None without any."""
+        count = self.rating_count
+        if count == 0:
+            return None
+        total = sum(stars * self.count_by_stars.get(stars, 0) for stars in _RATING_STARS)
+        # Integer arithmetic in hundredths, halves upward, as `compute_rounded_average` rounds,
+        # so no float rounding happens before the last division.
+        return ((200 * total + count) // (2 * count)) / 100
+
+    @property
+    def by_stars(self) -> tuple[StarCount, ...]:
+        """Return the ratings per star value, from 5 stars down to 1, every value included."""
+        return tuple(StarCount(stars, self.count_by_stars.get(stars, 0)) for stars in _RATING_STARS)
+
+
 @dataclass(frozen=True, slots=True)
 class ConsoleReport:
     """The figures of FR-10 and NFR-11 for one period, from backend's own records (LOG-33).
@@ -236,6 +283,7 @@ class ConsoleReport:
         ai_outcomes: The completed draft parts.
         end_to_end_latency: The latency of the first draft of each ticket.
         ai_error_rate: The share of failed suggestions.
+        reply_ratings: The customers' ratings of replies (ADR-0038).
     """
 
     period: ReportPeriod
@@ -247,3 +295,4 @@ class ConsoleReport:
     ai_error_rate: AiErrorRate
     llm_cost: LlmCost
     handling_time: HandlingTime
+    reply_ratings: ReplyRatings

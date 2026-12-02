@@ -110,7 +110,10 @@ export function DataTable<Key extends string>({
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.id} className="border-t border-border">
+          <tr
+            key={row.id}
+            className="border-t border-border transition-colors duration-100 hover:bg-background/60"
+          >
             {columns.map((column) => (
               <BodyCell key={column.key} row={row} column={column} density={density} />
             ))}
@@ -119,12 +122,24 @@ export function DataTable<Key extends string>({
       </tbody>
     </table>
   );
+  // A table wider than its column scrolls inside this box, not the page.
+  const scrollBox = (
+    <div
+      role="region"
+      aria-label={caption}
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region needs keyboard focus (axe scrollable-region-focusable)
+      tabIndex={0}
+      className={cn("overflow-x-auto", FOCUS_RING_CLASSES, "focus-visible:-outline-offset-2")}
+    >
+      {table}
+    </div>
+  );
   if (density === "compact") {
-    return table;
+    return scrollBox;
   }
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
-      {table}
+      {scrollBox}
     </div>
   );
 }

@@ -118,6 +118,9 @@
   --container-popover: 22.5rem;
   --container-popover-wide: 40rem;
   --container-hint: 20rem;
+  /* The least width of the console, 680 px: both rails and the middle column at its lower limit
+     (console UI design, Narrow windows; NARROWEST_CONSOLE_WIDTH in fit-console-columns.ts). */
+  --container-console: 42.5rem;
 
   /* The least height of the reply panel, which fills the rest of the middle column (console UI
      design, placement rule 2; mockup.css: `.col > .panel.fill { min-height: 280px }`). */

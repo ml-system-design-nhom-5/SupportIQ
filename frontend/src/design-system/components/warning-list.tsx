@@ -61,7 +61,7 @@ export function WarningList({ warnings, acknowledgedIds, onAcknowledgedChange }:
               <p>{warning.description}</p>
             </div>
             {acknowledgedIds === undefined ? null : (
-              <label className="flex shrink-0 items-center gap-2">
+              <label className="flex shrink-0 cursor-pointer items-center gap-2">
                 <input
                   type="checkbox"
                   checked={acknowledgedIds.has(warning.warningId)}
