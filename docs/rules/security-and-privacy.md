@@ -113,7 +113,7 @@ The mechanism, the placeholder syntax, and the detectors are defined in [ADR-001
 
 **SEC-40.** Each component makes outbound connections only to the hosts that [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md#egress-control) lists for it:
 
-- `ai-service`: only the LLM provider hosts and the telemetry host on the egress allow-list, each through the client bound to its own list, and in the local run also the local Grafana stack ([ADR-0038](../decisions/0038-telemetry-export-from-ai-service.md#destination-and-egress));
+- `ai-service`: only the LLM provider hosts and the telemetry host on the egress allow-list, each through the client bound to its own list, and in the local run also the local Grafana stack ([ADR-0039](../decisions/0039-telemetry-export-from-ai-service.md#destination-and-egress));
 - `backend`: only its database, `ai-service`, and the telemetry destination in its settings. Its one-off commands connect only to its database.
 
 [ADR-0016](../decisions/0016-hosting-on-free-tiers.md#outbound-connections) decides how each list is enforced. The allow-list is a versioned file, and changing it needs the security review of SEC-35.

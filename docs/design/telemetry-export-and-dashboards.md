@@ -4,11 +4,11 @@
 - **Owner:** Project lead
 - **Reviewers:** Project lead; the owners of `backend`, `ai-service`, and `deploy/`; a second approver for the telemetry redaction ([SEC-35](../rules/security-and-privacy.md#security-review))
 - **Last reviewed:** 2026-12-03
-- **Related:** FR-07, FR-10, NFR-08, NFR-10, NFR-11; [ADR-0007](../decisions/0007-observability-stack.md), [ADR-0016](../decisions/0016-hosting-on-free-tiers.md#telemetry-on-grafana-cloud), [ADR-0038](../decisions/0038-telemetry-export-from-ai-service.md) (Proposed); [logging and observability rules](../rules/logging-and-observability.md); [#2](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/2), [#27](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/27)
+- **Related:** FR-07, FR-10, NFR-08, NFR-10, NFR-11; [ADR-0007](../decisions/0007-observability-stack.md), [ADR-0016](../decisions/0016-hosting-on-free-tiers.md#telemetry-on-grafana-cloud), [ADR-0039](../decisions/0039-telemetry-export-from-ai-service.md) (Proposed); [logging and observability rules](../rules/logging-and-observability.md); [#2](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/2), [#27](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/27)
 
 ## Summary
 
-Today only the traces of `backend` leave a process, the local run is the only place that receives them, and no dashboard exists. This design completes the telemetry of [ADR-0007](../decisions/0007-observability-stack.md) as one goal, built in parallel streams. It names two phases only because phase B also needs [ADR-0038](../decisions/0038-telemetry-export-from-ai-service.md). Phase A, which needs no new decision: `backend` exports metrics and logs next to its traces, emits every metric of [LOG-24](../rules/logging-and-observability.md#metrics) from data it already holds, and six dashboards, the four of [LOG-27](../rules/logging-and-observability.md#dashboards) and one per component, become files in the repository, loaded into the local Grafana and imported into Grafana Cloud, with System overview as the home screen. Phase B, only after [ADR-0038](../decisions/0038-telemetry-export-from-ai-service.md) is Accepted: `ai-service` exports the spans of its pipeline steps, its own step metrics, and its logs. Developers get one Grafana screen for both the local run and the deployed demo; managers keep the report of FR-10, which never reads telemetry ([LOG-33](../rules/logging-and-observability.md#alerts-and-retention)).
+Today only the traces of `backend` leave a process, the local run is the only place that receives them, and no dashboard exists. This design completes the telemetry of [ADR-0007](../decisions/0007-observability-stack.md) as one goal, built in parallel streams. It names two phases only because phase B also needs [ADR-0039](../decisions/0039-telemetry-export-from-ai-service.md). Phase A, which needs no new decision: `backend` exports metrics and logs next to its traces, emits every metric of [LOG-24](../rules/logging-and-observability.md#metrics) from data it already holds, and six dashboards, the four of [LOG-27](../rules/logging-and-observability.md#dashboards) and one per component, become files in the repository, loaded into the local Grafana and imported into Grafana Cloud, with System overview as the home screen. Phase B, only after [ADR-0039](../decisions/0039-telemetry-export-from-ai-service.md) is Accepted: `ai-service` exports the spans of its pipeline steps, its own step metrics, and its logs. Developers get one Grafana screen for both the local run and the deployed demo; managers keep the report of FR-10, which never reads telemetry ([LOG-33](../rules/logging-and-observability.md#alerts-and-retention)).
 
 ## Goals and non-goals
 
@@ -33,7 +33,7 @@ Today only the traces of `backend` leave a process, the local run is the only pl
 ## Background
 
 - `backend` exports traces with `TRACE_EXPORTER=otlp` to `OTLP_TRACES_ENDPOINT`. A span processor drops every attribute outside `ALLOWED_SPAN_ATTRIBUTES`, keeps only `exception.type` on exception events, and keeps only the code of a span status ([`telemetry.py`](../../backend/app/platform/adapters/telemetry.py)). Its logs are redacted JSON lines on stdout ([`logging_setup.py`](../../backend/app/platform/adapters/logging_setup.py)). It exports no metric and no log ([`backend` README, Known limits](../../backend/README.md#known-limits)).
-- `ai-service` exports nothing. Its egress module allows only the Gemini host ([ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md#egress-control), [ADR-0018](../decisions/0018-hosting-of-ai-service-on-modal.md#egress)); ADR-0038 proposes a telemetry host next to it.
+- `ai-service` exports nothing. Its egress module allows only the Gemini host ([ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md#egress-control), [ADR-0018](../decisions/0018-hosting-of-ai-service-on-modal.md#egress)); ADR-0039 proposes a telemetry host next to it.
 - `backend` already receives from `ai-service`, in the fields of the `ai-service` contract, the data that most metrics need: `step_latencies` (`analysis_ms`, `llm_ms`, `total_ms`), `llm_usage` (input and output tokens, cost in micro-USD), and `mask_count_by_type` (`email`, `phone`, `card`) ([`ai-service.openapi.yaml`](../../contracts/ai-service.openapi.yaml)). It stores them with each suggestion part.
 - The local run starts `grafana/otel-lgtm:0.41.0` with `--observability`, and `backend` sends its traces to `http://otel-lgtm:4318/v1/traces` ([local run design, Observability profile](local-run.md#observability-profile)).
 - Grafana Cloud is not set up yet ([deploy guide](../../deploy/README.md)). Its free tier allows 10,000 active metric series, 50 GB of logs and 50 GB of traces per month, and 14 days of retention ([ADR-0016, Platforms](../decisions/0016-hosting-on-free-tiers.md#platforms)).
@@ -47,7 +47,7 @@ Today only the traces of `backend` leave a process, the local run is the only pl
 | Component | Phase | Responsibility |
 |---|---|---|
 | `backend` | A | Exports traces, metrics, and logs. Emits every metric of LOG-24 except the step metrics of `ai-service`. Redacts every signal in its one telemetry setup module (LOG-03) |
-| `ai-service` | B | Exports the spans of LOG-20, its logs, and its own `http.server.request.duration` and `supportiq.pipeline.step.duration`, through its egress module (ADR-0038) |
+| `ai-service` | B | Exports the spans of LOG-20, its logs, and its own `http.server.request.duration` and `supportiq.pipeline.step.duration`, through its egress module (ADR-0039) |
 | `deploy/observability/` | A | The six dashboard files, the provisioning file of the local Grafana, and the check of the dashboard files |
 | `deploy/local/` | A | Loads the dashboards into `otel-lgtm`, passes the new settings, and gives `frontend` the Grafana links |
 | `frontend` | A | No code change. The settings `VITE_GRAFANA_TRACE_URL`, `VITE_GRAFANA_SYSTEM_OVERVIEW_URL`, and `VITE_GRAFANA_AI_PIPELINE_URL` exist and are tested ([console UI design](console-ui.md#frontend-settings), [admin UI design](admin-ui.md#developer-details-in-the-admin-area)) |
@@ -225,23 +225,23 @@ The owners are roles until the team names a person for each ([Open questions](#o
 
 ### Phase B: `ai-service`
 
-Phase B starts only when ADR-0038 is Accepted. It follows ADR-0038 statement by statement:
+Phase B starts only when ADR-0039 is Accepted. It follows ADR-0039 statement by statement:
 
 1. The allow-list file becomes `egress-allow-list.v2.json` with two lists, `llm_hosts` and `telemetry_hosts`. `telemetry_hosts` is empty until the Grafana Cloud stack exists.
 2. The egress module creates the telemetry client: from `create_egress_client` bound to `telemetry_hosts`, or, for the local run, a client that reaches only `otel-lgtm` or a loopback address over plain HTTP without an authorization header.
 3. A span exporter, a metric exporter, and a log exporter encode with `encode_spans`, `encode_metrics`, and `encode_logs` of `opentelemetry-exporter-otlp-proto-common` and post with the telemetry client, with `Content-Type: application/x-protobuf` and the export timeout. A failure drops the batch.
-4. The settings are the five settings of `backend` above, with the same names and meanings. `OTLP_AUTHORIZATION_HEADER` is a Modal Secret on Modal. Startup stops with `settings.invalid` in the cases of ADR-0038, Destination and egress, statement 5.
+4. The settings are the five settings of `backend` above, with the same names and meanings. `OTLP_AUTHORIZATION_HEADER` is a Modal Secret on Modal. Startup stops with `settings.invalid` in the cases of ADR-0039, Destination and egress, statement 5.
 5. The spans are the step spans of LOG-20 with the attributes of LOG-21. The span processor keeps only its allow-list, as in `backend`.
 6. The metrics are `http.server.request.duration` and `supportiq.pipeline.step.duration` with the step names of LOG-20. Token counts and cost stay span attributes on `generate_draft` (LOG-21), never metrics of `ai-service`, because `backend` counts them.
-7. The logs follow the rules of [Logs of `backend`](#logs-of-backend), through the logging setup of `ai-service`, which already has the same allow-list and redaction ([ADR-0038, Content](../decisions/0038-telemetry-export-from-ai-service.md#content), statement 4).
-8. The local run with `--observability` sets `TELEMETRY_EXPORTER=otlp` and `OTLP_ENDPOINT=http://otel-lgtm:4318` for `ai-service` too, as for `backend`. The local destination needs no host on `telemetry_hosts` ([ADR-0038, Destination and egress](../decisions/0038-telemetry-export-from-ai-service.md#destination-and-egress), statement 4), so the local run shows the spans, metrics, and logs of `ai-service` before the Grafana Cloud stack exists.
+7. The logs follow the rules of [Logs of `backend`](#logs-of-backend), through the logging setup of `ai-service`, which already has the same allow-list and redaction ([ADR-0039, Content](../decisions/0039-telemetry-export-from-ai-service.md#content), statement 4).
+8. The local run with `--observability` sets `TELEMETRY_EXPORTER=otlp` and `OTLP_ENDPOINT=http://otel-lgtm:4318` for `ai-service` too, as for `backend`. The local destination needs no host on `telemetry_hosts` ([ADR-0039, Destination and egress](../decisions/0039-telemetry-export-from-ai-service.md#destination-and-egress), statement 4), so the local run shows the spans, metrics, and logs of `ai-service` before the Grafana Cloud stack exists.
 
 ### Data and contracts
 
 - No contract changes. Every field that `backend` reads already exists in the `ai-service` contract, and `frontend` settings already exist.
 - No database schema change: metrics are recorded from values in memory at the moment of the action.
 - Settings change in `backend` as listed in [Settings of `backend`](#settings-of-backend); `backend/.env.example`, the local run, and the deploy guide change with them.
-- The egress allow-list file of `ai-service` gets a new version in phase B (ADR-0038).
+- The egress allow-list file of `ai-service` gets a new version in phase B (ADR-0039).
 
 ### Errors and guardrails
 
@@ -259,17 +259,17 @@ The product guardrails are not affected: telemetry never decides, sends, or bloc
 | An export fails and logs about it | The `opentelemetry` loggers write to stdout only, so the failure is not exported again | Unit test of the log handler with a record of an `opentelemetry` logger |
 | Grafana Cloud refuses data over a free-tier limit | Same as a refused export | The series count of the local run is recorded before the first export to Grafana Cloud ([Testing and evaluation](#testing-and-evaluation)) |
 | The dashboard provisioning file is wrong in the local run | Grafana starts without the dashboards; telemetry still arrives | `deploy/local/tests/smoke-check.sh` asks Grafana for each of the six UIDs and for the home dashboard with `--observability` |
-| Phase B: a telemetry host outside `telemetry_hosts`, or the Gemini host, is called by the telemetry client | Refused before connecting, batch dropped | The guardrail test of SEC-40 in `ai-service` (ADR-0038, Validation) |
+| Phase B: a telemetry host outside `telemetry_hosts`, or the Gemini host, is called by the telemetry client | Refused before connecting, batch dropped | The guardrail test of SEC-40 in `ai-service` (ADR-0039, Validation) |
 
 ## Alternatives considered
 
 - **Keep `TRACE_EXPORTER` and add one endpoint setting per signal.** It changes no existing name, but three endpoints for one destination can point at different hosts, which the outbound guardrail test would have to check one by one, and "trace exporter" would also govern metrics and logs. One switch and one base URL follow the OTLP convention of signal paths and stay the same in both components.
 - **Derive metrics from the events of the event recorder.** It needs no new port, but events do not carry the token counts, the cost, the step latencies, or the mask counts, and a metric would depend on the attributes of a log event without a type. A typed port is explicit and testable.
 - **Count each reason code on the outcome metric, as LOG-24 lists it.** A suggestion with three reason codes would count three times in every sum by status, unlike the report. Two metrics keep both sums right.
-- **Let `ai-service` emit the LLM and mask metrics in phase B.** `ai-service` sees them first, but `backend` already receives them in the contract, and two emitters would count every draft twice. `backend` stays the only emitter, and phase A does not wait for ADR-0038.
+- **Let `ai-service` emit the LLM and mask metrics in phase B.** `ai-service` sees them first, but `backend` already receives them in the contract, and two emitters would count every draft twice. `backend` stays the only emitter, and phase A does not wait for ADR-0039.
 - **Collect the stdout logs with a collector, such as Grafana Alloy, instead of exporting them from the process.** It avoids the unstable log modules, but it adds a container in the local run and a service on Render, which ADR-0016 excludes, and Render keeps no collector of its own.
 - **One dashboard per HTTP route.** Each screen would be small, but dozens of files would repeat the same panels and change together. A `route` variable on the Backend and ai-service dashboards gives the same view per route from one file.
-- **Keep the logs of `ai-service` in the Modal logs only.** It was the first draft of ADR-0038. The logs of `ai-service` pass the same redaction as those of `backend`, which this design exports, and `ai-service` receives only pseudonymized text, so the team chose one screen for both ([ADR-0038, Pros and cons](../decisions/0038-telemetry-export-from-ai-service.md#pros-and-cons-of-the-options)).
+- **Keep the logs of `ai-service` in the Modal logs only.** It was the first draft of ADR-0039. The logs of `ai-service` pass the same redaction as those of `backend`, which this design exports, and `ai-service` receives only pseudonymized text, so the team chose one screen for both ([ADR-0039, Pros and cons](../decisions/0039-telemetry-export-from-ai-service.md#pros-and-cons-of-the-options)).
 - **Provision the Grafana Cloud dashboards from the command line or with a script.** It removes the manual import, but it needs an API token with write access to dashboards and code to maintain; Grafana's own import covers six files.
 
 ## Testing and evaluation
@@ -284,7 +284,7 @@ Required tests ([TEST-01](../rules/testing.md#required-tests-per-change)):
 - An integration test with failing and blocking exporters (LOG-02), and the shutdown test of [Shutdown](#shutdown).
 - The dashboard check script with a valid file and one file per failure it detects.
 - `deploy/local/tests/test-local-run.sh` for the new settings and the Grafana links; `smoke-check.sh` for the dashboard UIDs.
-- Phase B: the tests that ADR-0038, Validation, lists.
+- Phase B: the tests that ADR-0039, Validation, lists.
 
 Measured and recorded in the [local run guide](../guides/local-run.md), in a local run with `--observability` after the smoke check:
 
@@ -302,8 +302,8 @@ Measured and recorded in the [local run guide](../guides/local-run.md), in a loc
 
 - Data classes: only Internal data leaves a component in telemetry: IDs, versions, statuses, reason codes, counts, durations, and route templates ([SEC-01](../rules/security-and-privacy.md#data-classification)). Message, draft, reply, and staff note text, names, order IDs, addresses, placeholder values, and secrets never do ([LOG-29](../rules/logging-and-observability.md#privacy-in-telemetry)).
 - What leaves `backend`: spans as today, plus metrics and the redacted log records, to the telemetry destination in its settings, which [SEC-40](../rules/security-and-privacy.md#transport-and-runtime) already allows. The outbound guardrail test keeps that destination the only telemetry host.
-- What leaves `ai-service`: nothing in phase A; in phase B, its spans, metrics, and redacted log records, as ADR-0038 allows.
-- The Grafana Cloud token of `backend` gets the scopes `traces:write`, `metrics:write`, and `logs:write` and no other ([SEC-13](../rules/security-and-privacy.md#secrets)); step 9 of the deploy guide changes from `traces:write` only. The token of `ai-service` is separate (ADR-0038, Secrets).
+- What leaves `ai-service`: nothing in phase A; in phase B, its spans, metrics, and redacted log records, as ADR-0039 allows.
+- The Grafana Cloud token of `backend` gets the scopes `traces:write`, `metrics:write`, and `logs:write` and no other ([SEC-13](../rules/security-and-privacy.md#secrets)); step 9 of the deploy guide changes from `traces:write` only. The token of `ai-service` is separate (ADR-0039, Secrets).
 - The changes to the logging setup and the span, log, and metric redaction are telemetry redaction, so their PRs need two approvals ([SEC-35](../rules/security-and-privacy.md#security-review)).
 - Grafana Cloud sign-in stays as ADR-0016 decides: 2 named Editors and 1 shared Viewer.
 
@@ -325,7 +325,7 @@ Accepted with this design, in the implementation PRs:
 
 ## Rollout
 
-The goal is one: phases A and B together. Once this design is Approved and ADR-0038 is Accepted, the four streams below start together. If ADR-0038 is still Proposed when this design is approved, S1 to S3 start and S4 waits. The streams own disjoint files. S1 to S3 share one branch, where one session owns every shared file and merges the streams; S4 has a branch of its own.
+The goal is one: phases A and B together. Once this design is Approved and ADR-0039 is Accepted, the four streams below start together. If ADR-0039 is still Proposed when this design is approved, S1 to S3 start and S4 waits. The streams own disjoint files. S1 to S3 share one branch, where one session owns every shared file and merges the streams; S4 has a branch of its own.
 
 | Stream | Owns | Depends on |
 |---|---|---|
@@ -333,7 +333,7 @@ The goal is one: phases A and B together. Once this design is Approved and ADR-0
 | S1: metrics of `backend` | The new metrics port in `backend/app/platform/domain/` with its fake, written first from the table of [Metrics](#metrics); the call sites in `suggestions/`, `pseudonymization/`, and `tickets/`, and their unit tests | Nothing; the port follows the table of [Metrics](#metrics) |
 | S2: logs of `backend` | A new log export module in `backend/app/platform/adapters/` and its unit tests; the hook in `logging_setup.py` | The setting names of [Settings of `backend`](#settings-of-backend) |
 | S3: dashboards and the local run | `deploy/observability/`, `deploy/local/` with the telemetry settings of both components, `.pre-commit-config.yaml` for the check, `docs/guides/local-run.md`, `deploy/README.md` | The metric and setting names of this design; real data from S1 and S4 to check the queries |
-| S4: `ai-service` (phase B) | `ai-service/` only | ADR-0038 Accepted |
+| S4: `ai-service` (phase B) | `ai-service/` only | ADR-0039 Accepted |
 
 1. Streams write and run unit tests only. The heavy checks, the full `backend` tests against PostgreSQL, the `ai-service` tests that load models, and the local run with `--observability`, run one at a time and never in parallel.
 2. The work lands in two PRs that each stay reviewable ([WF-11](../rules/workflow.md#pull-requests)): `backend` with `deploy/` (S1 to S3), then `ai-service` (S4). Each branch is committed per stream after review, and each PR needs two approvals (SEC-35).

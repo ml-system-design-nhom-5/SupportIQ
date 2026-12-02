@@ -1,4 +1,4 @@
-# ADR-0038: Telemetry export from `ai-service`
+# ADR-0039: Telemetry export from `ai-service`
 
 - **Status:** Proposed
 - **Date:** 2026-12-02
