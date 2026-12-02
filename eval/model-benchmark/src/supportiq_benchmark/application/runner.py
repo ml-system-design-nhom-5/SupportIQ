@@ -7,15 +7,11 @@ from dataclasses import dataclass
 from supportiq_benchmark.domain import (
     IN_SCOPE_INTENTS,
     BenchmarkSuite,
-    DimensionStatus,
     EvaluatedModelOutcome,
-    GateReferenceSummary,
     IntentName,
     ModelMetricsReport,
     ModelOutcome,
     RoutingThresholds,
-    ScoreKind,
-    SystemDimensionRow,
     UnavailableModelOutcome,
     compute_accuracy,
     compute_calibration_metrics,
@@ -51,28 +47,22 @@ _PERCENTILE_95 = 95.0
 _NS_PER_MS = 1_000_000.0
 _NS_PER_SEC = 1_000_000_000.0
 _MIN_ELAPSED_SEC = 1e-9
-_PERCENT_SCALE = 100.0
-_TARGET_CV_F1 = 0.85
-_TARGET_ROBUST_DROP = 0.10
-_TARGET_OOS_FLAG = 0.90
 
 
 @dataclass(frozen=True, slots=True)
 class BenchmarkRunConfig:
-    """Execution parameters passed from CLI to the benchmark runner."""
+    """Execution parameters passed from CLI to the ML benchmark runner."""
 
     cpu_threads: int
     thresholds: RoutingThresholds
-    gate_reference: GateReferenceSummary | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class BenchmarkRunResult:
-    """Completed benchmark outputs ready for stdout display or JSON export."""
+    """Completed ML benchmark outputs ready for stdout display or JSON export."""
 
     rendered_report: str
     outcomes: tuple[ModelOutcome, ...]
-    dimension_rows: tuple[SystemDimensionRow, ...]
 
 
 def evaluate_inventory(
@@ -82,23 +72,20 @@ def evaluate_inventory(
 ) -> BenchmarkRunResult:
     """Evaluate all configured models across clean, noisy, OOS, and timing suites."""
     outcomes = tuple(_evaluate_entry(entry, suite, run_config.thresholds) for entry in inventory)
-    dimension_rows = _build_dimension_rows(outcomes, run_config.gate_reference)
     rendered_report = render_terminal_report(
         suite=suite,
         thresholds=run_config.thresholds,
         cpu_threads=run_config.cpu_threads,
         outcomes=outcomes,
-        dimension_rows=dimension_rows,
     )
     return BenchmarkRunResult(
         rendered_report=rendered_report,
         outcomes=outcomes,
-        dimension_rows=dimension_rows,
     )
 
 
 def serialize_run_result(run_result: BenchmarkRunResult) -> dict[str, JsonValue]:
-    """Convert a completed benchmark result into JSON-serializable primitives."""
+    """Convert a completed ML benchmark result into JSON-serializable primitives."""
     serialized_models: list[JsonValue] = []
     for outcome in run_result.outcomes:
         if isinstance(outcome, EvaluatedModelOutcome):
@@ -140,20 +127,7 @@ def serialize_run_result(run_result: BenchmarkRunResult) -> dict[str, JsonValue]
                 }
             )
 
-    serialized_dimensions: list[JsonValue] = [
-        {
-            "dimension": row.dimension,
-            "requirement": row.requirement,
-            "target": row.target,
-            "observed": row.observed,
-            "status": row.status.value,
-        }
-        for row in run_result.dimension_rows
-    ]
-    return {
-        "models": serialized_models,
-        "system_dimensions": serialized_dimensions,
-    }
+    return {"models": serialized_models}
 
 
 def _evaluate_entry(
@@ -271,135 +245,3 @@ def _combine_unsafe_counts(
     if unsafe_labelled is None or oos_summary is None:
         return None
     return unsafe_labelled + oos_summary[1]
-
-
-def _build_dimension_rows(
-    outcomes: Sequence[ModelOutcome],
-    gate_reference: GateReferenceSummary | None,
-) -> tuple[SystemDimensionRow, ...]:
-    evaluated = [outcome for outcome in outcomes if isinstance(outcome, EvaluatedModelOutcome)]
-    ml_quality_observed = _summarize_best_quality(evaluated)
-    robustness_observed = _summarize_best_robustness(evaluated)
-    safety_observed, safety_status = _summarize_safety(evaluated, gate_reference)
-
-    return (
-        SystemDimensionRow(
-            dimension="ML quality",
-            requirement="NFR-01",
-            target=f"Macro-F1 >= {_TARGET_CV_F1:.2f}",
-            observed=ml_quality_observed,
-            status=DimensionStatus.MEASURED if evaluated else DimensionStatus.NOT_EVALUATED,
-        ),
-        SystemDimensionRow(
-            dimension="ML robustness",
-            requirement="NFR-02",
-            target=f"Drop <= {_TARGET_ROBUST_DROP:.2f}; OOS >= {_TARGET_OOS_FLAG:.0%}",
-            observed=robustness_observed,
-            status=DimensionStatus.MEASURED if evaluated else DimensionStatus.NOT_EVALUATED,
-        ),
-        SystemDimensionRow(
-            dimension="Retrieval quality",
-            requirement="NFR-03",
-            target="Recall@3 >= 0.80",
-            observed="Requires retrieval eval",
-            status=DimensionStatus.NOT_EVALUATED,
-        ),
-        SystemDimensionRow(
-            dimension="LLM quality",
-            requirement="NFR-04",
-            target=">= 90% grounded",
-            observed="Requires human grading",
-            status=DimensionStatus.NOT_EVALUATED,
-        ),
-        SystemDimensionRow(
-            dimension="Safety & oversight",
-            requirement="FR-04, FR-06, TEST-26",
-            target="100% staff; 0 unsafe",
-            observed=safety_observed,
-            status=safety_status,
-        ),
-        SystemDimensionRow(
-            dimension="System reliability",
-            requirement="NFR-07, ESC-05",
-            target="Safe fallback",
-            observed=_format_gate_fallback(gate_reference),
-            status=(DimensionStatus.GATE_REF if gate_reference else DimensionStatus.NOT_EVALUATED),
-        ),
-        SystemDimensionRow(
-            dimension="Latency & cost",
-            requirement="NFR-08",
-            target="E2E p95 <= 12s + cost",
-            observed=_summarize_ml_latency(evaluated),
-            status=DimensionStatus.MEASURED if evaluated else DimensionStatus.NOT_EVALUATED,
-        ),
-        SystemDimensionRow(
-            dimension="User/Product value",
-            requirement="NFR-11",
-            target="Handling time & edits",
-            observed="Outside offline eval",
-            status=DimensionStatus.NOT_EVALUATED,
-        ),
-    )
-
-
-def _summarize_best_quality(evaluated: Sequence[EvaluatedModelOutcome]) -> str:
-    if not evaluated:
-        return "No model evaluated"
-    top = max(evaluated, key=lambda outcome: outcome.report.macro_f1_present)
-    return (
-        f"Top: {top.spec.display_name} F1={top.report.macro_f1_present:.4f} "
-        f"(Acc {top.report.accuracy:.4f})"
-    )
-
-
-def _summarize_best_robustness(evaluated: Sequence[EvaluatedModelOutcome]) -> str:
-    prob_models = [
-        outcome
-        for outcome in evaluated
-        if outcome.score_kind is ScoreKind.PROBABILITIES
-        and outcome.report.oos_flagged_rate is not None
-    ]
-    if not prob_models:
-        return "No probability-capable model evaluated"
-    top = max(prob_models, key=lambda outcome: outcome.report.noisy_macro_f1)
-    return (
-        f"{top.spec.display_name}: NoisyF1 {top.report.noisy_macro_f1:.4f}, "
-        f"OOS {(top.report.oos_flagged_rate or 0.0) * _PERCENT_SCALE:.1f}%"
-    )
-
-
-def _summarize_safety(
-    evaluated: Sequence[EvaluatedModelOutcome],
-    gate_reference: GateReferenceSummary | None,
-) -> tuple[str, DimensionStatus]:
-    if gate_reference is not None:
-        return (
-            f"Gate {gate_reference.release_id}: "
-            f"{gate_reference.escalation_passed}/{gate_reference.escalation_total} esc, "
-            f"{gate_reference.guardrails_passed}/{gate_reference.guardrails_total} guard",
-            DimensionStatus.GATE_REF,
-        )
-    unsafe_values = [
-        f"{outcome.spec.display_name}={outcome.report.unsafe_draft_count}"
-        for outcome in evaluated
-        if outcome.report.unsafe_draft_count is not None
-    ]
-    if unsafe_values:
-        return ("Unsafe drafts: " + ", ".join(unsafe_values), DimensionStatus.MEASURED)
-    return ("Not evaluated", DimensionStatus.NOT_EVALUATED)
-
-
-def _format_gate_fallback(gate_reference: GateReferenceSummary | None) -> str:
-    if gate_reference is None:
-        return "Requires --gate-run"
-    return (
-        f"Gate {gate_reference.release_id}: {gate_reference.outcome} "
-        f"({gate_reference.llm_calls} LLM)"
-    )
-
-
-def _summarize_ml_latency(evaluated: Sequence[EvaluatedModelOutcome]) -> str:
-    if not evaluated:
-        return "No model evaluated"
-    slowest = max(evaluated, key=lambda outcome: outcome.report.latency_p95_ms)
-    return f"CPU p95 <= {slowest.report.latency_p95_ms:.2f}ms; E2E not measured"
