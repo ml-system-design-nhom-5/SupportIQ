@@ -451,7 +451,7 @@ async def test_a_manual_ticket_gets_no_suggestion_and_wakes_no_claim_loop() -> N
     assert queue.notifications == []
 
 
-# Rating a reply (ADR-0038).
+# Rating a reply (ADR-0041).
 
 REPLY = ShopReply("We have refunded you.", FAKE_CLOCK_START)
 REPLIED_TICKET = ShopTicket(FIRST_TICKET_ID, ORDER_ID, "First", FAKE_CLOCK_START, REPLY)

@@ -49,7 +49,7 @@ describe("toShopTicket", () => {
     expect(ticket.rating).toBeUndefined();
   });
 
-  it("maps the rating of a rated reply (ADR-0038)", () => {
+  it("maps the rating of a rated reply (ADR-0041)", () => {
     const ticket = toShopTicket(readOperationExample("createShopTicketRating", 201, "rated"));
 
     expect(ticket.rating).toEqual({ stars: 4, ratedAt: "2026-10-14T18:02:40Z" });

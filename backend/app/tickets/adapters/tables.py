@@ -66,7 +66,7 @@ class ReplyRow(TicketsTables):
 
 
 class ReplyRatingRow(TicketsTables):
-    """A row of `reply_ratings`: at most one per ticket, never updated (ADR-0038). Internal."""
+    """A row of `reply_ratings`: at most one per ticket, never updated (ADR-0041). Internal."""
 
     __tablename__ = "reply_ratings"
 

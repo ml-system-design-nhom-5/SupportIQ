@@ -64,7 +64,7 @@ class PostgresTicketStore:
         return TicketId(ticket_id)
 
     async def insert_reply_rating(self, record: ReplyRatingRecord) -> bool:
-        """Insert the rating of a reply, unless the ticket has one already (ADR-0038).
+        """Insert the rating of a reply, unless the ticket has one already (ADR-0041).
 
         A second request that passed the check of the use case at the same moment inserts
         nothing, so two tabs never get a database error.

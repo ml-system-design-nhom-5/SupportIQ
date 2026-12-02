@@ -164,7 +164,7 @@ def valid_calls(world: World) -> Mapping[str, Call]:
     return {
         **_session_and_health_calls(),
         **_shop_calls(world),
-        # A reply comes only from staff (FR-04), so the rating sends it first (ADR-0038).
+        # A reply comes only from staff (FR-04), so the rating sends it first (ADR-0041).
         "createShopTicketRating": Call(
             "POST",
             f"{TICKETS}/{world.ticket_id}/rating",

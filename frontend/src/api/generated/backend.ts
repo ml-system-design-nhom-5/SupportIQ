@@ -183,7 +183,7 @@ export interface paths {
         put?: never;
         /**
          * Rate the reply of one of the caller's tickets
-         * @description Records the customer's rating of the reply to one of their tickets, from 1 to 5 stars (ADR-0038). Role: `customer`. `backend` checks in this order: the role (`403`); the ticket is one of the caller's shop tickets (`404`, the same answer as `getShopTicket`, SEC-17); the `Idempotency-Key`; staff sent the reply and the ticket has no rating yet (`409 invalid-ticket-state`); then the body (`422`). A rating never changes, and no role can change or delete it. A retry with the same `Idempotency-Key` and the same body returns the original `201`. A rating never reaches `ai-service`.
+         * @description Records the customer's rating of the reply to one of their tickets, from 1 to 5 stars (ADR-0041). Role: `customer`. `backend` checks in this order: the role (`403`); the ticket is one of the caller's shop tickets (`404`, the same answer as `getShopTicket`, SEC-17); the `Idempotency-Key`; staff sent the reply and the ticket has no rating yet (`409 invalid-ticket-state`); then the body (`422`). A rating never changes, and no role can change or delete it. A retry with the same `Idempotency-Key` and the same body returns the original `201`. A rating never reaches `ai-service`.
          */
         post: operations["createShopTicketRating"];
         delete?: never;
@@ -890,7 +890,7 @@ export interface components {
         };
         /** @description A rating of a reply, in whole stars from 1, the lowest, to 5, the highest. Data class: Internal. */
         RatingStars: number;
-        /** @description The customer's rating of the reply to their ticket (ADR-0038). It has no text. Data class: Internal. */
+        /** @description The customer's rating of the reply to their ticket (ADR-0041). It has no text. Data class: Internal. */
         CreateShopTicketRatingRequest: {
             /** @description The rating, from 1 to 5 stars. Data class: Internal. */
             stars: components["schemas"]["RatingStars"];
@@ -921,7 +921,7 @@ export interface components {
             customer_status: components["schemas"]["ShopTicketStatus"];
             /** @description The reply that staff sent. Present exactly when `customer_status` is `replied`, and absent while it is `received`. Data class: Confidential. */
             reply?: components["schemas"]["ShopReplyView"];
-            /** @description The customer's rating of the reply. Present exactly when the customer rated it, which is possible only once `customer_status` is `replied` (ADR-0038). Data class: Internal. */
+            /** @description The customer's rating of the reply. Present exactly when the customer rated it, which is possible only once `customer_status` is `replied` (ADR-0041). Data class: Internal. */
             rating?: components["schemas"]["ShopTicketRating"];
         };
         /** @description The reply that staff sent to the customer. Data class: Confidential. */
@@ -1625,7 +1625,7 @@ export interface components {
                 /** @description Tickets in `manual` mode. Data class: Internal. */
                 manual: components["schemas"]["ModeHandlingTime"];
             };
-            /** @description The customers' ratings of replies, counted by `rated_at` in the period (ADR-0038). It holds aggregates only, never the rating of one ticket. Data class: Internal. */
+            /** @description The customers' ratings of replies, counted by `rated_at` in the period (ADR-0041). It holds aggregates only, never the rating of one ticket. Data class: Internal. */
             reply_ratings: {
                 /** @description The ratings in the period. Data class: Internal. */
                 rating_count: number;

@@ -16,7 +16,7 @@ On 2026-11-05 the team chose the layout: My orders is a list, and each order pag
 
 **Revision of 2026-11-11, for [ADR-0015](../decisions/0015-account-creation-and-password-changes.md):** the account menu replaces the customer's display name and Sign out in the top bar, and adds Change password, which opens the shared page `/change-password`. Both are defined in the [account management design](account-management.md#account-menu). The earlier top bar is kept under [Alternatives considered](#alternatives-considered).
 
-**Revision of 2026-12-02, in review, for reply ratings:** under each reply, the customer can rate it once with 1 to 5 stars ([reply ratings design](reply-ratings.md), [ADR-0038](../decisions/0038-star-ratings-of-support-replies.md)). The same day, a Contact support button in the bottom right corner of every shop page was built and then removed at the request of the author; it is kept under [Alternatives considered](#alternatives-considered).
+**Revision of 2026-12-02, in review, for reply ratings:** under each reply, the customer can rate it once with 1 to 5 stars ([reply ratings design](reply-ratings.md), [ADR-0041](../decisions/0041-star-ratings-of-support-replies.md)). The same day, a Contact support button in the bottom right corner of every shop page was built and then removed at the request of the author; it is kept under [Alternatives considered](#alternatives-considered).
 
 ## Goals and non-goals
 
@@ -90,7 +90,7 @@ The order page ends with one card that holds the tickets of the order and the me
 - **Tickets:** oldest first. `listShopTickets` returns them newest first, so the order page reverses the list, and Show earlier tickets loads the next page when an order has more tickets than one page holds. The customer's message sits on the right, marked "You". The reply sits on the left, marked "Reply from support", because `ShopTicketView` carries no staff name. Each ticket shows its ID and its status.
 - **Message box:** a visible label, "Write to support about this order"; a counter from 0 to 2 000 characters (`MessageText`); and Send message, disabled while the box is empty, over the limit, or sending. The help line says that each message gets one reply from a person on the support team, so the box does not read as a live chat.
 - **Contact support:** the button at the top of the order page moves focus to the message box. It helps on long pages and at phone width.
-- **Rating of a reply:** under each reply, the customer rates it once with 1 to 5 stars ([reply ratings design](reply-ratings.md), ADR-0038).
+- **Rating of a reply:** under each reply, the customer rates it once with 1 to 5 stars ([reply ratings design](reply-ratings.md), ADR-0041).
 - **After sending:** the box empties, a banner says "Message sent. A person from our support team replies here.", and the new ticket appears as Received. When the send settles, with a success or a failure, the focus moves from Send message to the box ([UI-30](../rules/ui.md#accessibility)).
 
 ![After sending a message](assets/shop-ui/order-sent.png)

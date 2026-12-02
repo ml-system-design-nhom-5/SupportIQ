@@ -1,5 +1,5 @@
 /**
- * Rate the reply of a ticket (`createShopTicketRating`, ADR-0038). The `Idempotency-Key` belongs
+ * Rate the reply of a ticket (`createShopTicketRating`, ADR-0041). The `Idempotency-Key` belongs
  * to the choice of stars: automatic retries and Try again reuse it, so neither records a second
  * rating (TS-29, ERR-15, reply ratings design, Screens).
  */

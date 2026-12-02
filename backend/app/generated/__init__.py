@@ -2602,7 +2602,7 @@ class ConsoleReport(BaseModel):
     reply_ratings: Annotated[
         ReplyRatings,
         Field(
-            description="The customers' ratings of replies, counted by `rated_at` in the period (ADR-0038). It holds aggregates only, never the rating of one ticket. Data class: Internal."
+            description="The customers' ratings of replies, counted by `rated_at` in the period (ADR-0041). It holds aggregates only, never the rating of one ticket. Data class: Internal."
         ),
     ]
 
@@ -2734,7 +2734,7 @@ class ShopTicketView(BaseModel):
     rating: Annotated[
         ShopTicketRating | MISSING,
         Field(
-            description="The customer's rating of the reply. Present exactly when the customer rated it, which is possible only once `customer_status` is `replied` (ADR-0038). Data class: Internal."
+            description="The customer's rating of the reply. Present exactly when the customer rated it, which is possible only once `customer_status` is `replied` (ADR-0041). Data class: Internal."
         ),
     ] = MISSING
 

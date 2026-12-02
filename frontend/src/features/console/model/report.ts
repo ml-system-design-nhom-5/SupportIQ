@@ -182,7 +182,7 @@ function buildSpeedSection(report: ConsoleReportContract): ReportSection {
 const NO_RATINGS_TEXT = "No ratings";
 
 /**
- * Build the customers' ratings of replies (ADR-0038): the count, the average, and one row per star
+ * Build the customers' ratings of replies (ADR-0041): the count, the average, and one row per star
  * value from 5 down to 1, in the order that `backend` sent them.
  *
  * @param ratings - The `reply_ratings` of the report.

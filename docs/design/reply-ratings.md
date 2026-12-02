@@ -4,11 +4,11 @@
 - **Owner:** frontend engineer
 - **Reviewers:** backend engineer, contracts gatekeeper, project lead
 - **Last reviewed:** 2026-12-02
-- **Related:** [ADR-0038](../decisions/0038-star-ratings-of-support-replies.md) (Proposed), [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md), [ADR-0012](../decisions/0012-roles-v1.md), [requirements](../product/requirements.md) (FR-07, FR-10, NFR-09), [shop UI design](shop-ui.md#support-for-this-order), [console UI design](console-ui.md#reports), [backend ticket workflow design](backend-ticket-workflow.md#reports), [contracts v1 design](contracts-v1.md)
+- **Related:** [ADR-0041](../decisions/0041-star-ratings-of-support-replies.md) (Proposed), [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md), [ADR-0012](../decisions/0012-roles-v1.md), [requirements](../product/requirements.md) (FR-07, FR-10, NFR-09), [shop UI design](shop-ui.md#support-for-this-order), [console UI design](console-ui.md#reports), [backend ticket workflow design](backend-ticket-workflow.md#reports), [contracts v1 design](contracts-v1.md)
 
 ## Summary
 
-After staff send a reply, the customer can rate it with 1 to 5 stars on the order page. Each ticket gets at most one rating, it never changes, and it has no text. Managers see the count, the average, and the count per star value for a period on the Reports page. This design defines the contract change, the table, the checks, and the screens. It follows [ADR-0038](../decisions/0038-star-ratings-of-support-replies.md), which is Proposed; nothing is built before both are approved.
+After staff send a reply, the customer can rate it with 1 to 5 stars on the order page. Each ticket gets at most one rating, it never changes, and it has no text. Managers see the count, the average, and the count per star value for a period on the Reports page. This design defines the contract change, the table, the checks, and the screens. It follows [ADR-0041](../decisions/0041-star-ratings-of-support-replies.md), which is Proposed; nothing is built before both are approved.
 
 ## Goals and non-goals
 
@@ -20,7 +20,7 @@ After staff send a reply, the customer can rate it with 1 to 5 stars on the orde
 
 ### Non-goals
 
-- Changing a rating, a comment, or ratings of products (ADR-0013, ADR-0038).
+- Changing a rating, a comment, or ratings of products (ADR-0013, ADR-0041).
 - Showing a rating on a ticket in the console. Staff see no rating.
 - Using ratings for the AI: they never reach `ai-service`, training, tuning, prompts, or the decision-record export.
 
@@ -126,7 +126,7 @@ The insert and an audit entry of the new event type `reply.rated`, with the tick
 
 ## Rollout
 
-1. The project lead approves ADR-0038 and this design. The requirements add the ratings to FR-10 and to the shop scope in §2.
+1. The project lead approves ADR-0041 and this design. The requirements add the ratings to FR-10 and to the shop scope in §2.
 2. Contract PR: `backend` contract 1.6.0 with examples and its changelog entry ([CON-24](../rules/contracts.md#evolution)).
 3. `backend`: the migration, the operation, the report aggregates, and their tests.
 4. `frontend`: `StarRating` with stories, the order page, and the Reports section, against the Prism mock, then against `backend`.

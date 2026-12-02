@@ -16,7 +16,7 @@ type ShopReply = {
   readonly sentAt: string;
 };
 
-/** The customer's rating of the reply, which never changes once sent (ADR-0038). */
+/** The customer's rating of the reply, which never changes once sent (ADR-0041). */
 export type ShopTicketRating = {
   /** From 1 to 5 stars. */
   readonly stars: number;

@@ -1,5 +1,5 @@
 /**
- * The rating of one reply on the order page (reply ratings design, Screens; ADR-0038). The
+ * The rating of one reply on the order page (reply ratings design, Screens; ADR-0041). The
  * customer chooses 1 to 5 stars and sends them once. While the choice stays the same after a
  * failure, Try again reuses its `Idempotency-Key`, so `backend` records it at most once (TS-29).
  * When the ticket was rated already, such as from another tab, the tickets load again and show

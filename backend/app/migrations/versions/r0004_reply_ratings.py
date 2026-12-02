@@ -4,7 +4,7 @@ Revision ID: 0004
 Revises: 0003
 
 Every change comes from the reply ratings design (Data and contracts), which implements
-ADR-0038: the table `reply_ratings`, which `supportiq_app` can only read and insert into, and
+ADR-0041: the table `reply_ratings`, which `supportiq_app` can only read and insert into, and
 the event type `reply.rated` in the check of `audit_log_entries.event_type`. Earlier migrations
 are never changed (PY-40).
 """
@@ -25,7 +25,7 @@ _EVENT_TYPES_BEFORE = """
 
 _UPGRADE = (
     # The unique `ticket_id` makes a second rating impossible, and a rating exists only for a
-    # ticket with a reply (ERR-16, ADR-0038).
+    # ticket with a reply (ERR-16, ADR-0041).
     """
     CREATE TABLE reply_ratings (
         rating_id uuid PRIMARY KEY,
@@ -36,7 +36,7 @@ _UPGRADE = (
     )
     """,
     "CREATE INDEX reply_ratings_by_time ON reply_ratings (rated_at)",
-    # Without UPDATE and DELETE, a rating never changes (ADR-0038, statement 1).
+    # Without UPDATE and DELETE, a rating never changes (ADR-0041, statement 1).
     "GRANT SELECT, INSERT ON reply_ratings TO supportiq_app",
     # The check of `r0002` has the name that PostgreSQL gives a column check.
     "ALTER TABLE audit_log_entries DROP CONSTRAINT audit_log_entries_event_type_check",

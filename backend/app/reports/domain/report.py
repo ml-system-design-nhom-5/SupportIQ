@@ -226,7 +226,7 @@ class HandlingTime:
 
 
 # The star values of a rating, from the highest to the lowest, the order of the contract's
-# `by_stars` (ADR-0038).
+# `by_stars` (ADR-0041).
 _RATING_STARS = (5, 4, 3, 2, 1)
 
 
@@ -240,7 +240,7 @@ class StarCount:
 
 @dataclass(frozen=True, slots=True)
 class ReplyRatings:
-    """The customers' ratings of replies, counted by `rated_at` in the period (ADR-0038).
+    """The customers' ratings of replies, counted by `rated_at` in the period (ADR-0041).
 
     It holds aggregates only, never the rating of one ticket.
 
@@ -283,7 +283,7 @@ class ConsoleReport:
         ai_outcomes: The completed draft parts.
         end_to_end_latency: The latency of the first draft of each ticket.
         ai_error_rate: The share of failed suggestions.
-        reply_ratings: The customers' ratings of replies (ADR-0038).
+        reply_ratings: The customers' ratings of replies (ADR-0041).
     """
 
     period: ReportPeriod
