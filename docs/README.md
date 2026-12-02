@@ -22,7 +22,7 @@ This handbook tells you where each document lives and how to write it. It applie
 | [`docs/decisions/`](decisions/README.md) | Architecture decision records (ADRs): why we chose what we chose | team |
 | [`docs/design/`](design/contracts-v1.md) | Design docs: how a feature will work, written before code | feature owner |
 | [`docs/architecture/`](architecture/overview.md) | Living description of the system as it is today: components, flows, data | team |
-| `docs/features/` | Developer guides for runtime features: [adaptive span masking](features/adaptive-span-masking.md), [runtime LLM judge](features/runtime-llm-judge.md), [developer observability](features/developer-observability.md) | feature owner |
+| `docs/features/` | Developer guides for runtime features: [Window Voting](features/window-voting.md), [runtime LLM judge](features/runtime-llm-judge.md), [developer observability](features/developer-observability.md) | feature owner |
 | [`docs/guides/`](guides/repository-checks.md) | How-to guides: set up, run, evaluate | component owner |
 | [`docs/rules/`](rules/README.md) | Engineering rules every contributor follows | team |
 | [`docs/templates/`](templates/adr.md) | Templates for ADRs and design docs | team |

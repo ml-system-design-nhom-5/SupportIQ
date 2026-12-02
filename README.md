@@ -117,7 +117,7 @@ Each part also runs on its own. Set it up and run it as its README states; the c
 
 ## Documentation
 
-Start with [docs/README.md](docs/README.md): where every document lives and how to write one. For the current runtime pipeline and newly added features, see [the runtime architecture overview](docs/architecture/overview.md), [adaptive span masking](docs/features/adaptive-span-masking.md), [runtime LLM judge](docs/features/runtime-llm-judge.md), and [developer observability](docs/features/developer-observability.md).
+Start with [docs/README.md](docs/README.md): where every document lives and how to write one. For the current runtime pipeline and newly added features, see [the runtime architecture overview](docs/architecture/overview.md), [Window Voting](docs/features/window-voting.md), [runtime LLM judge](docs/features/runtime-llm-judge.md), and [developer observability](docs/features/developer-observability.md).
 
 | Need | Go to |
 |---|---|

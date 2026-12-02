@@ -40,7 +40,6 @@ class EventName(StrEnum):
     LLM_CALL_FAILED = "llm.call_failed"
     GROUNDING_CHECK_FAILED = "grounding.check_failed"
     PERSONAL_DATA_MASKED = "personal_data.masked"
-    ADAPTIVE_MASKING_APPLIED = "adaptive_masking.applied"
     LOG_FORWARDED = "log.forwarded"
 
 
@@ -134,9 +133,6 @@ EVENT_DESCRIPTIONS: Mapping[EventName, EventDescription] = MappingProxyType(
         EventName.PERSONAL_DATA_MASKED: EventDescription(
             EventLevel.WARNING,
             "Personal data masked before an LLM call, because pseudonymization missed it",
-        ),
-        EventName.ADAPTIVE_MASKING_APPLIED: EventDescription(
-            EventLevel.INFO, "Adaptive span masking applied before intent classification"
         ),
     }
 )

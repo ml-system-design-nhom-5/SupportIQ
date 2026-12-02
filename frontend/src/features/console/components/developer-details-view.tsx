@@ -1,6 +1,6 @@
 /**
  * The "Developer details" entry at the bottom of the AI sidebar (UI-35): shows the trace ID and
- * a button to open the full Developer Details modal (Pipeline Trace, Adaptive Masking, LLM Judge).
+ * a button to open the full Developer Details modal (Pipeline Trace, LLM Judge).
  */
 import { Code } from "lucide-react";
 import { useState } from "react";

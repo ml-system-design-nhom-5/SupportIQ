@@ -8,18 +8,18 @@ from app.intent.domain.distribution import (
     distribution_from_logits,
 )
 from app.intent.domain.intent_labels import INTENT_LABELS
-from app.intent.domain.masking import AdaptiveMasker, AdaptiveMaskingResult
 from app.intent.domain.preprocessing import PLACEHOLDER_TYPES, normalize_placeholders
+from app.intent.domain.window_voting import pool_distributions, split_windows
 
 __all__ = [
     "INTENT_LABELS",
     "PLACEHOLDER_TYPES",
-    "AdaptiveMasker",
-    "AdaptiveMaskingResult",
     "IntentClassifier",
     "IntentDistribution",
     "IntentModelError",
     "IntentProbability",
     "distribution_from_logits",
     "normalize_placeholders",
+    "pool_distributions",
+    "split_windows",
 ]

@@ -18,8 +18,8 @@ properties:
     items:
       $ref: ./TraceStage.yaml
     description: >-
-      The stages in chronological order: text normalization, adaptive masking, DistilBERT
-      inference, intent classification, knowledge retrieval, Gemini writer, grounding validation,
+      The stages in chronological order: text normalization, DistilBERT inference,
+      intent classification, knowledge retrieval, Gemini writer, grounding validation,
       Gemini Judge, critical gates, regeneration, and final decision. Data class: Confidential.
   stage_durations:
     type: object
@@ -27,10 +27,6 @@ properties:
       Separated stage durations in milliseconds so aggregate LLM time is never conflated with
       judge time. Data class: Internal.
     properties:
-      masking_ms:
-        type: integer
-        minimum: 0
-        description: "Adaptive masking duration in milliseconds. Data class: Internal."
       classification_ms:
         type: integer
         minimum: 0

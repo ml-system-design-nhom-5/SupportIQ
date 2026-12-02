@@ -17,7 +17,6 @@ import secrets
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Protocol
 
 import httpx
@@ -34,7 +33,6 @@ from app.drafting.adapters.prompt_files import (
     read_drafting_prompts,
 )
 from app.intent import IntentClassifier
-from app.intent.adapters.adaptive_masking import AdaptiveMasking
 from app.intent.adapters.model_artifact import ModelArtifact, read_model_artifact
 from app.platform import MILLISECONDS_PER_SECOND, EventName, EventRecorder
 from app.platform.adapters.system_clock import SystemClock
@@ -295,7 +293,6 @@ def build_release_services(
         assets.models.classifier,
         assets.retriever,
         (writer, judge),
-        (settings.masking_artifacts_dir, settings.masking_timeout_ms),
     )
     return _release_services(assets, settings, events, ports, timing)
 
@@ -324,7 +321,6 @@ def build_candidate_services(
         ports.classifier(assets.models.classifier),
         ports.search(assets.retriever),
         (ports.writer, ports.judge),
-        (settings.masking_artifacts_dir, settings.masking_timeout_ms),
     )
     return _release_services(assets, settings, events, pipeline_ports, timing)
 
@@ -334,18 +330,12 @@ def _pipeline_ports(
     classifier: IntentClassifier,
     search: DocumentSearch,
     writer_judge: tuple[DraftWriter, DraftJudge | None],
-    masking_settings: tuple[Path | None, int | None],
 ) -> PipelinePorts:
     # Tokens are always counted by the encoder of the release, as the index was built with it.
     encoder = assets.models.encoder
     writer, judge = writer_judge
-    masking_artifacts_dir, masking_timeout_ms = masking_settings
-    adaptive_masking = AdaptiveMasking.from_settings(
-        masking_artifacts_dir, timeout_ms=masking_timeout_ms
-    )
     return PipelinePorts(
         classifier=classifier,
-        adaptive_masking=adaptive_masking,
         search=search,
         writer=writer,
         count_tokens=lambda text: len(encoder.token_spans(text)),

@@ -26,7 +26,7 @@ export type OrderLineContract = Schemas["ShopOrderLine"];
 /** `SuggestionView`: the current suggestion of a ticket. */
 export type SuggestionContract = Schemas["SuggestionView"];
 
-/** `SuggestionDeveloperDetails`: per-suggestion trace, masking, and judge payload. */
+/** `SuggestionDeveloperDetails`: per-suggestion trace and judge payload. */
 export type SuggestionDeveloperDetailsContract = Schemas["SuggestionDeveloperDetails"];
 
 /** `PipelineTrace`: stage-by-stage execution trace. */
@@ -34,9 +34,6 @@ export type PipelineTraceContract = Schemas["PipelineTrace"];
 
 /** `TraceStage`: one stage of the pipeline trace. */
 export type TraceStageContract = Schemas["TraceStage"];
-
-/** `AdaptiveMaskingExecution`: per-request FastText adaptive masking record. */
-export type AdaptiveMaskingExecutionContract = Schemas["AdaptiveMaskingExecution"];
 
 /** `JudgeEvaluation`: LLM-as-a-Judge evaluation record. */
 export type JudgeEvaluationContract = Schemas["JudgeEvaluation"];

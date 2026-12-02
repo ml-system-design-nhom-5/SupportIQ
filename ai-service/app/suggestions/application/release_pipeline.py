@@ -39,8 +39,6 @@ from app.drafting import (
     apply_critical_gates,
 )
 from app.intent import (
-    AdaptiveMasker,
-    AdaptiveMaskingResult,
     IntentClassifier,
     IntentDistribution,
 )
@@ -60,7 +58,6 @@ from app.suggestions.application.trace_builder import (
     TraceContext,
     build_judge_evaluation,
     build_pipeline_trace,
-    to_adaptive_masking_contract,
 )
 from app.suggestions.domain import (
     Analysis,
@@ -126,7 +123,6 @@ class PipelinePorts:
 
     Attributes:
         classifier: The intent model of the release.
-        adaptive_masking: The adaptive-masking transform applied before classification.
         search: The search of the KB of the release.
         writer: The LLM step, within its budget.
         count_tokens: The number of tokens of a text, as the encoder counts them.
@@ -136,7 +132,6 @@ class PipelinePorts:
     search: DocumentSearch
     writer: DraftWriter
     count_tokens: Callable[[str], int]
-    adaptive_masking: AdaptiveMasker | None = None
     judge: DraftJudge | None = None
 
 
@@ -161,7 +156,6 @@ _RegenAttemptRecord = RegenAttemptRecord
 _Drafting = DraftingState
 _JudgeResult = JudgeResult
 _TraceContext = TraceContext
-_to_adaptive_masking_contract = to_adaptive_masking_contract
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,7 +163,6 @@ class _Analyzed:
     analysis: Analysis
     evidence: Evidence
     authority_required: bool
-    masking: AdaptiveMaskingResult | None
     timings: _StageTimings = dataclasses.field(default_factory=_StageTimings)
 
 
@@ -236,7 +229,6 @@ class _DraftMeta:
     staff_note: str | None = None
     evaluation: dict[str, object] | None = None
     pipeline_trace: dict[str, object] | None = None
-    adaptive_masking: dict[str, object] | None = None
 
 
 _EMPTY_DRAFT_META = _DraftMeta()
@@ -299,7 +291,7 @@ class ReleasePipeline:
                 if recommendation is RoutingRecommendation.ESCALATE
                 else NoDraftStatus.ABSTAINED
             )
-            return self._without_llm(analysis, status, started, analyzed.masking, analyzed.timings)
+            return self._without_llm(analysis, status, started, analyzed.timings)
         return await self._drafted(request, analyzed, started)
 
     async def _drafted(
@@ -319,9 +311,7 @@ class ReleasePipeline:
         llm_started = self._monotonic()
         budget = RequestBudget(llm_started + self._values.llm_budget_seconds, self._monotonic)
         drafting = _Drafting(analysis, masked, started, llm_started, analyzed.timings)
-        return await self._run_generation_and_judge(
-            drafting, draft_request, budget, masking=analyzed.masking
-        )
+        return await self._run_generation_and_judge(drafting, draft_request, budget)
 
     async def _run_generation_and_judge(
         self,
@@ -329,7 +319,6 @@ class ReleasePipeline:
         draft_request: DraftRequest,
         budget: RequestBudget,
         *,
-        masking: AdaptiveMaskingResult | None = None,
         state: _RegenState = _EMPTY_REGEN_STATE,
     ) -> DraftOutcome:
         writer_started = drafting.llm_started if state.regen_count == 0 else self._monotonic()
@@ -353,7 +342,6 @@ class ReleasePipeline:
                 _TraceContext(
                     analysis=drafting.analysis,
                     drafting=drafting,
-                    masking=masking,
                     timings=timings,
                 ),
                 "no_draft",
@@ -366,16 +354,15 @@ class ReleasePipeline:
                 budget.usage,
                 _DraftMeta(
                     pipeline_trace=trace,
-                    adaptive_masking=_to_adaptive_masking_contract(masking),
                 ),
             )
         writer_ms = state.prior_writer_ms + self._elapsed_ms(writer_started)
         if not writer_tracked_budget:
             budget.add_usage(reply.usage)
         if isinstance(reply, UnanswerableRequest):
-            return self._unanswerable_outcome(drafting, budget, masking, state, writer_ms)
+            return self._unanswerable_outcome(drafting, budget, state, writer_ms)
         grounding_started = self._monotonic()
-        checked = self._check_written_reply(drafting, draft_request, reply, budget, masking=masking)
+        checked = self._check_written_reply(drafting, draft_request, reply, budget)
         grounding_ms = state.prior_grounding_ms + self._elapsed_ms(grounding_started)
         if isinstance(checked, NoDraft):
             outcome: DraftOutcome = checked
@@ -395,7 +382,7 @@ class ReleasePipeline:
                 prior_gates_ms=state.prior_gates_ms,
                 regen_started=state.regen_started,
             )
-            outcome = await self._evaluate_and_handle(ctx, masking=masking)
+            outcome = await self._evaluate_and_handle(ctx)
         else:
             regen_ms = (
                 self._elapsed_ms(state.regen_started) if state.regen_started is not None else 0
@@ -410,7 +397,7 @@ class ReleasePipeline:
                 drafting,
                 reply,
                 checked,
-                (budget.usage, masking, timings),
+                (budget.usage, timings),
             )
         return outcome
 
@@ -418,7 +405,6 @@ class ReleasePipeline:
         self,
         drafting: _Drafting,
         budget: RequestBudget,
-        masking: AdaptiveMaskingResult | None,
         state: _RegenState,
         writer_ms: int,
     ) -> NoDraft:
@@ -428,7 +414,6 @@ class ReleasePipeline:
             _TraceContext(
                 analysis=drafting.analysis,
                 drafting=drafting,
-                masking=masking,
                 timings=timings,
             ),
             "no_draft",
@@ -441,7 +426,6 @@ class ReleasePipeline:
             budget.usage,
             _DraftMeta(
                 pipeline_trace=trace,
-                adaptive_masking=_to_adaptive_masking_contract(masking),
             ),
         )
 
@@ -450,16 +434,15 @@ class ReleasePipeline:
         drafting: _Drafting,
         reply: WrittenDraft,
         checked: Draft,
-        extras: tuple[TokenUsage | None, AdaptiveMaskingResult | None, _StageTimings],
+        extras: tuple[TokenUsage | None, _StageTimings],
     ) -> DraftOutcome:
-        usage, masking, timings = extras
+        usage, timings = extras
         trace = self._build_pipeline_trace(
             _TraceContext(
                 analysis=drafting.analysis,
                 drafting=drafting,
                 reply=reply,
                 draft=checked,
-                masking=masking,
                 timings=timings,
             ),
             "draft_ready",
@@ -469,7 +452,6 @@ class ReleasePipeline:
         meta = _DraftMeta(
             is_clarification=reply.is_clarification,
             pipeline_trace=trace,
-            adaptive_masking=_to_adaptive_masking_contract(masking),
         )
         return self._ready_outcome(drafting, checked, usage, meta)
 
@@ -479,17 +461,13 @@ class ReleasePipeline:
         draft_request: DraftRequest,
         reply: WrittenDraft,
         budget: RequestBudget,
-        *,
-        masking: AdaptiveMaskingResult | None = None,
     ) -> Draft | NoDraft:
         try:
             contract_usage(budget.usage or reply.usage, self._values.prices)
             return check_draft(reply, draft_request, self._values.uncited_segment_max_chars)
         except UsageOutOfRangeError:
             trace = self._build_pipeline_trace(
-                _TraceContext(
-                    analysis=drafting.analysis, drafting=drafting, reply=reply, masking=masking
-                ),
+                _TraceContext(analysis=drafting.analysis, drafting=drafting, reply=reply),
                 "no_draft",
                 (_INVALID_OUTPUT,),
                 self._elapsed_ms(drafting.started),
@@ -500,14 +478,11 @@ class ReleasePipeline:
                 None,
                 _DraftMeta(
                     pipeline_trace=trace,
-                    adaptive_masking=_to_adaptive_masking_contract(masking),
                 ),
             )
         except DraftCheckError as error:
             trace = self._build_pipeline_trace(
-                _TraceContext(
-                    analysis=drafting.analysis, drafting=drafting, reply=reply, masking=masking
-                ),
+                _TraceContext(analysis=drafting.analysis, drafting=drafting, reply=reply),
                 "no_draft",
                 (error.reason_code,),
                 self._elapsed_ms(drafting.started),
@@ -518,13 +493,10 @@ class ReleasePipeline:
                 budget.usage,
                 _DraftMeta(
                     pipeline_trace=trace,
-                    adaptive_masking=_to_adaptive_masking_contract(masking),
                 ),
             )
 
-    def _budget_exhausted_outcome(
-        self, ctx: _JudgeContext, masking: AdaptiveMaskingResult | None
-    ) -> NoDraft:
+    def _budget_exhausted_outcome(self, ctx: _JudgeContext) -> NoDraft:
         timings = dataclasses.replace(
             ctx.drafting.timings,
             writer_ms=ctx.prior_writer_ms,
@@ -540,7 +512,6 @@ class ReleasePipeline:
                 reply=ctx.reply,
                 draft=ctx.draft,
                 judge=ctx.judge,
-                masking=masking,
                 timings=timings,
             ),
             "no_draft",
@@ -553,7 +524,6 @@ class ReleasePipeline:
             ctx.budget.usage,
             _DraftMeta(
                 pipeline_trace=trace,
-                adaptive_masking=_to_adaptive_masking_contract(masking),
             ),
         )
 
@@ -562,7 +532,6 @@ class ReleasePipeline:
         ctx: _JudgeContext,
         code: ReasonCode,
         judge_ms: int,
-        masking: AdaptiveMaskingResult | None,
     ) -> NoDraft:
         timings = dataclasses.replace(
             ctx.drafting.timings,
@@ -579,7 +548,6 @@ class ReleasePipeline:
                 reply=ctx.reply,
                 draft=ctx.draft,
                 judge=ctx.judge,
-                masking=masking,
                 timings=timings,
             ),
             "no_draft",
@@ -592,15 +560,12 @@ class ReleasePipeline:
             ctx.budget.usage,
             _DraftMeta(
                 pipeline_trace=trace,
-                adaptive_masking=_to_adaptive_masking_contract(masking),
             ),
         )
 
-    async def _evaluate_and_handle(
-        self, ctx: _JudgeContext, masking: AdaptiveMaskingResult | None = None
-    ) -> DraftOutcome:
+    async def _evaluate_and_handle(self, ctx: _JudgeContext) -> DraftOutcome:
         if ctx.budget.exhausted():
-            return self._budget_exhausted_outcome(ctx, masking)
+            return self._budget_exhausted_outcome(ctx)
         masked_draft = self._masked(ctx.reply.text)
         judge_request = JudgeRequest(
             message=ctx.draft_request.message,
@@ -620,13 +585,13 @@ class ReleasePipeline:
             ctx.budget.add_usage(error.usage)
             self._record_judge_failure(error.failure.value, judge_started, ctx.regen_count)
             judge_ms = ctx.prior_judge_ms + self._elapsed_ms(judge_started)
-            return self._judge_no_draft(ctx, ReasonCode(error.failure.value), judge_ms, masking)
+            return self._judge_no_draft(ctx, ReasonCode(error.failure.value), judge_ms)
 
         ctx.budget.add_usage(raw_verdict.usage)
         if ctx.budget.exhausted():
             self._record_judge_failure(_BUDGET_EXCEEDED, judge_started, ctx.regen_count)
             judge_ms = ctx.prior_judge_ms + self._elapsed_ms(judge_started)
-            return self._judge_no_draft(ctx, _BUDGET_EXCEEDED, judge_ms, masking)
+            return self._judge_no_draft(ctx, _BUDGET_EXCEEDED, judge_ms)
 
         gates_started = self._monotonic()
         verdict = apply_critical_gates(raw_verdict, self._values.judge_critical_score_min)
@@ -665,15 +630,12 @@ class ReleasePipeline:
             regen_count=ctx.regen_count,
             regen_attempts=attempts,
         )
-        return await self._dispatch_verdict(
-            ctx, judge_result, masking=masking, masked_draft_text=masked_draft.text
-        )
+        return await self._dispatch_verdict(ctx, judge_result, masked_draft_text=masked_draft.text)
 
     async def _dispatch_verdict(
         self,
         ctx: _JudgeContext,
         judge_res: _JudgeResult,
-        masking: AdaptiveMaskingResult | None = None,
         masked_draft_text: str | None = None,
     ) -> DraftOutcome:
         verdict = judge_res.verdict
@@ -694,17 +656,15 @@ class ReleasePipeline:
             draft=ctx.draft,
             judge_res=judge_res,
             judge=ctx.judge,
-            masking=masking,
             timings=timings,
         )
-        adaptive_contract = _to_adaptive_masking_contract(masking)
         if verdict.status in (JudgeStatus.PASS, JudgeStatus.INSUFFICIENT):
             decision = "draft_ready" if verdict.status is JudgeStatus.PASS else "abstained"
             eval_model = self._build_judge_evaluation(
                 judge_res, judge_ms, ctx.judge, final_decision=decision
             )
             if verdict.status is JudgeStatus.INSUFFICIENT:
-                return self._insufficient_outcome(ctx, judge_res, eval_model, masking, timings)
+                return self._insufficient_outcome(ctx, judge_res, eval_model, timings)
             trace = self._build_pipeline_trace(
                 trace_ctx,
                 "draft_ready",
@@ -715,14 +675,13 @@ class ReleasePipeline:
                 is_clarification=ctx.reply.is_clarification,
                 evaluation=eval_model,
                 pipeline_trace=trace,
-                adaptive_masking=adaptive_contract,
             )
             return self._ready_outcome(ctx.drafting, ctx.draft, ctx.budget.usage, meta)
         if ctx.regen_count == 0 and verdict.status is JudgeStatus.FLAG:
             eval_model = self._build_judge_evaluation(
                 judge_res, judge_ms, ctx.judge, final_decision="draft_ready"
             )
-            return self._flagged_outcome(ctx, judge_res, eval_model, masking, timings)
+            return self._flagged_outcome(ctx, judge_res, eval_model, timings)
         if (
             ctx.regen_count == 0
             and verdict.status is JudgeStatus.FAIL
@@ -746,7 +705,6 @@ class ReleasePipeline:
                 ctx.drafting,
                 regen_request,
                 ctx.budget,
-                masking=masking,
                 state=_RegenState(
                     regen_count=1,
                     regen_attempts=(*judge_res.regen_attempts, attempt),
@@ -758,9 +716,7 @@ class ReleasePipeline:
                 ),
             )
         else:
-            outcome = self._grounding_failed_outcome(
-                ctx, judge_res, trace_ctx, adaptive_contract, judge_ms
-            )
+            outcome = self._grounding_failed_outcome(ctx, judge_res, trace_ctx, judge_ms)
         return outcome
 
     def _grounding_failed_outcome(
@@ -768,7 +724,6 @@ class ReleasePipeline:
         ctx: _JudgeContext,
         judge_res: _JudgeResult,
         trace_ctx: _TraceContext,
-        adaptive_contract: dict[str, object] | None,
         judge_ms: int,
     ) -> NoDraft:
         eval_model = self._build_judge_evaluation(
@@ -787,7 +742,6 @@ class ReleasePipeline:
             _DraftMeta(
                 evaluation=eval_model,
                 pipeline_trace=fallback_trace,
-                adaptive_masking=adaptive_contract,
             ),
         )
 
@@ -796,11 +750,9 @@ class ReleasePipeline:
         ctx: _JudgeContext,
         judge_res: _JudgeResult,
         eval_model: dict[str, object],
-        masking: AdaptiveMaskingResult | None = None,
         timings: _StageTimings | None = None,
     ) -> DraftOutcome:
         verdict = judge_res.verdict
-        adaptive_contract = _to_adaptive_masking_contract(masking)
         trace_ctx = _TraceContext(
             analysis=ctx.drafting.analysis,
             drafting=ctx.drafting,
@@ -808,7 +760,6 @@ class ReleasePipeline:
             draft=ctx.draft,
             judge_res=judge_res,
             judge=ctx.judge,
-            masking=masking,
             timings=timings,
         )
         if (
@@ -827,7 +778,6 @@ class ReleasePipeline:
                 is_clarification=True,
                 evaluation=eval_ready,
                 pipeline_trace=trace,
-                adaptive_masking=adaptive_contract,
             )
             return self._ready_outcome(
                 ctx.drafting,
@@ -851,7 +801,6 @@ class ReleasePipeline:
                 _DraftMeta(
                     evaluation=eval_invalid,
                     pipeline_trace=trace,
-                    adaptive_masking=adaptive_contract,
                 ),
             )
         trace = self._build_pipeline_trace(
@@ -864,7 +813,6 @@ class ReleasePipeline:
             staff_note=note,
             evaluation=eval_model,
             pipeline_trace=trace,
-            adaptive_masking=adaptive_contract,
         )
         return self._no_draft(
             ctx.drafting,
@@ -886,11 +834,9 @@ class ReleasePipeline:
         ctx: _JudgeContext,
         judge_res: _JudgeResult,
         eval_model: dict[str, object],
-        masking: AdaptiveMaskingResult | None = None,
         timings: _StageTimings | None = None,
     ) -> DraftOutcome:
         verdict = judge_res.verdict
-        adaptive_contract = _to_adaptive_masking_contract(masking)
         note = self._validated_staff_note(verdict, ctx.drafting.masked.text)
         if note is None:
             eval_invalid = {**eval_model, "final_decision": "llm_unavailable"}
@@ -902,7 +848,6 @@ class ReleasePipeline:
                     draft=ctx.draft,
                     judge_res=judge_res,
                     judge=ctx.judge,
-                    masking=masking,
                     timings=timings,
                 ),
                 "no_draft",
@@ -916,7 +861,6 @@ class ReleasePipeline:
                 _DraftMeta(
                     evaluation=eval_invalid,
                     pipeline_trace=trace,
-                    adaptive_masking=adaptive_contract,
                 ),
             )
         warnings = ctx.drafting.analysis.warnings
@@ -935,7 +879,6 @@ class ReleasePipeline:
                 draft=ctx.draft,
                 judge_res=judge_res,
                 judge=ctx.judge,
-                masking=masking,
                 timings=timings,
             ),
             "draft_ready",
@@ -947,7 +890,6 @@ class ReleasePipeline:
             staff_note=note,
             evaluation=eval_model,
             pipeline_trace=trace,
-            adaptive_masking=adaptive_contract,
         )
         return self._ready_outcome(
             updated_drafting,
@@ -1056,15 +998,8 @@ class ReleasePipeline:
     async def _analyzed(
         self, request: SuggestionInput, release: LoadedRelease, started: float
     ) -> _Analyzed:
-        masking = None
-        message_for_model = request.message
-        if self._ports.adaptive_masking is not None:
-            masking = await asyncio.to_thread(self._ports.adaptive_masking.mask, request.message)
-            if masking.execution_status == "EXECUTED":
-                message_for_model = masking.masked_text
-
         distilbert_started = self._monotonic()
-        distribution = await asyncio.to_thread(self._ports.classifier.classify, message_for_model)
+        distribution = await asyncio.to_thread(self._ports.classifier.classify, request.message)
         distilbert_ms = self._elapsed_ms(distilbert_started)
 
         retrieval_started = self._monotonic()
@@ -1098,7 +1033,6 @@ class ReleasePipeline:
         analysis_ms = self._elapsed_ms(started)
         timings = _StageTimings(
             norm_ms=0,
-            masking_ms=masking.duration_ms if masking is not None else 0,
             distilbert_ms=distilbert_ms,
             intent_ms=intent_ms,
             retrieval_ms=retrieval_ms,
@@ -1138,7 +1072,6 @@ class ReleasePipeline:
             analysis=analysis,
             evidence=evidence,
             authority_required=authority,
-            masking=masking,
             timings=timings,
         )
 
@@ -1227,7 +1160,6 @@ class ReleasePipeline:
             llm_usage=llm_usage,
             evaluation=meta.evaluation,
             pipeline_trace=meta.pipeline_trace,
-            adaptive_masking=meta.adaptive_masking,
         )
 
     def _without_llm(
@@ -1235,12 +1167,11 @@ class ReleasePipeline:
         analysis: Analysis,
         status: NoDraftStatus,
         started: float,
-        masking: AdaptiveMaskingResult | None = None,
         timings: _StageTimings | None = None,
     ) -> NoDraft:
         total_ms = self._elapsed_ms(started)
         trace = self._build_pipeline_trace(
-            _TraceContext(analysis=analysis, masking=masking, timings=timings),
+            _TraceContext(analysis=analysis, timings=timings),
             status.value,
             analysis.routing.reason_codes,
             total_ms,
@@ -1255,7 +1186,6 @@ class ReleasePipeline:
             ),
             mask_counts=_NO_MASKS,
             pipeline_trace=trace,
-            adaptive_masking=_to_adaptive_masking_contract(masking),
         )
         event = (
             EventName.ESCALATION_RECOMMENDED

@@ -35,8 +35,6 @@ export {
   ScoreBar,
   SplitGrid,
   SurfaceCard,
-  TokenChip,
-  TokenList,
 } from "@/design-system/components/developer-blocks";
 export type {
   DeveloperModalProps,

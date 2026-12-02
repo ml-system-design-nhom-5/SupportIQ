@@ -126,8 +126,6 @@ class Settings(BaseSettings):
     # for Grafana Cloud (ADR-0016, Telemetry on Grafana Cloud, statement 4).
     otlp_authorization_header: SecretStr | None = None
     otlp_export_timeout_ms: PositiveInt = 10_000
-    # Read-only root of offline training artifacts, such as the FastText adaptive-span-masking
-    # runs. backend only reads it, never writes it, and never follows a client-supplied path.
 
     @field_validator("database_url_app", "database_url_owner")
     @classmethod

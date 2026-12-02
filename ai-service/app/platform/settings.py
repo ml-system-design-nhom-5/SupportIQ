@@ -91,13 +91,6 @@ class Settings(BaseSettings):
     # of 2 GiB (ADR-0018, Platform).
     model_cpu_threads: Annotated[int, Field(ge=1)] = 2
 
-    # The read-only root of offline FastText adaptive-span-masking artifacts. ai-service loads
-    # the FastText model from here and applies adaptive masking before every intent
-    # classification. Unset disables adaptive masking (endpoints return NOT EXECUTED).
-    masking_artifacts_dir: Path | None = None
-    # Maximum wall-clock time in milliseconds allowed for FastText adaptive masking per request.
-    masking_timeout_ms: Annotated[int, Field(ge=1, le=5_000)] = 50
-
     @model_validator(mode="after")
     def _llm_values_fit_together(self) -> Self:
         if self.llm_attempt_timeout_ms > self.llm_budget_ms:

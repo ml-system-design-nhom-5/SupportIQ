@@ -281,7 +281,7 @@ export interface paths {
         };
         /**
          * Read developer details for a suggestion
-         * @description Returns the pipeline trace, per-request adaptive masking execution, and LLM-as-a-Judge evaluation for one suggestion. Read-only for `staff` and `manager` in dev mode.
+         * @description Returns the pipeline trace and LLM-as-a-Judge evaluation for one suggestion. Read-only for `staff` and `manager` in dev mode.
          */
         get: operations["getSuggestionDeveloperDetails"];
         put?: never;
@@ -1739,12 +1739,10 @@ export interface components {
         PipelineTrace: {
             /** @description The end-to-end time of the call, in milliseconds. Data class: Internal. */
             total_duration_ms: number;
-            /** @description The stages in chronological order: text normalization, adaptive masking, DistilBERT inference, intent classification, knowledge retrieval, Gemini writer, grounding validation, Gemini Judge, critical gates, regeneration, and final decision. Data class: Confidential. */
+            /** @description The stages in chronological order: text normalization, DistilBERT inference, intent classification, knowledge retrieval, Gemini writer, grounding validation, Gemini Judge, critical gates, regeneration, and final decision. Data class: Confidential. */
             stages: components["schemas"]["TraceStage"][];
             /** @description Separated stage durations in milliseconds so aggregate LLM time is never conflated with judge time. Data class: Internal. */
             stage_durations?: {
-                /** @description Adaptive masking duration in milliseconds. Data class: Internal. */
-                masking_ms?: number;
                 /** @description DistilBERT inference and intent classification duration in milliseconds. Data class: Internal. */
                 classification_ms?: number;
                 /** @description Knowledge retrieval duration in milliseconds. Data class: Internal. */
@@ -1761,59 +1759,7 @@ export interface components {
                 total_ms?: number;
             };
         };
-        /** @description The execution record of runtime FastText-based adaptive masking for one customer request. Data class: Confidential. */
-        AdaptiveMaskingExecution: {
-            /** @description Associated pipeline trace ID, populated by backend. Data class: Internal. */
-            trace_id?: string;
-            /** @description Associated customer ticket ID, populated by backend. Data class: Internal. */
-            ticket_id?: string;
-            /** @description Unique masking execution identifier. Data class: Internal. */
-            masking_execution_id: string;
-            /** @description Actual loaded FastText model version. Data class: Internal. */
-            fasttext_version: string;
-            /** @description Masking implementation version. Data class: Internal. */
-            algorithm_version: string;
-            /** @description Actual configuration version. Data class: Internal. */
-            configuration_version: string;
-            /** @description Sanitized original request received by masking. Data class: Confidential. */
-            original_input: string;
-            /** @description Actual masked request passed to DistilBERT. Data class: Confidential. */
-            transformed_input: string;
-            /** @description Actual calculated predictive entropy. Data class: Internal. */
-            predictive_entropy?: number | null;
-            /** @description Actual normalized predictive entropy. Data class: Internal. */
-            normalized_entropy?: number | null;
-            /** @description Actual calculated token masking budget. Data class: Internal. */
-            masking_budget?: number | null;
-            /** @description Request tokens evaluated. Data class: Confidential. */
-            tokens?: string[];
-            /** @description Tokens actually masked. Data class: Confidential. */
-            masked_tokens?: string[];
-            /** @description Indices of tokens actually masked. Data class: Internal. */
-            masked_token_indices?: number[];
-            /** @description Flags indicating whether each token was protected. Data class: Internal. */
-            protected_tokens?: boolean[];
-            /** @description Actual importance scores for tokens. Data class: Internal. */
-            token_importance?: number[];
-            /** @description Actual protection reasons for tokens. Data class: Internal. */
-            protection_reasons?: (string | null)[];
-            /**
-             * @description Execution status. Data class: Internal.
-             * @enum {string}
-             */
-            execution_status: "EXECUTED" | "SKIPPED" | "FAILED" | "NOT_EXECUTED" | "NOT_CONFIGURED";
-            /** @description Actual elapsed time in milliseconds. Data class: Internal. */
-            execution_duration_ms: number;
-            /** @description Reason masking was skipped when execution_status is SKIPPED. Data class: Internal. */
-            skip_reason?: string | null;
-            /** @description Present when applicable. Data class: Internal. */
-            failure_reason?: string | null;
-            /** @description Target masking rate calculated from normalized entropy. Data class: Internal. */
-            target_rate?: number | null;
-            /** @description Actual masking rate applied. Data class: Internal. */
-            actual_rate?: number | null;
-        };
-        /** @description Per-suggestion developer observability payload: unified pipeline trace, runtime adaptive masking execution, and LLM-as-a-Judge evaluation. Read-only for staff and manager in dev mode. Data class: Confidential. */
+        /** @description Per-suggestion developer observability payload: unified pipeline trace and LLM-as-a-Judge evaluation. Read-only for staff and manager in dev mode. Data class: Confidential. */
         SuggestionDeveloperDetails: {
             /** @description The suggestion identifier. Data class: Internal. */
             suggestion_id: string;
@@ -1827,8 +1773,6 @@ export interface components {
             evaluation?: components["schemas"]["JudgeEvaluation"];
             /** @description The stage-by-stage pipeline trace when available. Data class: Confidential. */
             pipeline_trace?: components["schemas"]["PipelineTrace"];
-            /** @description The per-request adaptive masking execution record. Data class: Confidential. */
-            adaptive_masking?: components["schemas"]["AdaptiveMaskingExecution"];
         };
         /**
          * @description Whether a KB document version may support a reply at `as_of`. A version is in effect when `effective_start_at` is at or before `as_of` and `as_of` is before `effective_end_at`, or the version has no `effective_end_at`. `valid`: the version is in effect, and no other version in effect with the same policy key disagrees with it. `expired`: the version's effective period ended at or before `as_of`. A version whose effective period starts after `as_of` is never returned. `conflicting`: the version is in effect, but another version in effect with the same policy key disagrees with it (DATA-19, `conflicting_sources`). Consumers map an unknown value to `expired`, so the version is never presented as usable (CON-22). Data class: Internal.

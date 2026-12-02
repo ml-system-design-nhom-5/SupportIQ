@@ -20,30 +20,6 @@ PLACEHOLDER_TYPES: tuple[str, ...] = (
 )
 _NUMBERED = re.compile(r"\[(" + "|".join(PLACEHOLDER_TYPES) + r")_[1-9][0-9]{0,2}\]")
 
-# Action verbs that are protected from masking (same as training-time span masking).
-CORE_ACTION_VERBS = (
-    "cancel",
-    "track",
-    "refund",
-    "check",
-    "stop",
-    "send",
-    "tell",
-    "explain",
-    "update",
-    "start",
-    "change",
-    "close",
-    "give",
-    "return",
-    "connect",
-    "reset",
-    "add",
-    "show",
-    "find",
-    "confirm",
-)
-
 
 def normalize_placeholders(text: str) -> str:
     """Map ``[TYPE_n]`` to ``[TYPE]``; every other character is left unchanged.
