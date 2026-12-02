@@ -854,7 +854,7 @@ paths:
         - console
       summary: Read developer details for a suggestion
       description: >-
-        Returns the pipeline trace, per-request adaptive masking execution, and LLM-as-a-Judge
+        Returns the pipeline trace and LLM-as-a-Judge
         evaluation for one suggestion. Read-only for `staff` and `manager` in dev mode.
       security:
         - sessionCookie: []
@@ -4721,12 +4721,9 @@ components:
       $ref: ./schemas/TraceStage.yaml
     PipelineTrace:
       $ref: ./schemas/PipelineTrace.yaml
-    AdaptiveMaskingExecution:
-      $ref: ./schemas/AdaptiveMaskingExecution.yaml
     SuggestionDeveloperDetails:
       description: >-
-        Per-suggestion developer observability payload: unified pipeline trace, runtime adaptive
-        masking execution, and LLM-as-a-Judge evaluation. Read-only for staff and manager in dev
+        Per-suggestion developer observability payload: unified pipeline trace and LLM-as-a-Judge evaluation. Read-only for staff and manager in dev
         mode. Data class: Confidential.
       type: object
       required:
@@ -4755,6 +4752,3 @@ components:
         pipeline_trace:
           $ref: '#/components/schemas/PipelineTrace'
           description: "The stage-by-stage pipeline trace when available. Data class: Confidential."
-        adaptive_masking:
-          $ref: '#/components/schemas/AdaptiveMaskingExecution'
-          description: "The per-request adaptive masking execution record. Data class: Confidential."

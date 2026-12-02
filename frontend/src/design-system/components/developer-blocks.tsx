@@ -36,46 +36,6 @@ export function CodeBlock({ label, text }: { readonly label?: string; readonly t
   );
 }
 
-export type TokenTone = "masked" | "protected" | "unchanged";
-
-function classForTone(tone: TokenTone): string {
-  if (tone === "masked") {
-    return "border-danger bg-danger-subtle text-danger line-through";
-  }
-  if (tone === "protected") {
-    return "border-info bg-info-subtle font-semibold text-info";
-  }
-  return "border-border bg-surface text-text";
-}
-
-export function TokenChip({
-  token,
-  tone,
-  isSelected = false,
-  onClick,
-}: {
-  readonly token: string;
-  readonly tone: TokenTone;
-  readonly isSelected?: boolean;
-  readonly onClick?: () => void;
-}) {
-  const toneClass = classForTone(tone);
-  const ringClass = isSelected ? " outline-2 outline-offset-1 outline-focus-ring" : "";
-  const baseClass = `rounded-md border px-2 py-1 font-mono text-xs ${toneClass}${ringClass}`;
-  if (onClick === undefined) {
-    return <span className={baseClass}>{token}</span>;
-  }
-  return (
-    <button type="button" className={`${baseClass} cursor-pointer`} onClick={onClick}>
-      {token}
-    </button>
-  );
-}
-
-export function TokenList({ children }: { readonly children: ReactNode }) {
-  return <div className="flex flex-wrap gap-2">{children}</div>;
-}
-
 export function ScoreBar({ label, value }: { readonly label: string; readonly value: number }) {
   const pct = Math.max(0, Math.min(100, Math.round(value * 100)));
   return (

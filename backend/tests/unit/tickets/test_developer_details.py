@@ -28,9 +28,6 @@ def test_staff_can_read_developer_details() -> None:
     details = asyncio.run(use_case.execute(principal, TICKET_ID, SUGGESTION_ID))
     assert details["ticket_id"] == str(TICKET_ID)
     assert details["suggestion_id"] == str(SUGGESTION_ID)
-    masking = details["adaptive_masking"]
-    assert isinstance(masking, dict)
-    assert masking["execution_status"] == "NOT_EXECUTED"
 
 
 @pytest.mark.parametrize("caller", [CUSTOMER, ADMIN])

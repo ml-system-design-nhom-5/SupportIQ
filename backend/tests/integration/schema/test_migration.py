@@ -59,7 +59,7 @@ SCHEMA_OBJECTS = text(
     " EXISTS (SELECT FROM pg_namespace, aclexplode(nspacl) AS acl"
     " WHERE nspname = 'public' AND acl.grantee = 'supportiq_app'::regrole)"
 )
-HEAD_REVISION = "0004"
+HEAD_REVISION = "0003"
 FOUNDATION_REVISION = "0001"
 # The three trigger functions of `r0001`, the one of `r0002`, and the three of `r0003`.
 FOUNDATION_TRIGGER_FUNCTION_COUNT = 3

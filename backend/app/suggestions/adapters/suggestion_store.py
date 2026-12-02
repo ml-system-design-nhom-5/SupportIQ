@@ -29,7 +29,6 @@ from app.suggestions.adapters.ai_service_payloads import (
     to_request_body,
 )
 from app.suggestions.adapters.tables import (
-    AdaptiveMaskingExecutionRow,
     SuggestionJobRow,
     SuggestionPartRow,
     SuggestionRow,
@@ -222,7 +221,7 @@ class PostgresSuggestionStore:
     async def load_developer_details(
         self, ticket_id: SuggestionTicketId, suggestion_id: SuggestionId
     ) -> dict[str, object] | None:
-        """Load developer observability details (trace, masking, judge) for one suggestion."""
+        """Load developer observability details (trace, judge) for one suggestion."""
         try:
             suggestion_uuid = UUID(str(suggestion_id))
         except ValueError:
@@ -246,29 +245,14 @@ class PostgresSuggestionStore:
                 )
             )
         ).scalar_one_or_none()
-        masking_row = (
-            await self._session.execute(
-                select(AdaptiveMaskingExecutionRow).where(
-                    AdaptiveMaskingExecutionRow.suggestion_id == suggestion_uuid
-                )
-            )
-        ).scalar_one_or_none()
 
-        eval_payload, trace_payload, fallback_masking, has_defect = _extract_draft_observability(
-            draft_part, row.ticket_id, row.trace_id
-        )
-        masking_payload = (
-            _masking_payload_from_row(masking_row)
-            if masking_row is not None
-            else (fallback_masking or _historical_masking_payload(row.ticket_id, row.trace_id))
-        )
+        eval_payload, trace_payload, has_defect = _extract_draft_observability(draft_part)
 
         details: dict[str, object] = {
             "suggestion_id": str(row.suggestion_id),
             "trace_id": row.trace_id,
             "ticket_id": row.ticket_id,
             "has_defect": has_defect,
-            "adaptive_masking": masking_payload,
         }
         if eval_payload is not None:
             details["evaluation"] = eval_payload
@@ -390,87 +374,7 @@ class PostgresSuggestionJobStore:
             )
             .returning(SuggestionPartRow.part)
         )
-        updated = written.first() is not None
-        if (
-            updated
-            and completion.part is SuggestionPart.DRAFT
-            and completion.result_body is not None
-        ):
-            await self._persist_adaptive_masking(
-                UUID(suggestion_id), completion.result_body, completion.completed_at
-            )
-        return updated
-
-    async def _persist_adaptive_masking(
-        self, suggestion_uuid: UUID, result_body: str, completed_at: datetime
-    ) -> None:
-        try:
-            outcome = contract.DraftOutcome.model_validate_json(result_body, strict=True)
-        except Exception:
-            return
-        masking = outcome.root.adaptive_masking
-        if not isinstance(masking, contract.AdaptiveMaskingExecution):
-            return
-        row_info = (
-            await self._session.execute(
-                select(SuggestionRow.ticket_id, SuggestionRow.trace_id).where(
-                    SuggestionRow.suggestion_id == suggestion_uuid
-                )
-            )
-        ).first()
-        if row_info is None:
-            return
-        ticket_id, trace_id = row_info
-        if not masking.masking_execution_id:
-            return
-        self._session.add(
-            AdaptiveMaskingExecutionRow(
-                masking_execution_id=masking.masking_execution_id,
-                suggestion_id=suggestion_uuid,
-                ticket_id=ticket_id,
-                trace_id=trace_id,
-                fasttext_version=masking.fasttext_version,
-                algorithm_version=masking.algorithm_version,
-                configuration_version=masking.configuration_version,
-                original_input=masking.original_input,
-                transformed_input=masking.transformed_input,
-                predictive_entropy=_optional_field(masking.predictive_entropy),
-                normalized_entropy=_optional_field(masking.normalized_entropy),
-                masking_budget=_optional_field(masking.masking_budget),
-                tokens=list(masking.tokens) if isinstance(masking.tokens, list) else [],
-                masked_tokens=(
-                    list(masking.masked_tokens) if isinstance(masking.masked_tokens, list) else []
-                ),
-                masked_token_indices=(
-                    list(masking.masked_token_indices)
-                    if isinstance(masking.masked_token_indices, list)
-                    else []
-                ),
-                protected_tokens=(
-                    list(masking.protected_tokens)
-                    if isinstance(masking.protected_tokens, list)
-                    else []
-                ),
-                token_importance=(
-                    list(masking.token_importance)
-                    if isinstance(masking.token_importance, list)
-                    else []
-                ),
-                protection_reasons=(
-                    list(masking.protection_reasons)
-                    if isinstance(masking.protection_reasons, list)
-                    else []
-                ),
-                execution_status=masking.execution_status.value,
-                execution_duration_ms=masking.execution_duration_ms,
-                skip_reason=_optional_field(masking.skip_reason),
-                failure_reason=_optional_field(masking.failure_reason),
-                target_rate=_optional_field(masking.target_rate),
-                actual_rate=_optional_field(masking.actual_rate),
-                created_at=completed_at,
-            )
-        )
-        await self._session.flush()
+        return written.first() is not None
 
     async def finish_job(self, suggestion_id: SuggestionId, now: datetime) -> None:
         """Set a job `done`."""
@@ -566,21 +470,15 @@ def _oldest_claimable_job(now: datetime) -> ScalarSelect[UUID]:
     )
 
 
-def _optional_field(value: object) -> object:
-    return None if isinstance(value, type(contract.MISSING)) else value
-
-
 def _extract_draft_observability(
     draft_part: SuggestionPartRow | None,
-    ticket_id: str,
-    trace_id: str,
-) -> tuple[dict[str, object] | None, dict[str, object] | None, dict[str, object] | None, bool]:
+) -> tuple[dict[str, object] | None, dict[str, object] | None, bool]:
     if draft_part is None or draft_part.result is None:
-        return None, None, None, False
+        return None, None, False
     try:
         outcome = contract.DraftOutcome.model_validate(draft_part.result)
     except Exception:
-        return None, None, None, True
+        return None, None, True
     root = outcome.root
     eval_payload = (
         root.evaluation.model_dump(mode="json", exclude_none=False)
@@ -592,65 +490,4 @@ def _extract_draft_observability(
         if isinstance(root.pipeline_trace, contract.PipelineTrace)
         else None
     )
-    fallback_masking: dict[str, object] | None = None
-    if isinstance(root.adaptive_masking, contract.AdaptiveMaskingExecution):
-        fallback_masking = root.adaptive_masking.model_dump(mode="json", exclude_none=False)
-        fallback_masking["ticket_id"] = ticket_id
-        fallback_masking["trace_id"] = trace_id
-    return eval_payload, trace_payload, fallback_masking, False
-
-
-def _masking_payload_from_row(masking_row: AdaptiveMaskingExecutionRow) -> dict[str, object]:
-    return {
-        "trace_id": masking_row.trace_id,
-        "ticket_id": masking_row.ticket_id,
-        "masking_execution_id": masking_row.masking_execution_id,
-        "fasttext_version": masking_row.fasttext_version,
-        "algorithm_version": masking_row.algorithm_version,
-        "configuration_version": masking_row.configuration_version,
-        "original_input": masking_row.original_input,
-        "transformed_input": masking_row.transformed_input,
-        "predictive_entropy": masking_row.predictive_entropy,
-        "normalized_entropy": masking_row.normalized_entropy,
-        "masking_budget": masking_row.masking_budget,
-        "tokens": masking_row.tokens,
-        "masked_tokens": masking_row.masked_tokens,
-        "masked_token_indices": masking_row.masked_token_indices,
-        "protected_tokens": masking_row.protected_tokens,
-        "token_importance": masking_row.token_importance,
-        "protection_reasons": masking_row.protection_reasons,
-        "execution_status": masking_row.execution_status,
-        "execution_duration_ms": masking_row.execution_duration_ms,
-        "skip_reason": masking_row.skip_reason,
-        "failure_reason": masking_row.failure_reason,
-        "target_rate": masking_row.target_rate,
-        "actual_rate": masking_row.actual_rate,
-    }
-
-
-def _historical_masking_payload(ticket_id: str, trace_id: str) -> dict[str, object]:
-    return {
-        "trace_id": trace_id,
-        "ticket_id": ticket_id,
-        "masking_execution_id": "historical-not-executed",
-        "fasttext_version": "",
-        "algorithm_version": "",
-        "configuration_version": "",
-        "original_input": "",
-        "transformed_input": "",
-        "predictive_entropy": None,
-        "normalized_entropy": None,
-        "masking_budget": None,
-        "tokens": [],
-        "masked_tokens": [],
-        "masked_token_indices": [],
-        "protected_tokens": [],
-        "token_importance": [],
-        "protection_reasons": [],
-        "execution_status": "NOT_EXECUTED",
-        "execution_duration_ms": 0,
-        "skip_reason": "historical_pre_runtime_integration",
-        "failure_reason": None,
-        "target_rate": None,
-        "actual_rate": None,
-    }
+    return eval_payload, trace_payload, False

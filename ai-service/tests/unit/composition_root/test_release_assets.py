@@ -378,7 +378,10 @@ def _load_unindexable_models(
     artifact: ModelArtifact, index: IndexConfiguration, cpu_threads: int
 ) -> ReleaseModels:
     del artifact, index, cpu_threads
-    return ReleaseModels(classifier=FakeClassifier(), encoder=_UnindexableEncoder())
+    return ReleaseModels(
+        classifier=FakeClassifier(),
+        encoder=_UnindexableEncoder(),
+    )
 
 
 def test_an_encoder_that_cannot_index_the_kb_refuses_the_release(

@@ -12,7 +12,7 @@ import { useDevMode } from "@/features/session";
 type DeveloperDetailsPanelProps = {
   /** The current suggestion; undefined when the ticket has none. */
   readonly suggestion: Suggestion | undefined;
-  /** The identifier of the ticket whose suggestion the masking records are read for. */
+  /** The identifier of the ticket whose suggestion the developer details are read for. */
   readonly ticketId: string;
 };
 

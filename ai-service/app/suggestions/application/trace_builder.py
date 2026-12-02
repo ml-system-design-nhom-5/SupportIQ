@@ -1,4 +1,4 @@
-"""Trace, judge-evaluation, and adaptive-masking payload builders for `ReleasePipeline`."""
+"""Trace and judge-evaluation payload builders for `ReleasePipeline`."""
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -10,7 +10,6 @@ from app.drafting import (
     RegenerationFeedback,
     WrittenDraft,
 )
-from app.intent import AdaptiveMaskingResult
 from app.suggestions.domain import Analysis, Draft, ReasonCode
 from app.suggestions.domain.masking import MaskedText
 
@@ -20,7 +19,6 @@ class StageTimings:
     """Elapsed durations in milliseconds for each pipeline stage."""
 
     norm_ms: int = 0
-    masking_ms: int = 0
     distilbert_ms: int = 0
     intent_ms: int = 0
     retrieval_ms: int = 0
@@ -79,46 +77,7 @@ class TraceContext:
     draft: Draft | None = None
     judge_res: JudgeResult | None = None
     judge: DraftJudge | None = None
-    masking: AdaptiveMaskingResult | None = None
     timings: StageTimings | None = None
-
-
-def to_adaptive_masking_contract(
-    masking: AdaptiveMaskingResult | dict[str, object] | None,
-) -> dict[str, object] | None:
-    """Convert an `AdaptiveMaskingResult` into the contract payload dictionary."""
-    if masking is None:
-        return None
-    if isinstance(masking, dict):
-        return masking
-    masked_tokens = [
-        masking.tokens[idx]
-        for idx in masking.masked_token_indices
-        if 0 <= idx < len(masking.tokens)
-    ]
-    return {
-        "masking_execution_id": masking.masking_execution_id,
-        "fasttext_version": masking.fasttext_model_version,
-        "algorithm_version": masking.algorithm_version,
-        "configuration_version": masking.configuration_version,
-        "original_input": masking.original_text,
-        "transformed_input": masking.masked_text,
-        "predictive_entropy": masking.predictive_entropy,
-        "normalized_entropy": masking.normalized_entropy,
-        "masking_budget": masking.masking_budget_tokens,
-        "tokens": list(masking.tokens),
-        "masked_tokens": masked_tokens,
-        "masked_token_indices": list(masking.masked_token_indices),
-        "protected_tokens": list(masking.protected_tokens),
-        "token_importance": list(masking.token_importances),
-        "protection_reasons": list(masking.protection_reasons),
-        "execution_status": masking.execution_status,
-        "execution_duration_ms": masking.duration_ms,
-        "skip_reason": masking.skip_reason,
-        "failure_reason": masking.failure_reason,
-        "target_rate": masking.target_rate,
-        "actual_rate": masking.actual_rate,
-    }
 
 
 def build_judge_evaluation(
@@ -180,7 +139,7 @@ def build_pipeline_trace(
     """Build the unified `PipelineTrace` payload dictionary for one request."""
     t = ctx.timings or (ctx.drafting.timings if ctx.drafting is not None else StageTimings())
     stages: list[dict[str, object]] = [
-        *_trace_analysis_stages(ctx.analysis, ctx.masking, t),
+        *_trace_analysis_stages(ctx.analysis, t),
         *_trace_draft_stages(ctx, t),
         *_trace_judge_stages(ctx, t, judge_critical_score_min),
         {
@@ -198,7 +157,6 @@ def build_pipeline_trace(
         "total_duration_ms": total_ms,
         "stages": stages,
         "stage_durations": {
-            "masking_ms": t.masking_ms,
             "classification_ms": t.distilbert_ms + t.intent_ms,
             "retrieval_ms": t.retrieval_ms,
             "writer_ms": t.writer_ms,
@@ -237,48 +195,8 @@ def _attempt_payload(attempt: RegenAttemptRecord) -> dict[str, object]:
     }
 
 
-def _masking_stage(masking: AdaptiveMaskingResult | None) -> dict[str, object]:
-    if masking is None:
-        return {
-            "stage_id": "adaptive_masking",
-            "name": "Adaptive masking",
-            "status": "NOT_EXECUTED",
-            "duration_ms": 0,
-            "reason": "Adaptive masking not configured",
-        }
-    status = "SUCCESS" if masking.executed else "SKIPPED"
-    if masking.execution_status == "FAILED":
-        status = "FAILED"
-    elif masking.execution_status == "NOT_CONFIGURED":
-        status = "NOT_EXECUTED"
-    stage: dict[str, object] = {
-        "stage_id": "adaptive_masking",
-        "name": "Adaptive masking",
-        "status": status,
-        "duration_ms": masking.duration_ms,
-        "inputs": {
-            "fasttext_model_version": masking.fasttext_model_version,
-            "algorithm_version": masking.algorithm_version,
-            "configuration_version": masking.configuration_version,
-            "normalized_entropy": masking.normalized_entropy,
-        },
-        "outputs": {
-            "masked": masking.executed,
-            "skip_reason": masking.skip_reason,
-            "masked_tokens": len(masking.masked_token_indices),
-            "protected_tokens": sum(1 for p in masking.protected_tokens if p),
-        },
-    }
-    if masking.skip_reason is not None:
-        stage["reason"] = masking.skip_reason
-    if masking.failure_reason is not None:
-        stage["error_details"] = masking.failure_reason
-    return stage
-
-
 def _trace_analysis_stages(
     analysis: Analysis,
-    masking: AdaptiveMaskingResult | None,
     t: StageTimings,
 ) -> list[dict[str, object]]:
     return [
@@ -290,7 +208,6 @@ def _trace_analysis_stages(
             "inputs": {"rule": "normalize_placeholders"},
             "outputs": {"normalized": True},
         },
-        _masking_stage(masking),
         {
             "stage_id": "distilbert_inference",
             "name": "DistilBERT inference",
@@ -298,7 +215,6 @@ def _trace_analysis_stages(
             "duration_ms": t.distilbert_ms,
             "inputs": {
                 "model_version": analysis.versions.model_version,
-                "masked_input_used": bool(masking and masking.executed),
             },
             "outputs": {"top_intent": analysis.intent.label},
         },

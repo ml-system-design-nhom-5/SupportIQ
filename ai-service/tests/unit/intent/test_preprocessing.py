@@ -1,6 +1,6 @@
 """Regression tests for DATA-59 placeholder normalization in ai-service."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -59,6 +59,24 @@ class _FakeTokenizer:
         del max_length, padding, truncation, return_tensors
         self.last_text = text
         return {"text": text}
+
+    cls_token_id = 101
+    sep_token_id = 102
+
+    def encode(self, text: str, *, add_special_tokens: bool, verbose: bool) -> list[int]:
+        del add_special_tokens, verbose
+        return list(range(len(text.split())))
+
+    def pad(
+        self,
+        encoded_inputs: Mapping[str, Sequence[Sequence[int]]],
+        *,
+        padding: bool,
+        return_tensors: str,
+    ) -> Mapping[str, object]:
+        # A message of one window never reaches this method.
+        del encoded_inputs, padding, return_tensors
+        raise NotImplementedError
 
 
 def test_numbered_placeholders_map_to_their_type() -> None:

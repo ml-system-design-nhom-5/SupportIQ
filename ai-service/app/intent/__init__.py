@@ -3,8 +3,6 @@
 from app.intent.domain import (
     INTENT_LABELS,
     PLACEHOLDER_TYPES,
-    AdaptiveMasker,
-    AdaptiveMaskingResult,
     IntentClassifier,
     IntentDistribution,
     IntentModelError,
@@ -15,8 +13,6 @@ from app.intent.domain import (
 __all__ = [
     "INTENT_LABELS",
     "PLACEHOLDER_TYPES",
-    "AdaptiveMasker",
-    "AdaptiveMaskingResult",
     "IntentClassifier",
     "IntentDistribution",
     "IntentModelError",

@@ -102,11 +102,6 @@ def draft_outcome_body(outcome: DraftOutcome) -> contract.DraftOutcome:
                         if (pt := _coerce_pipeline_trace(details.pipeline_trace)) is not None
                         else MISSING
                     ),
-                    adaptive_masking=(
-                        am
-                        if (am := _coerce_adaptive_masking(details.adaptive_masking)) is not None
-                        else MISSING
-                    ),
                 )
             )
         case NoDraft():
@@ -130,11 +125,6 @@ def draft_outcome_body(outcome: DraftOutcome) -> contract.DraftOutcome:
                         if (pt := _coerce_pipeline_trace(details.pipeline_trace)) is not None
                         else MISSING
                     ),
-                    adaptive_masking=(
-                        am
-                        if (am := _coerce_adaptive_masking(details.adaptive_masking)) is not None
-                        else MISSING
-                    ),
                 )
             )
 
@@ -152,14 +142,6 @@ def _coerce_pipeline_trace(value: object) -> contract.PipelineTrace | None:
         return value
     if isinstance(value, Mapping):
         return contract.PipelineTrace.model_validate(value)
-    return None
-
-
-def _coerce_adaptive_masking(value: object) -> contract.AdaptiveMaskingExecution | None:
-    if isinstance(value, contract.AdaptiveMaskingExecution):
-        return value
-    if isinstance(value, Mapping):
-        return contract.AdaptiveMaskingExecution.model_validate(value)
     return None
 
 

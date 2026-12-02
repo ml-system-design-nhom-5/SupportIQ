@@ -1,6 +1,6 @@
 /**
  * Read per-suggestion developer details (`getSuggestionDeveloperDetails`):
- * unified pipeline trace, runtime adaptive masking execution, and LLM-as-a-Judge evaluation.
+ * unified pipeline trace and LLM-as-a-Judge evaluation.
  */
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 

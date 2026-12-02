@@ -113,7 +113,7 @@ describe("Switching dev mode where it is available (UI-35)", () => {
 });
 
 describe("The developer details of a suggestion (UI-35)", () => {
-  it("opens the developer details modal with the trace and the three tabs", async () => {
+  it("opens the developer details modal with the trace and the two tabs", async () => {
     const { user } = openWithDevMode(createMemoryStorage({ [STAFF_KEY]: "on" }));
 
     await openDeveloperDetails(user);
@@ -121,21 +121,8 @@ describe("The developer details of a suggestion (UI-35)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Developer details" });
     expect(within(dialog).getByText(TRACE_ID)).toBeVisible();
     expect(within(dialog).getByRole("tab", { name: "Pipeline Trace" })).toBeVisible();
-    expect(within(dialog).getByRole("tab", { name: "Adaptive Masking" })).toBeVisible();
     expect(within(dialog).getByRole("tab", { name: "LLM Judge" })).toBeVisible();
     expect(within(dialog).getByText("Execution sequence")).toBeVisible();
-  });
-
-  it("shows the adaptive masking tab when selected", async () => {
-    const { user } = openWithDevMode(createMemoryStorage({ [STAFF_KEY]: "on" }));
-
-    await openDeveloperDetails(user);
-    const dialog = await screen.findByRole("dialog", { name: "Developer details" });
-    await user.click(within(dialog).getByRole("tab", { name: "Adaptive Masking" }));
-
-    expect(
-      within(within(dialog).getByRole("tabpanel")).getByText(/Adaptive masking/i),
-    ).toBeVisible();
   });
 
   it("link the trace to Grafana when a link is set up", async () => {

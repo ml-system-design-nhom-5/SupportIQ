@@ -3,14 +3,12 @@ import { useState } from "react";
 
 import { DeveloperModal, Identifier, InlineMessage, Stack, TraceId } from "@/design-system";
 import type { SuggestionDeveloperDetailsContract } from "@/features/console/api/contract-types";
-import { AdaptiveMaskingTab } from "@/features/console/components/adaptive-masking-tab";
 import { LlmJudgeTab } from "@/features/console/components/llm-judge-tab";
 import { PipelineTraceTab } from "@/features/console/components/pipeline-trace-tab";
 import type { DeveloperDetails } from "@/features/console/model/developer-details";
 
 const modalTabs = [
   { id: "trace", label: "Pipeline Trace" },
-  { id: "masking", label: "Adaptive Masking" },
   { id: "judge", label: "LLM Judge" },
 ] as const;
 
@@ -39,7 +37,7 @@ function ModalStatusBanners({
     <>
       {isLoading && (
         <InlineMessage tone="muted" icon={Info}>
-          Loading persisted trace, adaptive masking, and LLM Judge records…
+          Loading persisted trace and LLM Judge records…
         </InlineMessage>
       )}
       {error !== undefined && (
@@ -65,16 +63,13 @@ function ModalTabContent({
   readonly remoteDetails: SuggestionDeveloperDetailsContract | undefined;
   readonly details: DeveloperDetails;
 }) {
-  if (activeTabId === "masking") {
-    return <AdaptiveMaskingTab masking={remoteDetails?.adaptive_masking} />;
-  }
   if (activeTabId === "judge") {
     return <LlmJudgeTab judge={remoteDetails?.evaluation} />;
   }
   return <PipelineTraceTab trace={remoteDetails?.pipeline_trace} details={details} />;
 }
 
-/** Large Developer Details modal with Pipeline Trace, Adaptive Masking, and LLM Judge tabs. */
+/** Large Developer Details modal with Pipeline Trace and LLM Judge tabs. */
 export function DeveloperDetailsModal({
   isOpen,
   onClose,

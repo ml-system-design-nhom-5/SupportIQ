@@ -141,7 +141,6 @@ class OutcomeDetails:
     llm_usage: LlmUsage | None = None
     evaluation: object | None = None
     pipeline_trace: object | None = None
-    adaptive_masking: object | None = None
 
 
 @dataclass(frozen=True, slots=True)

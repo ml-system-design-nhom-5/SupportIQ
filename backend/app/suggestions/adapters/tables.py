@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import DateTime, Float, Integer, Text
+from sqlalchemy import DateTime, Integer, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -61,35 +61,3 @@ class SuggestionJobRow(SuggestionsTables):
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-
-
-class AdaptiveMaskingExecutionRow(SuggestionsTables):
-    """A row of `adaptive_masking_executions`: per-request runtime masking record."""
-
-    __tablename__ = "adaptive_masking_executions"
-
-    masking_execution_id: Mapped[str] = mapped_column(Text, primary_key=True)
-    suggestion_id: Mapped[UUID]
-    ticket_id: Mapped[str] = mapped_column(Text)
-    trace_id: Mapped[str] = mapped_column(Text)
-    fasttext_version: Mapped[str] = mapped_column(Text)
-    algorithm_version: Mapped[str] = mapped_column(Text)
-    configuration_version: Mapped[str] = mapped_column(Text)
-    original_input: Mapped[str] = mapped_column(Text)
-    transformed_input: Mapped[str] = mapped_column(Text)
-    predictive_entropy: Mapped[float | None] = mapped_column(Float)
-    normalized_entropy: Mapped[float | None] = mapped_column(Float)
-    masking_budget: Mapped[int | None] = mapped_column(Integer)
-    tokens: Mapped[list[str]] = mapped_column(JSONB)
-    masked_tokens: Mapped[list[str]] = mapped_column(JSONB)
-    masked_token_indices: Mapped[list[int]] = mapped_column(JSONB)
-    protected_tokens: Mapped[list[bool]] = mapped_column(JSONB)
-    token_importance: Mapped[list[float]] = mapped_column(JSONB)
-    protection_reasons: Mapped[list[str | None]] = mapped_column(JSONB)
-    execution_status: Mapped[str] = mapped_column(Text)
-    execution_duration_ms: Mapped[int] = mapped_column(Integer)
-    skip_reason: Mapped[str | None] = mapped_column(Text)
-    failure_reason: Mapped[str | None] = mapped_column(Text)
-    target_rate: Mapped[float | None] = mapped_column(Float)
-    actual_rate: Mapped[float | None] = mapped_column(Float)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

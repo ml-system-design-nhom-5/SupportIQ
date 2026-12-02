@@ -1451,10 +1451,6 @@ class TraceStage(BaseModel):
 
 
 class StageDurations(BaseModel):
-    masking_ms: Annotated[
-        int | MISSING,
-        Field(description="Adaptive masking duration in milliseconds. Data class: Internal.", ge=0),
-    ] = MISSING
     classification_ms: Annotated[
         int | MISSING,
         Field(
@@ -1503,7 +1499,7 @@ class PipelineTrace(BaseModel):
     stages: Annotated[
         list[TraceStage],
         Field(
-            description="The stages in chronological order: text normalization, adaptive masking, DistilBERT inference, intent classification, knowledge retrieval, Gemini writer, grounding validation, Gemini Judge, critical gates, regeneration, and final decision. Data class: Confidential.",
+            description="The stages in chronological order: text normalization, DistilBERT inference, intent classification, knowledge retrieval, Gemini writer, grounding validation, Gemini Judge, critical gates, regeneration, and final decision. Data class: Confidential.",
             min_length=1,
         ),
     ]
@@ -1512,113 +1508,6 @@ class PipelineTrace(BaseModel):
         Field(
             description="Separated stage durations in milliseconds so aggregate LLM time is never conflated with judge time. Data class: Internal."
         ),
-    ] = MISSING
-
-
-class ExecutionStatus1(StrEnum):
-    EXECUTED = "EXECUTED"
-    SKIPPED = "SKIPPED"
-    FAILED = "FAILED"
-    NOT_EXECUTED = "NOT_EXECUTED"
-    NOT_CONFIGURED = "NOT_CONFIGURED"
-
-
-class AdaptiveMaskingExecution(BaseModel):
-    trace_id: Annotated[
-        str | MISSING,
-        Field(
-            description="Associated pipeline trace ID, populated by backend. Data class: Internal."
-        ),
-    ] = MISSING
-    ticket_id: Annotated[
-        str | MISSING,
-        Field(
-            description="Associated customer ticket ID, populated by backend. Data class: Internal."
-        ),
-    ] = MISSING
-    masking_execution_id: Annotated[
-        str, Field(description="Unique masking execution identifier. Data class: Internal.")
-    ]
-    fasttext_version: Annotated[
-        str, Field(description="Actual loaded FastText model version. Data class: Internal.")
-    ]
-    algorithm_version: Annotated[
-        str, Field(description="Masking implementation version. Data class: Internal.")
-    ]
-    configuration_version: Annotated[
-        str, Field(description="Actual configuration version. Data class: Internal.")
-    ]
-    original_input: Annotated[
-        str,
-        Field(
-            description="Sanitized original request received by masking. Data class: Confidential."
-        ),
-    ]
-    transformed_input: Annotated[
-        str,
-        Field(description="Actual masked request passed to DistilBERT. Data class: Confidential."),
-    ]
-    predictive_entropy: Annotated[
-        float | None | MISSING,
-        Field(description="Actual calculated predictive entropy. Data class: Internal."),
-    ] = MISSING
-    normalized_entropy: Annotated[
-        float | None | MISSING,
-        Field(description="Actual normalized predictive entropy. Data class: Internal."),
-    ] = MISSING
-    masking_budget: Annotated[
-        int | None | MISSING,
-        Field(description="Actual calculated token masking budget. Data class: Internal."),
-    ] = MISSING
-    tokens: Annotated[
-        list[str] | MISSING,
-        Field(description="Request tokens evaluated. Data class: Confidential."),
-    ] = MISSING
-    masked_tokens: Annotated[
-        list[str] | MISSING, Field(description="Tokens actually masked. Data class: Confidential.")
-    ] = MISSING
-    masked_token_indices: Annotated[
-        list[int] | MISSING,
-        Field(description="Indices of tokens actually masked. Data class: Internal."),
-    ] = MISSING
-    protected_tokens: Annotated[
-        list[bool] | MISSING,
-        Field(
-            description="Flags indicating whether each token was protected. Data class: Internal."
-        ),
-    ] = MISSING
-    token_importance: Annotated[
-        list[float] | MISSING,
-        Field(description="Actual importance scores for tokens. Data class: Internal."),
-    ] = MISSING
-    protection_reasons: Annotated[
-        list[str | None] | MISSING,
-        Field(description="Actual protection reasons for tokens. Data class: Internal."),
-    ] = MISSING
-    execution_status: Annotated[
-        ExecutionStatus1, Field(description="Execution status. Data class: Internal.")
-    ]
-    execution_duration_ms: Annotated[
-        int, Field(description="Actual elapsed time in milliseconds. Data class: Internal.", ge=0)
-    ]
-    skip_reason: Annotated[
-        str | None | MISSING,
-        Field(
-            description="Reason masking was skipped when execution_status is SKIPPED. Data class: Internal."
-        ),
-    ] = MISSING
-    failure_reason: Annotated[
-        str | None | MISSING, Field(description="Present when applicable. Data class: Internal.")
-    ] = MISSING
-    target_rate: Annotated[
-        float | None | MISSING,
-        Field(
-            description="Target masking rate calculated from normalized entropy. Data class: Internal."
-        ),
-    ] = MISSING
-    actual_rate: Annotated[
-        float | None | MISSING,
-        Field(description="Actual masking rate applied. Data class: Internal."),
     ] = MISSING
 
 
@@ -2578,12 +2467,6 @@ class SuggestionDeveloperDetails(BaseModel):
         PipelineTrace | MISSING,
         Field(
             description="The stage-by-stage pipeline trace when available. Data class: Confidential."
-        ),
-    ] = MISSING
-    adaptive_masking: Annotated[
-        AdaptiveMaskingExecution | MISSING,
-        Field(
-            description="The per-request adaptive masking execution record. Data class: Confidential."
         ),
     ] = MISSING
 

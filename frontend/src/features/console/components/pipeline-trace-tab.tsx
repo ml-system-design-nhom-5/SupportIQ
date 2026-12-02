@@ -21,7 +21,6 @@ import type { DeveloperDetails } from "@/features/console/model/developer-detail
 
 const expectedStages: readonly { readonly id: string; readonly name: string }[] = [
   { id: "text_normalization", name: "Text normalization" },
-  { id: "adaptive_masking", name: "Adaptive masking" },
   { id: "distilbert_inference", name: "DistilBERT inference" },
   { id: "intent_classification", name: "Intent classification" },
   { id: "knowledge_retrieval", name: "Knowledge retrieval" },
@@ -119,7 +118,6 @@ function durationItemsFromTrace(trace: PipelineTraceContract | undefined) {
   }
   return [
     { label: "Total duration", value: trace.total_duration_ms },
-    { label: "Masking duration", value: d.masking_ms },
     { label: "Classification duration", value: d.classification_ms },
     { label: "Retrieval duration", value: d.retrieval_ms },
     { label: "Writer duration", value: d.writer_ms },
@@ -146,7 +144,7 @@ function TraceDurationsGrid({
   );
 }
 
-/** Pipeline Trace tab showing all 11 execution stages and separated timings. */
+/** Pipeline Trace tab showing all 10 execution stages and separated timings. */
 export function PipelineTraceTab({
   trace,
   details,

@@ -21,7 +21,7 @@ from app.drafting import (
     UnanswerableRequest,
     WrittenDraft,
 )
-from app.intent import AdaptiveMaskingResult, IntentDistribution
+from app.intent import IntentDistribution
 from app.platform import EventAttributeValue, EventName
 from app.retrieval import DocumentMatch
 from app.suggestions.application.release_pipeline import (
@@ -748,128 +748,30 @@ class _CapturingClassifier:
         return distribution(("track_order", 0.9), ("cancel_order", 0.1))
 
 
-@dataclass(frozen=True)
-class _FailingMasker:
-    failure_reason: str = "FASTTEXT_TIMEOUT: exceeded 50ms"
-
-    @property
-    def enabled(self) -> bool:
-        return True
-
-    def mask(self, text: str) -> AdaptiveMaskingResult:
-        return AdaptiveMaskingResult(
-            masking_execution_id="exec-fail-1",
-            executed=False,
-            fasttext_model_version="ft-test-v1",
-            algorithm_version="adaptive-span-masking-v1",
-            configuration_version="cfg-1",
-            original_text=text,
-            masked_text=text,
-            predictive_entropy=None,
-            normalized_entropy=None,
-            target_rate=None,
-            actual_rate=None,
-            masking_budget_tokens=None,
-            tokens=[],
-            masked_token_indices=[],
-            protected_tokens=[],
-            protection_reasons=[],
-            token_importances=[],
-            skip_reason=None,
-            failure_reason=self.failure_reason,
-            execution_status="FAILED",
-            duration_ms=51,
-        )
-
-
 @pytest.mark.anyio
-async def test_masking_failure_falls_back_to_original_message_and_records_metadata() -> None:
+async def test_the_classifier_the_authority_check_and_the_writer_read_the_whole_message() -> None:
     classifier = _CapturingClassifier()
     model = FakeModel(reply=GROUNDED)
-    events = RecordingEventRecorder()
     pipeline = ReleasePipeline(
         PipelinePorts(
             classifier=classifier,
             search=model,
             writer=model,
             count_tokens=lambda text: len(text.split()),
-            adaptive_masking=_FailingMasker(),
         ),
         VALUES,
-        events,
+        RecordingEventRecorder(),
         model.monotonic,
     )
-    req = _request(message="Where is my order [ORDER_ID_1]?")
-    outcome = await pipeline.draft(req, EXAMPLE_RELEASE)
+    message = "I already got my mug back. I will contact my lawyer. Where is [ORDER_ID_1]?"
+
+    outcome = await pipeline.draft(_request(message=message), EXAMPLE_RELEASE)
 
     assert isinstance(outcome, DraftReady)
-    assert classifier.seen_messages == ["Where is my order [ORDER_ID_1]?"]
-    masking_meta = outcome.details.adaptive_masking
-    assert isinstance(masking_meta, dict)
-    assert masking_meta["execution_status"] == "FAILED"
-    assert masking_meta["failure_reason"] == "FASTTEXT_TIMEOUT: exceeded 50ms"
-    assert masking_meta["transformed_input"] == "Where is my order [ORDER_ID_1]?"
-    trace = outcome.details.pipeline_trace
-    assert isinstance(trace, dict)
-    stages = {s["stage_id"]: s for s in trace["stages"]}  # type: ignore[index]
-    assert stages["adaptive_masking"]["status"] == "FAILED"
-    assert stages["distilbert_inference"]["inputs"]["masked_input_used"] is False
-
-
-class _MaskingExecutedMasker:
-    @property
-    def enabled(self) -> bool:
-        return True
-
-    def mask(self, text: str) -> AdaptiveMaskingResult:
-        masked = text.replace("lawyer", "[MASK]")
-        tokens = text.split()
-        return AdaptiveMaskingResult(
-            masking_execution_id="exec-executed",
-            executed=True,
-            fasttext_model_version="ft-test",
-            algorithm_version="adaptive-span-masking-v1",
-            configuration_version="cfg-test",
-            original_text=text,
-            masked_text=masked,
-            predictive_entropy=0.2,
-            normalized_entropy=0.1,
-            target_rate=0.1,
-            actual_rate=0.2,
-            masking_budget_tokens=1,
-            tokens=tokens,
-            masked_token_indices=[i for i, tok in enumerate(tokens) if tok == "lawyer"],
-            protected_tokens=[False] * len(tokens),
-            protection_reasons=[None] * len(tokens),
-            token_importances=[0.0] * len(tokens),
-            skip_reason=None,
-            failure_reason=None,
-            execution_status="EXECUTED",
-            duration_ms=2,
-        )
-
-
-@pytest.mark.anyio
-async def test_requires_authority_uses_unmasked_message_when_adaptive_masking_masks_term() -> None:
-    classifier = _CapturingClassifier()
-    model = FakeModel(reply=GROUNDED)
-    events = RecordingEventRecorder()
-    pipeline = ReleasePipeline(
-        PipelinePorts(
-            classifier=classifier,
-            search=model,
-            writer=model,
-            count_tokens=lambda text: len(text.split()),
-            adaptive_masking=_MaskingExecutedMasker(),
-        ),
-        VALUES,
-        events,
-        model.monotonic,
-    )
-    req = _request(message="I will contact my lawyer about this order")
-    outcome = await pipeline.draft(req, EXAMPLE_RELEASE)
-
-    assert isinstance(outcome, DraftReady)
-    assert classifier.seen_messages == ["I will contact my [MASK] about this order"]
+    assert classifier.seen_messages == [message]
+    # A sensitive term anywhere in the message requires authority (FR-06, ESC-03).
     assert ReasonCode("requires_authority") in outcome.details.reason_codes
     assert [request.requires_authority for request in model.requests] == [True]
+    assert [request.message for request in model.requests] == [message]
+    trace = outcome.details.pipeline_trace
+    assert isinstance(trace, dict)

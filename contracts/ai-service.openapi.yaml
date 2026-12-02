@@ -862,10 +862,6 @@ components:
           $ref: '#/components/schemas/PipelineTrace'
           description: >-
             The stage-by-stage execution trace of this drafting call. Data class: Confidential.
-        adaptive_masking:
-          $ref: '#/components/schemas/AdaptiveMaskingExecution'
-          description: >-
-            The per-request FastText adaptive masking execution record. Data class: Confidential.
     Draft:
       description: >-
         An AI-proposed reply for the customer, made of segments with citations. Joined as
@@ -969,5 +965,3 @@ components:
       $ref: ./schemas/TraceStage.yaml
     PipelineTrace:
       $ref: ./schemas/PipelineTrace.yaml
-    AdaptiveMaskingExecution:
-      $ref: ./schemas/AdaptiveMaskingExecution.yaml

@@ -67,7 +67,7 @@ export const Closed: Story = {
   },
 };
 
-/** Open on a ready draft: the trace with its Grafana link, and the three modal tabs. */
+/** Open on a ready draft: the trace with its Grafana link, and the two modal tabs. */
 export const Open: Story = {
   args: { traceHref: TRACE_HREF },
   play: async (context) => {
@@ -80,7 +80,6 @@ export const Open: Story = {
       TRACE_HREF,
     );
     await expect(within(dialog).getByRole("tab", { name: "Pipeline Trace" })).toBeInTheDocument();
-    await expect(within(dialog).getByRole("tab", { name: "Adaptive Masking" })).toBeInTheDocument();
     await expect(within(dialog).getByRole("tab", { name: "LLM Judge" })).toBeInTheDocument();
   },
 };
@@ -91,20 +90,6 @@ export const WithoutGrafanaLink: Story = {
     const canvas = await openModal(context);
 
     await expect(canvas.queryByRole("link", { name: /^Open in Grafana/ })).toBeNull();
-  },
-};
-
-/** Switching to the Adaptive Masking tab when no masking trace was recorded. */
-export const AdaptiveMaskingTab: Story = {
-  args: {
-    details: readDetails("suggestion-pending"),
-  },
-  play: async (context) => {
-    const canvas = await openModal(context);
-    const dialog = canvas.getByRole("dialog", { name: "Developer details" });
-
-    await userEvent.click(within(dialog).getByRole("tab", { name: "Adaptive Masking" }));
-    await expect(within(dialog).getByRole("tabpanel")).toHaveTextContent("NOT EXECUTED");
   },
 };
 
