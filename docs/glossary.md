@@ -1,6 +1,6 @@
 # Glossary
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-29
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-03
 
 The canonical meaning of every domain term. Code, contracts, docs, and UI use these terms exactly. Add a term here in the same PR that introduces it.
 
@@ -22,7 +22,7 @@ The canonical meaning of every domain term. Code, contracts, docs, and UI use th
 | Design token | A named visual value (color role, spacing step, type size) that every UI element must use instead of a literal ([ADR-0008](decisions/0008-ui-design-system.md)). | — |
 | Dev mode | A display preference that adds developer details, such as the trace ID and the versions in use, to the screens of `staff`, `manager`, and `admin`. An environment setting makes it available, and each user switches it on or off for themselves. It never changes permissions, and customers never get it ([UI-35](rules/ui.md#developer-views)). | debug mode, developer screen |
 | Draft | An AI-proposed reply for the customer, made of segments with citations. Never sent automatically. | answer, response |
-| Egress allow-list | The versioned list of the only hosts outside the system that `ai-service` may call: the LLM provider hosts ([ADR-0010](decisions/0010-pseudonymization-and-egress-control.md#egress-control)). How it is enforced depends on the hosting ([ADR-0016](decisions/0016-hosting-on-free-tiers.md)). | — |
+| Egress allow-list | The versioned list of the only hosts outside the system that `ai-service` may call: the LLM provider hosts and, in a separate list, at most one telemetry host ([ADR-0010](decisions/0010-pseudonymization-and-egress-control.md#egress-control), [ADR-0039](decisions/0039-telemetry-export-from-ai-service.md#destination-and-egress)). How it is enforced depends on the hosting ([ADR-0016](decisions/0016-hosting-on-free-tiers.md)). | — |
 | Escalation | Moving a ticket to a manager. The AI can only recommend it; staff decide it. | — |
 | Grounding | The property that every factual or policy claim in a draft is supported by a cited source. | — |
 | Handling mode | Whether a ticket is handled `assisted` (with AI suggestions) or `manual` (without them), used for the product-value study. Defined in the [contracts v1 design](design/contracts-v1.md#ticket-lifecycle). | — |
