@@ -1,0 +1,153 @@
+[project]
+name = "supportiq-benchmark"
+version = "0.1.0"
+description = "Offline objective comparison benchmark for SupportIQ intent classifiers."
+readme = "README.md"
+# Pinned to match ../../.python-version (PY-01).
+requires-python = "~=3.14.4"
+dependencies = [
+    "httpx>=0.28.1",
+    "joblib>=1.6.0",
+    "numpy>=2.5.4",
+    "scikit-learn>=1.9.1",
+    "transformers>=5.22.1",
+]
+
+[project.scripts]
+supportiq-benchmark = "supportiq_benchmark.composition_root:main"
+
+[dependency-groups]
+torch = ["torch==2.15.0 ; sys_platform == 'linux'"]
+dev = [
+    "coverage>=7.17.2",
+    "import-linter>=2.16",
+    "pip-audit>=2.10.1",
+    "pyright[nodejs]>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "pytest-randomly>=5.0.0",
+    "pytest-socket>=0.8.1",
+    "pytest-xdist>=3.8.0",
+    "ruff>=0.17.4",
+]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[build-system]
+requires = ["uv_build>=0.11.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", "I", "N", "D", "ANN", "B", "PIE", "RUF", "S", "ASYNC", "DTZ", "T20",
+    "ERA", "C90", "PL", "PT", "PTH", "RET", "SIM", "C4", "TRY", "EM", "ARG", "TID",
+]
+ignore = ["D100", "D101", "D102", "D103", "D105", "D106", "D107"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 7
+max-branches = 12
+max-returns = 6
+max-statements = 50
+max-nested-blocks = 4
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.isort]
+known-first-party = ["supportiq_benchmark", "tests"]
+
+[tool.pyright]
+include = ["src", "tests"]
+exclude = ["**/__pycache__", ".venv"]
+typeCheckingMode = "strict"
+pythonVersion = "3.14"
+venvPath = "."
+venv = ".venv"
+reportMissingModuleSource = "error"
+reportUnnecessaryTypeIgnoreComment = "error"
+
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = [
+    "--strict-markers",
+    "--strict-config",
+    "--import-mode=importlib",
+    "--numprocesses=auto",
+    "--dist=loadfile",
+    "--disable-socket",
+    "--allow-unix-socket",
+]
+xfail_strict = true
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+branch = true
+source = ["supportiq_benchmark"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "assert_never\\(",
+    "raise AssertionError",
+    "\\.\\.\\.$",
+]
+
+[tool.importlinter]
+root_packages = ["supportiq_benchmark"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers: composition root above application and adapters, then domain and errors (ARCH-11)"
+type = "layers"
+layers = [
+    "supportiq_benchmark.composition_root",
+    "supportiq_benchmark.application | supportiq_benchmark.adapters",
+    "supportiq_benchmark.domain",
+    "supportiq_benchmark.errors",
+]
+
+[[tool.importlinter.contracts]]
+name = "Domain stays pure without I/O, network, or ML framework imports (ARCH-11, ARCH-12)"
+type = "forbidden"
+source_modules = ["supportiq_benchmark.domain"]
+forbidden_modules = [
+    "argparse",
+    "hashlib",
+    "httpx",
+    "joblib",
+    "json",
+    "numpy",
+    "pathlib",
+    "pickle",
+    "sklearn",
+    "tarfile",
+    "torch",
+    "transformers",
+    "zipfile",
+]
