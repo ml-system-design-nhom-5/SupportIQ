@@ -38,6 +38,7 @@ The values 24, 12, 36, 3 words, and 2 are those of the experiment, which set the
 - `pool_distributions` fills `window_peaks` from the window distributions. The pooled probabilities do not change.
 - `requires_authority` compares, for each sensitive intent, the higher of its pooled probability and its window peak with `sensitive_intent_min_probability`. For a message of one window, the result is exactly the one of head truncation.
 - The `IntentClassifier` port, the routing configuration, and its threshold 0.10 do not change. The check still only adds the flag, and a staff choice still replaces the distribution.
+- More tickets go to a manager: the window maximum flags 4 to 15 of 200 joined messages that are not sensitive, against 0 to 2 for the pooled check. The team accepted this load on 2026-12-03 (FR-06).
 
 ### Data and contracts
 
@@ -66,11 +67,11 @@ A flag is lost when no sensitive intent reaches 0.10; the sensitive-term check i
 
 ### Revision: authority check over windows
 
-Measured on 2026-12-03 with the code of `ai-service`, `fit3-v19` of `release-2026-12-02-01` (`4a54dbefe515`), and its routing configuration `main-untuned-v2`, on the validation sets of `data/intent/` only (`dev`, `dev_independent`, `dev_escalation`, `dev_multi`, and the out-of-domain sets). No set of `data/benchmarks/` was read (DATA-25, DATA-28). Only the model half of the check is counted.
+Measured on 2026-12-03 with the code of `ai-service`, `fit3-v19` of `release-2026-12-02-01` (`4a54dbefe515`), and its routing configuration `main-untuned-v2`, on the validation sets of `data/intent/` only (`dev`, `dev_independent`, `dev_escalation`, `dev_multi`, and the out-of-domain sets). No set of `data/benchmarks/` was read (DATA-25, DATA-28). Only the model half of the check is counted. The script [`eval/scripts/authority_window_rules.py`](../../eval/scripts/authority_window_rules.py) runs from its configuration [`authority_window_rules.json`](../../eval/scripts/authority_window_rules.json) and writes the report [`authority_window_rules.report.json`](../../eval/scripts/authority_window_rules.report.json) with the commit, the checksums of the model and the data, and the seed (DATA-29, DATA-30). It also checks that the flag of the served `requires_authority` equals the window-maximum rule on every message it scores.
 
 On the validation messages as written, the three rules give almost the same flags: 78 of 82 sensitive messages for each, and 55 (pooled), 57 (max), 57 (noisy-OR) of 351 messages that are not sensitive. Only 37 of the 433 labelled messages have more than one window, so these sets cannot separate the rules. The 4 sensitive messages without a flag fail alone too.
 
-To measure length, each of the 82 sensitive messages was joined with *k* filler messages: labelled messages that are not sensitive, hold no sensitive term, and get no flag alone (294 of them, fixed seed). 200 messages of *k* + 1 fillers only measure false flags.
+To measure length, each of the 82 sensitive messages was joined with *k* filler messages: labelled messages that are not sensitive and get no flag alone under any rule (294 of them, fixed seed). 200 messages of *k* + 1 fillers only measure false flags.
 
 | Fillers *k* | 0 | 1 | 2 | 3 | 5 | 8 | 12 |
 |---|---|---|---|---|---|---|---|
@@ -104,6 +105,4 @@ Window Voting has no setting, so merging it deploys it (ADR-0035). It moves the 
 ## Open questions
 
 1. Which τ, δ, and sensitive-intent threshold fit the pooled distribution? More wrong predictions pass 0.95 with the present values.
-2. The window maximum flags 4 to 15 of 200 joined messages that are not sensitive, against 0 to 2 for the pooled check. More tickets go to a manager; is this load acceptable (FR-06)?
-3. The measurement script of the revision is not in the repository yet (DATA-29). Where does it belong?
-4. The sets were seen by the research that chose the method, and they are git-ignored. Who provides an independent set?
+2. The sets were seen by the research that chose the method, and they are git-ignored. Who provides an independent set?

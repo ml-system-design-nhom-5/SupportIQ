@@ -78,7 +78,8 @@ def pool_distributions(
 ) -> IntentDistribution:
     """Pool the distributions of the windows of a message into its one distribution.
 
-    Each window weighs `exp(-2 * entropy)`, so an unsure window barely counts.
+    Each window weighs `exp(-2 * entropy)`, so an unsure window barely counts. The highest
+    probability of each intent in any window is kept as `window_peaks`, for the authority check.
 
     Args:
         distributions: The distribution of each window.
@@ -110,9 +111,14 @@ def pool_distributions(
         )
         for label in labels
     ]
+    peaks = tuple(
+        IntentProbability(label=label, probability=max(window[label] for window in by_window))
+        for label in labels
+    )
     # `sorted` is stable, so equal probabilities keep the order of the model's outputs.
     return IntentDistribution(
-        probabilities=tuple(sorted(pooled, key=lambda entry: -entry.probability))
+        probabilities=tuple(sorted(pooled, key=lambda entry: -entry.probability)),
+        window_peaks=peaks,
     )
 
 
