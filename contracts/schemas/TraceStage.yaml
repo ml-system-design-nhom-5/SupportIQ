@@ -1,7 +1,6 @@
 description: >-
-  One stage of the unified pipeline trace. A stage that did not run keeps its place with the
-  status `NOT_EXECUTED`, so the order of the stages is the same for every outcome. Data class:
-  Internal.
+  One stage of the pipeline trace. A stage that did not run keeps its place with the status
+  `not_executed`, so the order of the stages is the same for every outcome. Data class: Internal.
 type: object
 required:
   - stage_id
@@ -11,48 +10,56 @@ required:
 properties:
   stage_id:
     type: string
-    minLength: 1
+    enum:
+      - text_normalization
+      - distilbert_inference
+      - intent_classification
+      - knowledge_retrieval
+      - draft_generation
+      - grounding_validation
+      - llm_judge
+      - critical_gates
+      - regeneration
+      - final_decision
     description: >-
-      The machine identifier of the stage, such as `intent_classification`. Data class: Internal.
+      The stage. Consumers show an unknown value by its `name` (CON-22). Data class: Internal.
   name:
     type: string
     minLength: 1
-    description: >-
-      The human-readable name of the stage. Data class: Internal.
+    description: "The name of the stage for people. Data class: Internal."
   status:
-    type: string
-    enum:
-      - SUCCESS
-      - FAILED
-      - SKIPPED
-      - NOT_EXECUTED
-    description: >-
-      The execution status: `SUCCESS`, `FAILED`, `SKIPPED`, or `NOT_EXECUTED`. Data class:
-      Internal.
+    $ref: ./TraceStageStatus.yaml
+    description: "Whether the stage ran and how it ended. Data class: Internal."
   duration_ms:
     type: integer
     minimum: 0
-    description: >-
-      The time the stage took, in milliseconds; 0 when it did not run. Data class: Internal.
+    description: "The time of the stage, in milliseconds; 0 when it did not run. Data class: Internal."
   inputs:
     type: object
-    additionalProperties: true
+    additionalProperties:
+      $ref: ./TraceValue.yaml
     description: >-
-      The inputs of the stage as recorded, with no customer message and no draft text. Absent
-      when the stage took none. Data class: Confidential.
+      What the stage received, as counts, versions, and labels; never a message, a prompt, or a
+      draft. Absent when the stage took none. Data class: Internal.
   outputs:
     type: object
-    additionalProperties: true
+    additionalProperties:
+      $ref: ./TraceValue.yaml
     description: >-
-      The outputs of the stage as recorded. Absent when the stage produced none. Data class:
-      Confidential.
-  error_details:
+      What the stage produced, as counts, versions, and labels; never a draft. Absent when the
+      stage produced none. Data class: Internal.
+  failure_reason_code:
+    $ref: ./AiReasonCode.yaml
+    description: >-
+      Why the stage failed. Present exactly when `status` is `failed`. Data class: Internal.
+  skip_reason:
     type: string
-    minLength: 1
+    enum:
+      - routing_did_not_recommend_a_draft
+      - no_draft_to_check
+      - no_draft_to_judge
+      - no_evaluation_to_gate
+      - no_regeneration_needed
     description: >-
-      The failure detail of a stage with the status `FAILED`. Data class: Internal.
-  reason:
-    type: string
-    minLength: 1
-    description: >-
-      Why a stage was skipped or did not run. Data class: Internal.
+      Why the stage did not run. Present exactly when `status` is `not_executed` or `skipped`.
+      Consumers show an unknown value as an unspecified reason (CON-22). Data class: Internal.

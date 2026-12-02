@@ -51,6 +51,7 @@ from app.suggestions.domain import (
     StepLatencies,
     SuggestionInput,
 )
+from app.suggestions.domain.trace import StageId, StageStatus
 from tests.unit.intent.fakes import distribution
 from tests.unit.platform.fakes import RecordedEvent, RecordingEventRecorder
 from tests.unit.release.fakes import EXAMPLE_RELEASE
@@ -775,7 +776,8 @@ async def test_the_classifier_the_authority_check_and_the_writer_read_the_whole_
     assert [request.requires_authority for request in model.requests] == [True]
     assert [request.message for request in model.requests] == [message]
     trace = outcome.details.pipeline_trace
-    assert isinstance(trace, dict)
+    assert trace is not None
+    assert [stage.stage_id for stage in trace.stages] == list(StageId)
 
 
 @pytest.mark.anyio
@@ -786,7 +788,7 @@ async def test_the_classifier_the_authority_check_and_the_writer_read_the_whole_
             dataclasses.replace(
                 GROUNDED, text="Your parcel is late [S2].", cited_source_ids=("S2",)
             ),
-            "Draft citation check failed",
+            ReasonCode("grounding_failed"),
         ),
         (
             dataclasses.replace(
@@ -794,17 +796,17 @@ async def test_the_classifier_the_authority_check_and_the_writer_read_the_whole_
                 text="Your order [ORDER_ID_9] ships daily [S1].",
                 cited_source_ids=("S1",),
             ),
-            "Draft output check failed",
+            ReasonCode("llm_invalid_output"),
         ),
     ],
 )
 async def test_the_trace_names_the_check_that_stopped_the_draft(
-    reply: WrittenDraft, details: str
+    reply: WrittenDraft, details: ReasonCode
 ) -> None:
     outcome = await _pipeline(FakeModel(reply=reply)).draft(_request(), EXAMPLE_RELEASE)
 
     trace = outcome.details.pipeline_trace
-    assert isinstance(trace, dict)
-    stages = {stage["stage_id"]: stage for stage in trace["stages"]}  # type: ignore[index]
-    assert stages["grounding_validation"]["status"] == "FAILED"
-    assert stages["grounding_validation"]["error_details"] == details
+    assert trace is not None
+    stages = {stage.stage_id: stage for stage in trace.stages}
+    assert stages[StageId.GROUNDING_VALIDATION].status is StageStatus.FAILED
+    assert stages[StageId.GROUNDING_VALIDATION].failure_reason_code == details

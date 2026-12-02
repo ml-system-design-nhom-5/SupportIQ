@@ -1,0 +1,295 @@
+{
+  "summary": "A draft that the runtime judge flagged for staff attention",
+  "description": "The draft passed the grounding check and the judge returned `flag`, so the draft is shown with the warning `judge_flagged` and a staff note. The evaluation and the pipeline trace show what ran; neither holds draft text.",
+  "value": {
+    "status": "draft_ready",
+    "reason_codes": [],
+    "analysis": {
+      "intent": {
+        "source": "model",
+        "label": "refund_status",
+        "probability": 0.91,
+        "confidence_band": "high"
+      },
+      "alternatives": [
+        {
+          "label": "request_refund",
+          "probability": 0.05
+        },
+        {
+          "label": "return_product",
+          "probability": 0.02
+        }
+      ],
+      "is_in_scope": true,
+      "documents": [
+        {
+          "document_id": "SAMPLE-REFUND-001",
+          "version": "1.0",
+          "title": "Sample refund document",
+          "policy_key": "sample_refund_review",
+          "effective_start_at": "2026-01-01T00:00:00Z",
+          "validity": "valid",
+          "rank": 1,
+          "snippet": "This is sample text. It is not KB content and not a policy."
+        },
+        {
+          "document_id": "SAMPLE-RETURN-001",
+          "version": "2.0",
+          "title": "Sample return document",
+          "policy_key": "sample_return_window",
+          "effective_start_at": "2026-01-01T00:00:00Z",
+          "effective_end_at": "2027-01-01T00:00:00Z",
+          "validity": "valid",
+          "rank": 2,
+          "snippet": "This is another sample text. It is not KB content and not a policy."
+        }
+      ],
+      "routing": {
+        "recommendation": "draft",
+        "reason_codes": []
+      },
+      "warnings": [
+        {
+          "warning_id": "warning-1",
+          "reason_code": "judge_flagged"
+        }
+      ],
+      "versions": {
+        "release_id": "release-2026-11-12-sample",
+        "model_version": "intent-model-sample-1",
+        "kb_version": "kb-sample-1",
+        "mapping_version": "mapping-sample-1",
+        "prompt_version": "prompts-sample-1",
+        "routing_version": "routing-sample-1",
+        "index_version": "index-sample-1"
+      },
+      "step_latencies": {
+        "total_ms": 176,
+        "analysis_ms": 176
+      }
+    },
+    "draft": {
+      "segments": [
+        {
+          "segment_id": "s1",
+          "paragraph_index": 0,
+          "text": "Hello [NAME_1], thank you for your patience.",
+          "citation_ids": []
+        },
+        {
+          "segment_id": "s2",
+          "paragraph_index": 1,
+          "text": "Your refund request for order [ORDER_ID_1] is under review.",
+          "citation_ids": [
+            "c2"
+          ]
+        },
+        {
+          "segment_id": "s3",
+          "paragraph_index": 1,
+          "text": "This sample sentence stands for a policy statement from the cited document.",
+          "citation_ids": [
+            "c1"
+          ]
+        }
+      ],
+      "citations": [
+        {
+          "source_type": "kb_document",
+          "citation_id": "c1",
+          "document_id": "SAMPLE-REFUND-001",
+          "version": "1.0",
+          "snippet": "This is sample text. It is not KB content and not a policy."
+        },
+        {
+          "source_type": "order_context",
+          "citation_id": "c2",
+          "field": "refund_status"
+        }
+      ]
+    },
+    "staff_note": "Judge flagged this draft for staff review before sending. Issues: The draft does not say when the review ends.",
+    "versions": {
+      "release_id": "release-2026-11-12-sample",
+      "model_version": "intent-model-sample-1",
+      "kb_version": "kb-sample-1",
+      "mapping_version": "mapping-sample-1",
+      "prompt_version": "prompts-sample-1",
+      "routing_version": "routing-sample-1",
+      "index_version": "index-sample-1"
+    },
+    "step_latencies": {
+      "total_ms": 4260,
+      "analysis_ms": 176,
+      "llm_ms": 4045
+    },
+    "mask_count_by_type": {
+      "email": 0,
+      "phone": 0,
+      "card": 0
+    },
+    "llm_usage": {
+      "input_token_count": 1180,
+      "output_token_count": 96,
+      "cost_micro_usd": 210
+    },
+    "evaluation": {
+      "provider": "google",
+      "model": "gemini-2.5-flash",
+      "verdict": "flag",
+      "initial_verdict": "flag",
+      "has_critical_gate_override": false,
+      "scores": {
+        "factual_grounding": 0.9,
+        "intent_alignment": 0.85,
+        "completeness": 0.6,
+        "consistency": 0.9,
+        "policy_compliance": 0.95
+      },
+      "has_critical_policy_violation": false,
+      "can_pass_critical_gates": true,
+      "issues": [
+        "The draft does not say when the review ends."
+      ],
+      "regeneration_count": 0,
+      "execution_duration_ms": 840,
+      "evaluated_at": "2026-11-05T08:12:34Z",
+      "final_decision": "draft_ready"
+    },
+    "pipeline_trace": {
+      "total_duration_ms": 4260,
+      "stages": [
+        {
+          "stage_id": "text_normalization",
+          "name": "Text normalization",
+          "status": "success",
+          "duration_ms": 0,
+          "inputs": {
+            "rule": "normalize_placeholders"
+          },
+          "outputs": {
+            "normalized": true
+          }
+        },
+        {
+          "stage_id": "distilbert_inference",
+          "name": "DistilBERT inference",
+          "status": "success",
+          "duration_ms": 120,
+          "inputs": {
+            "model_version": "intent-model-sample-1"
+          },
+          "outputs": {
+            "top_intent": "refund_status"
+          }
+        },
+        {
+          "stage_id": "intent_classification",
+          "name": "Intent classification",
+          "status": "success",
+          "duration_ms": 4,
+          "inputs": {
+            "intent": "refund_status"
+          },
+          "outputs": {
+            "intent": "refund_status",
+            "is_in_scope": true,
+            "recommendation": "draft"
+          }
+        },
+        {
+          "stage_id": "knowledge_retrieval",
+          "name": "Knowledge retrieval",
+          "status": "success",
+          "duration_ms": 52,
+          "inputs": {
+            "top_k": 2
+          },
+          "outputs": {
+            "document_count": 2
+          }
+        },
+        {
+          "stage_id": "draft_generation",
+          "name": "Gemini writer",
+          "status": "success",
+          "duration_ms": 3205,
+          "inputs": {
+            "intent": "refund_status"
+          },
+          "outputs": {
+            "is_clarification": false
+          }
+        },
+        {
+          "stage_id": "grounding_validation",
+          "name": "Grounding validation",
+          "status": "success",
+          "duration_ms": 1,
+          "inputs": {
+            "citation_count": 2
+          },
+          "outputs": {
+            "grounded": true
+          }
+        },
+        {
+          "stage_id": "llm_judge",
+          "name": "Gemini Judge",
+          "status": "success",
+          "duration_ms": 840,
+          "inputs": {
+            "model": "gemini-2.5-flash",
+            "provider": "google"
+          },
+          "outputs": {
+            "initial_verdict": "flag",
+            "verdict": "flag"
+          }
+        },
+        {
+          "stage_id": "critical_gates",
+          "name": "Critical gates",
+          "status": "success",
+          "duration_ms": 0,
+          "inputs": {
+            "min_score": 0.7
+          },
+          "outputs": {
+            "can_pass_critical_gates": true,
+            "has_critical_policy_violation": false
+          }
+        },
+        {
+          "stage_id": "regeneration",
+          "name": "Regeneration",
+          "status": "not_executed",
+          "duration_ms": 0,
+          "skip_reason": "no_regeneration_needed"
+        },
+        {
+          "stage_id": "final_decision",
+          "name": "Final decision",
+          "status": "success",
+          "duration_ms": 0,
+          "outputs": {
+            "outcome_status": "draft_ready",
+            "reason_codes": [
+              "judge_flagged"
+            ]
+          }
+        }
+      ],
+      "stage_durations": {
+        "classification_ms": 124,
+        "retrieval_ms": 52,
+        "writer_ms": 3205,
+        "grounding_validation_ms": 1,
+        "judge_ms": 840,
+        "regeneration_ms": 0,
+        "total_ms": 4260
+      }
+    }
+  }
+}

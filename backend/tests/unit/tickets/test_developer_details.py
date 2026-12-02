@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from app.accounts import ForbiddenRoleError
+from app.accounts import ForbiddenRoleError, Principal
 from app.tickets import TicketId, TicketNotFoundError
 from app.tickets.application import GetSuggestionDeveloperDetails
 from tests.unit.suggestions.builders import SUGGESTION_ID, build_ready_suggestion
@@ -26,16 +26,17 @@ def test_staff_can_read_developer_details() -> None:
 
     principal = use_case.authorize(SIGNED_IN_STAFF)
     details = asyncio.run(use_case.execute(principal, TICKET_ID, SUGGESTION_ID))
-    assert details["ticket_id"] == str(TICKET_ID)
-    assert details["suggestion_id"] == str(SUGGESTION_ID)
+    assert details.ticket_id == str(TICKET_ID)
+    assert details.suggestion_id == SUGGESTION_ID
+    assert not details.has_defect
 
 
 @pytest.mark.parametrize("caller", [CUSTOMER, ADMIN])
-def test_non_support_roles_cannot_read_developer_details(caller: object) -> None:
+def test_non_support_roles_cannot_read_developer_details(caller: Principal) -> None:
     harness = build_console_harness(build_console_ticket())
     use_case = GetSuggestionDeveloperDetails(harness.transactions, harness.ports)
     with pytest.raises(ForbiddenRoleError):
-        use_case.authorize(caller)  # type: ignore[arg-type]
+        use_case.authorize(caller)
 
 
 def test_missing_suggestion_raises_not_found() -> None:

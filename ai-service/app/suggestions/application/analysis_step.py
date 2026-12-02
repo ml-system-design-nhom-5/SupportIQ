@@ -1,0 +1,168 @@
+"""The analysis step of `ReleasePipeline`: classify, search, rank, and route (ADR-0005).
+
+The model and the search block, so each runs in a worker thread. The analysis never calls the
+LLM, and the authority flag comes only from routing (SEC-26).
+"""
+
+import asyncio
+import dataclasses
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from app.intent import IntentClassifier, IntentDistribution
+from app.platform import EventName, EventRecorder
+from app.release import LoadedRelease
+from app.retrieval import DocumentSearch
+from app.suggestions.application.outcomes import elapsed_ms, joined
+from app.suggestions.application.trace_builder import StageTimings
+from app.suggestions.domain import (
+    Analysis,
+    AnalysisWarning,
+    ConfidenceBand,
+    DocumentIntents,
+    IntentName,
+    ModelIntent,
+    RankedDocument,
+    ReasonCode,
+    RoutingConfiguration,
+    StaffIntent,
+    StepLatencies,
+    SuggestionInput,
+)
+from app.suggestions.domain.evidence import Evidence, Ranking, assess_evidence
+from app.suggestions.domain.routing_rules import (
+    IN_SCOPE_INTENTS,
+    IntentAssessment,
+    assess_intent,
+    requires_authority,
+    route,
+)
+
+SIGNAL_DISAGREEMENT = ReasonCode("signal_disagreement")
+
+
+@dataclass(frozen=True, slots=True)
+class Analyzed:
+    """The analysis of one request, with the evidence and the timings that drafting needs."""
+
+    analysis: Analysis
+    evidence: Evidence
+    authority_required: bool
+    timings: StageTimings = dataclasses.field(default_factory=StageTimings)
+
+
+@dataclass(frozen=True, slots=True)
+class AnalysisStep:
+    """Run the pipeline up to routing."""
+
+    classifier: IntentClassifier
+    search: DocumentSearch
+    routing: RoutingConfiguration
+    mapping: DocumentIntents
+    top_k_documents: int
+    events: EventRecorder
+    monotonic: Callable[[], float]
+
+    async def run(
+        self, request: SuggestionInput, release: LoadedRelease, started: float
+    ) -> Analyzed:
+        """Analyze one request.
+
+        Args:
+            request: The validated request.
+            release: The loaded release.
+            started: When the call started, on the clock of latencies.
+
+        Returns:
+            The analysis, the evidence, the authority flag, and the timings.
+        """
+        distilbert_started = self.monotonic()
+        distribution = await asyncio.to_thread(self.classifier.classify, request.message)
+        distilbert_ms = elapsed_ms(self.monotonic, distilbert_started)
+
+        retrieval_started = self.monotonic()
+        matches = await asyncio.to_thread(self.search.search, request.message)
+        intent_started = self.monotonic()
+        intent = assess_intent(distribution, request.intent_override, self.routing)
+        label = intent.intent.label
+        evidence = assess_evidence(
+            matches,
+            request.as_of,
+            Ranking(
+                mapping=self.mapping,
+                probability_of=_probability_of(distribution, request.intent_override),
+                top_intent=label,
+                rerank_weight=self.routing.rerank_weight,
+                top_k=self.top_k_documents,
+            ),
+        )
+        retrieval_ms = elapsed_ms(self.monotonic, retrieval_started)
+        authority = requires_authority(
+            request.message, distribution, request.intent_override, self.routing
+        )
+        routing = route(intent, evidence.reason_codes, authority_required=authority)
+        intent_ms = elapsed_ms(self.monotonic, intent_started)
+        warnings = (
+            (AnalysisWarning(warning_id="warning-1", reason_code=SIGNAL_DISAGREEMENT),)
+            if evidence.disagreement
+            else ()
+        )
+        analysis_ms = elapsed_ms(self.monotonic, started)
+        self.events.record(
+            EventName.ANALYSIS_COMPLETED,
+            recommendation=routing.recommendation.value,
+            reason_codes=joined(routing.reason_codes),
+            document_count=len(evidence.documents),
+            warning_count=len(warnings),
+            analysis_ms=analysis_ms,
+        )
+        analysis = Analysis(
+            intent=_with_disagreement(intent, disagreement=evidence.disagreement),
+            alternatives=intent.alternatives,
+            is_in_scope=label in IN_SCOPE_INTENTS,
+            documents=tuple(
+                RankedDocument(
+                    document_id=ranked.document.document_id,
+                    version=ranked.document.version,
+                    title=ranked.document.title,
+                    policy_key=ranked.document.policy_key,
+                    effective_start_at=ranked.document.effective_start_at,
+                    effective_end_at=ranked.document.effective_end_at,
+                    validity=ranked.validity,
+                    rank=rank,
+                    snippet=ranked.snippets[0],
+                )
+                for rank, ranked in enumerate(evidence.documents, start=1)
+            ),
+            routing=routing,
+            warnings=warnings,
+            versions=release.versions,
+            step_latencies=StepLatencies(total_ms=analysis_ms, analysis_ms=analysis_ms),
+        )
+        timings = StageTimings(
+            distilbert_ms=distilbert_ms, intent_ms=intent_ms, retrieval_ms=retrieval_ms
+        )
+        return Analyzed(analysis, evidence, authority, timings)
+
+
+def _probability_of(
+    distribution: IntentDistribution, override: IntentName | None
+) -> Callable[[IntentName], float]:
+    # A staff choice replaces the distribution (ADR-0005, statement 7).
+    if override is not None:
+        return lambda intent: 1.0 if intent == override else 0.0
+    return distribution.probability_of
+
+
+def _with_disagreement(
+    intent: IntentAssessment, *, disagreement: bool
+) -> ModelIntent | StaffIntent:
+    # A disagreement lowers the band to `medium` at most (ADR-0005, statement 4).
+    model = intent.intent
+    if (
+        disagreement
+        and isinstance(model, ModelIntent)
+        and model.confidence_band is ConfidenceBand.HIGH
+    ):
+        return dataclasses.replace(model, confidence_band=ConfidenceBand.MEDIUM)
+    return model

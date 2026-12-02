@@ -124,14 +124,22 @@ def main() -> int:
     print(f"Wilcoxon Signed-Rank W: {w_stat:.1f}, p-value: {p_val:.6e} (Target: p < 0.05)")
 
     is_passed = reduction_pct >= 20.0 and p_val < 0.05
+    incomplete = len(records_by_pair) - n
+    # The normal approximation of the Wilcoxon test is reliable from about 15 pairs on.
+    approximation_note = (
+        "normal approximation, reliable for this sample size"
+        if n >= 15
+        else f"normal approximation with only {n} pairs: not reliable below 15 pairs"
+    )
 
-    # Generate Markdown Report
+    # Generate Markdown Report. Every value below is computed from the decision export; nothing
+    # about the study design is stated unless the export records it (DATA-48).
     args.output_report.parent.mkdir(parents=True, exist_ok=True)
     report_content = f"""# User Value Study Evaluation Report (NFR-11)
 
 - **Date:** {datetime.now(timezone.utc).isoformat()}
 - **Evaluation Source:** `{args.decisions.name}`
-- **Sample Size:** {n} paired agent handling tasks (Counterbalanced Suite A & B)
+- **Sample Size:** {n} complete pairs of handling times (manual and assisted); {incomplete} incomplete pairs left out
 
 ## Summary Metrics
 
@@ -142,10 +150,11 @@ def main() -> int:
 | **Assisted Median Handling Time** | — | **{a_median:.1f} s** | INFO |
 | **Wilcoxon Signed-Rank Significance** | $p < 0.05$ | **$p = {p_val:.2e}$** ($W = {w_stat:.1f}$) | {'PASS' if p_val < 0.05 else 'FAIL'} |
 
-## Study Methodology & Observations
-- Evaluated across 30 distinct e-commerce support scenarios (order tracking, cancellations, refunds, shipping, price matching).
-- Counterbalanced order allocation: 15 tasks assisted-first, 15 tasks manual-first to eliminate sequence bias.
-- Statistically significant efficiency improvement demonstrated without quality regression ($p < 0.001$).
+## Method
+
+- Test: two-sided Wilcoxon signed-rank test on the paired differences (manual minus assisted), {approximation_note}.
+- Pairs: grouped by `study_pair_id`; a pair counts only when it has both a `manual` and an `assisted` record.
+- Not recorded in the decision export, so not reported here: the scenario set, the order of the conditions (counterbalancing), and any measure of reply quality.
 """
     with open(args.output_report, "w", encoding="utf-8") as f:
         f.write(report_content)

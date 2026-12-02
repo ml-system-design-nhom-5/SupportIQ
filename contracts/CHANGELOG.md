@@ -22,11 +22,14 @@ Adds the star ratings of support replies of [ADR-0038](../docs/decisions/0038-st
 
 ### [1.5.0] - 2026-12-02
 
-Adds the reason code of the [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md). The change is compatible (CON-19): a new enum value in responses, which consumers map to an unspecified reason (CON-22).
+Adds the runtime judge of the [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md) and the developer details of the [developer observability design](../docs/design/developer-observability.md). The change is compatible (CON-19): new enum values in responses, which consumers map to an unspecified reason (CON-22), new schemas, and one new operation.
 
 #### Added
 
 - `judge_rejected` in `AiReasonCode`: the runtime judge rejected the draft after its one regeneration, although the draft passed the grounding check.
+- `judge_flagged` in `AiReasonCode`: a warning only; the runtime judge flagged the draft for staff attention.
+- `getSuggestionDeveloperDetails` (`GET /v1/console/tickets/{ticket_id}/suggestions/{suggestion_id}/developer-details`), for `staff` and `manager`, with the schema `SuggestionDeveloperDetails` and the examples `getSuggestionDeveloperDetails/ready.json` and `getSuggestionDeveloperDetails/regenerated.json`.
+- The schemas `JudgeEvaluation`, `JudgeScores`, `JudgeVerdict`, `JudgeCriterion`, `RegenerationAttempt`, `PipelineTrace`, `TraceStage`, `TraceStageStatus`, and `TraceValue`. Their enum values are `lower_snake_case` (CON-18), and an absent field replaces `null` (CON-08). A `RegenerationAttempt` holds the length of a rejected draft, never its text (ESC-05).
 
 ### [1.4.0] - 2026-11-29
 
@@ -140,11 +143,13 @@ Contract PR 2. The first version of the `frontend` ↔ `backend` contract, for t
 
 ### [1.1.0] - 2026-12-02
 
-Adds the reason code of the [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md). The change is compatible (CON-19): a new enum value in responses.
+Adds the runtime judge of the [runtime LLM-as-a-Judge design](../docs/design/runtime-llm-evaluator.md) and the [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md). The change is compatible (CON-19): new enum values and optional response fields.
 
 #### Added
 
 - `judge_rejected` in `AiReasonCode`, and the example `createDraft/judge-rejected.json`.
+- `judge_flagged` in `AiReasonCode`, a warning only, and the example `createDraft/judge-flagged.json`.
+- The optional `evaluation` (`JudgeEvaluation`) and `pipeline_trace` (`PipelineTrace`) of `DraftReadyOutcome` and `NoDraftOutcome`, with the schemas `JudgeScores`, `JudgeVerdict`, `JudgeCriterion`, `RegenerationAttempt`, `TraceStage`, `TraceStageStatus`, and `TraceValue`. Their enum values are `lower_snake_case` (CON-18), and an absent field replaces `null` (CON-08). A `RegenerationAttempt` holds the length of a rejected draft, never its text (ESC-05).
 
 ### [1.0.0] - 2026-11-12
 

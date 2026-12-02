@@ -3,9 +3,10 @@
 
 from builtins import str
 from enum import StrEnum
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
+from uuid import UUID
 
-from pydantic import MISSING, AwareDatetime, BaseModel, ConfigDict, Field, RootModel, SecretStr
+from pydantic import MISSING, BaseModel, ConfigDict, Field, RootModel, SecretStr
 
 
 class MessageText(RootModel[str]):
@@ -1193,96 +1194,184 @@ class JudgeScores(BaseModel):
     ]
 
 
+class JudgeVerdict(StrEnum):
+    pass_ = "pass"
+    flag = "flag"
+    fail = "fail"
+    insufficient = "insufficient"
+
+
+class JudgeCriterion(StrEnum):
+    factual_grounding = "factual_grounding"
+    intent_alignment = "intent_alignment"
+    completeness = "completeness"
+    consistency = "consistency"
+    policy_compliance = "policy_compliance"
+
+
+class TraceValue2(RootModel[str]):
+    root: Annotated[
+        str, Field(description="A label or a version. Data class: Internal.", max_length=200)
+    ]
+
+
+class TraceValue3Item(RootModel[str]):
+    root: Annotated[str, Field(description="One label. Data class: Internal.", max_length=200)]
+
+
+class TraceValue3(RootModel[list[TraceValue3Item]]):
+    root: Annotated[
+        list[TraceValue3Item],
+        Field(
+            description="A list of labels, such as reason codes. Data class: Internal.",
+            max_length=20,
+        ),
+    ]
+
+
+class TraceValue(RootModel[TraceValue2 | float | bool | TraceValue3]):
+    root: Annotated[
+        TraceValue2 | float | bool | TraceValue3,
+        Field(
+            description="One recorded value of a trace stage: a label, a count, a version, a score, a flag, or a list of labels. Data class: Internal."
+        ),
+    ]
+
+
+class TraceStageStatus(StrEnum):
+    success = "success"
+    failed = "failed"
+    skipped = "skipped"
+    not_executed = "not_executed"
+
+
+class Issue(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="One issue that the judge named. Data class: Confidential.",
+            max_length=160,
+            min_length=1,
+        ),
+    ]
+
+
+class UnsupportedClaim(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="One unsupported claim. Data class: Confidential.",
+            max_length=160,
+            min_length=1,
+        ),
+    ]
+
+
 class JudgeFeedback(BaseModel):
     failed_criteria: Annotated[
-        list[str] | MISSING,
+        list[JudgeCriterion],
+        Field(description="The criteria below the critical score. Data class: Internal."),
+    ]
+    issues: Annotated[
+        list[Issue] | MISSING,
         Field(
-            description="Criteria that failed critical gates or thresholds. Data class: Internal."
+            description="The issues that the judge named. Absent when it named none. Data class: Confidential.",
+            max_length=5,
         ),
     ] = MISSING
-    issues: Annotated[
-        list[str] | MISSING,
-        Field(description="Issues reported by the judge. Data class: Confidential."),
-    ] = MISSING
     unsupported_claims: Annotated[
-        list[str] | MISSING,
-        Field(description="Unsupported claims reported by the judge. Data class: Confidential."),
+        list[UnsupportedClaim] | MISSING,
+        Field(
+            description="The claims that the judge found unsupported. Absent when it found none. Data class: Confidential.",
+            max_length=5,
+        ),
     ] = MISSING
 
 
-class Verdict(StrEnum):
-    PASS = "PASS"
-    FLAG = "FLAG"
-    FAIL = "FAIL"
-    INSUFFICIENT = "INSUFFICIENT"
+class Issue1(RootModel[str]):
+    root: Annotated[
+        str, Field(description="One issue. Data class: Confidential.", max_length=160, min_length=1)
+    ]
 
 
 class SubsequentEvaluation(BaseModel):
     verdict: Annotated[
-        Verdict | MISSING,
-        Field(description="Verdict of the subsequent evaluation. Data class: Internal."),
-    ] = MISSING
+        JudgeVerdict,
+        Field(description="The verdict after the critical gates. Data class: Internal."),
+    ]
     has_critical_policy_violation: Annotated[
-        bool | MISSING,
+        bool,
         Field(
-            description="Whether the subsequent evaluation found a critical policy violation. Data class: Internal."
+            description="Whether the judge found a critical policy violation. Data class: Internal."
         ),
-    ] = MISSING
+    ]
     can_pass_critical_gates: Annotated[
-        bool | MISSING,
-        Field(
-            description="Whether the subsequent evaluation passed critical gates. Data class: Internal."
-        ),
-    ] = MISSING
+        bool, Field(description="Whether the critical gates passed. Data class: Internal.")
+    ]
     issues: Annotated[
-        list[str] | MISSING,
-        Field(description="Issues from the subsequent evaluation. Data class: Confidential."),
+        list[Issue1] | MISSING,
+        Field(
+            description="The issues that the judge named. Absent when it named none. Data class: Confidential.",
+            max_length=5,
+        ),
     ] = MISSING
     unsupported_claims: Annotated[
-        list[str] | MISSING,
+        list[UnsupportedClaim] | MISSING,
         Field(
-            description="Unsupported claims from the subsequent evaluation. Data class: Confidential."
+            description="The claims that the judge found unsupported. Absent when it found none. Data class: Confidential.",
+            max_length=5,
         ),
     ] = MISSING
     execution_duration_ms: Annotated[
-        int | MISSING,
+        int,
         Field(
-            description="Duration of the subsequent evaluation in milliseconds. Data class: Internal.",
-            ge=0,
+            description="The time of the judge call, in milliseconds. Data class: Internal.", ge=0
         ),
-    ] = MISSING
+    ]
+
+
+class FinalOutcome(StrEnum):
+    pass_ = "pass"
+    flag = "flag"
+    fail = "fail"
+    insufficient = "insufficient"
+    not_evaluated = "not_evaluated"
 
 
 class RegenerationAttempt(BaseModel):
     attempt_number: Annotated[
-        int, Field(description="1-based regeneration attempt index. Data class: Internal.", ge=1)
+        int,
+        Field(description="The number of the attempt, from 1. Data class: Internal.", ge=1, le=1),
     ]
-    original_draft: Annotated[
-        str,
+    original_draft_char_count: Annotated[
+        int,
         Field(
-            description="Masked draft text evaluated before regeneration. Data class: Confidential."
+            description="The length in characters of the rejected draft that started the regeneration. Data class: Internal.",
+            ge=0,
         ),
     ]
-    judge_feedback: Annotated[
-        JudgeFeedback,
+    regenerated_draft_char_count: Annotated[
+        int | MISSING,
         Field(
-            description="Structured feedback passed from the judge to the writer. Data class: Confidential."
-        ),
-    ]
-    regenerated_draft: Annotated[
-        str | None | MISSING,
-        Field(
-            description="Masked draft text produced by regeneration, or null if generation failed. Data class: Confidential."
+            description="The length in characters of the regenerated draft. Absent when the writer produced no draft that passed the grounding check. Data class: Internal.",
+            ge=0,
         ),
     ] = MISSING
+    judge_feedback: Annotated[
+        JudgeFeedback,
+        Field(description="What the judge told the writer. Data class: Confidential."),
+    ]
     subsequent_evaluation: Annotated[
-        SubsequentEvaluation | None | MISSING,
+        SubsequentEvaluation | MISSING,
         Field(
-            description="Evaluation outcome of the regenerated draft, or null if evaluation did not run. Data class: Confidential."
+            description="The evaluation of the regenerated draft. Absent when the regenerated draft never reached the judge. Data class: Confidential."
         ),
     ] = MISSING
     final_outcome: Annotated[
-        str, Field(description="Final outcome of this regeneration attempt. Data class: Internal.")
+        FinalOutcome,
+        Field(
+            description="The verdict of the regenerated draft, or `not_evaluated` when it never reached the judge. Consumers show an unknown value as an unspecified outcome (CON-22). Data class: Internal."
+        ),
     ]
 
 
@@ -1291,44 +1380,70 @@ class InsufficiencyType(StrEnum):
     missing_customer_info = "missing_customer_info"
 
 
-class ExecutionStatus(StrEnum):
-    EXECUTED = "EXECUTED"
-    FAILED = "FAILED"
-    TIMED_OUT = "TIMED_OUT"
-    NOT_EXECUTED = "NOT_EXECUTED"
+class Issue2(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="One issue that the judge named. Data class: Confidential.",
+            max_length=160,
+            min_length=1,
+        ),
+    ]
 
 
-class InitialVerdict(StrEnum):
-    PASS = "PASS"
-    FLAG = "FLAG"
-    FAIL = "FAIL"
-    INSUFFICIENT = "INSUFFICIENT"
+class UnsupportedClaim2(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="One claim of the draft that the judge found unsupported. Data class: Confidential.",
+            max_length=160,
+            min_length=1,
+        ),
+    ]
+
+
+class FinalDecision(StrEnum):
+    draft_ready = "draft_ready"
+    abstained = "abstained"
+    judge_rejected = "judge_rejected"
+    llm_unavailable = "llm_unavailable"
 
 
 class JudgeEvaluation(BaseModel):
     provider: Annotated[
         str,
         Field(
-            description="The evaluation provider identifier, for example `google`. Data class: Internal.",
+            description="The provider of the judge model, for example `google`. Data class: Internal.",
             min_length=1,
         ),
     ]
     model: Annotated[
         str,
         Field(
-            description="The evaluator model identifier that answered, for example `gemini-2.5-flash`. Data class: Internal.",
+            description="The judge model that answered, for example `gemini-2.5-flash`. Data class: Internal.",
             min_length=1,
         ),
     ]
     verdict: Annotated[
-        Verdict,
+        JudgeVerdict,
         Field(
-            description="The verdict of the judge for this attempt, after the critical gates. `PASS` accepts the draft, `FLAG` accepts it with a warning, `FAIL` rejects it, and `INSUFFICIENT` means the evidence did not allow a verdict. Data class: Internal."
+            description="The verdict of the last evaluation, after the critical gates. Data class: Internal."
+        ),
+    ]
+    initial_verdict: Annotated[
+        JudgeVerdict,
+        Field(
+            description="The verdict that the judge returned for the last evaluation, before the critical gates. Data class: Internal."
+        ),
+    ]
+    has_critical_gate_override: Annotated[
+        bool,
+        Field(
+            description="Whether the critical gates changed the verdict that the judge returned. Data class: Internal."
         ),
     ]
     scores: Annotated[
-        JudgeScores,
-        Field(description="Numerical quality scores from the judge. Data class: Internal."),
+        JudgeScores, Field(description="The scores of the last evaluation. Data class: Internal.")
     ]
     has_critical_policy_violation: Annotated[
         bool,
@@ -1339,33 +1454,33 @@ class JudgeEvaluation(BaseModel):
     can_pass_critical_gates: Annotated[
         bool,
         Field(
-            description="Whether the non-compensable critical gates on factual grounding and policy compliance passed. Data class: Internal."
+            description="Whether the critical gates on factual grounding and policy compliance passed. Data class: Internal."
         ),
     ]
     insufficiency_type: Annotated[
         InsufficiencyType | MISSING,
         Field(
-            description="Why the verdict is `INSUFFICIENT`. Present exactly when `verdict` is `INSUFFICIENT`. Data class: Internal."
+            description="Why the verdict is `insufficient`. Present exactly when `verdict` is `insufficient`. Data class: Internal."
         ),
     ] = MISSING
     issues: Annotated[
-        list[str] | MISSING,
+        list[Issue2] | MISSING,
         Field(
-            description="The issues the judge named, at most five, each at most 160 characters. Absent when it named none. Data class: Confidential.",
+            description="The issues that the judge named, at most five. Absent when it named none. Data class: Confidential.",
             max_length=5,
         ),
     ] = MISSING
     unsupported_claims: Annotated[
-        list[str] | MISSING,
+        list[UnsupportedClaim2] | MISSING,
         Field(
-            description="The claims of the draft that the judge found unsupported, at most five, each at most 160 characters. Absent when it found none. Data class: Confidential.",
+            description="The claims of the draft that the judge found unsupported, at most five. Absent when it found none. Data class: Confidential.",
             max_length=5,
         ),
     ] = MISSING
     regeneration_count: Annotated[
         int,
         Field(
-            description="The number of regeneration attempts that ran before this evaluation, from 0 to 1. Data class: Internal.",
+            description="The number of regenerations that ran before the last evaluation, 0 or 1. Data class: Internal.",
             ge=0,
             le=1,
         ),
@@ -1373,107 +1488,93 @@ class JudgeEvaluation(BaseModel):
     execution_duration_ms: Annotated[
         int,
         Field(
-            description="The time the judge call took, in milliseconds. Data class: Internal.", ge=0
+            description="The time of every judge call of the request together, in milliseconds. Data class: Internal.",
+            ge=0,
         ),
     ]
-    execution_status: Annotated[
-        ExecutionStatus | MISSING,
-        Field(description="Execution status of the judge evaluation. Data class: Internal."),
-    ] = MISSING
     evaluated_at: Annotated[
-        AwareDatetime | MISSING,
-        Field(description="UTC timestamp when the evaluation completed. Data class: Internal."),
-    ] = MISSING
-    initial_verdict: Annotated[
-        InitialVerdict | MISSING,
-        Field(
-            description="The initial verdict returned by the judge before critical gate overrides or regeneration. Data class: Internal."
-        ),
-    ] = MISSING
-    has_critical_gate_override: Annotated[
-        bool | MISSING,
-        Field(
-            description="True when the critical gates overrode the initial judge verdict. Data class: Internal."
-        ),
-    ] = MISSING
+        str, Field(description="When the last evaluation ended. Data class: Internal.")
+    ]
     final_decision: Annotated[
-        str | MISSING,
+        FinalDecision,
         Field(
-            description="Final system decision after judge evaluation and critical gates. Data class: Internal."
+            description="What the pipeline did after the evaluation: `draft_ready` showed the draft, `abstained` asked staff for information, `judge_rejected` discarded the draft after its one regeneration, and `llm_unavailable` discarded it because the judge output was unusable. Consumers show an unknown value as an unspecified decision (CON-22). Data class: Internal."
         ),
-    ] = MISSING
-    reasoning: Annotated[
-        str | None | MISSING,
-        Field(
-            description="Judge reasoning when produced by the provider. Data class: Confidential."
-        ),
-    ] = MISSING
+    ]
     regeneration_attempts: Annotated[
         list[RegenerationAttempt] | MISSING,
         Field(
-            description="History of regeneration attempts triggered by FAIL verdicts. Data class: Confidential."
+            description="The regeneration that a `fail` verdict started, if any. Absent when none ran. Data class: Confidential.",
+            max_length=1,
         ),
     ] = MISSING
 
 
-class Status(StrEnum):
-    SUCCESS = "SUCCESS"
-    FAILED = "FAILED"
-    SKIPPED = "SKIPPED"
-    NOT_EXECUTED = "NOT_EXECUTED"
+class StageId(StrEnum):
+    text_normalization = "text_normalization"
+    distilbert_inference = "distilbert_inference"
+    intent_classification = "intent_classification"
+    knowledge_retrieval = "knowledge_retrieval"
+    draft_generation = "draft_generation"
+    grounding_validation = "grounding_validation"
+    llm_judge = "llm_judge"
+    critical_gates = "critical_gates"
+    regeneration = "regeneration"
+    final_decision = "final_decision"
+
+
+class SkipReason(StrEnum):
+    routing_did_not_recommend_a_draft = "routing_did_not_recommend_a_draft"
+    no_draft_to_check = "no_draft_to_check"
+    no_draft_to_judge = "no_draft_to_judge"
+    no_evaluation_to_gate = "no_evaluation_to_gate"
+    no_regeneration_needed = "no_regeneration_needed"
 
 
 class TraceStage(BaseModel):
     stage_id: Annotated[
-        str,
+        StageId,
         Field(
-            description="The machine identifier of the stage, such as `intent_classification`. Data class: Internal.",
-            min_length=1,
+            description="The stage. Consumers show an unknown value by its `name` (CON-22). Data class: Internal."
         ),
     ]
     name: Annotated[
         str,
-        Field(
-            description="The human-readable name of the stage. Data class: Internal.", min_length=1
-        ),
+        Field(description="The name of the stage for people. Data class: Internal.", min_length=1),
     ]
     status: Annotated[
-        Status,
-        Field(
-            description="The execution status: `SUCCESS`, `FAILED`, `SKIPPED`, or `NOT_EXECUTED`. Data class: Internal."
-        ),
+        TraceStageStatus,
+        Field(description="Whether the stage ran and how it ended. Data class: Internal."),
     ]
     duration_ms: Annotated[
         int,
         Field(
-            description="The time the stage took, in milliseconds; 0 when it did not run. Data class: Internal.",
+            description="The time of the stage, in milliseconds; 0 when it did not run. Data class: Internal.",
             ge=0,
         ),
     ]
     inputs: Annotated[
-        dict[str, Any] | MISSING,
+        dict[str, TraceValue] | MISSING,
         Field(
-            description="The inputs of the stage as recorded, with no customer message and no draft text. Absent when the stage took none. Data class: Confidential."
+            description="What the stage received, as counts, versions, and labels; never a message, a prompt, or a draft. Absent when the stage took none. Data class: Internal."
         ),
     ] = MISSING
     outputs: Annotated[
-        dict[str, Any] | MISSING,
+        dict[str, TraceValue] | MISSING,
         Field(
-            description="The outputs of the stage as recorded. Absent when the stage produced none. Data class: Confidential."
+            description="What the stage produced, as counts, versions, and labels; never a draft. Absent when the stage produced none. Data class: Internal."
         ),
     ] = MISSING
-    error_details: Annotated[
-        str | MISSING,
+    failure_reason_code: Annotated[
+        AiReasonCode | MISSING,
         Field(
-            description="The failure detail of a stage with the status `FAILED`. Data class: Internal.",
-            min_length=1,
+            description="Why the stage failed. Present exactly when `status` is `failed`. Data class: Internal."
         ),
     ] = MISSING
-    reason: Annotated[
-        str | MISSING,
+    skip_reason: Annotated[
+        SkipReason | MISSING,
         Field(
-            description="Why a stage was skipped or did not run. Data class: Internal.",
-            min_length=1,
+            description="Why the stage did not run. Present exactly when `status` is `not_executed` or `skipped`. Consumers show an unknown value as an unspecified reason (CON-22). Data class: Internal."
         ),
     ] = MISSING
 
@@ -1527,7 +1628,7 @@ class PipelineTrace(BaseModel):
     stages: Annotated[
         list[TraceStage],
         Field(
-            description="The stages in chronological order: text normalization, DistilBERT inference, intent classification, knowledge retrieval, Gemini writer, grounding validation, Gemini Judge, critical gates, regeneration, and final decision. Data class: Confidential.",
+            description="The stages in chronological order: text normalization, DistilBERT inference, intent classification, knowledge retrieval, Gemini writer, grounding validation, Gemini Judge, critical gates, regeneration, and final decision. Data class: Internal.",
             min_length=1,
         ),
     ]
@@ -2508,7 +2609,7 @@ class ConsoleReport(BaseModel):
 
 class SuggestionDeveloperDetails(BaseModel):
     suggestion_id: Annotated[
-        str, Field(description="The suggestion identifier. Data class: Internal.")
+        UUID, Field(description="The suggestion identifier. Data class: Internal.")
     ]
     trace_id: Annotated[
         str, Field(description="The W3C trace ID of the suggestion run. Data class: Internal.")
@@ -2525,13 +2626,13 @@ class SuggestionDeveloperDetails(BaseModel):
     evaluation: Annotated[
         JudgeEvaluation | MISSING,
         Field(
-            description="The LLM-as-a-Judge evaluation when available. Data class: Confidential."
+            description="The evaluation of the runtime judge. Absent when the judge did not run or its call failed, and when `has_defect` is true. Data class: Confidential."
         ),
     ] = MISSING
     pipeline_trace: Annotated[
         PipelineTrace | MISSING,
         Field(
-            description="The stage-by-stage pipeline trace when available. Data class: Confidential."
+            description="The pipeline trace of the drafting call. Absent when the draft part has no result yet, and when `has_defect` is true. Data class: Internal."
         ),
     ] = MISSING
 

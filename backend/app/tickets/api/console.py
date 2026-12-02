@@ -42,6 +42,7 @@ from app.tickets.api.console_queues import (
 from app.tickets.api.console_suggestion_views import to_pending_suggestion_view
 from app.tickets.api.console_view_mappers import ConsoleViewMappers
 from app.tickets.api.console_views import to_workspace
+from app.tickets.api.developer_details_views import developer_details_body
 from app.tickets.application import (
     GetConsoleTicket,
     GetSuggestionDeveloperDetails,
@@ -187,4 +188,4 @@ def _add_suggestion_route(router: APIRouter, routes: ConsoleTicketRoutes) -> Non
     ) -> Response:
         support = use_case.authorize(session.principal)
         details = await use_case.execute(support, TicketId(ticket_id), SuggestionId(suggestion_id))
-        return JSONResponse(details, status_code=200)
+        return JSONResponse(developer_details_body(details), status_code=HTTPStatus.OK)
