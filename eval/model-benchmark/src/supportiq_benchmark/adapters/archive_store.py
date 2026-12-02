@@ -16,6 +16,7 @@ from supportiq_benchmark.errors import (
 
 __all__ = (
     "resolve_baselines_root",
+    "resolve_bge_encoder_directory",
     "resolve_fit3_directory",
     "resolve_v1_directory",
 )
@@ -38,6 +39,12 @@ _V1_TAG = "v2.0.0-model"
 _V1_ASSET = "distilbert-supportiq.zip"
 _V1_SHA256 = "1f32feaa04c49c71add7481115b9a238710a42d0c3888960bf35231e2a93cad7"
 
+_BGE_TAG = "v2.0.0-model"
+_BGE_ASSET = "bge-small-en-v1.5-hf-cache.zip"
+_BGE_SHA256 = "90b90854c719403d5c972a8889bf650f88336dd379ad15fe925b3f9ac0d6022e"
+_BGE_CACHE_SUBDIR = "v2.0.0-model--bge-small-en-v1.5"
+_BGE_SNAPSHOT_REV = "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
+
 _GITHUB_RELEASE_PREFIX = "https://github.com/ml-system-design-nhom-5/SupportIQ/releases/download"
 
 
@@ -46,6 +53,7 @@ class _ArchiveSpec:
     tag: str
     asset_name: str
     expected_sha256: str
+    cache_subdir: str | None = None
 
 
 def default_cache_dir() -> Path:
@@ -100,6 +108,41 @@ def resolve_v1_directory(
     return nested if nested.is_dir() else extracted
 
 
+def resolve_bge_encoder_directory(
+    explicit_dir: Path | None,
+    *,
+    fetch_policy: FetchPolicy,
+    release_token: str | None = None,
+) -> Path | None:
+    """Locate or fetch `BAAI/bge-small-en-v1.5` encoder directory from HF cache zip."""
+    if explicit_dir is not None:
+        return _locate_encoder_snapshot(explicit_dir) if explicit_dir.is_dir() else None
+    spec = _ArchiveSpec(
+        _BGE_TAG,
+        _BGE_ASSET,
+        _BGE_SHA256,
+        cache_subdir=_BGE_CACHE_SUBDIR,
+    )
+    extracted = _ensure_archive_ready(spec, fetch_policy=fetch_policy, release_token=release_token)
+    if extracted is None:
+        return None
+    return _locate_encoder_snapshot(extracted)
+
+
+def _locate_encoder_snapshot(root: Path) -> Path | None:
+    if (root / "config.json").is_file() and (root / "model.safetensors").is_file():
+        return root
+    direct_snap = root / "snapshots" / _BGE_SNAPSHOT_REV
+    if (direct_snap / "config.json").is_file():
+        return direct_snap
+    for config_path in sorted(root.rglob("config.json")):
+        if ".no_exist" in config_path.parts or "refs" in config_path.parts:
+            continue
+        if (config_path.parent / "model.safetensors").is_file():
+            return config_path.parent
+    return None
+
+
 def _ensure_archive_ready(
     spec: _ArchiveSpec,
     *,
@@ -107,7 +150,7 @@ def _ensure_archive_ready(
     release_token: str | None,
 ) -> Path | None:
     cache_root = default_cache_dir()
-    extract_dir = cache_root / spec.tag
+    extract_dir = cache_root / (spec.cache_subdir or spec.tag)
     marker = extract_dir / ".verified.sha256"
     if marker.is_file() and marker.read_text(encoding="utf-8").strip() == spec.expected_sha256:
         return extract_dir
