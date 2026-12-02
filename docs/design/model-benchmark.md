@@ -3,7 +3,7 @@
 - **Status:** Approved
 - **Owner:** ML engineer
 - **Reviewers:** project lead, RAG engineer
-- **Last reviewed:** 2026-12-01
+- **Last reviewed:** 2026-12-02
 - **Related:** [Requirements](../product/requirements.md#5-quality-requirements) (FR-01, FR-05, ESC-01, NFR-01, NFR-02, NFR-05, NFR-08, CST-01), [DATA-20 to DATA-35](../rules/data-and-ml.md#splits-and-evaluation-protocol), [DATA-42 to DATA-48](../rules/data-and-ml.md#evaluation-and-reporting), [DATA-59](../rules/data-and-ml.md#models-and-artifacts), [PY-01 to PY-28](../rules/python.md), [WF-01, WF-27](../rules/workflow.md#design-first-gate), [ARCH-08](../rules/architecture.md#component-boundaries), [ADR-0018](../decisions/0018-hosting-of-ai-service-on-modal.md#artifact-store), [ADR-0026](../decisions/0026-frozen-intent-scenario-set.md), [ADR-0036](../decisions/0036-intent-model-fit3-v19-release.md), [ADR-0037](../decisions/0037-deleting-pipeline-artifacts-and-root-tests.md), [eval README](../../eval/README.md)
 
 ## Summary
@@ -45,10 +45,7 @@ Create one standalone uv project under `eval/model-benchmark/` (leaving `eval/re
   - **ML Robustness & Guardrails:** `Clean Macro-F1`, `Noisy Macro-F1`, `Noisy Drop` (`clean - noisy`), `OOD Flagged Rate` on `ml_oos.jsonl`, and `Unsafe Drafts` using fixed un-tuned routing thresholds (`τ = 0.70`, `δ = 0.10`, and `sensitive_intents` from [`ai-service/routing/main-untuned-v2/routing.json`](../../ai-service/routing/main-untuned-v2/routing.json)).
   - **Leakage & Latency:** `Overlap %` (token Jaccard `>= 0.7` against model training rows when a training manifest is available), CPU single-request latency (`p50_ms`, `p95_ms`, batch=1 after 20 warmup requests), and batch throughput (`items/sec`, batch=64).
 - `table_renderer.py`: pure string-formatting functions producing clean fixed-width tables written once to `sys.stdout` (compliance with `PY-28`: no scattered `print` debugging calls), with a `--verbose` flag defaulting to off and third-party logger levels clamped to `ERROR`.
-- `cli.py`: parses model sources (`--baselines-path` / GitHub Release cache, `--hf-model`, `--fit3-path` / GitHub Release cache), runs all checks deterministically on CPU with fixed thread count (`--threads 4`), and prints 3 tables:
-  1. `Table 1: ML Quality & Calibration`
-  2. `Table 2: ML Robustness, Safety & CPU Latency`
-  3. `Table 3: 8-Dimension System Coverage` (mapping `ML quality` and `ML robustness` from the live run, optional gate counts if `--gate-run` is passed, and honest `NOT_EVALUATED` status for `Retrieval`, `LLM quality`, `System reliability`, `End-to-end Latency & cost`, and `User/Product value`).
+- `cli.py`: parses model sources (`--baselines-path` / GitHub Release cache, `--hf-model`, `--fit3-path` / GitHub Release cache), runs all checks deterministically on CPU with fixed thread count (`--threads 4`), and prints Tables 1–2 (`Table 1: ML Quality & Calibration` and `Table 2: ML Robustness, Safety & CPU Latency`). System-wide coverage (`Table 3` / 12-row NFR matrix) was moved into its own CLI `supportiq-system-eval` in [Three-tier NFR evaluation design](three-tier-nfr-evaluation.md).
 
 ### Flow
 
@@ -72,7 +69,7 @@ No API contract changes. Read-only consumer of:
 - [`contracts/schemas/IntentLabel.yaml`](../../contracts/schemas/IntentLabel.yaml) (canonical 46 intent labels)
 - [`data/benchmarks/intent/v2/`](../../data/benchmarks/intent/v2/AUTHORING.md) (`cases.jsonl`, `ml_oos.jsonl`, `ml_noise.jsonl`)
 - [`ai-service/routing/main-untuned-v2/routing.json`](../../ai-service/routing/main-untuned-v2/routing.json) (fixed reference thresholds `τ=0.70`, `δ=0.10`)
-- Optional [`eval/releases/release-2026-12-01-01/gate-run.json`](../../eval/releases/release-2026-12-01-01/gate-run.json) for Table 3 gate status summary
+- Historical note: [`eval/releases/release-2026-12-01-01/gate-run.json`](../../eval/releases/release-2026-12-01-01/gate-run.json) is now consumed by `supportiq-system-eval` ([Three-tier NFR evaluation design](three-tier-nfr-evaluation.md)) rather than `supportiq-benchmark`.
 
 ### Errors and guardrails
 
