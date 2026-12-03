@@ -16,6 +16,7 @@ from tests.unit.reports.fakes import (
     LATENCY,
     LLM_COST,
     PERIOD,
+    REPLY_RATINGS,
     build_report_harness,
 )
 from tests.unit.tickets.console_fakes import (
@@ -29,7 +30,8 @@ from tests.unit.tickets.console_fakes import (
 pytestmark = pytest.mark.anyio
 
 REFUSED_CALLERS = [(SIGNED_IN_STAFF, "staff"), (ADMIN, "admin"), (CUSTOMER, "customer")]
-FIGURE_COUNT_BY_PORT = 4
+TICKET_FIGURE_COUNT = 5
+AI_FIGURE_COUNT = 4
 
 
 def test_report_allows_a_manager() -> None:
@@ -73,6 +75,7 @@ async def test_report_holds_every_figure_of_the_stores_for_the_period() -> None:
         ai_error_rate=ERROR_RATE,
         llm_cost=LLM_COST,
         handling_time=HANDLING_TIME,
+        reply_ratings=REPLY_RATINGS,
     )
 
 
@@ -81,8 +84,8 @@ async def test_report_reads_every_figure_of_the_period_in_one_transaction() -> N
 
     await harness.use_case.execute(MANAGER, PERIOD)
 
-    assert harness.tickets.periods == [PERIOD] * FIGURE_COUNT_BY_PORT
-    assert harness.ai.periods == [PERIOD] * FIGURE_COUNT_BY_PORT
+    assert harness.tickets.periods == [PERIOD] * TICKET_FIGURE_COUNT
+    assert harness.ai.periods == [PERIOD] * AI_FIGURE_COUNT
     assert (harness.transactions.commit_count, harness.transactions.rollback_count) == (0, 1)
 
 

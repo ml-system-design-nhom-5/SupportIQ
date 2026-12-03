@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   getChoosableLabel,
   getIntentAreaState,
-  listOtherIntents,
+  listOtherIntentSections,
+  UNSUPPORTED_INTENT_GROUP_NAME,
 } from "@/features/console/model/intent-area";
 import {
   type TicketWorkspace,
@@ -14,6 +15,9 @@ import { readOperationExample, withoutMembers } from "@/test/contract-examples";
 
 /** How many intents the contract lists. */
 const INTENT_COUNT = 46;
+
+/** How many intents the product handles (requirements §3.2). */
+const IN_SCOPE_INTENT_COUNT = 12;
 
 /**
  * Show the intent strip of a workspace example.
@@ -143,22 +147,55 @@ describe("getIntentAreaState while the analysis is pending", () => {
   });
 });
 
-describe("listOtherIntents", () => {
-  it("lists every intent but the one on the strip, by name", () => {
-    const otherIntents = listOtherIntents({ label: "refund_status", name: "Refund status" });
+describe("listOtherIntentSections", () => {
+  it("lists the in-scope intents by business area, then the other labels by name", () => {
+    const sections = listOtherIntentSections({ label: "unknown", name: "Unspecified intent" });
 
-    expect(otherIntents).toHaveLength(INTENT_COUNT - 1);
-    expect(otherIntents.slice(0, 2)).toEqual([
+    expect(sections).toHaveLength(2);
+    const [inScope = [], unsupported = []] = sections;
+    expect(inScope.map((group) => group.name)).toEqual([
+      "Orders",
+      "Delivery",
+      "Returns and refunds",
+      "Payment",
+      "Human support",
+    ]);
+    expect(inScope.flatMap((group) => group.intents.map((intent) => intent.label))).toEqual([
+      "track_order",
+      "cancel_order",
+      "delivery_time",
+      "delivery_issue",
+      "shipping_costs",
+      "return_policy",
+      "return_product",
+      "refund_policy",
+      "request_refund",
+      "refund_status",
+      "payment_issue",
+      "human_agent",
+    ]);
+    expect(unsupported.map((group) => group.name)).toEqual([UNSUPPORTED_INTENT_GROUP_NAME]);
+    const unsupportedIntents = unsupported[0]?.intents ?? [];
+    expect(unsupportedIntents).toHaveLength(INTENT_COUNT - IN_SCOPE_INTENT_COUNT);
+    expect(unsupportedIntents.slice(0, 2)).toEqual([
       { label: "add_product", name: "Add product" },
       { label: "availability", name: "Availability" },
     ]);
-    expect(otherIntents.map((intent) => intent.label)).not.toContain("refund_status");
   });
 
-  it("lists every intent next to an intent that this version does not know", () => {
-    expect(listOtherIntents({ label: "unknown", name: "Unspecified intent" })).toHaveLength(
-      INTENT_COUNT,
-    );
+  it("leaves out the intent on the strip", () => {
+    const labels = listOtherIntentSections({ label: "refund_status", name: "Refund status" })
+      .flat()
+      .flatMap((group) => group.intents.map((intent) => intent.label));
+
+    expect(labels).toHaveLength(INTENT_COUNT - 1);
+    expect(labels).not.toContain("refund_status");
+  });
+
+  it("leaves out a group that the intent on the strip empties", () => {
+    const [inScope = []] = listOtherIntentSections({ label: "human_agent", name: "Human agent" });
+
+    expect(inScope.map((group) => group.name)).not.toContain("Human support");
   });
 });
 

@@ -3,6 +3,7 @@
  * controls). Its name comes from `label`, so assistive technology reads it; the icon is decorative.
  */
 import type { LucideIcon } from "lucide-react";
+import type { Ref } from "react";
 
 import { cn } from "@/design-system/primitives/class-names";
 import { FOCUS_RING_CLASSES } from "@/design-system/primitives/focus-ring";
@@ -15,6 +16,8 @@ type IconButtonProps = {
   /** Whether the column that the button controls is open; absent for other buttons. */
   readonly isExpanded?: boolean;
   readonly onClick: () => void;
+  /** The button element, for a script that moves the focus to it (UI-30). */
+  readonly ref?: Ref<HTMLButtonElement> | undefined;
 };
 
 /**
@@ -23,9 +26,10 @@ type IconButtonProps = {
  * @param props - The name, the icon, whether it is expanded, and the click handler.
  * @returns The button.
  */
-export function IconButton({ label, icon, isExpanded, onClick }: IconButtonProps) {
+export function IconButton({ label, icon, isExpanded, onClick, ref }: IconButtonProps) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-label={label}
       aria-expanded={isExpanded}

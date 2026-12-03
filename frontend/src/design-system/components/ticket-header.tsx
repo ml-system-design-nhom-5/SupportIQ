@@ -2,9 +2,10 @@
  * The ticket header (console UI design, Workspace regions): the ticket ID as the page heading, the
  * status, the handling mode, the order chip, the customer, and the time received. It spans the
  * middle and right columns of the workspace. The order chip never shrinks, so every order status
- * stays visible (placement rule 8); when the row is full, the customer and the time received
- * shrink and are cut first. Their full text stays in the page for assistive technology, and the
- * customer message shows both again.
+ * stays visible (placement rule 8). The customer and the time received, in small text, stay on the
+ * row while they fit whole; otherwise the row wraps and they move to a line of their own, so both
+ * stay readable and nothing runs past the edge. A very long name is still cut, and its full
+ * text stays in the page for assistive technology; the customer message shows it again.
  */
 import { User } from "lucide-react";
 import type { ReactNode } from "react";
@@ -46,7 +47,7 @@ export function TicketHeader({
   receivedAt,
 }: TicketHeaderProps) {
   return (
-    <div className="flex items-center gap-3 border-b border-border bg-surface px-4 py-3">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-border bg-surface px-4 py-3">
       <h1
         id={headingId}
         tabIndex={-1}
@@ -58,10 +59,10 @@ export function TicketHeader({
       <StatusBadge presentation={handlingMode} />
       <span aria-hidden="true" className="h-6 border-l border-border" />
       <div className="flex shrink-0">{order}</div>
-      <p className="ml-auto flex min-w-0 items-center gap-4 text-sm whitespace-nowrap text-text-muted">
+      <p className="flex min-w-0 grow items-center justify-end gap-3 text-xs whitespace-nowrap text-text-muted">
         <span className="flex min-w-0 items-center gap-1">
-          <Icon icon={User} />
-          <span className="truncate">
+          <Icon icon={User} size="xs" />
+          <span className="truncate font-medium text-text">
             <VisuallyHidden>Customer: </VisuallyHidden>
             {customerName}
           </span>

@@ -99,6 +99,18 @@ repos:
       # as a development tool that runs only here and is never shipped (WF-30).
       - id: shellcheck
         files: ^(deploy/local/|eval/release/gate/).*\.sh$
+  # The Grafana dashboard files (docs/design/telemetry-export-and-dashboards.md, Dashboards,
+  # statement 4): the fixed UID, the tag and the links bar, a unit on every panel that shows
+  # values (LOG-28), and data sources only through data source variables. The check uses only the
+  # standard library, so pre-commit runs it in an environment of its own Python without any
+  # package. Its tests are in deploy/observability/tests/.
+  - repo: local
+    hooks:
+      - id: dashboards-check
+        name: Check the Grafana dashboard files
+        language: python
+        entry: python -I deploy/observability/check_dashboards.py
+        files: ^deploy/observability/dashboards/.*\.json$
 
   # The workflow convention of docs/guides/repository-checks.md, for every item that a pattern
   # can check (RULE-03). A hook fails when its pattern matches a line or, with --negate, when

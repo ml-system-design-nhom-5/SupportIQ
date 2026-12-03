@@ -119,7 +119,7 @@ test("staff open a ticket from the inbox and check its draft against its sources
   await expectNoAccessibilityViolations(page);
 });
 
-test("the order chip keeps every status at 1280 px; the customer and the time shrink first", async ({
+test("the order chip keeps every status at 1280 px; the customer and the time stay whole", async ({
   page,
 }) => {
   await prepareConsole(page);
@@ -144,7 +144,8 @@ test("the order chip keeps every status at 1280 px; the customer and the time sh
   const customerAndTime = page.getByRole("main").locator("p", { hasText: "Customer:" });
   await expect(customerAndTime).toContainText("Lan Tran");
   await expect(customerAndTime).toContainText("Received");
-  expect(await isCutOff(customerAndTime.locator(":scope > span"))).toBe(true);
+  // They move to a line of their own instead of being cut (ticket header, design-polish VB-02).
+  expect(await isCutOff(customerAndTime.locator(":scope > span"))).toBe(false);
 });
 
 test("a ticket whose AI failed is handled manually, with the reminder", async ({ page }) => {

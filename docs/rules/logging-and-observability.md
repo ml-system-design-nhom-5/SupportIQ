@@ -130,16 +130,21 @@ HTTP and database spans come from auto-instrumentation.
 | Metric | Type | Unit | Attributes |
 |---|---|---|---|
 | `http.server.request.duration` | Histogram | `s` | route, method, status code |
+| `supportiq.suggestion.duration` | Histogram | `s` | trigger, draft status |
 | `supportiq.pipeline.step.duration` | Histogram | `ms` | step |
-| `supportiq.suggestion.outcomes` | Counter | `{suggestion}` | status, reason code |
+| `supportiq.suggestion.outcomes` | Counter | `{suggestion}` | status |
+| `supportiq.suggestion.reason_codes` | Counter | `{reason_code}` | reason code |
 | `supportiq.llm.tokens` | Counter | `{token}` | direction (`input`, `output`) |
 | `supportiq.llm.cost` | Counter | micro-USD | — |
 | `supportiq.ai_service.unavailable` | Counter | `{event}` | — |
-| `supportiq.staff.decisions` | Counter | `{decision}` | decision, reason code |
+| `supportiq.staff.decisions` | Counter | `{decision}` | decision, intent (absent when the decision has none) |
+| `supportiq.staff.reason_codes` | Counter | `{reason_code}` | decision, reason code |
 | `supportiq.ticket.handling.duration` | Histogram | `s` | mode (`assisted`, `manual`) |
 | `supportiq.pseudonymization.outcomes` | Counter | `{message}` | outcome (`succeeded`, `failed`) |
 | `supportiq.masking.applied` | Counter | `{mask}` | type (`email`, `phone`, `card`) |
 | `supportiq.suggestion_job.lease_expirations` | Counter | `{job}` | — |
+
+A count that can carry several reason codes has two metrics: one data point per suggestion or decision, and one per reason code, so a sum by status counts each suggestion once, as the report of FR-10 does. Each metric has one emitter ([telemetry export design, Metrics](../design/telemetry-export-and-dashboards.md#metrics)).
 
 **LOG-25.** Metric attributes have low cardinality. Identifiers (`ticket_id`, `trace_id`) and free text are forbidden as metric attributes.
 

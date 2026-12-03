@@ -1,7 +1,7 @@
 /**
  * The shared number formatters (UI-29): counts with a thousands separator, as in "2,000", whole
- * percentages of probabilities, the shares of a report with one decimal, and numbers with one
- * decimal.
+ * percentages of probabilities, the shares of a report with one decimal, and numbers with one or
+ * two decimals.
  */
 
 /** The locale of numbers in the mockups: "0 / 2,000 characters". */
@@ -62,4 +62,19 @@ const oneDecimalFormatter = new Intl.NumberFormat(NUMBER_LOCALE, { maximumFracti
  */
 export function formatOneDecimal(value: number): string {
   return oneDecimalFormatter.format(value);
+}
+
+const upToTwoDecimalsFormatter = new Intl.NumberFormat(NUMBER_LOCALE, {
+  maximumFractionDigits: 2,
+});
+
+/**
+ * Format a number that `backend` already rounded to two decimals, such as the average stars of a
+ * report, without rounding it again (UI-44: the UI only formats it).
+ *
+ * @param value - A number with at most two decimals.
+ * @returns For example `4.25`, `4.5`, or `4`.
+ */
+export function formatUpToTwoDecimals(value: number): string {
+  return upToTwoDecimalsFormatter.format(value);
 }

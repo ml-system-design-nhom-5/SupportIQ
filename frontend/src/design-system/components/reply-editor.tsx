@@ -18,7 +18,7 @@ import { cn } from "@/design-system/primitives/class-names";
 import { FOCUS_RING_CLASSES } from "@/design-system/primitives/focus-ring";
 
 /** The rows of an empty editor (state-rejected.png). */
-const MIN_ROW_COUNT = 4;
+const MIN_ROW_COUNT = 6;
 
 /**
  * Ends the backdrop text, so a final line break gets its line, as it does in the text area. A
@@ -81,7 +81,7 @@ export function ReplyEditor({
           placeholder={placeholder}
           className={cn(
             LAYER_CLASSES,
-            "resize-none border-border-strong bg-transparent text-text placeholder:text-text-muted",
+            "resize-none border-border-strong bg-transparent text-text transition-colors duration-100 placeholder:text-text-muted hover:border-text",
             FOCUS_RING_CLASSES,
           )}
           onChange={(event) => {

@@ -58,6 +58,20 @@ class NewSuggestion:
     trace_id: TraceId
 
 
+@dataclass(frozen=True, slots=True)
+class SupersededSuggestion:
+    """A suggestion whose pending parts a newer suggestion cancelled.
+
+    Attributes:
+        trigger: Why it was created.
+        created_at: When it was created.
+    """
+
+    suggestion_id: SuggestionId
+    trigger: SuggestionTrigger
+    created_at: datetime
+
+
 @dataclass(frozen=True, slots=True, repr=False)
 class TicketMessage:
     """What a job needs of its ticket. The message is Confidential.
@@ -153,12 +167,15 @@ class SuggestionStore(Protocol):
 
     async def cancel_pending_suggestions(
         self, ticket_id: SuggestionTicketId, completed_at: datetime
-    ) -> tuple[SuggestionId, ...]:
+    ) -> tuple[SupersededSuggestion, ...]:
         """Cancel every pending part of the ticket's suggestions and end their jobs.
 
         Args:
             ticket_id: The ticket, locked by the transaction.
             completed_at: When the parts were cancelled.
+
+        Returns:
+            Each suggestion that had a pending part, once, in the order of its ID.
         """
         ...
 

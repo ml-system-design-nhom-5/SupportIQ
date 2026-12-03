@@ -24,7 +24,7 @@ export function TextArea({ rows = DEFAULT_ROW_COUNT, ...props }: TextAreaProps) 
     <textarea
       rows={rows}
       className={cn(
-        "w-full resize-y rounded-md border border-border-strong bg-surface p-3 text-base text-text placeholder:text-text-muted aria-invalid:border-danger",
+        "w-full resize-y rounded-md border border-border-strong bg-surface p-3 text-base text-text transition-colors duration-100 placeholder:text-text-muted hover:border-text aria-invalid:border-danger",
         FOCUS_RING_CLASSES,
       )}
       {...props}

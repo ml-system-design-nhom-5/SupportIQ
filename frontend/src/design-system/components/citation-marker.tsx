@@ -14,7 +14,7 @@ import { Icon } from "@/design-system/primitives/icon";
 
 /** The marker classes; the source list numbers its sources with the same look. */
 const MARKER_CLASSES =
-  "mx-1 inline-flex h-4 min-w-4 items-center justify-center rounded-sm border border-ai/35 bg-ai-subtle px-1 align-text-top text-xs font-medium text-ai";
+  "mx-1 inline-flex h-4 min-w-4 items-center justify-center rounded-sm border border-ai/35 bg-ai-subtle px-1 align-middle text-xs font-medium text-ai transition-colors duration-100 hover:border-ai hover:bg-ai/15";
 
 /** What the hint knows about the source of the citation. */
 export type CitationSource = {

@@ -49,6 +49,31 @@
       "manual": {
         "ticket_count": 0
       }
+    },
+    "reply_ratings": {
+      "rating_count": 0,
+      "by_stars": [
+        {
+          "stars": 5,
+          "rating_count": 0
+        },
+        {
+          "stars": 4,
+          "rating_count": 0
+        },
+        {
+          "stars": 3,
+          "rating_count": 0
+        },
+        {
+          "stars": 2,
+          "rating_count": 0
+        },
+        {
+          "stars": 1,
+          "rating_count": 0
+        }
+      ]
     }
   }
 }

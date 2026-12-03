@@ -58,6 +58,7 @@ const meta = {
           </InboxPanel>
         }
         inboxColumn={inboxColumn}
+        aiDetailsColumn={sidebarColumn}
       >
         <CenteredContent>
           <StateMessage
@@ -89,6 +90,7 @@ export const EmptyInbox: Story = {
           </InboxPanel>
         }
         inboxColumn={inboxColumn}
+        aiDetailsColumn={sidebarColumn}
       >
         <CenteredContent>
           <StateMessage icon={Inbox} headingLevel={1} title="No open tickets" />
@@ -107,6 +109,7 @@ export const WorkspaceLoading: Story = {
           </InboxPanel>
         }
         inboxColumn={inboxColumn}
+        aiDetailsColumn={sidebarColumn}
       >
         <WorkspaceLayout
           header={<TicketHeaderSkeleton />}

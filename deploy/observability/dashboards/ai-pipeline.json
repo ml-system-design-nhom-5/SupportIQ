@@ -1,0 +1,981 @@
+{
+  "id": null,
+  "uid": "supportiq-ai-pipeline",
+  "title": "AI pipeline",
+  "description": "Latency per step, suggestion outcomes and AI reason codes, abstention and escalation rates, LLM tokens and cost, pseudonymization failures, masks applied, and job lease expirations (LOG-27; the telemetry export and dashboards design, Dashboards). The hidden constants *_selector hold the label selectors of each service, the one place to change when a store names a label otherwise.",
+  "tags": [
+    "supportiq"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "SupportIQ dashboards",
+      "tags": [
+        "supportiq"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "icon": "external link",
+      "tooltip": "",
+      "url": ""
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Latency per step",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Step latency p50 and p95, as backend measures it",
+      "description": "From supportiq.pipeline.step.duration of backend: the steps analysis, llm, and total of step_latencies in the responses of ai-service.",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 1
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, step) (rate(supportiq_pipeline_step_duration_milliseconds_bucket{${backend_metric_selector}}[$__rate_interval])))",
+          "legendFormat": "{{step}} p50",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le, step) (rate(supportiq_pipeline_step_duration_milliseconds_bucket{${backend_metric_selector}}[$__rate_interval])))",
+          "legendFormat": "{{step}} p95",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "interval": "2m"
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Step latency p50 and p95 inside ai-service",
+      "description": "From supportiq.pipeline.step.duration of ai-service: the step spans of LOG-20. Empty until ai-service exports its own telemetry: phase B of the telemetry export and dashboards design (ADR-0039).",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, step) (rate(supportiq_pipeline_step_duration_milliseconds_bucket{${ai_service_metric_selector}}[$__rate_interval])))",
+          "legendFormat": "{{step}} p50",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le, step) (rate(supportiq_pipeline_step_duration_milliseconds_bucket{${ai_service_metric_selector}}[$__rate_interval])))",
+          "legendFormat": "{{step}} p95",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "interval": "2m"
+    },
+    {
+      "id": 4,
+      "type": "row",
+      "title": "Outcomes",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 9
+      },
+      "panels": []
+    },
+    {
+      "id": 5,
+      "type": "bargauge",
+      "title": "Outcomes by draft status",
+      "description": "From supportiq.suggestion.outcomes of backend: draft parts by their final status, cancelled included. Over the time range of the dashboard.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (draft_status) (((increase(supportiq_suggestion_outcomes_total{${backend_metric_selector}}[$__range]) and supportiq_suggestion_outcomes_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_suggestion_outcomes_total{${backend_metric_selector}}[$__range]) unless supportiq_suggestion_outcomes_total{${backend_metric_selector}} offset $__range)))",
+          "legendFormat": "{{draft_status}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: suggestions",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "maxVizHeight": 300
+      }
+    },
+    {
+      "id": 6,
+      "type": "bargauge",
+      "title": "AI reason codes",
+      "description": "From supportiq.suggestion.reason_codes of backend: the AI reason codes of the draft parts, one count per reason code. Over the time range of the dashboard.",
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (reason_code) (((increase(supportiq_suggestion_reason_codes_total{${backend_metric_selector}}[$__range]) and supportiq_suggestion_reason_codes_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_suggestion_reason_codes_total{${backend_metric_selector}}[$__range]) unless supportiq_suggestion_reason_codes_total{${backend_metric_selector}} offset $__range)))",
+          "legendFormat": "{{reason_code}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: reason codes",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "maxVizHeight": 300
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Abstention rate",
+      "description": "From supportiq.suggestion.outcomes of backend: abstained among the draft parts that ended without cancelled. Over the time range of the dashboard.",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "(sum(((increase(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status=\"abstained\"}[$__range]) and supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status=\"abstained\"} offset $__range) or (last_over_time(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status=\"abstained\"}[$__range]) unless supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status=\"abstained\"} offset $__range))) or vector(0)) / sum(((increase(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"}[$__range]) and supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"} offset $__range) or (last_over_time(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"}[$__range]) unless supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"} offset $__range)))",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Escalation rate",
+      "description": "From supportiq.suggestion.outcomes of backend: escalation_recommended among the draft parts that ended without cancelled. Over the time range of the dashboard.",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "(sum(((increase(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status=\"escalation_recommended\"}[$__range]) and supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status=\"escalation_recommended\"} offset $__range) or (last_over_time(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status=\"escalation_recommended\"}[$__range]) unless supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status=\"escalation_recommended\"} offset $__range))) or vector(0)) / sum(((increase(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"}[$__range]) and supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"} offset $__range) or (last_over_time(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"}[$__range]) unless supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"} offset $__range)))",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 9,
+      "type": "row",
+      "title": "LLM tokens and cost",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 18
+      },
+      "panels": []
+    },
+    {
+      "id": 10,
+      "type": "bargauge",
+      "title": "LLM tokens by direction",
+      "description": "From supportiq.llm.tokens of backend: the tokens of the draft responses, input and output, retries included. Over the time range of the dashboard.",
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 0,
+        "y": 19
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (direction) (((increase(supportiq_llm_tokens_total{${backend_metric_selector}}[$__range]) and supportiq_llm_tokens_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_llm_tokens_total{${backend_metric_selector}}[$__range]) unless supportiq_llm_tokens_total{${backend_metric_selector}} offset $__range)))",
+          "legendFormat": "{{direction}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: tokens",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "maxVizHeight": 300
+      }
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "LLM cost",
+      "description": "From supportiq.llm.cost of backend, in micro-USD, shown in USD. Over the time range of the dashboard.",
+      "gridPos": {
+        "h": 5,
+        "w": 12,
+        "x": 12,
+        "y": 19
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "(sum(((increase(supportiq_llm_cost_total{${backend_metric_selector}}[$__range]) and supportiq_llm_cost_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_llm_cost_total{${backend_metric_selector}}[$__range]) unless supportiq_llm_cost_total{${backend_metric_selector}} offset $__range))) or 0 * sum(http_server_request_duration_seconds_count{${backend_metric_selector}})) / 1000000",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 6
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 12,
+      "type": "row",
+      "title": "Guardrails",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
+      "panels": []
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Pseudonymization failures",
+      "description": "From supportiq.pseudonymization.outcomes of backend, outcome failed. Over the time range of the dashboard. Red at the first failure. It informs the detectors and the pre-send check (ADR-0029). Owner: the security reviewer. First action: find the pseudonymization.failed line and its error type through the trace of the suggestion.",
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 25
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "sum(((increase(supportiq_pseudonymization_outcomes_total{${backend_metric_selector}, outcome=\"failed\"}[$__range]) and supportiq_pseudonymization_outcomes_total{${backend_metric_selector}, outcome=\"failed\"} offset $__range) or (last_over_time(supportiq_pseudonymization_outcomes_total{${backend_metric_selector}, outcome=\"failed\"}[$__range]) unless supportiq_pseudonymization_outcomes_total{${backend_metric_selector}, outcome=\"failed\"} offset $__range))) or 0 * sum(http_server_request_duration_seconds_count{${backend_metric_selector}})",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: messages",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Masks applied",
+      "description": "From supportiq.masking.applied of backend, all types: the masks that ai-service applied before an LLM call. Over the time range of the dashboard. Red at the first mask. It informs whether pseudonymization missed a value (SEC-06, NFR-06). Owner: the security reviewer. First action: find the suggestion through its trace and read its mask_count_by_type in the backend records, to see which kind of value pseudonymization missed.",
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 25
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "sum(((increase(supportiq_masking_applied_total{${backend_metric_selector}}[$__range]) and supportiq_masking_applied_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_masking_applied_total{${backend_metric_selector}}[$__range]) unless supportiq_masking_applied_total{${backend_metric_selector}} offset $__range))) or 0 * sum(http_server_request_duration_seconds_count{${backend_metric_selector}})",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: masks",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 15,
+      "type": "bargauge",
+      "title": "Masks applied by type",
+      "description": "From supportiq.masking.applied of backend, by type: email, phone, and card. Over the time range of the dashboard. Red at the first mask of a type, as Masks applied.",
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 25
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (type) (((increase(supportiq_masking_applied_total{${backend_metric_selector}}[$__range]) and supportiq_masking_applied_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_masking_applied_total{${backend_metric_selector}}[$__range]) unless supportiq_masking_applied_total{${backend_metric_selector}} offset $__range)))",
+          "legendFormat": "{{type}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: masks",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "maxVizHeight": 300
+      }
+    },
+    {
+      "id": 16,
+      "type": "stat",
+      "title": "Job lease expirations",
+      "description": "From supportiq.suggestion_job.lease_expirations of backend, all jobs. Over the time range of the dashboard. Red at the first expiration. It informs the lease and timeout settings of the suggestion job queue (ADR-0011). Owner: the owner of backend. First action: open the trace of the expired job and check where its time went.",
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 25
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "sum(((increase(supportiq_suggestion_job_lease_expirations_total{${backend_metric_selector}}[$__range]) and supportiq_suggestion_job_lease_expirations_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_suggestion_job_lease_expirations_total{${backend_metric_selector}}[$__range]) unless supportiq_suggestion_job_lease_expirations_total{${backend_metric_selector}} offset $__range))) or 0 * sum(http_server_request_duration_seconds_count{${backend_metric_selector}})",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: jobs",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "templating": {
+    "list": [
+      {
+        "type": "datasource",
+        "name": "metrics",
+        "label": "Metrics",
+        "query": "prometheus",
+        "regex": "",
+        "current": {},
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "refresh": 1,
+        "skipUrlSync": false
+      },
+      {
+        "type": "constant",
+        "name": "backend_metric_selector",
+        "label": "backend_metric_selector",
+        "description": "The label selector of the metrics of backend: the resource attribute service.name as the metric store names it. The one place to change when the store names it otherwise.",
+        "query": "job=\"backend\"",
+        "hide": 2,
+        "skipUrlSync": true
+      },
+      {
+        "type": "constant",
+        "name": "ai_service_metric_selector",
+        "label": "ai_service_metric_selector",
+        "description": "The label selector of the metrics of ai-service: the resource attribute service.name as the metric store names it. The one place to change when the store names it otherwise.",
+        "query": "job=\"ai-service\"",
+        "hide": 2,
+        "skipUrlSync": true
+      }
+    ]
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "version": 1,
+  "weekStart": ""
+}

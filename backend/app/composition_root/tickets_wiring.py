@@ -33,6 +33,8 @@ from app.tickets import (
     HandlingMode,
     ListConsoleTickets,
     ListShopTickets,
+    RateShopTicket,
+    RateShopTicketPorts,
     RecordTicketView,
     SendReply,
     ShopTicketStores,
@@ -63,6 +65,7 @@ from app.tickets.api.shop import (
     ShopTicketRoutes,
     build_shop_tickets_router,
     render_created_ticket,
+    render_rated_ticket,
 )
 from app.tickets.application import GetSuggestionDeveloperDetails
 
@@ -90,6 +93,7 @@ def build_shop_ticket_stores(session: AsyncSession) -> ShopTicketStores:
         idempotency=PostgresIdempotencyStore(session),
         suggestions=PostgresSuggestionStore(session),
         links=PostgresTicketLinks(session),
+        audit=PostgresAuditLog(session),
     )
 
 
@@ -174,6 +178,18 @@ def _wire_shop(
                 render_created_ticket,
             ),
             get_ticket=GetShopTicket(transactions, accounts.authorizer),
+            rate_ticket=RateShopTicket(
+                transactions,
+                RateShopTicketPorts(
+                    guard=shared.guard,
+                    authorizer=accounts.authorizer,
+                    clock=shared.clock,
+                    ids=shared.ids,
+                    traces=shared.traces,
+                    events=shared.events,
+                ),
+                render_rated_ticket,
+            ),
             guards=accounts.guards,
         )
     )
@@ -228,6 +244,8 @@ def _build_console_ports(
         traces=shared.traces,
         events=shared.events,
         steps=shared.steps,
+        staff_metrics=shared.metrics,
+        ai_service_metrics=shared.metrics,
         starter=suggestions.starter,
         ai_service=suggestions.ai_service,
     )
