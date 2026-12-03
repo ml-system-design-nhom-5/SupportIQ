@@ -9,6 +9,7 @@ from app.composition_root.settings_loading import (
     load_settings,
 )
 from app.platform import EventName
+from app.platform.settings import TelemetryExporter
 from tests.unit.platform.fakes import LLM_ENVIRONMENT, RecordingEventRecorder
 
 SERVICE_TOKEN_VARIABLE = "SERVICE_TOKEN"
@@ -220,3 +221,179 @@ def test_two_prices_above_the_cost_cap_of_the_contract_stop_startup(
         load_settings(RecordingEventRecorder())
 
     assert raised.value.setting_names == ("llm_output_price_micro_usd_per_million_tokens",)
+
+
+TELEMETRY_ENDPOINT = "https://otlp-gateway.example.test/otlp"
+AUTHORIZATION_HEADER = "Basic c3ludGhldGljLWluc3RhbmNlOnN5bnRoZXRpYy10b2tlbg=="
+
+
+def test_telemetry_is_off_by_default_with_the_timeouts_of_backend(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(SERVICE_TOKEN_VARIABLE, SERVICE_TOKEN)
+
+    settings = load_settings(RecordingEventRecorder())
+
+    assert settings.telemetry_exporter is TelemetryExporter.NONE
+    assert (settings.otlp_endpoint, settings.otlp_authorization_header) == (None, None)
+    assert (settings.otlp_export_timeout_ms, settings.otlp_metric_export_interval_ms) == (
+        10_000,
+        60_000,
+    )
+
+
+@pytest.mark.parametrize("exporter", ["otlp", "otlp_local"])
+def test_an_exporter_without_an_endpoint_stops_startup(
+    monkeypatch: pytest.MonkeyPatch, exporter: str
+) -> None:
+    monkeypatch.setenv(SERVICE_TOKEN_VARIABLE, SERVICE_TOKEN)
+    monkeypatch.setenv("TELEMETRY_EXPORTER", exporter)
+
+    with pytest.raises(SettingsInvalidError) as raised:
+        load_settings(RecordingEventRecorder())
+
+    assert raised.value.setting_names == ("otlp_endpoint",)
+
+
+@pytest.mark.parametrize(
+    "telemetry",
+    [
+        {"TELEMETRY_EXPORTER": "none"},
+        {"TELEMETRY_EXPORTER": "none", "OTLP_ENDPOINT": TELEMETRY_ENDPOINT},
+        {"TELEMETRY_EXPORTER": "otlp_local", "OTLP_ENDPOINT": "http://otel-lgtm:4318"},
+    ],
+)
+def test_an_authorization_header_without_otlp_stops_startup_without_its_value(
+    monkeypatch: pytest.MonkeyPatch, telemetry: dict[str, str]
+) -> None:
+    monkeypatch.setenv(SERVICE_TOKEN_VARIABLE, SERVICE_TOKEN)
+    for name, value in {**telemetry, "OTLP_AUTHORIZATION_HEADER": AUTHORIZATION_HEADER}.items():
+        monkeypatch.setenv(name, value)
+    events = RecordingEventRecorder()
+
+    with pytest.raises(SettingsInvalidError) as raised:
+        load_settings(events)
+
+    assert raised.value.setting_names == ("otlp_authorization_header",)
+    (invalid,) = events.of(EventName.SETTINGS_INVALID)
+    assert invalid.attributes == {"setting_names": "otlp_authorization_header"}
+    assert AUTHORIZATION_HEADER not in str(raised.value)
+
+
+def test_otlp_takes_an_endpoint_and_a_secret_authorization_header(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(SERVICE_TOKEN_VARIABLE, SERVICE_TOKEN)
+    monkeypatch.setenv("TELEMETRY_EXPORTER", "otlp")
+    monkeypatch.setenv("OTLP_ENDPOINT", TELEMETRY_ENDPOINT)
+    monkeypatch.setenv("OTLP_AUTHORIZATION_HEADER", AUTHORIZATION_HEADER)
+
+    settings = load_settings(RecordingEventRecorder())
+
+    assert settings.telemetry_exporter is TelemetryExporter.OTLP
+    assert settings.otlp_endpoint == TELEMETRY_ENDPOINT
+    assert settings.otlp_authorization_header is not None
+    assert settings.otlp_authorization_header.get_secret_value() == AUTHORIZATION_HEADER
+    assert AUTHORIZATION_HEADER not in repr(settings)
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        " ",
+        "Basic",
+        f" {AUTHORIZATION_HEADER}",
+        f"{AUTHORIZATION_HEADER} ",
+        "Basic  c3ludGhldGlj",
+        "Basic\tc3ludGhldGlj",
+        f"{AUTHORIZATION_HEADER}\r\nX-Other: value",
+        f"{AUTHORIZATION_HEADER}\nX-Other: value",
+        "Basic c3ynthëtic",
+        "Basic%20c3ludGhldGlj",
+    ],
+)
+def test_an_authorization_header_that_is_not_a_scheme_and_credentials_stops_startup(
+    monkeypatch: pytest.MonkeyPatch, header: str
+) -> None:
+    monkeypatch.setenv(SERVICE_TOKEN_VARIABLE, SERVICE_TOKEN)
+    monkeypatch.setenv("TELEMETRY_EXPORTER", "otlp")
+    monkeypatch.setenv("OTLP_ENDPOINT", TELEMETRY_ENDPOINT)
+    monkeypatch.setenv("OTLP_AUTHORIZATION_HEADER", header)
+    events = RecordingEventRecorder()
+
+    with pytest.raises(SettingsInvalidError) as raised:
+        load_settings(events)
+
+    assert raised.value.setting_names == ("otlp_authorization_header",)
+    (invalid,) = events.of(EventName.SETTINGS_INVALID)
+    assert invalid.attributes == {"setting_names": "otlp_authorization_header"}
+    assert "c3ludGhldGlj" not in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "invalid_setting"),
+    [
+        ("TELEMETRY_EXPORTER", "otlp_http", "telemetry_exporter"),
+        ("TELEMETRY_EXPORTER", "OTLP_LOCAL", "telemetry_exporter"),
+        ("OTLP_ENDPOINT", "", "otlp_endpoint"),
+        ("OTLP_AUTHORIZATION_HEADER", "", "otlp_authorization_header"),
+        ("OTLP_EXPORT_TIMEOUT_MS", "0", "otlp_export_timeout_ms"),
+        ("OTLP_METRIC_EXPORT_INTERVAL_MS", "0", "otlp_metric_export_interval_ms"),
+    ],
+)
+def test_a_telemetry_setting_out_of_its_range_stops_startup(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str, invalid_setting: str
+) -> None:
+    monkeypatch.setenv(SERVICE_TOKEN_VARIABLE, SERVICE_TOKEN)
+    monkeypatch.setenv(name, value)
+
+    with pytest.raises(SettingsInvalidError) as raised:
+        load_settings(RecordingEventRecorder())
+
+    assert raised.value.setting_names == (invalid_setting,)
+
+
+def test_an_opentelemetry_variable_stops_startup_with_its_name_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(SERVICE_TOKEN_VARIABLE, SERVICE_TOKEN)
+    monkeypatch.setenv("OTEL_SERVICE_NAME", "other-service")
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_HEADERS", f"authorization={AUTHORIZATION_HEADER}")
+    monkeypatch.setenv("OTEL_SEMCONV_STABILITY_OPT_IN", "http")
+    events = RecordingEventRecorder()
+
+    with pytest.raises(SettingsInvalidError) as raised:
+        load_settings(events)
+
+    names = ("OTEL_EXPORTER_OTLP_HEADERS", "OTEL_SERVICE_NAME")
+    assert raised.value.setting_names == names
+    assert events.names() == (EventName.SETTINGS_INVALID,)
+    (invalid,) = events.of(EventName.SETTINGS_INVALID)
+    assert invalid.attributes == {"setting_names": ",".join(names)}
+    assert "other-service" not in str(raised.value)
+    assert AUTHORIZATION_HEADER not in str(raised.value)
+
+
+def test_an_opentelemetry_variable_stops_startup_before_the_other_settings_are_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv(SERVICE_TOKEN_VARIABLE, raising=False)
+    monkeypatch.setenv("OTEL_TRACES_EXPORTER", "console")
+
+    with pytest.raises(SettingsInvalidError) as raised:
+        load_settings(RecordingEventRecorder())
+
+    assert raised.value.setting_names == ("OTEL_TRACES_EXPORTER",)
+
+
+def test_the_semantic_conventions_variable_of_the_telemetry_setup_is_accepted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(SERVICE_TOKEN_VARIABLE, SERVICE_TOKEN)
+    monkeypatch.setenv("OTEL_SEMCONV_STABILITY_OPT_IN", "http")
+    monkeypatch.setenv("MY_OTEL_SETTING", "value")
+    events = RecordingEventRecorder()
+
+    load_settings(events)
+
+    assert events.names() == (EventName.SETTINGS_LOADED,)

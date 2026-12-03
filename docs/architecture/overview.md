@@ -1,6 +1,6 @@
 # Runtime architecture overview
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-30
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-03
 
 This document describes the live runtime architecture of SupportIQ after adding `fit3-v19` intent normalization, Window Voting, the runtime LLM-as-a-Judge evaluator, and developer observability. It is intended for developers who need to understand how the pipeline runs end to end, where each feature lives, and how components communicate.
 
@@ -39,7 +39,7 @@ sequenceDiagram
     alt routing == DRAFT
         RP->>WR: write(draft_request, budget) via to_thread
         WR-->>RP: WrittenDraft or UnanswerableRequest
-        RP->>RP: check_draft (grounding & usage)
+        RP->>RP: check_placeholders, check_grounding (grounding & usage)
         RP->>JG: evaluate(judge_request, timeout) via to_thread
         alt FAIL on attempt 0 and budget >= judge_min_regen_remaining_ms
             RP->>WR: regenerate once with feedback

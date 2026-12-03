@@ -3,8 +3,12 @@
 Every record leaves as one JSON line with the fields of LOG-09. Only the attributes of
 `ALLOWED_ATTRIBUTES` survive, as scalars (LOG-10), and every string is redacted for the
 generic personal-data patterns (LOG-30). Records of libraries become `log.forwarded` events
-whose message is redacted and whose traceback is reduced to the error type, because a library
-message can quote a request value. This module follows the logging setup of backend.
+that keep only a fixed message, the logger name, and the error type, because a library message
+or traceback can quote a request value (LOG-29). This module follows the logging setup of
+backend. When
+telemetry is exported, `attach_log_export` passes the same fields of every line from `info` up
+to the log export of the telemetry setup, so no path exports a record that stdout would not show
+(ADR-0039, Content, statement 4).
 """
 
 import json
@@ -14,7 +18,7 @@ import secrets
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import TextIO, assert_never
+from typing import ClassVar, TextIO, assert_never
 
 from opentelemetry import trace
 
@@ -22,9 +26,12 @@ from app.platform.domain import (
     EVENT_DESCRIPTIONS,
     SERVICE_NAME,
     TRACE_ID_FORMAT,
+    AiServiceError,
+    ErrorCode,
     EventAttributeValue,
     EventLevel,
     EventName,
+    LogExport,
 )
 
 AI_SERVICE_LOGGER_NAME = "app"
@@ -83,11 +90,27 @@ GENERIC_REDACTION_PATTERNS = (
     re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
     re.compile(r"[A-Za-z0-9_-]{40,}"),
 )
+# The root logger of OpenTelemetry Python, whose records are written to stdout only.
+_OPENTELEMETRY_LOGGER_NAME = "opentelemetry"
+# The logger of a failed log export, whose lines are written to stdout only, as `log.forwarded`
+# with the logger name and the error type, like the record of a library.
+_EXPORT_FAILURE_LOGGER_NAME = f"{AI_SERVICE_LOGGER_NAME}.log_export"
+_EXPORT_FAILURE_MESSAGE = "A log record could not be exported, so it is dropped"
 _EVENT_KEY = "supportiq_event"
 _ATTRIBUTES_KEY = "supportiq_attributes"
 _SPAN_ID_FORMAT = "016x"
 _TRACE_ID_BYTES = 16
 _SPAN_ID_BYTES = 8
+
+
+class LoggingNotConfiguredError(AiServiceError):
+    """The log export was attached before `configure_logging` ran: a defect of the wiring."""
+
+    code: ClassVar[ErrorCode] = ErrorCode.INTERNAL_ERROR
+
+    def __init__(self) -> None:
+        """Build the error with its fixed message."""
+        super().__init__("The log export needs the JSON lines of configure_logging first.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,24 +170,38 @@ class JsonLogFormatter(logging.Formatter):
         Returns:
             The JSON line, without a line break.
         """
+        return json.dumps(self.fields(record), ensure_ascii=False, separators=(",", ":"))
+
+    def fields(self, record: logging.LogRecord) -> dict[str, EventAttributeValue]:
+        """Return the fields of the line of a record, after the allow-list and the redaction.
+
+        The JSON line and the exported log record both come from these fields, so an export
+        holds exactly what stdout shows (ADR-0039, Content, statement 4).
+
+        Args:
+            record: The record.
+
+        Returns:
+            The fields of LOG-09 and the allow-listed attributes, by name.
+        """
         event = record.__dict__.get(_EVENT_KEY)
         line: dict[str, EventAttributeValue] = {
             "timestamp": _format_timestamp(record.created),
             "level": _level_name(record.levelno),
             "service": SERVICE_NAME,
         }
-        if isinstance(event, EventName):
-            line["event"] = event.value
-            line["message"] = EVENT_DESCRIPTIONS[event].message
-        else:
-            line["event"] = EventName.LOG_FORWARDED.value
-            line["message"] = self._redactor.redact(record.getMessage())
+        # The text of a library record is never kept, only the fixed message of `log.forwarded`:
+        # no redaction pattern covers every value that it can quote (LOG-29).
+        name = event if isinstance(event, EventName) else EventName.LOG_FORWARDED
+        line["event"] = name.value
+        line["message"] = EVENT_DESCRIPTIONS[name].message
+        if name is EventName.LOG_FORWARDED:
             line["logger_name"] = record.name
         line.update(_trace_fields(self._process_trace))
         line.update(self._allowed_attributes(record))
         if record.exc_info is not None and record.exc_info[0] is not None:
             line["error_type"] = record.exc_info[0].__qualname__
-        return json.dumps(line, ensure_ascii=False, separators=(",", ":"))
+        return line
 
     def _allowed_attributes(self, record: logging.LogRecord) -> dict[str, EventAttributeValue]:
         attributes = record.__dict__.get(_ATTRIBUTES_KEY)
@@ -175,6 +212,48 @@ class JsonLogFormatter(logging.Formatter):
             for name, value in attributes.values
             if name in ALLOWED_ATTRIBUTES
         }
+
+
+class LogExportHandler(logging.Handler):
+    """Pass the fields of each line from `info` up to the log export, after stdout has it.
+
+    Records of the loggers under `opentelemetry` are written to stdout only, so an export
+    failure is never exported again (ADR-0039, Content, statement 4).
+    """
+
+    def __init__(self, formatter: JsonLogFormatter, export: LogExport) -> None:
+        """Keep the formatter of the stdout line and the export.
+
+        Args:
+            formatter: The formatter of the stdout handler, so both build the same fields.
+            export: Where the fields go.
+        """
+        super().__init__(logging.INFO)
+        self._json = formatter
+        self._export = export
+        self.addFilter(_is_not_opentelemetry)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        """Pass the fields of the record to the export, which queues it without I/O.
+
+        It never raises: the logging call of a request would receive the error, and an export
+        never fails a request (LOG-02; ADR-0039, Reliability, statement 2). A failure is logged
+        once, to stdout only, with a fixed message and its error type, never the record. The
+        record of `handleError` is not used, because it prints the message and its arguments.
+
+        Args:
+            record: The record that the stdout handler has written.
+        """
+        try:
+            self._export.export(
+                self._json.fields(record), created=record.created, level_number=record.levelno
+            )
+        # The one catch-all of the log export, as in a top-level task runner (PY-21): it logs
+        # the error type once and drops the record.
+        except Exception:
+            logging.getLogger(_EXPORT_FAILURE_LOGGER_NAME).warning(
+                _EXPORT_FAILURE_MESSAGE, exc_info=True
+            )
 
 
 class StandardLibraryEventRecorder:
@@ -232,6 +311,47 @@ def configure_logging(stream: TextIO, redactor: Redactor) -> logging.Logger:
     # logging middleware instead, with the route template only.
     logging.getLogger("uvicorn.access").disabled = True
     return service_logger
+
+
+def attach_log_export(export: LogExport) -> None:
+    """Export every line of the process from `info` up, besides writing it to stdout.
+
+    The export handler goes after the stdout handler of `configure_logging`, so each line is
+    written to stdout first and at once; only the export runs in the background (telemetry
+    export and dashboards design, Shutdown, statement 5).
+
+    Args:
+        export: The log export of the telemetry setup.
+
+    Raises:
+        LoggingNotConfiguredError: `configure_logging` has not set up the stdout handler.
+    """
+    root = logging.getLogger()
+    formatters = [
+        handler.formatter
+        for handler in root.handlers
+        if isinstance(handler.formatter, JsonLogFormatter)
+    ]
+    if not formatters:
+        raise LoggingNotConfiguredError
+    root.addHandler(LogExportHandler(formatters[0], export))
+
+
+def detach_log_export() -> None:
+    """Stop the log export before its provider shuts down; stdout keeps every line."""
+    root = logging.getLogger()
+    for handler in tuple(root.handlers):
+        if isinstance(handler, LogExportHandler):
+            root.removeHandler(handler)
+
+
+def _is_not_opentelemetry(record: logging.LogRecord) -> bool:
+    # A record of the export itself stays on stdout too, so a failing export never loops.
+    if record.name == _EXPORT_FAILURE_LOGGER_NAME:
+        return False
+    return record.name != _OPENTELEMETRY_LOGGER_NAME and not record.name.startswith(
+        f"{_OPENTELEMETRY_LOGGER_NAME}."
+    )
 
 
 def _format_timestamp(created: float) -> str:

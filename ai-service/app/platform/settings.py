@@ -4,11 +4,13 @@ Only the composition root creates `Settings` and passes plain values on, so no o
 reads the environment. Every setting is listed with a comment in `ai-service/.env.example`.
 """
 
+import re
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, LiteralString, Self
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -24,6 +26,25 @@ _MAX_COST_MICRO_USD = 10_000_000
 # The longest segment without a citation of `main`. A setting may only tighten the grounding
 # check, never loosen it (ARCH-37, guardrail 5).
 _MAX_UNCITED_SEGMENT_CHARS = 40
+# An authorization header as backend checks it: a scheme and its credentials, visible ASCII
+# words with one space between them, such as `Basic <base64>`. A line break would split the
+# header, and a single word, such as `Basic%20<base64>` copied from a URL-encoded variable,
+# would fail every export.
+_HEADER_VALUE_PATTERN = re.compile(r"^[!-~]+( [!-~]+)+$")
+
+
+class TelemetryExporter(StrEnum):
+    """Where spans, metrics, and logs go, with the values of backend (ADR-0039, Signals, 3).
+
+    `none` keeps them in the process. `otlp` exports them to an `https` endpoint whose host is
+    on the telemetry list of the egress allow-list. `otlp_local` exports them over plain HTTP to
+    `otel-lgtm` or a loopback address, and only the local run sets it (ADR-0039, Destination
+    and egress, statement 4).
+    """
+
+    NONE = "none"
+    OTLP = "otlp"
+    OTLP_LOCAL = "otlp_local"
 
 
 class Settings(BaseSettings):
@@ -90,6 +111,37 @@ class Settings(BaseSettings):
     # The CPU threads of the intent model and the encoder; the value of `main` for its replica
     # of 2 GiB (ADR-0018, Platform).
     model_cpu_threads: Annotated[int, Field(ge=1)] = 2
+    # The telemetry settings of backend, with the same names and meanings (telemetry export and
+    # dashboards design, Phase B, statement 4). `none`, the default, sends nothing (ARCH-37).
+    telemetry_exporter: TelemetryExporter = TelemetryExporter.NONE
+    # The OTLP base URL, without the path of a signal: each exporter adds its own, such as
+    # `/v1/traces`. Required unless `telemetry_exporter` is `none`. At startup the egress module
+    # checks that it is a destination of its exporter (ADR-0039, Destination and egress, 5).
+    otlp_endpoint: Annotated[str, Field(min_length=1)] | None = None
+    # The `Authorization` header of every export. Secret (SEC-10): on Modal it is a Modal Secret
+    # (ADR-0039, Secrets). Only `otlp` takes it, so it never travels over plain HTTP (SEC-28).
+    otlp_authorization_header: Annotated[SecretStr, Field(min_length=1)] | None = None
+    # The longest wait of one export of one signal (ERR-09), and the one deadline of the three
+    # flushes at shutdown (telemetry export and dashboards design, Shutdown); backend's default.
+    otlp_export_timeout_ms: Annotated[int, Field(ge=1)] = 10_000
+    # One data point per series per minute (telemetry export and dashboards design, Settings).
+    otlp_metric_export_interval_ms: Annotated[int, Field(ge=1)] = 60_000
+
+    @field_validator("otlp_authorization_header")
+    @classmethod
+    def _require_header_value(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and not _HEADER_VALUE_PATTERN.fullmatch(value.get_secret_value()):
+            raise _HEADER_VALUE_RULE.error()
+        return value
+
+    @model_validator(mode="after")
+    def _telemetry_values_fit_together(self) -> Self:
+        exporter = self.telemetry_exporter
+        if exporter is not TelemetryExporter.NONE and self.otlp_endpoint is None:
+            raise _OTLP_ENDPOINT_RULE.error()
+        if self.otlp_authorization_header is not None and exporter is not TelemetryExporter.OTLP:
+            raise _OTLP_AUTHORIZATION_RULE.error()
+        return self
 
     @model_validator(mode="after")
     def _llm_values_fit_together(self) -> Self:
@@ -145,4 +197,17 @@ _JUDGE_REGEN_RULE = _SettingRule(
     "judge_regen_above_budget",
     "Judge minimum regeneration threshold must fit in the budget of the LLM step",
     "judge_min_regen_remaining_ms",
+)
+_OTLP_ENDPOINT_RULE = _SettingRule(
+    "setting_required", "Required unless telemetry_exporter is none", "otlp_endpoint"
+)
+_HEADER_VALUE_RULE = _SettingRule(
+    "header_value_format",
+    "The value must be a scheme and credentials: visible ASCII words separated by single spaces",
+    "otlp_authorization_header",
+)
+_OTLP_AUTHORIZATION_RULE = _SettingRule(
+    "authorization_without_otlp",
+    "Allowed only when telemetry_exporter is otlp",
+    "otlp_authorization_header",
 )

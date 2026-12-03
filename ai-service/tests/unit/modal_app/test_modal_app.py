@@ -414,6 +414,38 @@ def test_the_server_starts_as_the_user_and_group_of_the_image_without_other_grou
     }
 
 
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("TELEMETRY_EXPORTER", "otlp_local"),
+        ("telemetry_exporter", "otlp_local"),
+        ("TELEMETRY_EXPORTER", " OTLP_LOCAL "),
+    ],
+)
+def test_the_server_never_starts_with_the_telemetry_exporter_of_the_local_run(
+    modal_app: ModuleType, name: str, value: str
+) -> None:
+    starter = _Starter()
+    container = {"PATH": "/opt/venv/bin", name: value, "OTLP_ENDPOINT": "http://otel-lgtm:4318"}
+
+    with pytest.raises(modal_app.LocalTelemetryRefusedError):
+        modal_app.start_server(starter, _server_account, container)
+
+    assert starter.command == ()
+
+
+@pytest.mark.parametrize("value", ["none", "otlp"])
+def test_the_server_starts_with_the_other_telemetry_exporters(
+    modal_app: ModuleType, value: str
+) -> None:
+    starter = _Starter()
+    container = {"PATH": "/opt/venv/bin", "TELEMETRY_EXPORTER": value}
+
+    modal_app.start_server(starter, _server_account, container)
+
+    assert starter.command[:2] == ("/opt/venv/bin/ai-service", "serve")
+
+
 def test_the_server_gets_no_variable_of_the_modal_runtime(modal_app: ModuleType) -> None:
     container = {"PATH": "/opt/venv/bin", "MODAL_TASK_ID": "task", "MODAL_IDENTITY_TOKEN": "x"}
 
@@ -421,6 +453,16 @@ def test_the_server_gets_no_variable_of_the_modal_runtime(modal_app: ModuleType)
 
     assert environment == {"PATH": "/opt/venv/bin", "HOME": "/home/ai-service"}
     assert "MODAL_TASK_ID" in container
+
+
+def test_the_server_gets_every_opentelemetry_variable_so_its_startup_refuses_them(
+    modal_app: ModuleType,
+) -> None:
+    container = {"PATH": "/opt/venv/bin", "OTEL_SERVICE_NAME": "other-service"}
+
+    environment = modal_app.server_environment(container, "/home/ai-service")
+
+    assert environment["OTEL_SERVICE_NAME"] == "other-service"
 
 
 class _Process:

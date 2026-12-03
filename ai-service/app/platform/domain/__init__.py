@@ -24,12 +24,25 @@ from app.platform.domain.events import (
     EventRecorder,
 )
 from app.platform.domain.identity import TRACE_ID_FORMAT, TraceContext, TraceId
+from app.platform.domain.log_export import LogExport
 from app.platform.domain.readiness import ReadinessProbe
+from app.platform.domain.tracing import (
+    STEP_DURATION_METRIC,
+    STEP_METRIC_ATTRIBUTE,
+    STEP_SPAN_ATTRIBUTES,
+    SpanCount,
+    SpanName,
+    StepOutcome,
+    StepTracer,
+)
 
 __all__ = [
     "EVENT_DESCRIPTIONS",
     "MILLISECONDS_PER_SECOND",
     "SERVICE_NAME",
+    "STEP_DURATION_METRIC",
+    "STEP_METRIC_ATTRIBUTE",
+    "STEP_SPAN_ATTRIBUTES",
     "TIMESTAMP_PATTERN",
     "TRACE_ID_FORMAT",
     "AiServiceError",
@@ -41,10 +54,15 @@ __all__ = [
     "EventName",
     "EventRecorder",
     "InvalidRequestError",
+    "LogExport",
     "ReadinessProbe",
     "RequestContractError",
     "ResourceNotFoundError",
     "ServiceTokenRejectedError",
+    "SpanCount",
+    "SpanName",
+    "StepOutcome",
+    "StepTracer",
     "TraceContext",
     "TraceId",
     "UnexpectedFailureError",
