@@ -53,6 +53,12 @@ jobs:
         run: pre-commit run backend-imports --all-files --show-diff-on-failure
       - name: Check that the generated models match the contract (CON-26)
         run: pre-commit run backend-generated --all-files --show-diff-on-failure
+      - name: Check the formatting of the dashboard check (ruff format)
+        run: pre-commit run observability-format --all-files --show-diff-on-failure
+      - name: Lint the dashboard check (ruff)
+        run: pre-commit run observability-lint --all-files --show-diff-on-failure
+      - name: Type-check the dashboard check in strict mode (pyright)
+        run: pre-commit run observability-types --all-files --show-diff-on-failure
       - name: Audit every locked dependency for known vulnerabilities (WF-31)
         working-directory: backend
         # pip-audit cannot audit the URL requirement of the named-entity model, so the export

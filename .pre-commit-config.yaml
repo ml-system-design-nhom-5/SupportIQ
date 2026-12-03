@@ -365,6 +365,37 @@ repos:
         files: ^(backend|contracts)/
         pass_filenames: false
         stages: [pre-commit]
+      # The dashboard check in deploy/observability/ and its tests follow the rule level of
+      # backend, with the ruff and pyright of backend/uv.lock (RULE-03). Its settings, the rules
+      # of backend for Python 3.9, are in deploy/observability/pyproject.toml, and it has no
+      # lockfile of its own. A change to the backend settings runs them too.
+      - id: observability-format
+        name: Check the formatting of the dashboard check (ruff format)
+        language: system
+        entry: >-
+          bash -c 'cd deploy/observability &&
+          uv run --project ../../backend --locked ruff format --check .'
+        files: ^(deploy/observability/.*\.(py|toml)$|backend/(pyproject\.toml|uv\.lock)$)
+        pass_filenames: false
+        stages: [pre-commit]
+      - id: observability-lint
+        name: Lint the dashboard check (ruff)
+        language: system
+        entry: >-
+          bash -c 'cd deploy/observability &&
+          uv run --project ../../backend --locked ruff check .'
+        files: ^(deploy/observability/.*\.(py|toml)$|backend/(pyproject\.toml|uv\.lock)$)
+        pass_filenames: false
+        stages: [pre-commit]
+      - id: observability-types
+        name: Type-check the dashboard check in strict mode (pyright)
+        language: system
+        entry: >-
+          bash -c 'cd deploy/observability &&
+          uv run --project ../../backend --locked pyright'
+        files: ^(deploy/observability/.*\.(py|toml)$|backend/(pyproject\.toml|uv\.lock)$)
+        pass_filenames: false
+        stages: [pre-commit]
   # ===== end of backend hooks =====
 
   # The component sections stay apart, so changes to several of them merge without conflicts.

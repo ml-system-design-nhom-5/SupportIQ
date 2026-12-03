@@ -1,0 +1,22 @@
+# Lint, format, and type-check settings of the dashboard check and its tests (RULE-03). This is
+# not a Python project: the observability hooks of .pre-commit-config.yaml run ruff and pyright
+# here with the versions of backend/uv.lock. The rules are those of backend; only the Python
+# version differs, because pre-commit runs the check with its own Python, 3.9 or later
+# (check_dashboards.py), and CI runs its tests with the Python 3 of the runner.
+
+[tool.ruff]
+extend = "../../backend/pyproject.toml"
+target-version = "py39"
+src = [".", "tests"]
+
+[tool.ruff.lint.extend-per-file-ignores]
+# The tests use unittest, because CI runs them with the Python of the runner, which has no
+# pytest, so they assert with the methods of unittest.TestCase.
+"tests/**" = ["PT009"]
+
+[tool.pyright]
+include = ["check_dashboards.py", "tests"]
+typeCheckingMode = "strict"
+pythonVersion = "3.9"
+reportMissingModuleSource = "error"
+reportUnnecessaryTypeIgnoreComment = "error"
