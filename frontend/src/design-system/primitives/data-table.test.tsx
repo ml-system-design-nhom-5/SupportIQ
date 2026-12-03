@@ -1,10 +1,14 @@
 import { screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildRowHeaderId, DataTable } from "@/design-system/primitives/data-table";
 import { renderUi } from "@/test/render-app";
 
 describe("DataTable", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("marks the cell that names its row as a row header", () => {
     renderUi(
       <DataTable
