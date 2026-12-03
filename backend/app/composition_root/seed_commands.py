@@ -36,8 +36,9 @@ from app.platform.adapters.database import begin_transaction
 from app.platform.settings import Settings
 
 # Relative to the working directory: `backend/` in a clone, the working directory of the image.
-# TODO(#11): the seed file has no dataset manifest (DATA-09).
-SEED_FILE = Path("seed/synthetic-dev-only-v1.json")
+# `seed/make_seed_v2.py` writes it from the shared order file, and `seed/README.md` is its
+# dataset manifest (ADR-0040, DATA-09).
+SEED_FILE = Path("seed/synthetic-dev-only-v2.json")
 
 # Whether one of the tables that the seed writes holds a row (local run design, Data and
 # contracts). The seed writes them in one transaction, so they are all empty or all seeded.
