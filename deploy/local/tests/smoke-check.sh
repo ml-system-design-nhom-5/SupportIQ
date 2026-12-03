@@ -14,11 +14,16 @@
 #            start holds no event of a draft step
 #   stopped  after `local-run.sh stop`: no container of the project remains, and every port is
 #            free
+#   observability
+#            after a start with --observability: Grafana answers each of the six dashboards by
+#            its fixed UID, each in the folder SupportIQ, and its home dashboard is System
+#            overview (docs/design/telemetry-export-and-dashboards.md, Errors and guardrails)
 #
-# The password is read from .local-run/secrets.env and reaches curl on standard input, never on
-# a command line or in the output.
+# Each password is read from .local-run/secrets.env, or for Grafana from
+# LOCAL_GRAFANA_ADMIN_PASSWORD when the environment sets it, and reaches curl on standard input,
+# never on a command line or in the output.
 #
-# Usage: deploy/local/tests/smoke-check.sh running | kept | ai | stopped
+# Usage: deploy/local/tests/smoke-check.sh running | kept | ai | stopped | observability
 set -euo pipefail
 
 ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
@@ -31,6 +36,12 @@ readonly SESSION_CREATED=201
 # The five events of a draft step: each draft step records exactly one of them (ai-service
 # README, Events).
 readonly DRAFT_STEP_EVENTS='draft\.generated|draft\.abstained|escalation\.recommended|llm\.call_failed|grounding\.check_failed'
+# The fixed UIDs of the files of deploy/observability/dashboards/, their folder, and the home
+# dashboard (docs/design/telemetry-export-and-dashboards.md, Dashboards).
+readonly DASHBOARD_UIDS="supportiq-system-overview supportiq-ai-pipeline supportiq-staff-outcomes \
+supportiq-ticket-trace supportiq-backend supportiq-ai-service"
+readonly DASHBOARD_FOLDER=SupportIQ
+readonly HOME_DASHBOARD_UID=supportiq-system-overview
 
 fail() {
   echo "smoke-check.sh: $1" >&2
@@ -44,7 +55,8 @@ setting() {
 frontend_port=$(setting LOCAL_FRONTEND_PORT "$SHARED_ENV_FILE")
 backend_port=$(setting LOCAL_BACKEND_PORT "$SHARED_ENV_FILE")
 ai_service_port=$(setting LOCAL_AI_SERVICE_PORT "$SHARED_ENV_FILE")
-readonly frontend_port backend_port ai_service_port
+grafana_port=$(setting LOCAL_GRAFANA_PORT "$SHARED_ENV_FILE")
+readonly frontend_port backend_port ai_service_port grafana_port
 
 check_ready() {
   curl --fail --silent --show-error --max-time "$REQUEST_TIMEOUT_S" --output /dev/null \
@@ -116,6 +128,33 @@ check_ai() {
   echo "the log of ai-service holds no event of a draft step, so no text was sent to the LLM"
 }
 
+# One GET of the API of Grafana as its account admin, with the password of the environment or of
+# secrets.env, as local-run.sh passes it. The password goes in a curl config on standard input,
+# where a backslash and a double quote are escaped.
+grafana_get() {
+  local password=${LOCAL_GRAFANA_ADMIN_PASSWORD:-}
+  if [ -z "$password" ]; then password=$(setting LOCAL_GRAFANA_ADMIN_PASSWORD "$SECRETS_FILE"); fi
+  password=${password//\\/\\\\}
+  password=${password//\"/\\\"}
+  printf 'user = "admin:%s"\n' "$password" \
+    | curl --config - --fail --silent --show-error --max-time "$REQUEST_TIMEOUT_S" \
+      "http://127.0.0.1:$grafana_port$1"
+}
+
+check_observability() {
+  local uid answer
+  for uid in $DASHBOARD_UIDS; do
+    answer=$(grafana_get "/api/dashboards/uid/$uid") || fail "Grafana has no dashboard $uid"
+    grep -qF "\"folderTitle\":\"$DASHBOARD_FOLDER\"" <<< "$answer" \
+      || fail "the dashboard $uid is not in the folder $DASHBOARD_FOLDER"
+  done
+  echo "Grafana has the six dashboards, each in the folder $DASHBOARD_FOLDER"
+  answer=$(grafana_get /api/dashboards/home) || fail "Grafana does not answer its home dashboard"
+  grep -qF "\"uid\":\"$HOME_DASHBOARD_UID\"" <<< "$answer" \
+    || fail "the home dashboard of Grafana is not $HOME_DASHBOARD_UID"
+  echo "the home dashboard of Grafana is $HOME_DASHBOARD_UID"
+}
+
 check_stopped() {
   local name port
   [ -z "$(docker compose --project-name "$PROJECT" ps --all --quiet)" ] \
@@ -134,5 +173,6 @@ case "${1:-}" in
   kept) check_kept ;;
   ai) check_ai ;;
   stopped) check_stopped ;;
-  *) fail "usage: deploy/local/tests/smoke-check.sh running | kept | ai | stopped" ;;
+  observability) check_observability ;;
+  *) fail "usage: deploy/local/tests/smoke-check.sh running | kept | ai | stopped | observability" ;;
 esac

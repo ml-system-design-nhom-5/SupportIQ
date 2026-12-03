@@ -3,7 +3,8 @@
 # runs this project with --env-file local-run.env and --env-file ../../.local-run/secrets.env;
 # with AI, also with --env-file ../llm-prices.env and, for a saved key,
 # --env-file ../../.local-run/gemini.env. The profile `ai` adds ai-service, and the profile
-# `observability` adds otel-lgtm.
+# `observability` adds otel-lgtm; with it, local-run.sh also sets the telemetry settings and the
+# Grafana links that the services below name without a value.
 #
 # Every published port is bound to 127.0.0.1. Inside the containers, the servers listen on every
 # interface, because a published port reaches a container through its own network interface.
@@ -23,6 +24,16 @@ x-backend-settings: &backend-settings
   AI_SERVICE_BASE_URL: http://ai-service:8000
   AI_SERVICE_TOKEN: ${LOCAL_SERVICE_TOKEN:?run deploy/local/local-run.sh start}
   BACKEND_BUILD_VERSION: ${LOCAL_BACKEND_BUILD_VERSION:?}
+
+# The telemetry settings of backend and ai-service, without a value: Compose takes each one from
+# the environment of local-run.sh, which sets TELEMETRY_EXPORTER=otlp_local and
+# OTLP_ENDPOINT=http://otel-lgtm:4318 only with --observability, and otherwise leaves the variable
+# out of the container, so both export nothing (docs/design/telemetry-export-and-dashboards.md,
+# Settings of backend; Phase B, statement 9). An empty value would stop both with
+# settings.invalid, and the local run never sets OTLP_AUTHORIZATION_HEADER.
+x-telemetry-settings: &telemetry-settings
+  TELEMETRY_EXPORTER:
+  OTLP_ENDPOINT:
 
 x-healthcheck-timing: &healthcheck-timing
   interval: 5s
@@ -84,11 +95,7 @@ services:
     # backend serve never receives the owner URL or a seed password (ADR-0016, backend on
     # Render, item 3).
     environment:
-      <<: *backend-settings
-      # The traces go to otel-lgtm only with the profile observability, when local-run.sh sets
-      # LOCAL_TRACE_EXPORTER to otlp (docs/design/local-run.md, Observability profile).
-      TRACE_EXPORTER: ${LOCAL_TRACE_EXPORTER:-none}
-      OTLP_TRACES_ENDPOINT: http://otel-lgtm:4318/v1/traces
+      <<: [*backend-settings, *telemetry-settings]
     ports:
       - 127.0.0.1:${LOCAL_BACKEND_PORT:?}:8000
     healthcheck:
@@ -124,6 +131,14 @@ services:
     pull_policy: never
     environment:
       SUPPORTIQ_BACKEND_URL: http://backend:8000
+      # The Grafana links of dev mode, without a value, as the telemetry settings: local-run.sh
+      # sets them to the dashboards of the local Grafana only with --observability, and
+      # otherwise they stay unset and no link shows (docs/design/
+      # telemetry-export-and-dashboards.md, Grafana links in dev mode). The dev server reads them
+      # when it starts.
+      VITE_GRAFANA_TRACE_URL:
+      VITE_GRAFANA_SYSTEM_OVERVIEW_URL:
+      VITE_GRAFANA_AI_PIPELINE_URL:
     ports:
       - 127.0.0.1:${LOCAL_FRONTEND_PORT:?}:5173
     healthcheck:
@@ -155,6 +170,7 @@ services:
     tmpfs:
       - /tmp
     environment:
+      <<: *telemetry-settings
       HOME: /tmp
       SERVICE_TOKEN: ${LOCAL_SERVICE_TOKEN:?run deploy/local/local-run.sh start}
       RELEASE_MANIFEST_PATH: /srv/release/release-manifest.json
@@ -184,6 +200,8 @@ services:
       <<: *healthcheck-timing
     networks:
       - ai-service
+      # With the profile observability, ai-service sends its telemetry to otel-lgtm.
+      - telemetry
 
   otel-lgtm:
     profiles: [observability]
@@ -209,6 +227,17 @@ services:
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
       GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      # System overview is the home dashboard (docs/design/telemetry-export-and-dashboards.md,
+      # Dashboards, statement 2).
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /srv/supportiq/dashboards/system-overview.json
+    volumes:
+      # The six dashboards of deploy/observability/dashboards/ and their provider, read-only. The
+      # provider file goes into the dashboard provisioning folder of the Grafana of the image,
+      # beside the files of the image, and puts the dashboards in the folder SupportIQ. The
+      # dashboards lie outside /otel-lgtm, which holds the files of the image.
+      # deploy/local/tests/smoke-check.sh observability checks that Grafana loaded them.
+      - ../observability/provisioning/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/supportiq.yaml:ro
+      - ../observability/dashboards:/srv/supportiq/dashboards:ro
     ports:
       - 127.0.0.1:${LOCAL_GRAFANA_PORT:?}:3000
     healthcheck:

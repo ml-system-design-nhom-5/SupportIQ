@@ -1,6 +1,6 @@
 # Local run of the whole system
 
-> **Status:** Active · **Owner:** project lead · **Last reviewed:** 2026-11-28
+> **Status:** Active · **Owner:** project lead · **Last reviewed:** 2026-12-03
 
 This guide starts the whole SupportIQ system on your machine with one command: PostgreSQL 17, `backend` with the simulated demo data, `frontend`, `ai-service` with the newest published release unless you turn the AI off, and optionally the local Grafana stack. It is for testers and developers of the team. The [local run design](../design/local-run.md) records why it works this way.
 
@@ -88,7 +88,8 @@ No `ai-service` runs, so every suggestion part ends unavailable and staff handle
 deploy/local/local-run.sh start --observability
 ```
 
-- It adds one `grafana/otel-lgtm` container ([ADR-0007](../decisions/0007-observability-stack.md), statement 4), and `backend` sends its traces to it. Open <http://localhost:3000> and look for the traces of `backend` in the Explore view. `backend` exports no logs or metrics yet, and `ai-service` sends no span.
+- It adds one `grafana/otel-lgtm` container ([ADR-0007](../decisions/0007-observability-stack.md), statement 4), and sets `TELEMETRY_EXPORTER=otlp_local` and `OTLP_ENDPOINT=http://otel-lgtm:4318` for `backend` and `ai-service`, which send their traces, metrics, and logs to it over plain HTTP inside the Compose network ([telemetry design, Settings of `backend`](../design/telemetry-export-and-dashboards.md#settings-of-backend)). `ai-service` exports them once it implements [ADR-0039](../decisions/0039-telemetry-export-from-ai-service.md), phase B of the design; until then it ignores both settings. Without `--observability`, neither setting is set, so nothing is exported.
+- Open <http://localhost:3000>: the home dashboard is System overview, and the folder SupportIQ holds the six dashboards ([The dashboards](#the-dashboards)). With dev mode on, the console and the admin area link to them ([The links of dev mode](#the-links-of-dev-mode)).
 - It also needs the port 3000. On a virtual machine with 2 CPUs and 4 GiB, together with `ai-service`, `otel-lgtm` was healthy after 281 to 408 s in three test runs, and `start` waits for it. The telemetry stays in the container and is gone after `stop`. Grafana sends no usage statistics and installs no plugin.
 - Sign in to Grafana as the user `admin`, a Grafana account of its own, not the demo account `admin-1` of SupportIQ. Its password is `LOCAL_GRAFANA_ADMIN_PASSWORD` from your shell when you set it; otherwise `start` generates one into `.local-run/secrets.env`, where `grep '^LOCAL_GRAFANA_ADMIN_PASSWORD=' .local-run/secrets.env` shows it.
 - Anonymous access is off. The image `grafana/otel-lgtm:0.41.0` would let any visitor in with the role Admin (its `docker/run-grafana.sh` sets `GF_AUTH_ANONYMOUS_ENABLED=true` by default), so `compose.yaml` sets `GF_AUTH_ANONYMOUS_ENABLED=false`. Grafana listens on `127.0.0.1` only.
@@ -102,6 +103,48 @@ Together, the AI and the Grafana stack need more of the machine. In test runs wi
 - the health check of `ai-service` took longer than its 5 s, so Compose marked it unhealthy.
 
 So `start` prints a warning when Docker has 2 CPUs or fewer with both, and goes on. With the AI alone on the same machine, the analyses took 6.4 s, then 0.26 s. Give the virtual machine more CPUs and memory (Docker Desktop: Settings, Resources; Colima: `colima stop`, then `colima start --cpu <count> --memory <GiB>`), or start one option at a time.
+
+## The dashboards
+
+With `--observability`, the local Grafana loads the six dashboards of the [telemetry design, Dashboards](../design/telemetry-export-and-dashboards.md#dashboards), the four of [LOG-27](../rules/logging-and-observability.md#dashboards) and one per component, from the files in [`deploy/observability/dashboards/`](../../deploy/observability/dashboards/):
+
+| Dashboard | File | Shows |
+|---|---|---|
+| System overview, the home dashboard | `system-overview.json` | One tile per other dashboard; the end-to-end p50 and p95 against NFR-08; the `5xx` share of `backend`; the AI error rate; the LLM cost per suggestion; the readiness of `backend` and `ai-service`, and `frontend` as not measured |
+| AI pipeline | `ai-pipeline.json` | The latency per step; the outcomes by draft status and the AI reason codes; the abstention and escalation rates; the LLM tokens and cost; the pseudonymization failures, the masks applied, and the job lease expirations |
+| Staff outcomes | `staff-outcomes.json` | The decisions, and the approve, edit, reject, and escalate rates by intent; the staff reason codes by decision; the handling time p50, assisted against manual |
+| Ticket trace | `ticket-trace.json` | The traces of a ticket ID, the trace of a trace ID, and its log lines |
+| Backend | `backend.json` | Requests per second, `5xx` share, and p50 and p95 latency by route; log lines per level; the newest `warning` and `error` lines with their trace IDs |
+| ai-service | `ai-service.json` | The step latency and the failed calls that `backend` measures; the panels of Backend for `ai-service`, plus p50 and p95 per pipeline step |
+
+- `compose.yaml` mounts the folder and the provisioning file [`deploy/observability/provisioning/dashboards.yaml`](../../deploy/observability/provisioning/dashboards.yaml) read-only into `otel-lgtm`. Grafana puts the dashboards in the folder SupportIQ and reads the folder again every 30 s, so a changed file shows without a restart. `deploy/local/tests/smoke-check.sh observability` checks that Grafana has the six dashboards in that folder, and System overview as its home dashboard.
+- Grafana saves no change over these dashboards and deletes none of them, because the files in git are the source ([LOG-26](../rules/logging-and-observability.md#dashboards)). To change a dashboard, edit its file, or change it in Grafana, export its JSON, and replace the file. pre-commit then runs `deploy/observability/check_dashboards.py` on it: the fixed UID, the tag `supportiq` with the links bar, a unit on every panel that shows values ([LOG-28](../rules/logging-and-observability.md#dashboards)), and data sources only through the variables Metrics, Logs, and Traces.
+- The description of each panel names its source metric. Stats, gauges, and bars count over the time range of the dashboard, and time series per interval. A count over the range adds the last value of each series that appeared inside the range: a counter series appears with its first event, so `increase()` alone would miss that event. A panel turns red only at a threshold of the [telemetry design, Thresholds on panels](../design/telemetry-export-and-dashboards.md#thresholds-on-panels), and its description names the owner and the first action; nobody is paged ([LOG-32](../rules/logging-and-observability.md#alerts-and-retention)).
+- Before phase B, the panels of the ai-service dashboard under "Measured by ai-service", and the step latency inside `ai-service` on AI pipeline, stay empty and say why.
+- The label selectors of each service live in the hidden constants `*_selector` of each dashboard, the one place to change when a store names a label otherwise.
+
+### The links of dev mode
+
+With `--observability`, `start` gives `frontend` three settings, so dev mode links to the local Grafana ([telemetry design, Grafana links in dev mode](../design/telemetry-export-and-dashboards.md#grafana-links-in-dev-mode)). The dev server reads them when it starts:
+
+| Setting | Value | Where the link shows |
+|---|---|---|
+| `VITE_GRAFANA_TRACE_URL` | `http://127.0.0.1:3000/d/supportiq-ticket-trace/ticket-trace?var-trace_id={trace_id}` | The trace ID in the developer details, which opens Ticket trace with that trace |
+| `VITE_GRAFANA_SYSTEM_OVERVIEW_URL` | `http://127.0.0.1:3000/d/supportiq-system-overview/system-overview` | The developer details of the admin area |
+| `VITE_GRAFANA_AI_PIPELINE_URL` | `http://127.0.0.1:3000/d/supportiq-ai-pipeline/ai-pipeline` | The developer details of the admin area |
+
+The port is `LOCAL_GRAFANA_PORT` of `deploy/local/local-run.env`. Without `--observability`, the three settings stay unset and no link shows. A value of your shell never replaces them: `start` clears them first.
+
+## Measurements of the telemetry
+
+The measurements of the [telemetry design, Testing and evaluation](../design/telemetry-export-and-dashboards.md#testing-and-evaluation), in a local run with `--observability`, after `deploy/local/tests/smoke-check.sh observability` passed. No value is recorded before it is measured.
+
+| Measurement | How | Date | Commit | Value |
+|---|---|---|---|---|
+| Active metric series in the local Prometheus, against the 10,000 of the Grafana Cloud free tier ([ADR-0016, Platforms](../decisions/0016-hosting-on-free-tiers.md#platforms)) | In Grafana, Explore, the data source of Metrics: `count({__name__=~".+"})` | | | Not measured yet |
+| Memory of `backend` with export on, `TELEMETRY_EXPORTER=otlp_local` | `docker stats --no-stream` for the container of `backend`, in a start with `--observability`, against the RAM part of NFR-08 | | | Not measured yet |
+| Memory of `backend` with export off, `TELEMETRY_EXPORTER` unset (`none`) | The same, in a start without `--observability`, after the same steps | | | Not measured yet |
+| Panels with data | Each panel of the six dashboards shows data, or names why it cannot yet, such as the steps inside `ai-service` before phase B | | | Not checked yet |
 
 ## The Gemini key
 
@@ -168,7 +211,7 @@ Once `.local-run/secrets.env` exists, the same project also runs with Compose al
 docker compose --file deploy/local/compose.yaml --env-file deploy/local/local-run.env --env-file .local-run/secrets.env up --build --wait
 ```
 
-This builds the images in parallel, asks nothing, and does not check the ports or record the port of PostgreSQL. It runs the mode without AI only. For the profiles `ai` and `observability`, use the script: it sets the release folder, the price file, the key, and your user for `ai-service`, and the trace export of `backend` and the Grafana password for `otel-lgtm`, which Compose alone leaves unset.
+This builds the images in parallel, asks nothing, and does not check the ports or record the port of PostgreSQL. It runs the mode without AI only. For the profiles `ai` and `observability`, use the script: it sets the release folder, the price file, the key, and your user for `ai-service`, the telemetry settings of `backend` and `ai-service`, the Grafana links of `frontend`, and the Grafana password for `otel-lgtm`, which Compose alone leaves unset. `compose.yaml` names `TELEMETRY_EXPORTER`, `OTLP_ENDPOINT`, and the three `VITE_GRAFANA_` links without a value, so Compose alone passes their values from your shell: unset them before you run it.
 
 ## Remove the local data
 
@@ -205,4 +248,5 @@ Stop first, because Docker removes no volume that a container still uses. Remove
 | `a part did not get ready` | Read its log with `logs <part>`, then run `stop`. When `logs backend-setup` shows a password failure, another folder of the repository created the local database: start there, or remove the local data as above |
 | `ai-service did not get ready, so backend and frontend were not started` | Read `logs ai-service`: a `release.invalid` line names the reason, such as `file_unlisted` for an extra file in the release folder. Then run `stop` |
 | `another start holds .local-run/start.lock` | Wait for the other start, or remove that folder when no start runs |
+| `smoke-check.sh observability` says that Grafana has no dashboard `supportiq-…`, or that the home dashboard is not `supportiq-system-overview` | Read `logs otel-lgtm` for the error of the dashboard provisioning. Telemetry still arrives; only the dashboards are missing |
 | `.local-run/secrets.env lacks …` | Add the missing line, or remove the local data as above |
