@@ -54,6 +54,7 @@ from tests.unit.platform.fakes import (
     FakeTransactionRunner,
     FixedTraceContext,
     RecordingEventRecorder,
+    RecordingMetricRecorder,
     RecordingStepTracer,
     SequentialIdGenerator,
 )
@@ -109,6 +110,7 @@ def build_starter(
             ids=SequentialIdGenerator(start=100),
             traces=FixedTraceContext(),
             events=events,
+            suggestion_metrics=RecordingMetricRecorder(),
             queue=queue,
             progress=RecordingProgressNotifier(),
         )

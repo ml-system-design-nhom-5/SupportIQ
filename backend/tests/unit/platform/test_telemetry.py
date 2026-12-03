@@ -1,5 +1,11 @@
-"""Tests of span redaction: only allow-listed attributes leave the process (LOG-29, LOG-30)."""
+"""Tests of the trace setup: span redaction (LOG-29, LOG-30), resource, and shutdown.
 
+Only allow-listed attributes leave the process, the resource has only fixed values, and the
+shutdowns of the providers share one deadline (telemetry export design, Shutdown).
+"""
+
+import threading
+import time
 from collections.abc import Mapping, Sequence
 
 import pytest
@@ -10,12 +16,23 @@ from opentelemetry.trace import Status, StatusCode
 
 from app.platform import SpanName
 from app.platform.adapters.telemetry import (
+    TRACES_PATH,
     OpenTelemetryStepTracer,
     OpenTelemetryTraceContext,
     RedactingSpanProcessor,
+    create_tracer_provider,
+    export_headers,
+    shut_down_within,
+    signal_endpoint,
+    telemetry_resource,
 )
 
 ORDER_PATH = "/v1/shop/orders/ORD-20931"
+BUILD_VERSION = "build-test"
+SHUTDOWN_DEADLINE_MS = 5_000
+SHORT_DEADLINE_MS = 50
+# Room for the scheduler of a busy test machine; far below a shutdown that waits forever.
+SCHEDULING_MARGIN_S = 2.0
 
 
 def record_one_span() -> tuple[Mapping[str, object], Sequence[Mapping[str, object]]]:
@@ -126,3 +143,79 @@ def test_exception_that_leaves_a_step_marks_nothing() -> None:
     (step,) = exporter.get_finished_spans()
     assert step.status.status_code is StatusCode.UNSET
     assert step.events == ()
+
+
+def test_the_resource_has_only_fixed_values_whatever_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OTEL_RESOURCE_ATTRIBUTES", "deployment.environment=leak,ticket_id=T-1")
+    monkeypatch.setenv("OTEL_SERVICE_NAME", "not-backend")
+    exporter = InMemorySpanExporter()
+
+    provider = create_tracer_provider(exporter, telemetry_resource(BUILD_VERSION))
+    with provider.get_tracer("test").start_as_current_span("request"):
+        pass
+    provider.force_flush()
+
+    (span,) = exporter.get_finished_spans()
+    assert dict(span.resource.attributes) == {
+        "service.name": "backend",
+        "service.version": BUILD_VERSION,
+    }
+
+
+def test_the_resource_names_no_version_before_the_settings_are_read() -> None:
+    assert dict(telemetry_resource(None).attributes) == {"service.name": "backend"}
+
+
+@pytest.mark.parametrize(
+    ("base_endpoint", "signal_url"),
+    [
+        ("http://otel-lgtm:4318", "http://otel-lgtm:4318/v1/traces"),
+        ("http://otel-lgtm:4318/", "http://otel-lgtm:4318/v1/traces"),
+        ("https://otlp.test/otlp", "https://otlp.test/otlp/v1/traces"),
+    ],
+)
+def test_each_signal_gets_its_path_under_the_base_url(base_endpoint: str, signal_url: str) -> None:
+    assert signal_endpoint(base_endpoint, TRACES_PATH) == signal_url
+
+
+def test_the_export_headers_carry_the_authorization_only_when_it_is_set() -> None:
+    assert export_headers("Basic otlp-test-credential") == {
+        "Authorization": "Basic otlp-test-credential"
+    }
+    assert export_headers(None) == {}
+
+
+def test_the_shutdowns_run_in_order_within_the_deadline() -> None:
+    order: list[str] = []
+
+    shut_down_within(
+        (
+            lambda: order.append("tracer"),
+            lambda: order.append("meter"),
+            lambda: order.append("logger"),
+        ),
+        deadline_ms=SHUTDOWN_DEADLINE_MS,
+    )
+
+    assert order == ["tracer", "meter", "logger"]
+
+
+def test_a_blocked_shutdown_ends_at_the_deadline_and_the_rest_is_dropped() -> None:
+    release = threading.Event()
+    order: list[str] = []
+
+    def blocked_shutdown() -> None:
+        order.append("tracer")
+        release.wait()
+
+    started = time.monotonic()
+    shut_down_within(
+        (blocked_shutdown, lambda: order.append("meter")), deadline_ms=SHORT_DEADLINE_MS
+    )
+    elapsed_s = time.monotonic() - started
+    release.set()
+
+    assert order == ["tracer"]
+    assert elapsed_s < SHORT_DEADLINE_MS / 1_000 + SCHEDULING_MARGIN_S

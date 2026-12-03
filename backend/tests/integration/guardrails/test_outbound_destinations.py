@@ -7,16 +7,20 @@ and no other module of backend imports a network client ([ADR-0016, Outbound con
 """
 
 import ast
+import io
+from collections.abc import Callable
 from pathlib import Path
 from typing import get_args
 
 import pytest
-from opentelemetry.sdk.trace.export import SpanExporter
+from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter
+from opentelemetry.sdk.metrics.export import ConsoleMetricExporter
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from pydantic import HttpUrl
 
 from app.composition_root.runtime import build_runtime
-from app.platform.settings import Settings, TraceExporter
+from app.platform.adapters.telemetry import shut_down_within
+from app.platform.settings import Settings, TelemetryExporter
 from tests.unit.platform.fakes import FakeClock, RecordingEventRecorder
 from tests.unit.platform.settings_builders import build_test_settings
 
@@ -25,7 +29,7 @@ DESTINATION_SETTINGS = {
     "database_url_app",
     "database_url_owner",
     "ai_service_base_url",
-    "otlp_traces_endpoint",
+    "otlp_endpoint",
 }
 DESTINATION_WORDS = ("url", "endpoint", "host")
 NETWORK_MODULES = (
@@ -59,11 +63,21 @@ IMPORTERS = {
     "asyncpg": {"platform/adapters/database.py"},
     "create_async_engine": {"platform/adapters/database.py"},
     "ssl": {"platform/adapters/database.py"},
-    "opentelemetry.exporter": {"platform/adapters/telemetry.py"},
+    "opentelemetry.exporter": {
+        "platform/adapters/telemetry.py",
+        "platform/adapters/metrics_export.py",
+        "platform/adapters/log_export.py",
+    },
 }
 DATABASE_URL = "postgresql+asyncpg://supportiq_app:not-a-password@db.destination.test:6543/demo"
 AI_SERVICE_URL = "https://ai.destination.test/"
-OTLP_ENDPOINT = "https://otlp.destination.test/v1/traces"
+OTLP_ENDPOINT = "https://otlp.destination.test/otlp"
+# The exporter of each signal, and an in-memory stand-in that opens no connection.
+EXPORTER_FAKES: dict[str, Callable[[], object]] = {
+    "create_otlp_span_exporter": InMemorySpanExporter,
+    "create_otlp_metric_exporter": lambda: ConsoleMetricExporter(out=io.StringIO()),
+    "create_otlp_log_exporter": InMemoryLogRecordExporter,
+}
 
 
 def network_imports(source: Path) -> set[str]:
@@ -109,25 +123,34 @@ def test_only_the_clients_of_those_destinations_import_a_network_library() -> No
     assert importers == IMPORTERS
 
 
+@pytest.fixture
+def exporter_endpoints(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    """Replace the exporter of each signal with a stand-in that keeps the endpoint it got.
+
+    Args:
+        monkeypatch: Replaces the exporter factories of the composition root for the test.
+
+    Returns:
+        The endpoint that each factory received, by factory name.
+    """
+    endpoints: dict[str, str] = {}
+    for factory, fake in EXPORTER_FAKES.items():
+        monkeypatch.setattr(
+            f"app.composition_root.telemetry_wiring.{factory}",
+            _recording_factory(factory, fake, endpoints),
+        )
+    return endpoints
+
+
 @pytest.mark.anyio
 async def test_each_outbound_client_takes_its_destination_from_the_settings(
-    monkeypatch: pytest.MonkeyPatch,
+    exporter_endpoints: dict[str, str],
 ) -> None:
-    endpoints: list[str] = []
-
-    def record_exporter(
-        endpoint: str, *, timeout_ms: int, authorization: str | None
-    ) -> SpanExporter:
-        del timeout_ms, authorization
-        endpoints.append(endpoint)
-        return InMemorySpanExporter()
-
-    monkeypatch.setattr("app.composition_root.runtime.create_otlp_span_exporter", record_exporter)
     settings = build_test_settings(
         database_url_app=DATABASE_URL,
         ai_service_base_url=AI_SERVICE_URL,
-        trace_exporter=TraceExporter.OTLP,
-        otlp_traces_endpoint=OTLP_ENDPOINT,
+        telemetry_exporter=TelemetryExporter.OTLP,
+        otlp_endpoint=OTLP_ENDPOINT,
     )
 
     runtime = build_runtime(settings, RecordingEventRecorder(), FakeClock(), None)
@@ -135,7 +158,19 @@ async def test_each_outbound_client_takes_its_destination_from_the_settings(
     url = runtime.app_engine.url
     assert (url.host, url.port, url.database) == ("db.destination.test", 6543, "demo")
     assert str(runtime.ai_client.base_url) == AI_SERVICE_URL
-    assert endpoints == [OTLP_ENDPOINT]
+    # One destination for the three signals (telemetry export design, Settings of backend).
+    assert exporter_endpoints == dict.fromkeys(EXPORTER_FAKES, OTLP_ENDPOINT)
     await runtime.ai_client.aclose()
     await runtime.app_engine.dispose()
-    runtime.tracer_provider.shutdown()
+    shut_down_within(runtime.telemetry.shutdowns(), runtime.telemetry.shutdown_deadline_ms)
+
+
+def _recording_factory(
+    factory: str, fake: Callable[[], object], endpoints: dict[str, str]
+) -> Callable[..., object]:
+    def record(endpoint: str, *, timeout_ms: int, authorization: str | None) -> object:
+        del timeout_ms, authorization
+        endpoints[factory] = endpoint
+        return fake()
+
+    return record

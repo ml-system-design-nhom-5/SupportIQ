@@ -9,6 +9,7 @@ together.
 """
 
 from collections.abc import Callable, Mapping
+from datetime import timedelta
 from typing import assert_never
 
 from app.accounts import Principal, SupportPrincipal, SupportRole
@@ -31,6 +32,7 @@ from app.tickets.application.console_actions import (
     build_recorded_decision,
     load_display_name,
     record_decision_event,
+    record_decision_metrics,
     save_decision,
 )
 from app.tickets.application.console_ports import (
@@ -58,10 +60,13 @@ from app.tickets.domain import (
     TicketNotFoundError,
     check_reply_allowed,
     check_suggestion_is_current,
+    compute_handling_time,
     derive_decision,
     parse_sent_proposal,
     validate_reply_body,
 )
+
+_ONE_MILLISECOND = timedelta(milliseconds=1)
 
 
 class SendReply:
@@ -140,7 +145,7 @@ class SendReply:
                 response = self._render_response(record)
                 await stores.idempotency.save_response(request, response)
                 await transaction.commit()
-        self._record_events(ticket_id, decision)
+        self._record_sent(ticket, action, decision)
         return response
 
     async def _send(
@@ -166,10 +171,19 @@ class SendReply:
             await save_decision(stores, self._ports, recorded)
         return ReplyRecord(sent, await load_display_name(stores, action.actor)), decision
 
-    def _record_events(self, ticket_id: TicketId, decision: StaffDecision | None) -> None:
-        self._ports.events.record(EventName.REPLY_SENT, ticket_id=ticket_id)
+    def _record_sent(
+        self, ticket: ConsoleTicket, action: ActionContext, decision: StaffDecision | None
+    ) -> None:
+        # The events and metrics of the committed reply; the ticket is as the reply locked it.
+        self._ports.events.record(EventName.REPLY_SENT, ticket_id=action.ticket_id)
+        handling_time = compute_handling_time(ticket, action.acted_at)
+        if handling_time is not None:
+            self._ports.staff_metrics.record_ticket_handling_duration(
+                ticket.handling_mode, handling_time // _ONE_MILLISECOND
+            )
         if decision is not None:
-            record_decision_event(self._ports, ticket_id, decision)
+            record_decision_event(self._ports, action.ticket_id, decision)
+            record_decision_metrics(self._ports, decision)
 
 
 def _build_request(

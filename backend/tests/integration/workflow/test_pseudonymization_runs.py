@@ -55,6 +55,7 @@ from tests.unit.platform.fakes import (
     FakeClock,
     FixedTraceContext,
     RecordingEventRecorder,
+    RecordingMetricRecorder,
     RecordingStepTracer,
     SequentialIdGenerator,
 )
@@ -146,6 +147,7 @@ def build_use_case(
             ids=SequentialIdGenerator(),
             traces=FixedTraceContext(),
             events=RecordingEventRecorder(),
+            pseudonymization_metrics=RecordingMetricRecorder(),
             steps=RecordingStepTracer(),
         ),
     )

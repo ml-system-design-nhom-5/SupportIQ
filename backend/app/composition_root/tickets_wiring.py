@@ -228,6 +228,8 @@ def _build_console_ports(
         traces=shared.traces,
         events=shared.events,
         steps=shared.steps,
+        staff_metrics=shared.metrics,
+        ai_service_metrics=shared.metrics,
         starter=suggestions.starter,
         ai_service=suggestions.ai_service,
     )

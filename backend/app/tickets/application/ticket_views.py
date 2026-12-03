@@ -114,6 +114,7 @@ class RecordTicketView:
                 # the failure is logged once, at `error` when it is a contract violation.
                 record_ai_service_failure(
                     self._ports.events,
+                    self._ports.ai_service_metrics,
                     AiServiceOperation.GET_ASSET_VERSIONS,
                     error,
                     ticket_id=ticket_id,

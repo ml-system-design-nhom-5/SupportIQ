@@ -15,7 +15,7 @@ from app.platform.settings import (
     DatabaseTls,
     HandlingModeSetting,
     Settings,
-    TraceExporter,
+    TelemetryExporter,
 )
 from tests.unit.platform.fakes import RecordingEventRecorder
 from tests.unit.platform.settings_builders import (
@@ -40,7 +40,8 @@ REQUIRED_VALUES: dict[str, object] = {
 SEED_PASSWORD = "seed-test-password"
 IDLE_TIMEOUT_MS = 60_000
 DRAFT_TIMEOUT_MS = 11_000
-HTTPS_TRACES_ENDPOINT = "https://otlp.test/otlp/v1/traces"
+HTTPS_OTLP_ENDPOINT = "https://otlp.test/otlp"
+LOCAL_OTLP_ENDPOINT = "http://otel-lgtm:4318"
 build_settings = build_test_settings
 
 
@@ -91,10 +92,11 @@ def names_of_invalid_settings(**values: object) -> tuple[str, ...]:
         ("seed_password_staff", None),
         ("seed_password_manager", None),
         ("seed_password_admin", None),
-        ("trace_exporter", TraceExporter.NONE),
-        ("otlp_traces_endpoint", None),
+        ("telemetry_exporter", TelemetryExporter.NONE),
+        ("otlp_endpoint", None),
         ("otlp_authorization_header", None),
         ("otlp_export_timeout_ms", 10_000),
+        ("otlp_metric_export_interval_ms", 60_000),
         ("ai_service_analysis_timeout_ms", 3_000),
         ("ai_service_draft_timeout_ms", 11_000),
         ("ai_service_read_timeout_ms", 3_000),
@@ -191,8 +193,13 @@ def test_the_service_token_stays_out_of_the_repr_of_the_settings() -> None:
         ("backend_build_version", ""),
         ("backend_build_version", "x" * 65),
         ("seed_password_staff", "x" * 129),
-        ("trace_exporter", "zipkin"),
-        ("otlp_traces_endpoint", "not a url"),
+        ("telemetry_exporter", "zipkin"),
+        ("telemetry_exporter", "OTLP-LOCAL"),
+        ("otlp_endpoint", "not a url"),
+        ("otlp_endpoint", "https://user:secret@otlp.test/otlp"),
+        ("otlp_endpoint", "https://user@otlp.test/otlp"),
+        ("otlp_endpoint", "https://otlp.test/otlp?token=secret"),
+        ("otlp_endpoint", "https://otlp.test/otlp#part"),
         ("otlp_authorization_header", ""),
         ("otlp_authorization_header", " "),
         ("otlp_authorization_header", f" {TEST_OTLP_AUTHORIZATION}"),
@@ -203,6 +210,7 @@ def test_the_service_token_stays_out_of_the_repr_of_the_settings() -> None:
         ("otlp_authorization_header", "Basic otlp-tëst-credential"),
         ("otlp_authorization_header", "Basic%20otlp-test-credential"),
         ("otlp_export_timeout_ms", 0),
+        ("otlp_metric_export_interval_ms", 0),
     ],
 )
 def test_settings_name_the_one_invalid_setting(setting_name: str, invalid_value: object) -> None:
@@ -236,43 +244,137 @@ def test_loading_names_a_refused_database_url_query_and_never_shows_the_url(
     assert "sslmode" not in str(caught.value)
 
 
-def test_settings_require_the_otlp_endpoint_when_the_exporter_is_otlp() -> None:
-    names = names_of_invalid_settings(**(REQUIRED_VALUES | {"trace_exporter": "otlp"}))
+@pytest.mark.parametrize("exporter", ["otlp", "otlp_local"])
+def test_settings_require_the_otlp_endpoint_when_an_exporter_is_chosen(exporter: str) -> None:
+    names = names_of_invalid_settings(**(REQUIRED_VALUES | {"telemetry_exporter": exporter}))
 
-    assert names == ("otlp_traces_endpoint",)
+    assert names == ("otlp_endpoint",)
 
 
-def test_settings_accept_the_otlp_exporter_with_an_endpoint() -> None:
-    settings = build_settings(
-        trace_exporter="otlp", otlp_traces_endpoint="http://collector:4318/v1/traces"
+def test_settings_keep_no_endpoint_when_nothing_is_exported() -> None:
+    settings = build_settings(telemetry_exporter="none")
+
+    assert settings.otlp_endpoint is None
+
+
+def test_settings_accept_the_otlp_exporter_with_an_https_endpoint() -> None:
+    settings = build_settings(telemetry_exporter="otlp", otlp_endpoint=HTTPS_OTLP_ENDPOINT)
+
+    assert str(settings.otlp_endpoint) == HTTPS_OTLP_ENDPOINT
+
+
+@pytest.mark.parametrize(
+    "endpoint", ["http://otlp.test/otlp", "http://otel-lgtm:4318", "http://127.0.0.1:4318"]
+)
+def test_settings_refuse_the_otlp_exporter_with_a_plain_http_endpoint(endpoint: str) -> None:
+    names = names_of_invalid_settings(
+        **(REQUIRED_VALUES | {"telemetry_exporter": "otlp", "otlp_endpoint": endpoint})
     )
 
-    assert str(settings.otlp_traces_endpoint) == "http://collector:4318/v1/traces"
+    assert names == ("otlp_endpoint",)
 
 
-def test_settings_accept_an_otlp_authorization_header_with_an_https_endpoint() -> None:
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        LOCAL_OTLP_ENDPOINT,
+        "http://127.0.0.1:4318",
+        "http://127.0.0.2:4318",
+        "http://[::1]:4318",
+    ],
+)
+def test_settings_accept_the_local_exporter_with_a_local_http_endpoint(endpoint: str) -> None:
+    settings = build_settings(telemetry_exporter="otlp_local", otlp_endpoint=endpoint)
+
+    assert settings.telemetry_exporter is TelemetryExporter.OTLP_LOCAL
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "http://otlp.test:4318",
+        "http://otel-lgtm.example:4318",
+        "http://10.0.0.5:4318",
+        "http://localhost:4318",
+        "https://otel-lgtm:4318",
+        "https://otlp-gateway-prod-eu-west-2.grafana.net/otlp",
+    ],
+)
+def test_settings_refuse_the_local_exporter_with_another_destination(endpoint: str) -> None:
+    names = names_of_invalid_settings(
+        **(REQUIRED_VALUES | {"telemetry_exporter": "otlp_local", "otlp_endpoint": endpoint})
+    )
+
+    assert names == ("otlp_endpoint",)
+
+
+def test_settings_accept_an_otlp_authorization_header_with_the_otlp_exporter() -> None:
     settings = build_settings(
-        trace_exporter="otlp",
-        otlp_traces_endpoint=HTTPS_TRACES_ENDPOINT,
+        telemetry_exporter="otlp",
+        otlp_endpoint=HTTPS_OTLP_ENDPOINT,
         otlp_authorization_header=TEST_OTLP_AUTHORIZATION,
     )
 
     assert settings.otlp_authorization_header == SecretStr(TEST_OTLP_AUTHORIZATION)
 
 
-def test_settings_refuse_an_otlp_authorization_header_with_an_http_endpoint() -> None:
+@pytest.mark.parametrize(
+    ("exporter", "endpoint"),
+    [("none", None), ("none", HTTPS_OTLP_ENDPOINT), ("otlp_local", LOCAL_OTLP_ENDPOINT)],
+)
+def test_settings_refuse_an_otlp_authorization_header_without_the_otlp_exporter(
+    exporter: str, endpoint: str | None
+) -> None:
     names = names_of_invalid_settings(
         **(
             REQUIRED_VALUES
             | {
-                "trace_exporter": "otlp",
-                "otlp_traces_endpoint": "http://otlp.test/otlp/v1/traces",
+                "telemetry_exporter": exporter,
+                "otlp_endpoint": endpoint,
                 "otlp_authorization_header": TEST_OTLP_AUTHORIZATION,
             }
         )
     )
 
-    assert names == ("otlp_traces_endpoint",)
+    assert names == ("otlp_authorization_header",)
+
+
+def test_loading_names_an_endpoint_with_a_credential_and_never_shows_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    use_only_this_environment(
+        monkeypatch,
+        ENVIRONMENT
+        | {
+            "TELEMETRY_EXPORTER": "otlp",
+            "OTLP_ENDPOINT": "https://instance:otlp-url-secret@otlp.test/otlp",
+        },
+    )
+    events = RecordingEventRecorder()
+
+    with pytest.raises(SettingsInvalidError) as caught:
+        load_settings(events)
+
+    assert events.of(EventName.SETTINGS_INVALID)[0].attributes == {"setting_names": "otlp_endpoint"}
+    assert "otlp-url-secret" not in f"{caught.value} {caught.value!r}"
+    assert "otlp-url-secret" not in f"{caught.value.__cause__} {caught.value.__cause__!r}"
+
+
+def test_loading_names_a_refused_local_endpoint_and_never_shows_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    refused_endpoint = "http://otlp-refused.test:4318"
+    use_only_this_environment(
+        monkeypatch,
+        ENVIRONMENT | {"TELEMETRY_EXPORTER": "otlp_local", "OTLP_ENDPOINT": refused_endpoint},
+    )
+    events = RecordingEventRecorder()
+
+    with pytest.raises(SettingsInvalidError) as caught:
+        load_settings(events)
+
+    assert events.of(EventName.SETTINGS_INVALID)[0].attributes == {"setting_names": "otlp_endpoint"}
+    assert "otlp-refused" not in f"{caught.value} {caught.value!r}"
 
 
 def test_loading_names_a_malformed_otlp_authorization_header_and_never_shows_it(
@@ -327,6 +429,8 @@ def test_settings_never_show_a_secret_in_their_repr() -> None:
     settings = build_settings(
         database_url_owner=APP_URL.replace("supportiq_app", "supportiq_owner"),
         seed_password_admin=SEED_PASSWORD,
+        telemetry_exporter="otlp",
+        otlp_endpoint=HTTPS_OTLP_ENDPOINT,
         otlp_authorization_header=TEST_OTLP_AUTHORIZATION,
     )
 
