@@ -51,7 +51,10 @@ PASSWORD_BY_ROLE = {
     "manager": MANAGER_PASSWORD,
     "admin": ADMIN_PASSWORD,
 }
-SEEDED_ORDER = "ORD-20901"
+SEEDED_ORDER = "ORD-01001"
+# The orders of demo-customer, cust-1002, and cust-1003 in the shared file, and the six added
+# orders of cust-1003 (ADR-0040, Validation, statement 4).
+ORDER_COUNT_BY_CUSTOMER_LOGIN = {"customer-1": 15, "customer-2": 1, "customer-3": 7}
 type TableRows = dict[str, list[tuple[object, ...]]]
 
 
@@ -159,6 +162,20 @@ def test_seed_order_totals_add_up_from_lines_and_shipping() -> None:
     ]
 
     assert set(differences) == {0}
+
+
+def test_seed_gives_each_customer_account_the_orders_of_its_customer() -> None:
+    document = load_seed_document(SEED_PATH)
+    customer_by_login = {account.login_name: account.customer_id for account in document.accounts}
+
+    order_counts = {
+        login_name: sum(
+            order.customer_id == customer_by_login[login_name] for order in document.commerce.orders
+        )
+        for login_name in ORDER_COUNT_BY_CUSTOMER_LOGIN
+    }
+
+    assert order_counts == ORDER_COUNT_BY_CUSTOMER_LOGIN
 
 
 def test_seed_file_holds_no_password() -> None:
