@@ -21,6 +21,7 @@ from uuid import UUID
 
 import httpx
 import pytest
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from app.accounts import PasswordHash
@@ -28,6 +29,7 @@ from app.composition_root import BackgroundWork, create_app
 from app.composition_root.process_logging import build_redactor
 from app.platform import MILLISECONDS_PER_SECOND, EventName
 from app.platform.adapters.logging_setup import (
+    JsonLogHandler,
     StandardLibraryEventRecorder,
     configure_logging,
 )
@@ -50,6 +52,11 @@ from tests.integration.builders import (
 )
 from tests.integration.claim_loop_doubles import SignallingEventRecorder, WakeUpOnlyClock
 from tests.integration.database import WorkerDatabase
+from tests.integration.guardrails.exported_logs_and_metrics import (
+    log_records_as_text,
+    metric_attributes,
+    start_log_export,
+)
 from tests.integration.guardrails.exported_spans import spans_as_text
 from tests.unit.accounts.fakes import KNOWN_PASSWORD
 
@@ -247,12 +254,15 @@ async def escalate_and_send(
 
 @pytest.mark.usefixtures("restored_root_logger")
 async def test_no_personal_or_ai_text_reaches_telemetry_or_ai_service(
-    worker_database: WorkerDatabase, scenario: Scenario, exported_spans: InMemorySpanExporter
+    worker_database: WorkerDatabase,
+    scenario: Scenario,
+    exported_spans: InMemorySpanExporter,
+    exported_metrics: InMemoryMetricReader,
 ) -> None:
     log_stream = io.StringIO()
-    events = SignallingEventRecorder(
-        StandardLibraryEventRecorder(configure_logging(log_stream, build_redactor()))
-    )
+    handler = JsonLogHandler(log_stream, build_redactor())
+    events = SignallingEventRecorder(StandardLibraryEventRecorder(configure_logging(handler)))
+    log_export = start_log_export(handler)
     ai_service = FakeAiService(serve_examples)
     app = create_app(
         build_settings(worker_database),
@@ -277,9 +287,17 @@ async def test_no_personal_or_ai_text_reaches_telemetry_or_ai_service(
         proposal_statuses = await propose_and_send(client, (staff, manager), ticket_id, corrected)
         escalation_statuses = await escalate_and_send(client, (staff, manager), scenario)
 
+    handler.stop_export()
     logs = log_stream.getvalue()
+    exported_logs = log_records_as_text(log_export)
     spans = spans_as_text(exported_spans)
+    metrics = repr(metric_attributes(exported_metrics))
     forbidden = (*scenario.seeded_values, scenario.message, PRIVATE_WORDS, *AI_TEXTS)
+    assert [value for value in forbidden if value in exported_logs] == []
+    assert [value for value in forbidden if value in metrics] == []
+    assert "'event': 'suggestion.completed'" in exported_logs
+    assert "'supportiq.suggestion.outcomes'" in metrics
+    assert "'supportiq.staff.decisions'" in metrics
     assert proposal_statuses == (httpx.codes.CREATED, httpx.codes.CREATED)
     assert escalation_statuses == (httpx.codes.CREATED, httpx.codes.CREATED)
     sent_to_ai_service = ai_service.sent_text()

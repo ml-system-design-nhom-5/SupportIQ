@@ -1,0 +1,564 @@
+{
+  "id": null,
+  "uid": "supportiq-backend",
+  "title": "Backend",
+  "description": "Requests per second, 5xx share, and p50 and p95 latency of backend by route, its log lines per level, and its newest warning and error lines with their trace IDs (the telemetry export and dashboards design, Dashboards). The variable route selects the routes. The hidden constants *_selector hold the label selectors of each service, the one place to change when a store names a label otherwise.",
+  "tags": [
+    "supportiq"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "SupportIQ dashboards",
+      "tags": [
+        "supportiq"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "icon": "external link",
+      "tooltip": "",
+      "url": ""
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Requests by route",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Requests per second by route",
+      "description": "From http.server.request.duration of backend: the requests of the selected routes.",
+      "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 0,
+        "y": 1
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (http_route) (rate(http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=~\"${route}\"}[$__rate_interval]))",
+          "legendFormat": "{{http_route}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "interval": "2m"
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "5xx share of the selected routes",
+      "description": "From http.server.request.duration of backend: the share of responses with a 5xx status, of the selected routes. Over the time range of the dashboard. Red above 1 %, the error rate of NFR-08. It informs whether a release of backend is rolled back. Owner: the owner of backend. First action: filter by route, open the newest error line and its trace.",
+      "gridPos": {
+        "h": 8,
+        "w": 4,
+        "x": 10,
+        "y": 1
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "(sum(((increase(http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=~\"${route}\", http_response_status_code=~\"5..\"}[$__range]) and http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=~\"${route}\", http_response_status_code=~\"5..\"} offset $__range) or (last_over_time(http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=~\"${route}\", http_response_status_code=~\"5..\"}[$__range]) unless http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=~\"${route}\", http_response_status_code=~\"5..\"} offset $__range))) or vector(0)) / sum(((increase(http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=~\"${route}\"}[$__range]) and http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=~\"${route}\"} offset $__range) or (last_over_time(http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=~\"${route}\"}[$__range]) unless http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=~\"${route}\"} offset $__range)))",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.010001
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "5xx share by route",
+      "description": "From http.server.request.duration of backend: the share of responses with a 5xx status, by route. The line is the error rate of NFR-08, 1 %.",
+      "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 14,
+        "y": 1
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "(sum by (http_route) (rate(http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=~\"${route}\", http_response_status_code=~\"5..\"}[$__rate_interval])) or 0 * sum by (http_route) (rate(http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=~\"${route}\"}[$__rate_interval]))) / sum by (http_route) (rate(http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=~\"${route}\"}[$__rate_interval]))",
+          "legendFormat": "{{http_route}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.01
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "interval": "2m"
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Latency p50 and p95 by route",
+      "description": "From http.server.request.duration of backend: the latency of the selected routes.",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket{${backend_metric_selector}, http_route=~\"${route}\"}[$__rate_interval])))",
+          "legendFormat": "{{http_route}} p50",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le, http_route) (rate(http_server_request_duration_seconds_bucket{${backend_metric_selector}, http_route=~\"${route}\"}[$__rate_interval])))",
+          "legendFormat": "{{http_route}} p95",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "interval": "2m"
+    },
+    {
+      "id": 6,
+      "type": "row",
+      "title": "Log lines",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 17
+      },
+      "panels": []
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Log lines per level",
+      "description": "From Loki: the log lines of backend per level, in each interval of the graph.",
+      "gridPos": {
+        "h": 9,
+        "w": 10,
+        "x": 0,
+        "y": 18
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (level) (count_over_time({${backend_log_selector}} [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{level}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: lines",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "logs",
+      "title": "Newest warning and error lines",
+      "description": "From Loki: the newest warning and error lines of backend, each with its trace ID; open the trace in Ticket trace.",
+      "gridPos": {
+        "h": 9,
+        "w": 14,
+        "x": 10,
+        "y": 18
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "editorMode": "code",
+          "expr": "{${backend_log_selector}} | level=~\"warning|error\" | line_format \"trace_id={{.trace_id}} {{__line__}}\"",
+          "queryType": "range",
+          "maxLines": 100
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      }
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "templating": {
+    "list": [
+      {
+        "type": "datasource",
+        "name": "metrics",
+        "label": "Metrics",
+        "query": "prometheus",
+        "regex": "",
+        "current": {},
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "refresh": 1,
+        "skipUrlSync": false
+      },
+      {
+        "type": "datasource",
+        "name": "logs",
+        "label": "Logs",
+        "query": "loki",
+        "regex": "",
+        "current": {},
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "refresh": 1,
+        "skipUrlSync": false
+      },
+      {
+        "type": "constant",
+        "name": "backend_metric_selector",
+        "label": "backend_metric_selector",
+        "description": "The label selector of the metrics of backend: the resource attribute service.name as the metric store names it. The one place to change when the store names it otherwise.",
+        "query": "job=\"backend\"",
+        "hide": 2,
+        "skipUrlSync": true
+      },
+      {
+        "type": "constant",
+        "name": "backend_log_selector",
+        "label": "backend_log_selector",
+        "description": "The stream selector of the log lines of backend: the resource attribute service.name as the log store names it. The one place to change when the store names it otherwise.",
+        "query": "service_name=\"backend\"",
+        "hide": 2,
+        "skipUrlSync": true
+      },
+      {
+        "type": "query",
+        "name": "route",
+        "label": "Route",
+        "description": "The route templates of backend, from http.route of http.server.request.duration. All selects every route.",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${metrics}"
+        },
+        "definition": "label_values(http_server_request_duration_seconds_count{${backend_metric_selector}}, http_route)",
+        "query": {
+          "query": "label_values(http_server_request_duration_seconds_count{${backend_metric_selector}}, http_route)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "options": [],
+        "refresh": 2,
+        "regex": "",
+        "sort": 1,
+        "hide": 0,
+        "skipUrlSync": false
+      }
+    ]
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "version": 1,
+  "weekStart": ""
+}

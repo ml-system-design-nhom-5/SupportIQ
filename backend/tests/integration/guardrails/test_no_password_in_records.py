@@ -14,6 +14,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from app.accounts import PasswordHash
 from app.composition_root.process_logging import build_redactor
 from app.platform.adapters.logging_setup import (
+    JsonLogHandler,
     StandardLibraryEventRecorder,
     configure_logging,
 )
@@ -78,7 +79,9 @@ async def test_no_password_reaches_a_record_a_response_a_log_line_or_a_span(
     )
     staff_id = await builder.account(AccountSpec("staff", login_name=STAFF_LOGIN_NAME))
     log_stream = io.StringIO()
-    events = StandardLibraryEventRecorder(configure_logging(log_stream, build_redactor()))
+    events = StandardLibraryEventRecorder(
+        configure_logging(JsonLogHandler(log_stream, build_redactor()))
+    )
 
     async with running_client(build_settings(worker_database), events, FakeClock()) as client:
         responses = await send_every_password(client, staff_id)

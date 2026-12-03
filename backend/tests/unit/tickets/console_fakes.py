@@ -15,6 +15,7 @@ from app.accounts import (
     SupportRole,
 )
 from app.idempotency import IdempotencyGuard, IdempotencyKey, StoredResponse
+from app.platform import BackendError
 from app.suggestions import (
     Suggestion,
     SuggestionStarter,
@@ -47,6 +48,7 @@ from tests.unit.platform.fakes import (
     FakeTransactionRunner,
     FixedTraceContext,
     RecordingEventRecorder,
+    RecordingMetricRecorder,
     RecordingStepTracer,
     SequentialIdGenerator,
 )
@@ -97,6 +99,7 @@ class ConsoleHarness:
     records: FakeCustomerRecords
     audit: FakeAuditLog
     events: RecordingEventRecorder
+    metrics: RecordingMetricRecorder
     queue: RecordingSuggestionQueue
     ai_service: FakeAiService
     transactions: FakeTransactionRunner[ConsoleStores]
@@ -107,9 +110,11 @@ def build_console_harness(
     *tickets: ConsoleTicket,
     ai_service: FakeAiService | None = None,
     restorer: FakeRestorer | None = None,
+    commit_failure: BackendError | None = None,
 ) -> ConsoleHarness:
     fakes = _FakeStores.of(tickets)
     events = RecordingEventRecorder()
+    metrics = RecordingMetricRecorder()
     queue = RecordingSuggestionQueue()
     service = ai_service or FakeAiService()
     return ConsoleHarness(
@@ -122,10 +127,13 @@ def build_console_harness(
         records=fakes.records,
         audit=fakes.audit,
         events=events,
+        metrics=metrics,
         queue=queue,
         ai_service=service,
-        transactions=FakeTransactionRunner(fakes.to_console_stores(restorer or FakeRestorer())),
-        ports=_build_ports(events, queue, service),
+        transactions=FakeTransactionRunner(
+            fakes.to_console_stores(restorer or FakeRestorer()), commit_failure=commit_failure
+        ),
+        ports=_build_ports(events, metrics, queue, service),
     )
 
 
@@ -251,7 +259,10 @@ class _FakeStores:
 
 
 def _build_ports(
-    events: RecordingEventRecorder, queue: RecordingSuggestionQueue, ai_service: FakeAiService
+    events: RecordingEventRecorder,
+    metrics: RecordingMetricRecorder,
+    queue: RecordingSuggestionQueue,
+    ai_service: FakeAiService,
 ) -> ConsolePorts:
     clock = FakeClock()
     return ConsolePorts(
@@ -261,6 +272,8 @@ def _build_ports(
         ids=SequentialIdGenerator(start=500),
         traces=FixedTraceContext(),
         events=events,
+        staff_metrics=metrics,
+        ai_service_metrics=metrics,
         steps=RecordingStepTracer(),
         starter=SuggestionStarter(
             SuggestionStarterPorts(
@@ -268,6 +281,7 @@ def _build_ports(
                 ids=SequentialIdGenerator(start=900),
                 traces=FixedTraceContext(),
                 events=events,
+                suggestion_metrics=metrics,
                 queue=queue,
                 progress=RecordingProgressNotifier(),
             )

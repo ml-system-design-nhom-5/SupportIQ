@@ -114,6 +114,12 @@ case "$*" in
       "${SEED_PASSWORD_CUSTOMER-unset}" "${COMPOSE_PROJECT_NAME-unset}" \
       "${LOCAL_GRAFANA_ADMIN_PASSWORD-unset}" "${GEMINI_MODEL-unset}" "${GEMINI_API_KEY+set}" \
       "${LOCAL_RELEASE_FOLDER-unset}" "${COMPOSE_PROFILES-unset}" >> "$STUB_DOCKER_LOG"
+    # The names that compose.yaml takes from this environment without a value.
+    printf 'telemetry of up: TELEMETRY_EXPORTER=%s OTLP_ENDPOINT=%s\n' \
+      "${TELEMETRY_EXPORTER-unset}" "${OTLP_ENDPOINT-unset}" >> "$STUB_DOCKER_LOG"
+    printf 'links of up: VITE_GRAFANA_TRACE_URL=%s VITE_GRAFANA_SYSTEM_OVERVIEW_URL=%s VITE_GRAFANA_AI_PIPELINE_URL=%s\n' \
+      "${VITE_GRAFANA_TRACE_URL-unset}" "${VITE_GRAFANA_SYSTEM_OVERVIEW_URL-unset}" \
+      "${VITE_GRAFANA_AI_PIPELINE_URL-unset}" >> "$STUB_DOCKER_LOG"
     if [ -n "${STUB_UP_RECORDS_SIGNALS:-}" ]; then
       trap 'echo "stub up got SIGINT" >> "$STUB_DOCKER_LOG"; exit 130' INT
       trap 'echo "stub up got SIGTERM" >> "$STUB_DOCKER_LOG"; exit 143' TERM
@@ -1733,6 +1739,70 @@ test_observability_takes_the_grafana_password_of_the_environment() {
   expect_status 0
   [ -z "$(secret_value LOCAL_GRAFANA_ADMIN_PASSWORD)" ] || fail_test "it was written to the file"
   expect_no_output chosen-by-the-user
+}
+
+# Both ups, of ai-service and otel-lgtm first and then of every part, get the settings that
+# compose.yaml passes to backend and ai-service.
+test_observability_sends_the_telemetry_of_backend_and_ai_service_to_otel_lgtm() {
+  given_ai_with_a_key_in_the_environment
+  run_script start --observability --yes
+  expect_status 0
+  [ "$(grep -cxF 'telemetry of up: TELEMETRY_EXPORTER=otlp_local OTLP_ENDPOINT=http://otel-lgtm:4318' "$root/docker.log")" -eq 2 ] \
+    || fail_test "expected the telemetry settings of otel-lgtm in both ups"
+}
+
+test_observability_gives_frontend_the_links_to_the_local_dashboards() {
+  local origin
+  origin="http://127.0.0.1:$(port_of LOCAL_GRAFANA_PORT)"
+  run_script start --without-ai --observability --yes
+  expect_status 0
+  expect_logged "links of up: VITE_GRAFANA_TRACE_URL=$origin/d/supportiq-ticket-trace/ticket-trace?var-trace_id={trace_id} VITE_GRAFANA_SYSTEM_OVERVIEW_URL=$origin/d/supportiq-system-overview/system-overview VITE_GRAFANA_AI_PIPELINE_URL=$origin/d/supportiq-ai-pipeline/ai-pipeline"
+  expect_output "Its home dashboard is System overview, and the folder SupportIQ holds the six dashboards."
+}
+
+# compose.yaml names these settings without a value, so a value of the shell would reach the
+# containers; the start clears them.
+test_without_observability_no_telemetry_setting_or_link_is_set_even_from_the_shell() {
+  given_ai_with_a_key_in_the_environment
+  TELEMETRY_EXPORTER=otlp OTLP_ENDPOINT=https://telemetry.invalid \
+    VITE_GRAFANA_TRACE_URL='https://grafana.invalid/{trace_id}' \
+    VITE_GRAFANA_SYSTEM_OVERVIEW_URL=https://grafana.invalid/overview \
+    VITE_GRAFANA_AI_PIPELINE_URL=https://grafana.invalid/pipeline run_script start --yes
+  expect_status 0
+  [ "$(grep -cxF 'telemetry of up: TELEMETRY_EXPORTER=unset OTLP_ENDPOINT=unset' "$root/docker.log")" -eq 2 ] \
+    || fail_test "expected no telemetry setting in both ups"
+  [ "$(grep -cxF 'links of up: VITE_GRAFANA_TRACE_URL=unset VITE_GRAFANA_SYSTEM_OVERVIEW_URL=unset VITE_GRAFANA_AI_PIPELINE_URL=unset' "$root/docker.log")" -eq 2 ] \
+    || fail_test "expected no Grafana link in both ups"
+  expect_not_logged ".invalid"
+  expect_no_output "System overview"
+}
+
+# The lines of one service of compose.yaml, from its name to the next name at the same depth.
+compose_service() {
+  awk -v service="  $1:" '$0 == service { inside = 1; next } /^  [a-z-]+:$/ { inside = 0 } inside' \
+    "$root/deploy/local/compose.yaml"
+}
+
+# Compose never runs in these tests, so this reads how compose.yaml passes what the start sets:
+# by name without a value, never empty, so without --observability the containers lack them.
+test_compose_names_the_telemetry_settings_and_the_links_without_a_value() {
+  local compose="$root/deploy/local/compose.yaml"
+  grep -qxF '  TELEMETRY_EXPORTER:' "$compose" || fail_test "TELEMETRY_EXPORTER has a value"
+  grep -qxF '  OTLP_ENDPOINT:' "$compose" || fail_test "OTLP_ENDPOINT has a value"
+  compose_service backend | grep -qxF '      <<: [*backend-settings, *telemetry-settings]' \
+    || fail_test "backend lacks the telemetry settings"
+  compose_service ai-service | grep -qxF '      <<: *telemetry-settings' \
+    || fail_test "ai-service lacks the telemetry settings"
+  compose_service ai-service | grep -qxF '      - telemetry' \
+    || fail_test "ai-service is not on the network of otel-lgtm"
+  compose_service frontend | grep -qxF '      VITE_GRAFANA_TRACE_URL:' \
+    || fail_test "frontend lacks the trace link without a value"
+  compose_service frontend | grep -qxF '      VITE_GRAFANA_SYSTEM_OVERVIEW_URL:' \
+    || fail_test "frontend lacks the System overview link without a value"
+  compose_service frontend | grep -qxF '      VITE_GRAFANA_AI_PIPELINE_URL:' \
+    || fail_test "frontend lacks the AI pipeline link without a value"
+  ! grep -v '^ *#' "$compose" | grep -qE 'OTLP_AUTHORIZATION_HEADER|TRACE_EXPORTER:|OTLP_TRACES_ENDPOINT|localhost' \
+    || fail_test "compose.yaml passes an authorization header, an old setting, or localhost"
 }
 
 # ----- failures and interruptions -----

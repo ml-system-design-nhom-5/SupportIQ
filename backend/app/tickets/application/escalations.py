@@ -28,6 +28,7 @@ from app.tickets.application.console_actions import (
     join_reason_codes,
     load_display_name,
     record_decision_event,
+    record_decision_metrics,
     save_decision,
 )
 from app.tickets.application.console_ports import (
@@ -128,6 +129,7 @@ class CreateEscalation:
             await transaction.commit()
         self._ports.events.record(EventName.TICKET_ESCALATED, ticket_id=ticket_id)
         record_decision_event(self._ports, ticket_id, decision)
+        record_decision_metrics(self._ports, decision)
         return response
 
     async def _escalate(

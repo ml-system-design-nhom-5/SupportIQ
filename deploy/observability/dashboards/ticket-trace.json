@@ -1,0 +1,263 @@
+{
+  "id": null,
+  "uid": "supportiq-ticket-trace",
+  "title": "Ticket trace",
+  "description": "Search by ticket ID or trace ID; the full trace with its log lines (LOG-27; the telemetry export and dashboards design, Dashboards).",
+  "tags": [
+    "supportiq"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "SupportIQ dashboards",
+      "tags": [
+        "supportiq"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "icon": "external link",
+      "tooltip": "",
+      "url": ""
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "How to use",
+      "description": "",
+      "gridPos": {
+        "h": 3,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Enter a **ticket ID** to list the traces of the ticket, then select a trace ID; or enter a **trace ID**, as the developer details of the console link here in dev mode. The trace and its log lines of backend and ai-service follow."
+      }
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Traces of the ticket",
+      "description": "From Tempo: the traces with a span whose attribute ticket_id is the ticket ID (LOG-07). The duration is in milliseconds. Select a trace ID to show that trace.",
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 3
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "${traces}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "${traces}"
+          },
+          "queryType": "traceql",
+          "query": "{ span.ticket_id = \"${ticket_id}\" }",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "traceID"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Show this trace",
+                    "url": "/d/supportiq-ticket-trace/ticket-trace?var-ticket_id=${ticket_id}&var-trace_id=${__value.raw}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "id": 3,
+      "type": "traces",
+      "title": "Trace",
+      "description": "From Tempo: the trace of the trace ID, with the spans of backend and, from phase B of the telemetry export and dashboards design, the step spans of ai-service.",
+      "gridPos": {
+        "h": 14,
+        "w": 24,
+        "x": 0,
+        "y": 10
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "${traces}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "${traces}"
+          },
+          "queryType": "traceql",
+          "query": "${trace_id}",
+          "limit": 20
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "logs",
+      "title": "Log lines of the trace",
+      "description": "From Loki: the log lines whose trace context is the trace ID, of backend and, from phase B of the telemetry export and dashboards design, of ai-service. The hidden constant log_selector holds the stream selector.",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "editorMode": "code",
+          "expr": "{${log_selector}} | trace_id = \"${trace_id}\" | trace_id != \"\"",
+          "queryType": "range",
+          "maxLines": 100
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      }
+    }
+  ],
+  "refresh": "",
+  "schemaVersion": 39,
+  "templating": {
+    "list": [
+      {
+        "type": "datasource",
+        "name": "traces",
+        "label": "Traces",
+        "query": "tempo",
+        "regex": "",
+        "current": {},
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "refresh": 1,
+        "skipUrlSync": false
+      },
+      {
+        "type": "datasource",
+        "name": "logs",
+        "label": "Logs",
+        "query": "loki",
+        "regex": "",
+        "current": {},
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "refresh": 1,
+        "skipUrlSync": false
+      },
+      {
+        "type": "textbox",
+        "name": "ticket_id",
+        "label": "Ticket ID",
+        "description": "The ID of a ticket, a span attribute (LOG-07).",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [],
+        "hide": 0,
+        "skipUrlSync": false
+      },
+      {
+        "type": "textbox",
+        "name": "trace_id",
+        "label": "Trace ID",
+        "description": "The ID of one trace, as the developer details show it.",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [],
+        "hide": 0,
+        "skipUrlSync": false
+      },
+      {
+        "type": "constant",
+        "name": "log_selector",
+        "label": "log_selector",
+        "description": "The stream selector of the log lines of backend and ai-service: the resource attribute service.name as the log store names it. The one place to change when the store names it otherwise.",
+        "query": "service_name=~\"backend|ai-service\"",
+        "hide": 2,
+        "skipUrlSync": true
+      }
+    ]
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "version": 1,
+  "weekStart": ""
+}

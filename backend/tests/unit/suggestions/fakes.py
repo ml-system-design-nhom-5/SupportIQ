@@ -35,6 +35,7 @@ from app.suggestions import (
     SuggestionProgress,
     SuggestionRequest,
     SuggestionTicketId,
+    SupersededSuggestion,
     TicketForSuggestion,
     TicketMessage,
     UnavailablePart,
@@ -104,23 +105,25 @@ class FakeSuggestionStore:
 
     async def cancel_pending_suggestions(
         self, ticket_id: SuggestionTicketId, completed_at: datetime
-    ) -> tuple[SuggestionId, ...]:
+    ) -> tuple[SupersededSuggestion, ...]:
         """Cancel the pending parts of the ticket's suggestions and end their jobs."""
         del completed_at
         self._fail_when_chosen()
-        cancelled: list[SuggestionId] = []
+        cancelled: list[SupersededSuggestion] = []
         for suggestion_id, suggestion in tuple(self.data.suggestions.items()):
             if suggestion.ticket_id != ticket_id:
                 continue
             self.data.jobs[suggestion_id].state = JobState.DONE
             if suggestion.has_pending_part:
-                cancelled.append(suggestion_id)
+                cancelled.append(
+                    SupersededSuggestion(suggestion_id, suggestion.trigger, suggestion.created_at)
+                )
                 self.data.suggestions[suggestion_id] = replace(
                     suggestion,
                     analysis=_cancel(suggestion.analysis),
                     draft=_cancel(suggestion.draft),
                 )
-        return tuple(sorted(cancelled))
+        return tuple(sorted(cancelled, key=lambda superseded: superseded.suggestion_id))
 
     async def insert_suggestion(self, suggestion: NewSuggestion) -> None:
         """Insert a suggestion with two pending parts and a queued job."""

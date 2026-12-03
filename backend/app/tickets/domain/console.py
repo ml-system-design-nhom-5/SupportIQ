@@ -6,7 +6,7 @@ computed by the same rules, so the console never offers an action that a check w
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import ClassVar, Literal
 
@@ -173,6 +173,26 @@ def check_suggestion_is_current(ticket: ConsoleTicket, suggestion_id: Suggestion
     """
     if suggestion_id is not None and suggestion_id != ticket.current_suggestion_id:
         raise SuggestionSupersededError
+
+
+def compute_handling_time(ticket: ConsoleTicket, replied_at: datetime) -> timedelta | None:
+    """Measure the handling time that a reply ends, as the report counts it (NFR-11).
+
+    The handling clock starts at the first view and stops at the reply. The report counts only
+    a ticket whose first view is no later than its reply, so a ticket that nobody opened before
+    its reply has no handling time (contracts v1 design, Reports).
+
+    Args:
+        ticket: The ticket that the reply closes, as the reply's transaction locked it.
+        replied_at: When the reply is sent, which is when the ticket closes.
+
+    Returns:
+        The time from the first view to the reply; None when no view came before the reply.
+    """
+    started_at = ticket.handling_started_at
+    if started_at is None or started_at > replied_at:
+        return None
+    return replied_at - started_at
 
 
 def _check_open(ticket: ConsoleTicket) -> None:
