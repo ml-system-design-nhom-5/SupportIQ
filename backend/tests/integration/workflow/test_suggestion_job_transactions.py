@@ -61,6 +61,7 @@ from tests.unit.platform.fakes import (
     FakeClock,
     FixedTraceContext,
     RecordingEventRecorder,
+    RecordingMetricRecorder,
     RecordingStepTracer,
     SequentialIdGenerator,
 )
@@ -145,6 +146,9 @@ def build_job_runner(engine: AsyncEngine, ai_service: AiService) -> SuggestionJo
             ids=SequentialIdGenerator(),
             traces=FixedTraceContext(),
             events=RecordingEventRecorder(),
+            suggestion_metrics=RecordingMetricRecorder(),
+            ai_service_metrics=RecordingMetricRecorder(),
+            job_metrics=RecordingMetricRecorder(),
             steps=RecordingStepTracer(),
             progress=RecordingProgressNotifier(),
         ),

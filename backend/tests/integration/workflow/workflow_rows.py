@@ -58,6 +58,7 @@ from tests.unit.platform.fakes import (
     FakeClock,
     FixedTraceContext,
     RecordingEventRecorder,
+    RecordingMetricRecorder,
     SequentialIdGenerator,
 )
 from tests.unit.suggestions.fakes import RecordingProgressNotifier, RecordingSuggestionQueue
@@ -153,6 +154,7 @@ async def start_suggestion(
             ids=SequentialIdGenerator(builder.next_number()),
             traces=FixedTraceContext(),
             events=RecordingEventRecorder(),
+            suggestion_metrics=RecordingMetricRecorder(),
             queue=RecordingSuggestionQueue(),
             progress=RecordingProgressNotifier(),
         )

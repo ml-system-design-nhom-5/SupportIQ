@@ -1,10 +1,11 @@
 # The smoke tests of the local run of the whole system (docs/design/local-run.md, Testing and
-# evaluation). local-run-compose: the script tests, then a first start of the Compose way without
-# AI, its health checks and a sign-in through each origin, a stop, and a second start without
-# --yes and without a terminal, which must ask nothing and keep the data. local-run-compose-ai:
-# the same with AI, from the pinned release, plus the readiness of ai-service and a check that no
-# text was sent to the LLM. Each check runs once. Every workflow follows the convention in
-# docs/guides/repository-checks.md.
+# evaluation). local-run-compose: the script tests, the unit tests of the dashboard check of
+# deploy/observability/ (Python standard library only), then a first start of the Compose way
+# without AI, its health checks and a sign-in through each origin, a stop, and a second start
+# without --yes and without a terminal, which must ask nothing and keep the data.
+# local-run-compose-ai: the same with AI, from the pinned release, plus the readiness of
+# ai-service and a check that no text was sent to the LLM. Each check runs once. Every workflow
+# follows the convention in docs/guides/repository-checks.md.
 name: local-run
 
 on:
@@ -35,6 +36,10 @@ jobs:
           persist-credentials: false
       - name: Run the script tests of local-run.sh
         run: deploy/local/tests/test-local-run.sh
+      - name: Run the unit tests of the dashboard check
+        run: >-
+          python3 -I -B -m unittest discover
+          -s deploy/observability/tests -t deploy/observability/tests
       - name: Start the local run with Compose, without AI
         run: deploy/local/local-run.sh start --without-ai --yes
       - name: Show the parts and their health

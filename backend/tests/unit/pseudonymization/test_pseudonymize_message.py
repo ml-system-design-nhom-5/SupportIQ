@@ -6,7 +6,13 @@ import pytest
 
 from app.audit import AuditEventType
 from app.commerce import OrderId
-from app.platform import DatabaseUnavailableError, EventName
+from app.platform import (
+    BackendError,
+    DatabaseUnavailableError,
+    EventName,
+    MetricName,
+    PseudonymizationOutcome,
+)
 from app.pseudonymization import (
     Detector,
     DetectorError,
@@ -35,6 +41,7 @@ from tests.unit.platform.fakes import (
     FakeTransactionRunner,
     FixedTraceContext,
     RecordingEventRecorder,
+    RecordingMetricRecorder,
     RecordingStepTracer,
     SequentialIdGenerator,
 )
@@ -119,6 +126,7 @@ class Harness:
     pseudonyms: FakePseudonymMapStore
     audit: FakeAuditLog
     events: RecordingEventRecorder
+    metrics: RecordingMetricRecorder
     transactions: FakeTransactionRunner[PseudonymizationStores]
 
 
@@ -126,12 +134,15 @@ def build_harness(
     detectors: tuple[Detector, ...] = DETECTORS,
     records: FakeCustomerRecords | None = None,
     pseudonyms: FakePseudonymMapStore | None = None,
+    commit_failure: BackendError | None = None,
 ) -> Harness:
     store = pseudonyms or FakePseudonymMapStore()
     audit = FakeAuditLog()
     events = RecordingEventRecorder()
+    metrics = RecordingMetricRecorder()
     transactions = FakeTransactionRunner(
-        PseudonymizationStores(store, records or FakeCustomerRecords(), audit)
+        PseudonymizationStores(store, records or FakeCustomerRecords(), audit),
+        commit_failure=commit_failure,
     )
     use_case = PseudonymizeMessage(
         transactions,
@@ -141,10 +152,11 @@ def build_harness(
             ids=SequentialIdGenerator(),
             traces=FixedTraceContext(),
             events=events,
+            pseudonymization_metrics=metrics,
             steps=RecordingStepTracer(),
         ),
     )
-    return Harness(use_case, store, audit, events, transactions)
+    return Harness(use_case, store, audit, events, metrics, transactions)
 
 
 def ticket_message(message: str = MESSAGE) -> MessageToPseudonymize:
@@ -343,3 +355,60 @@ async def test_restore_logs_once_when_a_pseudonym_is_missing_from_the_map() -> N
 
     assert restored == ("Hi Lan Tran", "[NAME_2] and [NAME_3]")
     assert events.names() == (EventName.PSEUDONYM_RESTORE_FAILED,)
+
+
+@pytest.mark.anyio
+async def test_a_committed_run_counts_one_succeeded_outcome() -> None:
+    harness = build_harness()
+
+    await harness.pseudonymize.pseudonymize(ticket_message())
+
+    (reading,) = harness.metrics.readings
+    assert reading.name is MetricName.PSEUDONYMIZATION_OUTCOMES
+    assert reading.attributes == {"outcome": PseudonymizationOutcome.SUCCEEDED.value}
+
+
+@pytest.mark.anyio
+async def test_a_failed_run_counts_one_failed_outcome_once_its_audit_entry_commits() -> None:
+    harness = build_harness((*DETECTORS, FailingDetector()))
+
+    with pytest.raises(DetectorError):
+        await harness.pseudonymize.pseudonymize(ticket_message())
+
+    (reading,) = harness.metrics.readings
+    assert reading.name is MetricName.PSEUDONYMIZATION_OUTCOMES
+    assert reading.attributes == {"outcome": PseudonymizationOutcome.FAILED.value}
+
+
+@pytest.mark.anyio
+async def test_a_run_whose_commit_fails_counts_no_outcome() -> None:
+    harness = build_harness(commit_failure=DatabaseUnavailableError())
+
+    with pytest.raises(DatabaseUnavailableError):
+        await harness.pseudonymize.pseudonymize(ticket_message())
+
+    assert harness.metrics.readings == []
+
+
+@pytest.mark.anyio
+async def test_a_failure_whose_audit_entry_does_not_commit_counts_no_outcome() -> None:
+    harness = build_harness(
+        (*DETECTORS, FailingDetector()), commit_failure=DatabaseUnavailableError()
+    )
+
+    with pytest.raises(DatabaseUnavailableError):
+        await harness.pseudonymize.pseudonymize(ticket_message())
+
+    assert harness.metrics.readings == []
+
+
+@pytest.mark.anyio
+async def test_a_storage_error_counts_no_outcome() -> None:
+    harness = build_harness(
+        pseudonyms=FakePseudonymMapStore(insert_failure=DatabaseUnavailableError())
+    )
+
+    with pytest.raises(DatabaseUnavailableError):
+        await harness.pseudonymize.pseudonymize(ticket_message())
+
+    assert harness.metrics.readings == []

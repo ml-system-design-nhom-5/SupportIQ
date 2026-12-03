@@ -25,6 +25,7 @@ from app.platform import (
     ErrorCode,
     EventLevel,
     EventName,
+    MetricName,
     SpanName,
 )
 from app.suggestions import (
@@ -36,7 +37,11 @@ from app.suggestions import (
     GetConsoleKbDocumentVersion,
     KbDocumentVersionNotFoundError,
 )
-from tests.unit.platform.fakes import RecordingEventRecorder, RecordingStepTracer
+from tests.unit.platform.fakes import (
+    RecordingEventRecorder,
+    RecordingMetricRecorder,
+    RecordingStepTracer,
+)
 from tests.unit.suggestions.builders import (
     DOCUMENT_ID,
     DOCUMENT_VERSION,
@@ -55,13 +60,16 @@ ADMIN = InternalPrincipal(AccountId("00000000-0000-4000-8000-0000000000ad"), Int
 
 
 def build_read(
-    ai_service: FakeAiService, steps: RecordingStepTracer | None = None
+    ai_service: FakeAiService,
+    steps: RecordingStepTracer | None = None,
+    metrics: RecordingMetricRecorder | None = None,
 ) -> tuple[GetConsoleKbDocumentVersion, RecordingEventRecorder]:
     events = RecordingEventRecorder()
     ports = AiServiceReadPorts(
         authorizer=Authorizer(events),
         ai_service=ai_service,
         events=events,
+        ai_service_metrics=metrics or RecordingMetricRecorder(),
         steps=steps or RecordingStepTracer(),
     )
     return GetConsoleKbDocumentVersion(ports), events
@@ -155,3 +163,23 @@ async def test_a_contract_error_is_recorded_once_at_error_and_is_an_internal_err
     assert recorded.name is EventName.AI_SERVICE_CONTRACT_VIOLATED
     assert recorded.attributes == {"ai_service_operation": "getKbDocumentVersion"}
     assert EVENT_DESCRIPTIONS[recorded.name].level is EventLevel.ERROR
+
+
+@pytest.mark.parametrize(
+    ("failure", "refusal"),
+    [
+        (AiServiceUnavailableError(), AiServiceReadUnavailableError),
+        (AiServiceContractError(), AiServiceReadContractError),
+    ],
+    ids=["unavailable", "contract"],
+)
+async def test_a_failed_read_counts_one_unavailable_call(
+    failure: AiServiceUnavailableError, refusal: type[Exception]
+) -> None:
+    metrics = RecordingMetricRecorder()
+    read, _ = build_read(FakeAiService(kb_document_version=failure), metrics=metrics)
+
+    with pytest.raises(refusal):
+        await read.execute(DOCUMENT_ID, DOCUMENT_VERSION)
+
+    assert metrics.names() == (MetricName.AI_SERVICE_UNAVAILABLE,)

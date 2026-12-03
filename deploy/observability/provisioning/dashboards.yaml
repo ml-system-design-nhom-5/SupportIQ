@@ -1,0 +1,24 @@
+# The dashboards of SupportIQ in the local Grafana of otel-lgtm (docs/design/
+# telemetry-export-and-dashboards.md, Dashboards, statement 2). deploy/local/compose.yaml mounts
+# this file, read-only, into the dashboard provisioning folder of Grafana, beside the provider of
+# the image, and the folder deploy/observability/dashboards/, read-only, at
+# /srv/supportiq/dashboards. Grafana Cloud does not read this file: an Editor imports the same
+# dashboard files there (deploy/README.md, Setup order, step 9).
+apiVersion: 1
+
+providers:
+  - name: supportiq
+    orgId: 1
+    type: file
+    # One folder for the six dashboards, so the links bar of each reaches the others.
+    folder: SupportIQ
+    folderUid: supportiq
+    # The files in git are the source (LOG-26): Grafana neither deletes a provisioned dashboard
+    # nor saves a change over it. To change a dashboard, edit its file, or export it from
+    # Grafana and commit the file; Grafana reads the folder again within this interval.
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /srv/supportiq/dashboards
+      foldersFromFilesStructure: false

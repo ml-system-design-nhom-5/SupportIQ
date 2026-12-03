@@ -1,0 +1,716 @@
+{
+  "id": null,
+  "uid": "supportiq-staff-outcomes",
+  "title": "Staff outcomes",
+  "description": "Approve, edit, reject, and escalate rates by intent, staff reason codes by decision, and the handling time, assisted against manual (LOG-27; the telemetry export and dashboards design, Dashboards). Telemetry is disposable: the report of FR-10 comes from the records of backend, never from here (LOG-33). The hidden constants *_selector hold the label selectors of each service, the one place to change when a store names a label otherwise.",
+  "tags": [
+    "supportiq"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "SupportIQ dashboards",
+      "tags": [
+        "supportiq"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "icon": "external link",
+      "tooltip": "",
+      "url": ""
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Decisions by intent",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "bargauge",
+      "title": "Decisions",
+      "description": "From supportiq.staff.decisions of backend: the staff decisions by type, all intents. Over the time range of the dashboard.",
+      "gridPos": {
+        "h": 8,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (decision) (((increase(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) and supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) unless supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range)))",
+          "legendFormat": "{{decision}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: decisions",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "maxVizHeight": 300
+      }
+    },
+    {
+      "id": 3,
+      "type": "bargauge",
+      "title": "Approve rate by intent",
+      "description": "From supportiq.staff.decisions of backend: the share of approve among the staff decisions of each intent. Over the time range of the dashboard.",
+      "gridPos": {
+        "h": 8,
+        "w": 5,
+        "x": 4,
+        "y": 1
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "(sum by (intent) (((increase(supportiq_staff_decisions_total{${backend_metric_selector}, decision=\"approve\"}[$__range]) and supportiq_staff_decisions_total{${backend_metric_selector}, decision=\"approve\"} offset $__range) or (last_over_time(supportiq_staff_decisions_total{${backend_metric_selector}, decision=\"approve\"}[$__range]) unless supportiq_staff_decisions_total{${backend_metric_selector}, decision=\"approve\"} offset $__range))) or 0 * sum by (intent) (((increase(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) and supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) unless supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range)))) / sum by (intent) (((increase(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) and supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) unless supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range)))",
+          "legendFormat": "{{intent}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "maxVizHeight": 300
+      }
+    },
+    {
+      "id": 4,
+      "type": "bargauge",
+      "title": "Edit rate by intent",
+      "description": "From supportiq.staff.decisions of backend: the share of edit among the staff decisions of each intent. Over the time range of the dashboard.",
+      "gridPos": {
+        "h": 8,
+        "w": 5,
+        "x": 9,
+        "y": 1
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "(sum by (intent) (((increase(supportiq_staff_decisions_total{${backend_metric_selector}, decision=\"edit\"}[$__range]) and supportiq_staff_decisions_total{${backend_metric_selector}, decision=\"edit\"} offset $__range) or (last_over_time(supportiq_staff_decisions_total{${backend_metric_selector}, decision=\"edit\"}[$__range]) unless supportiq_staff_decisions_total{${backend_metric_selector}, decision=\"edit\"} offset $__range))) or 0 * sum by (intent) (((increase(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) and supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) unless supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range)))) / sum by (intent) (((increase(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) and supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) unless supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range)))",
+          "legendFormat": "{{intent}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "maxVizHeight": 300
+      }
+    },
+    {
+      "id": 5,
+      "type": "bargauge",
+      "title": "Reject rate by intent",
+      "description": "From supportiq.staff.decisions of backend: the share of reject among the staff decisions of each intent. Over the time range of the dashboard.",
+      "gridPos": {
+        "h": 8,
+        "w": 5,
+        "x": 14,
+        "y": 1
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "(sum by (intent) (((increase(supportiq_staff_decisions_total{${backend_metric_selector}, decision=\"reject\"}[$__range]) and supportiq_staff_decisions_total{${backend_metric_selector}, decision=\"reject\"} offset $__range) or (last_over_time(supportiq_staff_decisions_total{${backend_metric_selector}, decision=\"reject\"}[$__range]) unless supportiq_staff_decisions_total{${backend_metric_selector}, decision=\"reject\"} offset $__range))) or 0 * sum by (intent) (((increase(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) and supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) unless supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range)))) / sum by (intent) (((increase(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) and supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) unless supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range)))",
+          "legendFormat": "{{intent}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "maxVizHeight": 300
+      }
+    },
+    {
+      "id": 6,
+      "type": "bargauge",
+      "title": "Escalate rate by intent",
+      "description": "From supportiq.staff.decisions of backend: the share of escalate among the staff decisions of each intent. Over the time range of the dashboard.",
+      "gridPos": {
+        "h": 8,
+        "w": 5,
+        "x": 19,
+        "y": 1
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "(sum by (intent) (((increase(supportiq_staff_decisions_total{${backend_metric_selector}, decision=\"escalate\"}[$__range]) and supportiq_staff_decisions_total{${backend_metric_selector}, decision=\"escalate\"} offset $__range) or (last_over_time(supportiq_staff_decisions_total{${backend_metric_selector}, decision=\"escalate\"}[$__range]) unless supportiq_staff_decisions_total{${backend_metric_selector}, decision=\"escalate\"} offset $__range))) or 0 * sum by (intent) (((increase(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) and supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) unless supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range)))) / sum by (intent) (((increase(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) and supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_staff_decisions_total{${backend_metric_selector}}[$__range]) unless supportiq_staff_decisions_total{${backend_metric_selector}} offset $__range)))",
+          "legendFormat": "{{intent}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "maxVizHeight": 300
+      }
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "Staff reason codes",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 9
+      },
+      "panels": []
+    },
+    {
+      "id": 8,
+      "type": "bargauge",
+      "title": "Staff reason codes by decision",
+      "description": "From supportiq.staff.reason_codes of backend: one count per staff reason code of a decision. Over the time range of the dashboard.",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 10
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (decision, reason_code) (((increase(supportiq_staff_reason_codes_total{${backend_metric_selector}}[$__range]) and supportiq_staff_reason_codes_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_staff_reason_codes_total{${backend_metric_selector}}[$__range]) unless supportiq_staff_reason_codes_total{${backend_metric_selector}} offset $__range)))",
+          "legendFormat": "{{decision}}: {{reason_code}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: reason codes",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "maxVizHeight": 300
+      }
+    },
+    {
+      "id": 9,
+      "type": "row",
+      "title": "Handling time (NFR-11)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 18
+      },
+      "panels": []
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Handling time p50, assisted",
+      "description": "From supportiq.ticket.handling.duration of backend, mode assisted: from the first view of a ticket to its reply. Over the time range of the dashboard.",
+      "gridPos": {
+        "h": 6,
+        "w": 8,
+        "x": 0,
+        "y": 19
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le) (((increase(supportiq_ticket_handling_duration_seconds_bucket{${backend_metric_selector}, mode=\"assisted\"}[$__range]) and supportiq_ticket_handling_duration_seconds_bucket{${backend_metric_selector}, mode=\"assisted\"} offset $__range) or (last_over_time(supportiq_ticket_handling_duration_seconds_bucket{${backend_metric_selector}, mode=\"assisted\"}[$__range]) unless supportiq_ticket_handling_duration_seconds_bucket{${backend_metric_selector}, mode=\"assisted\"} offset $__range))))",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Handling time p50, manual",
+      "description": "From supportiq.ticket.handling.duration of backend, mode manual: from the first view of a ticket to its reply. Over the time range of the dashboard.",
+      "gridPos": {
+        "h": 6,
+        "w": 8,
+        "x": 8,
+        "y": 19
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le) (((increase(supportiq_ticket_handling_duration_seconds_bucket{${backend_metric_selector}, mode=\"manual\"}[$__range]) and supportiq_ticket_handling_duration_seconds_bucket{${backend_metric_selector}, mode=\"manual\"} offset $__range) or (last_over_time(supportiq_ticket_handling_duration_seconds_bucket{${backend_metric_selector}, mode=\"manual\"}[$__range]) unless supportiq_ticket_handling_duration_seconds_bucket{${backend_metric_selector}, mode=\"manual\"} offset $__range))))",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 12,
+      "type": "gauge",
+      "title": "Assisted p50 as a share of manual p50",
+      "description": "From supportiq.ticket.handling.duration of backend: the assisted p50 over the manual p50. Over the time range of the dashboard. The marker at 80 % is the target of NFR-11, handling time at least 20 % shorter than manual; orange above it. A target, not an alert, so the panel never turns red. NFR-11 is measured by the product-value study, not by telemetry (LOG-33).",
+      "gridPos": {
+        "h": 6,
+        "w": 8,
+        "x": 16,
+        "y": 19
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le) (((increase(supportiq_ticket_handling_duration_seconds_bucket{${backend_metric_selector}, mode=\"assisted\"}[$__range]) and supportiq_ticket_handling_duration_seconds_bucket{${backend_metric_selector}, mode=\"assisted\"} offset $__range) or (last_over_time(supportiq_ticket_handling_duration_seconds_bucket{${backend_metric_selector}, mode=\"assisted\"}[$__range]) unless supportiq_ticket_handling_duration_seconds_bucket{${backend_metric_selector}, mode=\"assisted\"} offset $__range)))) / histogram_quantile(0.5, sum by (le) (((increase(supportiq_ticket_handling_duration_seconds_bucket{${backend_metric_selector}, mode=\"manual\"}[$__range]) and supportiq_ticket_handling_duration_seconds_bucket{${backend_metric_selector}, mode=\"manual\"} offset $__range) or (last_over_time(supportiq_ticket_handling_duration_seconds_bucket{${backend_metric_selector}, mode=\"manual\"}[$__range]) unless supportiq_ticket_handling_duration_seconds_bucket{${backend_metric_selector}, mode=\"manual\"} offset $__range))))",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 2,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.8000010000000001
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "sizing": "auto"
+      }
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "templating": {
+    "list": [
+      {
+        "type": "datasource",
+        "name": "metrics",
+        "label": "Metrics",
+        "query": "prometheus",
+        "regex": "",
+        "current": {},
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "refresh": 1,
+        "skipUrlSync": false
+      },
+      {
+        "type": "constant",
+        "name": "backend_metric_selector",
+        "label": "backend_metric_selector",
+        "description": "The label selector of the metrics of backend: the resource attribute service.name as the metric store names it. The one place to change when the store names it otherwise.",
+        "query": "job=\"backend\"",
+        "hide": 2,
+        "skipUrlSync": true
+      }
+    ]
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "version": 1,
+  "weekStart": ""
+}

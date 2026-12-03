@@ -3,7 +3,7 @@
 - **Status:** Approved
 - **Owner:** project lead
 - **Reviewers:** backend engineer, frontend engineer, ML engineer, RAG engineer
-- **Last reviewed:** 2026-11-28
+- **Last reviewed:** 2026-12-03
 - **Related:** [WF-30](../rules/workflow.md#dependencies), [WF-32, WF-33](../rules/workflow.md#reproducibility), [ADR-0003](../decisions/0003-tech-stack.md), [ADR-0007](../decisions/0007-observability-stack.md), [ADR-0016](../decisions/0016-hosting-on-free-tiers.md), [ADR-0018](../decisions/0018-hosting-of-ai-service-on-modal.md), [ADR-0021](../decisions/0021-repository-layout-and-ai-ml-migration.md), [backend foundation design, Rollout](backend-foundation.md#rollout), [repository checks, Workflow convention](../guides/repository-checks.md#workflow-convention), [CON-19, CON-20](../rules/contracts.md#evolution), [release download design](release-download-and-modal-deploy.md), [#41](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/41), [#4](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/4)
 
 ## Summary
@@ -125,7 +125,8 @@ The local run sets only the settings that differ from each component's defaults.
 | `backend` | `AI_SERVICE_BASE_URL` | `http://ai-service:8000` in Compose and `http://127.0.0.1:8001` natively, in both modes |
 | `backend` | `AI_SERVICE_TOKEN` | The generated service token |
 | `backend` | `BACKEND_BUILD_VERSION` | `local`, as `backend/.env.example` |
-| `backend` | `TRACE_EXPORTER`, `OTLP_TRACES_ENDPOINT` | `none` by default. With `--observability`: `otlp` and `http://otel-lgtm:4318/v1/traces` |
+| `backend`, `ai-service` | `TELEMETRY_EXPORTER`, `OTLP_ENDPOINT` | Not set, so `none`, by default. With `--observability`: `otlp_local` and `http://otel-lgtm:4318` ([telemetry export design](telemetry-export-and-dashboards.md#settings-of-backend)) |
+| `frontend` | `VITE_GRAFANA_TRACE_URL`, `VITE_GRAFANA_SYSTEM_OVERVIEW_URL`, `VITE_GRAFANA_AI_PIPELINE_URL` | Not set by default. With `--observability`: the dashboards of `otel-lgtm` on `http://127.0.0.1:<LOCAL_GRAFANA_PORT>` ([telemetry export design, Grafana links in dev mode](telemetry-export-and-dashboards.md#grafana-links-in-dev-mode)) |
 | `ai-service` | `SERVICE_TOKEN` | The same generated service token |
 | `ai-service` | `RELEASE_MANIFEST_PATH` | `release-manifest.json` in the release folder: the cached release, or the folder of `--release-folder`, mounted read-only at `/srv/release` in Compose ([Release](#release)) |
 | `ai-service` | `GEMINI_API_KEY` | From the user's environment when it is set and is not a placeholder; otherwise the key saved in `.local-run/gemini.env` ([Gemini key](#gemini-key)) |
@@ -203,11 +204,11 @@ The script checks the form of a key from any of the three sources and warns, onc
 `start --observability` adds the Compose profile `observability`, which runs one `grafana/otel-lgtm` container, as [ADR-0007](../decisions/0007-observability-stack.md), statement 4, decides for local development.
 
 - The image is `grafana/otel-lgtm:0.41.0`, pinned by its index digest `sha256:2e3290657f2f2a256c7a9175f097424a3ac5b54840741ace433e108e109348b6`, which holds `linux/amd64` and `linux/arm64` (Docker Hub, read on 2026-11-18).
-- `backend` exports its traces to `http://otel-lgtm:4318/v1/traces` and starts after `otel-lgtm` is healthy: the check of the image, and `GET /api/health` of Grafana, which the check of the image skips while Grafana does not listen yet. Only Grafana is published, on `127.0.0.1:3000`.
+- `backend` and `ai-service` export to `http://otel-lgtm:4318` with `TELEMETRY_EXPORTER=otlp_local`, and `backend` starts after `otel-lgtm` is healthy: the check of the image, and `GET /api/health` of Grafana, which the check of the image skips while Grafana does not listen yet. Only Grafana is published, on `127.0.0.1:3000`.
 - The container runs as the user 10001 in group 0, which the image supports, with its data in tmpfs: `/data`, and `/var/tempo`, where Tempo 3.1.1 also writes. Nothing leaves the machine: Grafana sends no usage statistics, checks for no update, and installs no plugin at startup (`GF_ANALYTICS_REPORTING_ENABLED`, `GF_ANALYTICS_CHECK_FOR_UPDATES`, `GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES`, `GF_PLUGINS_PREINSTALL_DISABLED`); by default, the image would install `grafana-llm-app` from grafana.com at every start.
 - The admin password of Grafana is `LOCAL_GRAFANA_ADMIN_PASSWORD` from the user's environment when it is set, so a teammate can choose one; otherwise it is the value generated once into `secrets.env`, as the other secrets. The script passes it to `otel-lgtm` as `GF_SECURITY_ADMIN_PASSWORD` and never prints it. The project lead decided this on 2026-11-18. The image turns on anonymous access with the role Admin by default, as the implementation found in its `docker/run-grafana.sh`, so the project lead decided the same day to turn it off with `GF_AUTH_ANONYMOUS_ENABLED=false`: only the Grafana account `admin` signs in, which is not the demo account `admin-1`.
-- Only what exists today is exported: the traces of `backend`. Its logs and metrics stay on standard output (#2), `ai-service` sends no span, and no dashboard file exists in the repository yet ([LOG-27](../rules/logging-and-observability.md#dashboards)), so traces are read in Grafana's Explore view.
-- Without the profile, `TRACE_EXPORTER` stays `none` and no `otel-lgtm` container runs. The native way has no such profile, and `--native --observability` stops with that reason.
+- The [telemetry export design](telemetry-export-and-dashboards.md) replaces the first export of traces only: `backend` exports its traces, metrics, and logs, and `ai-service` its own once phase B of that design is in place. The six dashboards of `deploy/observability/dashboards/` load through a provisioning file mounted read-only, with System overview as the home dashboard, and `frontend` gets the three Grafana links of dev mode ([LOG-27](../rules/logging-and-observability.md#dashboards); [local run guide](../guides/local-run.md)).
+- Without the profile, `TELEMETRY_EXPORTER` is not set, so it stays `none`, and no `otel-lgtm` container runs. The native way has no such profile, and `--native --observability` stops with that reason.
 
 ### Flow
 
@@ -281,7 +282,8 @@ flowchart LR
     AI -->|"reads at startup, read-only"| Rel[("Release folder<br/>in the cache")]
     GH["GitHub Releases"] -.->|"archive, downloaded once by the download<br/>command, checked against the manifest in git"| Rel
     AI -.->|"draft step only: allow-listed host"| LLM["Gemini"]
-    BE -.->|"--observability: OTLP traces"| LGTM["otel-lgtm"]
+    BE -.->|"--observability: OTLP traces,<br/>metrics, and logs"| LGTM["otel-lgtm"]
+    AI -.->|"--observability: OTLP traces,<br/>metrics, and logs"| LGTM
     Browser -.->|"--observability:<br/>http://localhost:3000"| LGTM
 ```
 
@@ -413,9 +415,9 @@ The local run changes no guardrail. Staff still approve every reply, nothing is 
 
 ## Security and privacy
 
-- **Network:** every published port is bound to `127.0.0.1`. Inside Compose, the networks let `frontend` reach only `backend`, let only `backend` and `backend-setup` reach PostgreSQL, let only `backend` reach `ai-service` and the OTLP port of `otel-lgtm`, and let `ai-service` reach outside for the LLM provider.
+- **Network:** every published port is bound to `127.0.0.1`. Inside Compose, the networks let `frontend` reach only `backend`, let only `backend` and `backend-setup` reach PostgreSQL, let only `backend` reach `ai-service`, let only `backend` and `ai-service` reach the OTLP port of `otel-lgtm`, and let `ai-service` reach outside for the LLM provider.
 - **Secrets:** generated values live only in `.local-run/secrets.env`, mode `0600`, which `.gitignore` ignores; they reach containers at run time, never an image (SEC-09, SEC-29). gitleaks still scans every commit. `GEMINI_API_KEY` comes from the user's environment or from `gemini.env`, where only the key prompt and `set-key` write it; it is read with `read -s`, never appears on a command line, and goes only to `ai-service`, named in the environment of that one service in `compose.yaml`, or exported by name to its native process. A key from the user's environment is never written to `gemini.env`. `SUPPORTIQ_RELEASE_TOKEN` comes only from the user's environment, reaches the download command by name only (`-e SUPPORTIQ_RELEASE_TOKEN`), and is never written to a file. No value of a secret is ever passed as `NAME=value` on a command line, and the script never runs with `set -x`. A `LOCAL_GRAFANA_ADMIN_PASSWORD` from the user's environment goes only to `otel-lgtm` and is not written to `secrets.env` either. The script tests check with `git check-ignore` that `.local-run/secrets.env` and `.local-run/gemini.env` are ignored. Agents never read either file. A teammate's own `backend/.env` or `ai-service/.env` is never read or changed.
-- **Telemetry:** with `--observability`, spans go only to the local `otel-lgtm` container, after `backend` drops every attribute outside its allow-list ([backend README, Events](../../backend/README.md#events)), so telemetry stays on the machine (ADR-0007, decision driver 5).
+- **Telemetry:** with `--observability`, spans, metrics, and log records go only to the local `otel-lgtm` container, over plain HTTP that `otlp_local` allows only to `otel-lgtm` or a loopback address, after the allow-lists and the redaction of the sender ([backend README, Events](../../backend/README.md#events)), so telemetry stays on the machine (ADR-0007, decision driver 5).
 - **Containers:** the images of `backend` and `ai-service` run as their non-root users; the local `frontend` image runs as `node`; `ai-service` in Compose runs as the user who runs the script; PostgreSQL runs as the `postgres` user of its image after its entrypoint.
 - **Data:** simulated only. Without AI, no text leaves `backend`. With AI, pseudonymized and masked text goes to the Gemini host of the egress allow-list when a draft step calls the LLM, as in the deployment ([ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md)); the first release makes no such call. A key of the free plan is allowed only by the exception of [SEC-07](../rules/security-and-privacy.md#data-sent-to-llm-providers) for the local run; every deployment, Modal included, uses a paid plan. Under the section Unpaid Services of the [Gemini API Additional Terms of Service](https://aistudio.google.com/docs/terms#unpaid-services) (effective 2026-03-23, read on 2026-11-23), Google uses the requests of a free key to improve its products and machine learning, human reviewers may read the input and output, and the terms say not to submit sensitive, confidential, or personal information. The guide quotes these three points and says never to enter real data, and the key prompt repeats it in one line.
 - **Untrusted input:** the downloaded archive is untrusted until the download command of #41 has checked it against the manifest in git and unpacked it safely. The release folder is mounted read-only, and `verify_release` checks every file against the checksums of its manifest again before anything loads.

@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExporter
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -30,13 +31,13 @@ from app.platform import DatabaseUnavailableError, EventName
 from app.platform.adapters.database import DatabaseCaFileError
 from app.platform.adapters.database_roles import AppRoleUrlError
 from app.platform.adapters.telemetry import RedactingSpanProcessor
-from app.platform.settings import DatabaseTls, TraceExporter
+from app.platform.settings import DatabaseTls, TelemetryExporter
 from app.pseudonymization.domain import NamedEntityModelMissingError
 from tests.unit.platform.fakes import RecordingEventRecorder
 from tests.unit.platform.settings_builders import build_test_settings
 
 PORT = 8000
-OTLP_ENDPOINT = "http://collector.test:4318/v1/traces"
+OTLP_ENDPOINT = "https://otlp.test/otlp"
 GRACEFUL_SHUTDOWN_S = 20
 OWNER_URL = "postgresql+asyncpg://supportiq_owner:owner-test-password@127.0.0.1:5433/supportiq"
 CA_FILE_REFUSED = {"setting_names": "database_ca_file"}
@@ -135,7 +136,9 @@ def test_failed_command_marks_its_span(monkeypatch: pytest.MonkeyPatch) -> None:
     provider = TracerProvider()
     provider.add_span_processor(RedactingSpanProcessor(SimpleSpanProcessor(exporter)))
 
-    def provider_with_exporter(_exporter: SpanExporter | None) -> TracerProvider:
+    def provider_with_exporter(
+        _exporter: SpanExporter | None, _resource: Resource
+    ) -> TracerProvider:
         return provider
 
     monkeypatch.setattr("app.composition_root.cli.create_tracer_provider", provider_with_exporter)
@@ -154,13 +157,13 @@ def test_a_one_off_command_exports_no_span_even_when_the_settings_choose_otlp(
 ) -> None:
     exporters: list[SpanExporter | None] = []
 
-    def recording_provider(exporter: SpanExporter | None) -> TracerProvider:
+    def recording_provider(exporter: SpanExporter | None, _resource: Resource) -> TracerProvider:
         exporters.append(exporter)
         return TracerProvider()
 
     monkeypatch.setattr("app.composition_root.cli.create_tracer_provider", recording_provider)
     settings = build_test_settings(
-        trace_exporter=TraceExporter.OTLP, otlp_traces_endpoint=OTLP_ENDPOINT
+        telemetry_exporter=TelemetryExporter.OTLP, otlp_endpoint=OTLP_ENDPOINT
     )
 
     run_command(OneOffArguments(OneOffCommand.MIGRATE), settings, RecordingEventRecorder())

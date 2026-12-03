@@ -3,7 +3,7 @@
 - **Status:** In review
 - **Owner:** frontend engineer
 - **Reviewers:** backend engineer, ML engineer, RAG engineer, contracts gatekeeper
-- **Last reviewed:** 2026-12-02
+- **Last reviewed:** 2026-12-03
 - **Related:** [Requirements](../product/requirements.md) (FR-01, FR-04 to FR-07, FR-10, NFR-08, NFR-11, ESC-01 to ESC-05), [ADR-0006](../decisions/0006-staff-feedback-and-reason-codes.md), [ADR-0008](../decisions/0008-ui-design-system.md), [ADR-0009](../decisions/0009-demo-accounts-and-cookie-sessions.md), [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md), [ADR-0012](../decisions/0012-roles-v1.md), [ADR-0014](../decisions/0014-citations-to-order-context.md), [ADR-0015](../decisions/0015-account-creation-and-password-changes.md), [ADR-0019](../decisions/0019-one-label-for-text-in-the-placeholder-syntax.md), [ADR-0022](../decisions/0022-server-sent-events-for-suggestion-progress.md), [contracts v1 design](contracts-v1.md) (revision 2), [backend ticket workflow design](backend-ticket-workflow.md), [account management design](account-management.md), [UI rules](../rules/ui.md)
 
 ## Summary
@@ -425,7 +425,7 @@ Two settings of `frontend` belong to dev mode in the console ([UI-35](../rules/u
 
 | Setting | Values | Not set |
 |---|---|---|
-| `VITE_DEV_MODE` | `on` or `off`: whether dev mode is available | Follows the Vite build: on with the dev server, where `DEV` is true, and off in a production build. The demo deployment keeps it off |
+| `VITE_DEV_MODE` | `on` or `off`: whether dev mode is available | Follows the Vite build: on with the dev server, where `DEV` is true, and off in a production build. The demo deployment sets it `on`, so dev mode is available there, as the project lead stated on 2026-12-02 ([telemetry export design, Grafana links in dev mode](telemetry-export-and-dashboards.md#grafana-links-in-dev-mode)) |
 | `VITE_GRAFANA_TRACE_URL` | The link to a trace in Grafana, with `{trace_id}` exactly once where the trace ID goes. It is an https URL, or an http URL whose host is `localhost`, `127.0.0.1`, or `[::1]` | The developer details show the trace ID without a link |
 
 An invalid value stops `frontend` at startup with the name of the setting ([ARCH-34](../rules/architecture.md#configuration)). Both settings are built into the page, so they never hold a secret.
