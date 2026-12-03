@@ -1,13 +1,23 @@
 """Loading the settings at startup, and stopping with the names of invalid ones (ARCH-34)."""
 
+import os
+from collections.abc import Mapping
 from typing import ClassVar
 
 from pydantic import ValidationError
 
 from app.platform import BackendError, ErrorCode, EventName, EventRecorder
+from app.platform.adapters.telemetry import SEMCONV_STABILITY_VARIABLE
 from app.platform.settings import Settings
 
 _SETTING_CONTEXT_KEY = "setting"
+# The SDK reads no `OTEL_*` variable (ADR-0039, Instrumentation and dependencies, statement 3),
+# but OpenTelemetry Python still reads some that no argument turns off, such as the extra
+# headers, the certificates, and the credential provider of the OTLP exporters. Such a variable
+# could send a header in plain text to `otel-lgtm`, so startup stops when one is set. The one
+# exception is the variable that the instrumentation of `backend` sets itself.
+_OPEN_TELEMETRY_PREFIX = "OTEL_"
+_ALLOWED_OPEN_TELEMETRY_VARIABLES = frozenset({SEMCONV_STABILITY_VARIABLE})
 
 
 class SettingsInvalidError(BackendError):
@@ -42,19 +52,44 @@ def load_settings(events: EventRecorder) -> Settings:
         events: Where `settings.loaded` or `settings.invalid` is recorded.
 
     Raises:
-        SettingsInvalidError: A setting is missing or invalid. The event names every such
-            setting and never a value, because values can be secrets (PY-44).
+        SettingsInvalidError: A setting is missing or invalid, or an `OTEL_*` variable is set.
+            The event names every such setting and variable and never a value, because values
+            can be secrets (PY-44).
     """
+    refused_variables = refused_open_telemetry_variables(os.environ)
     try:
         # A settings class reads its values from the environment during validation; the empty
         # mapping adds none of its own.
         settings = Settings.model_validate({})
     except ValidationError as error:
-        names = invalid_setting_names(error)
+        names = invalid_setting_names(error) + refused_variables
         events.record(EventName.SETTINGS_INVALID, setting_names=",".join(names))
         raise SettingsInvalidError(names) from error
+    if refused_variables:
+        events.record(EventName.SETTINGS_INVALID, setting_names=",".join(refused_variables))
+        raise SettingsInvalidError(refused_variables)
     events.record(EventName.SETTINGS_LOADED)
     return settings
+
+
+def refused_open_telemetry_variables(environment: Mapping[str, str]) -> tuple[str, ...]:
+    """Return the names of the `OTEL_*` variables that `backend` refuses, in sorted order.
+
+    Args:
+        environment: The variables of the process.
+
+    Returns:
+        Every name that starts with `OTEL_`, except the variable that the instrumentation of
+        `backend` sets itself. Never a value.
+    """
+    return tuple(
+        sorted(
+            name
+            for name in environment
+            if name.startswith(_OPEN_TELEMETRY_PREFIX)
+            and name not in _ALLOWED_OPEN_TELEMETRY_VARIABLES
+        )
+    )
 
 
 def require_setting[ValueT](value: ValueT | None, setting_name: str) -> ValueT:

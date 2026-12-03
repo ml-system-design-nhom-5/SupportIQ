@@ -189,6 +189,7 @@ def wire_suggestions(
             ids=shared.ids,
             traces=shared.traces,
             events=shared.events,
+            suggestion_metrics=shared.metrics,
             queue=claim_loop,
             progress=signals,
         )
@@ -240,6 +241,9 @@ def _build_claim_loop(
             traces=shared.traces,
             events=shared.events,
             steps=shared.steps,
+            suggestion_metrics=shared.metrics,
+            ai_service_metrics=shared.metrics,
+            job_metrics=shared.metrics,
             progress=signals,
         ),
         queue_settings,
@@ -282,6 +286,7 @@ def _build_read_routers(
         ai_service=ai_service,
         events=shared.events,
         steps=shared.steps,
+        ai_service_metrics=shared.metrics,
     )
     return (
         build_console_kb_documents_router(
@@ -344,5 +349,6 @@ def _build_pseudonymizer(
             traces=shared.traces,
             events=shared.events,
             steps=shared.steps,
+            pseudonymization_metrics=shared.metrics,
         ),
     )

@@ -11,6 +11,7 @@ from app.tickets.domain.console import (
     check_reply_allowed,
     check_suggestion_is_current,
     compute_allowed_actions,
+    compute_handling_time,
 )
 from app.tickets.domain.decisions import (
     DecisionId,
@@ -154,6 +155,7 @@ __all__ = [
     "check_suggestion_is_current",
     "compute_allowed_actions",
     "compute_change_ratio",
+    "compute_handling_time",
     "derive_decision",
     "derive_escalation_decision",
     "is_proposal_changed",

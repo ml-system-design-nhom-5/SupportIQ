@@ -1,0 +1,136 @@
+{
+  "uid": "supportiq-named-variable-data-source",
+  "title": "Fixture of the dashboard check",
+  "tags": [
+    "supportiq"
+  ],
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "SupportIQ dashboards",
+      "tags": [
+        "supportiq"
+      ]
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "datasource",
+        "name": "metrics",
+        "query": "prometheus"
+      },
+      {
+        "type": "datasource",
+        "name": "logs",
+        "query": "loki"
+      },
+      {
+        "type": "constant",
+        "name": "backend_metric_selector",
+        "query": "job=\"backend\"",
+        "hide": 2
+      },
+      {
+        "type": "query",
+        "name": "route",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(http_server_request_duration_seconds_count, http_route)"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Dashboards",
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "text",
+      "title": "Backend",
+      "options": {
+        "mode": "markdown",
+        "content": "[Backend](/d/supportiq-backend/backend)"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "End-to-end p95",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "expr": "vector(1)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "row",
+      "title": "Collapsed row",
+      "collapsed": true,
+      "panels": [
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "Requests per second by route",
+          "datasource": "$metrics",
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": "${metrics}",
+              "expr": "vector(1)"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqps"
+            },
+            "overrides": []
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "logs",
+      "title": "Newest warning and error lines",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "{service_name=\"backend\"}"
+        }
+      ]
+    }
+  ]
+}

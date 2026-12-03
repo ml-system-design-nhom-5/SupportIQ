@@ -5,7 +5,6 @@ from pathlib import Path
 
 import httpx
 from fastapi import APIRouter
-from opentelemetry.sdk.trace import TracerProvider
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.composition_root.accounts_wiring import wire_accounts
@@ -13,6 +12,7 @@ from app.composition_root.commerce_wiring import wire_commerce
 from app.composition_root.reports_wiring import wire_reports
 from app.composition_root.shared_ports import build_shared_ports
 from app.composition_root.suggestions_wiring import wire_suggestions
+from app.composition_root.telemetry_wiring import Telemetry, build_telemetry
 from app.composition_root.tickets_wiring import wire_tickets
 from app.platform import CheckReadiness, Clock, EventRecorder
 from app.platform.adapters.database import (
@@ -21,11 +21,7 @@ from app.platform.adapters.database import (
     create_database_engine,
     create_session_factory,
 )
-from app.platform.adapters.telemetry import (
-    create_otlp_span_exporter,
-    create_tracer_provider,
-)
-from app.platform.settings import DatabaseTls, Settings, TraceExporter
+from app.platform.settings import DatabaseTls, Settings
 from app.suggestions import ClaimLoop
 
 
@@ -34,14 +30,14 @@ class Runtime:
     """What one replica creates at startup and closes at shutdown.
 
     Attributes:
-        tracer_provider: The tracer provider of the process, never installed as a global.
+        telemetry: The telemetry providers of the process, never installed as globals.
         app_engine: The engine that connects as `supportiq_app`.
         routers: The routers of every feature.
         ai_client: The HTTP client of ai-service, closed at shutdown.
         claim_loop: The claim loop of suggestion jobs, run by the lifespan.
     """
 
-    tracer_provider: TracerProvider
+    telemetry: Telemetry
     app_engine: AsyncEngine
     check_readiness: CheckReadiness
     routers: tuple[APIRouter, ...]
@@ -71,24 +67,6 @@ def database_ca_file(settings: Settings) -> Path | None:
     return None
 
 
-def build_tracer_provider(settings: Settings) -> TracerProvider:
-    """Create the tracer provider with the exporter that the settings choose.
-
-    Returns:
-        The tracer provider. Its exports carry `otlp_authorization_header`, when it is set, as
-        their `Authorization` header (ADR-0016).
-    """
-    if settings.trace_exporter is TraceExporter.OTLP and settings.otlp_traces_endpoint is not None:
-        header = settings.otlp_authorization_header
-        exporter = create_otlp_span_exporter(
-            str(settings.otlp_traces_endpoint),
-            timeout_ms=settings.otlp_export_timeout_ms,
-            authorization=None if header is None else header.get_secret_value(),
-        )
-        return create_tracer_provider(exporter)
-    return create_tracer_provider(None)
-
-
 def build_runtime(
     settings: Settings,
     events: EventRecorder,
@@ -116,14 +94,14 @@ def build_runtime(
         ca_file=database_ca_file(settings),
     )
     session_factory = create_session_factory(engine)
-    tracer_provider = build_tracer_provider(settings)
-    shared = build_shared_ports(settings, events, clock, tracer_provider)
+    telemetry = build_telemetry(settings)
+    shared = build_shared_ports(settings, events, clock, telemetry)
     accounts = wire_accounts(settings, session_factory, shared)
     suggestions = wire_suggestions(
         settings, session_factory, shared, accounts, ai_service_transport
     )
     return Runtime(
-        tracer_provider=tracer_provider,
+        telemetry=telemetry,
         app_engine=engine,
         check_readiness=CheckReadiness((DatabaseReadinessProbe(engine),)),
         routers=(

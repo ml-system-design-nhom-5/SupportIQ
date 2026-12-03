@@ -27,6 +27,8 @@ from app.platform import (
     EventName,
     EventRecorder,
     IdGenerator,
+    PseudonymizationMetrics,
+    PseudonymizationOutcome,
     SpanName,
     StepTracer,
     TraceContext,
@@ -53,8 +55,6 @@ from app.pseudonymization.domain import (
 )
 
 OUTCOME_FIELD = "outcome"
-OUTCOME_SUCCEEDED = "succeeded"
-OUTCOME_FAILED = "failed"
 FAILURE_REASON_FIELD = "failure_reason"
 COUNT_FIELD_SUFFIX = "_count"
 # A part of a display name becomes a known value of its own from this length on (ADR-0010,
@@ -97,6 +97,7 @@ class PseudonymizationPorts:
     Attributes:
         detectors: The detectors of ADR-0010, in the order of its steps.
         ids: Generates the IDs of audit log entries.
+        pseudonymization_metrics: Where the outcome of each run is counted (LOG-24).
         steps: Runs the pseudonymization in its span (LOG-20).
     """
 
@@ -105,6 +106,7 @@ class PseudonymizationPorts:
     ids: IdGenerator
     traces: TraceContext
     events: EventRecorder
+    pseudonymization_metrics: PseudonymizationMetrics
     steps: StepTracer
 
 
@@ -149,7 +151,13 @@ class PseudonymizeMessage:
             except PseudonymizationError as error:
                 await self._audit_failure(message.ticket_id, error)
                 self._record_failure(message.ticket_id, error)
+                self._ports.pseudonymization_metrics.record_pseudonymization_outcome(
+                    PseudonymizationOutcome.FAILED
+                )
                 raise
+            self._ports.pseudonymization_metrics.record_pseudonymization_outcome(
+                PseudonymizationOutcome.SUCCEEDED
+            )
             self._ports.steps.record_pseudonym_count(len(result.entries))
         return result.text
 
@@ -192,14 +200,18 @@ class PseudonymizeMessage:
             await transaction.commit()
 
     def _success_entry(self, ticket_id: MapTicketId, result: PseudonymizedMessage) -> AuditEntry:
-        data: dict[str, AuditValue] = {OUTCOME_FIELD: OUTCOME_SUCCEEDED}
+        data: dict[str, AuditValue] = {OUTCOME_FIELD: PseudonymizationOutcome.SUCCEEDED.value}
         for pseudonym_type, count in result.count_by_type().items():
             data[pseudonym_type.value.lower() + COUNT_FIELD_SUFFIX] = count
         return self._entry(ticket_id, data)
 
     def _failure_entry(self, ticket_id: MapTicketId, error: PseudonymizationError) -> AuditEntry:
         return self._entry(
-            ticket_id, {OUTCOME_FIELD: OUTCOME_FAILED, FAILURE_REASON_FIELD: error.reason.value}
+            ticket_id,
+            {
+                OUTCOME_FIELD: PseudonymizationOutcome.FAILED.value,
+                FAILURE_REASON_FIELD: error.reason.value,
+            },
         )
 
     def _entry(self, ticket_id: MapTicketId, data: dict[str, AuditValue]) -> AuditEntry:

@@ -23,7 +23,7 @@ from app.composition_root.command_arguments import (
     ServeArguments,
 )
 from app.composition_root.database_commands import create_app_role, migrate
-from app.composition_root.process_logging import build_event_recorder
+from app.composition_root.process_logging import configure_process_logging
 from app.composition_root.report_commands import (
     EXPORT_DECISIONS_COMMAND,
     EXPORT_DECISIONS_HELP,
@@ -47,10 +47,12 @@ from app.platform import (
 )
 from app.platform.adapters.database import DatabaseCaFileError
 from app.platform.adapters.database_roles import AppRoleUrlError
+from app.platform.adapters.logging_setup import JsonLogHandler
 from app.platform.adapters.system_clock import SystemClock
 from app.platform.adapters.telemetry import (
     OpenTelemetryTraceContext,
     create_tracer_provider,
+    telemetry_resource,
 )
 from app.platform.settings import Settings
 from app.reports import ExportPathRefusedError
@@ -79,12 +81,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         command. `serve` can also end with a status of uvicorn.
     """
     arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
-    events = build_event_recorder()
+    logging = configure_process_logging()
     try:
-        settings = _load_settings_in_a_span(events)
+        settings = _load_settings_in_a_span(logging.events)
     except SettingsInvalidError:
         return EXIT_SETTINGS_INVALID
-    return run_command(arguments, settings, events)
+    return run_command(arguments, settings, logging.events, log_handler=logging.handler)
 
 
 def report_failure(error: BackendError, events: EventRecorder) -> int:
@@ -125,11 +127,29 @@ def _invalid_setting_name(error: BackendError) -> str | None:
             return None
 
 
-def run_command(arguments: CommandArguments, settings: Settings, events: EventRecorder) -> int:
+def run_command(
+    arguments: CommandArguments,
+    settings: Settings,
+    events: EventRecorder,
+    *,
+    log_handler: JsonLogHandler | None = None,
+) -> int:
+    """Run the command with the validated settings.
+
+    Args:
+        arguments: The parsed command line.
+        settings: The validated settings.
+        events: Where events are recorded.
+        log_handler: The handler of the process's log lines, whose export `serve` starts;
+            None to export no log record.
+
+    Returns:
+        The exit status, as `main` returns it.
+    """
     match arguments:
         case ServeArguments():
             try:
-                app = create_app(settings, events, SystemClock())
+                app = create_app(settings, events, SystemClock(), log_handler=log_handler)
             except BackendError as error:
                 # Such as a missing named-entity model, which stops `backend` (ERR-17).
                 return report_failure(error, events)
@@ -205,7 +225,7 @@ def _load_settings_in_a_span(events: EventRecorder) -> Settings:
     # The settings choose the exporter, so this first span of the process exports nothing; it
     # gives the lines of settings their trace ID (LOG-06). `serve` runs outside it, because
     # requests inherit the current span, and each request is a trace of its own.
-    tracer = create_tracer_provider(None).get_tracer(TRACER_NAME)
+    tracer = create_tracer_provider(None, telemetry_resource(None)).get_tracer(TRACER_NAME)
     with tracer.start_as_current_span(LOAD_SETTINGS_SPAN):
         return load_settings(events)
 
@@ -214,7 +234,7 @@ def _run_one_off(command_name: str, events: EventRecorder, work: Callable[[], No
     # Work outside a request starts its own span, so all its log lines, a failure included,
     # carry a trace ID (LOG-06). The span never leaves the process: a one-off command connects
     # only to the database (ADR-0010, Egress control, item 3; SEC-40).
-    tracer_provider = create_tracer_provider(None)
+    tracer_provider = create_tracer_provider(None, telemetry_resource(None))
     span_name = command_name.replace("-", "_")
     try:
         with tracer_provider.get_tracer(TRACER_NAME).start_as_current_span(span_name):
