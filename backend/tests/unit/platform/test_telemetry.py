@@ -1,14 +1,18 @@
-"""Tests of the trace setup: span redaction (LOG-29, LOG-30), resource, and shutdown.
+"""Tests of the trace setup: span redaction (LOG-29, LOG-30), resource, export, and shutdown.
 
-Only allow-listed attributes leave the process, the resource has only fixed values, and the
-shutdowns of the providers share one deadline (telemetry export design, Shutdown).
+Only allow-listed attributes leave the process, the resource has only fixed values, the export
+session takes nothing from the environment, and the shutdowns of the providers share one
+deadline (telemetry export design, Shutdown).
 """
 
 import threading
 import time
 from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
 
 import pytest
+import requests
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -22,6 +26,7 @@ from app.platform.adapters.telemetry import (
     RedactingSpanProcessor,
     create_tracer_provider,
     export_headers,
+    export_session,
     shut_down_within,
     signal_endpoint,
     telemetry_resource,
@@ -33,6 +38,16 @@ SHUTDOWN_DEADLINE_MS = 5_000
 SHORT_DEADLINE_MS = 50
 # Room for the scheduler of a busy test machine; far below a shutdown that waits forever.
 SCHEDULING_MARGIN_S = 2.0
+EXPORT_URL = "https://otlp.test/otlp/v1/traces"
+
+
+def prepare_export(
+    session: requests.Session,
+) -> tuple[requests.PreparedRequest, dict[str, Any]]:
+    """Prepare one export as the session would send it, without opening a connection."""
+    prepared = session.prepare_request(requests.Request("POST", EXPORT_URL))
+    settings = session.merge_environment_settings(EXPORT_URL, {}, None, None, None)
+    return prepared, settings
 
 
 def record_one_span() -> tuple[Mapping[str, object], Sequence[Mapping[str, object]]]:
@@ -185,6 +200,30 @@ def test_the_export_headers_carry_the_authorization_only_when_it_is_set() -> Non
         "Authorization": "Basic otlp-test-credential"
     }
     assert export_headers(None) == {}
+
+
+def test_the_export_session_takes_no_proxy_ca_bundle_or_netrc_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    netrc = tmp_path / "netrc"
+    netrc.write_text("machine otlp.test login netrc-user password netrc-password\n")
+    monkeypatch.setenv("NETRC", str(netrc))
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.test:3128")
+    monkeypatch.setenv("REQUESTS_CA_BUNDLE", str(tmp_path / "ca-bundle.pem"))
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    monkeypatch.delenv("no_proxy", raising=False)
+
+    # Control: a default session takes all three, so the environment of the test is effective.
+    default_request, default_settings = prepare_export(requests.Session())
+    assert "Authorization" in default_request.headers
+    assert default_settings["proxies"] != {}
+    assert default_settings["verify"] == str(tmp_path / "ca-bundle.pem")
+
+    export_request, export_settings = prepare_export(export_session())
+
+    assert "Authorization" not in export_request.headers
+    assert export_settings["proxies"] == {}
+    assert export_settings["verify"] is True
 
 
 def test_the_shutdowns_run_in_order_within_the_deadline() -> None:

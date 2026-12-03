@@ -13,6 +13,8 @@ records of `logging_setup.py` is in `log_export.py`.
 Every provider, processor, reader, and exporter gets its settings as arguments, and the
 resource is built from fixed values, so no `OTEL_*` variable changes the resource, the
 destination, the intervals, or the temporality (ADR-0039, Instrumentation and dependencies).
+Every exporter sends with a session from `export_session`, which takes no proxy, CA bundle, or
+credentials from the environment.
 """
 
 import os
@@ -21,6 +23,7 @@ import time
 from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 
+import requests
 from fastapi import FastAPI
 from opentelemetry import metrics, trace
 from opentelemetry.context import Context
@@ -316,6 +319,20 @@ def export_headers(authorization: str | None) -> dict[str, str]:
     return {} if authorization is None else {_AUTHORIZATION_HEADER: authorization}
 
 
+def export_session() -> requests.Session:
+    """Return a new HTTP session for one exporter, which reads nothing from the environment.
+
+    Without it, `requests` would take a proxy from `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, or
+    `NO_PROXY`, a CA bundle from `REQUESTS_CA_BUNDLE` or `CURL_CA_BUNDLE`, and an
+    `Authorization` header from a `.netrc` file, and the exporter would load a credential
+    provider session from `OTEL_PYTHON_EXPORTER_OTLP_HTTP_*_CREDENTIAL_PROVIDER`. Each exporter
+    gets its own session, because each exports from its own thread.
+    """
+    session = requests.Session()
+    session.trust_env = False
+    return session
+
+
 def create_otlp_span_exporter(
     endpoint: str, *, timeout_ms: int, authorization: str | None
 ) -> SpanExporter:
@@ -333,6 +350,7 @@ def create_otlp_span_exporter(
         timeout=timeout_ms / MILLISECONDS_PER_SECOND,
         headers=export_headers(authorization),
         compression=Compression.NoCompression,
+        session=export_session(),
     )
 
 

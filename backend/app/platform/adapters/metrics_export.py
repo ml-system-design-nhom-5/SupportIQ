@@ -40,7 +40,12 @@ from opentelemetry.sdk.metrics.view import (
 )
 from opentelemetry.sdk.resources import Resource
 
-from app.platform.adapters.telemetry import METRICS_PATH, export_headers, signal_endpoint
+from app.platform.adapters.telemetry import (
+    METRICS_PATH,
+    export_headers,
+    export_session,
+    signal_endpoint,
+)
 from app.platform.domain import (
     MILLISECONDS_PER_SECOND,
     MaskType,
@@ -346,6 +351,7 @@ def create_otlp_metric_exporter(
         timeout=timeout_ms / MILLISECONDS_PER_SECOND,
         headers=export_headers(authorization),
         compression=Compression.NoCompression,
+        session=export_session(),
         preferred_temporality=dict(_CUMULATIVE),
         preferred_aggregation={Histogram: ExplicitBucketHistogramAggregation()},
     )

@@ -52,7 +52,8 @@ NETWORK_MODULES = (
 )
 ENGINE_FACTORIES = ("create_async_engine", "create_engine")
 # The client of ai-service and the modules that pass its transport or hold it as a type; the
-# driver, the engine, and the verified TLS of the database; and the exporter of spans.
+# driver, the engine, and the verified TLS of the database; and the exporters of telemetry,
+# with the HTTP session that they send with.
 IMPORTERS = {
     "httpx": {
         "composition_root/runtime.py",
@@ -68,6 +69,7 @@ IMPORTERS = {
         "platform/adapters/metrics_export.py",
         "platform/adapters/log_export.py",
     },
+    "requests": {"platform/adapters/telemetry.py"},
 }
 DATABASE_URL = "postgresql+asyncpg://supportiq_app:not-a-password@db.destination.test:6543/demo"
 AI_SERVICE_URL = "https://ai.destination.test/"

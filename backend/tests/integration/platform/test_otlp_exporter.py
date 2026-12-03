@@ -3,8 +3,8 @@
 Each signal goes to its path under the one base URL of the settings, and each export carries
 the authorization header that Grafana Cloud authenticates (ADR-0016, Telemetry on Grafana
 Cloud, statement 4). No `OTEL_*` variable changes the destination (ADR-0039, Instrumentation
-and dependencies, statement 3). The collector here runs on the loopback address and keeps
-what it receives.
+and dependencies, statement 3), and neither does a proxy variable or a `.netrc` file. The
+collector here runs on the loopback address and keeps what it receives.
 """
 
 import threading
@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 from opentelemetry.sdk._logs import LoggerProvider
@@ -43,6 +44,17 @@ OTEL_VARIABLES = (
     "OTEL_EXPORTER_OTLP_LOGS_HEADERS",
 )
 ELSEWHERE = "http://192.0.2.1:4318"
+# The variables that `requests` reads for a proxy. The proxy is a closed port of the loopback
+# address, so an export through it fails at once.
+PROXY_VARIABLES = (
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "ALL_PROXY",
+    "http_proxy",
+    "https_proxy",
+    "all_proxy",
+)
+CLOSED_PROXY = f"http://{LOOPBACK}:9"
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,3 +173,26 @@ def test_no_otel_variable_changes_the_destination_or_the_header(
     export(collector.base_url, TEST_OTLP_AUTHORIZATION)
 
     assert collector.received == [ReceivedExport(path, TEST_OTLP_AUTHORIZATION)]
+
+
+@pytest.mark.parametrize(("path", "export"), SIGNALS, ids=["traces", "metrics", "logs"])
+@pytest.mark.parametrize("authorization", [TEST_OTLP_AUTHORIZATION, None])
+def test_no_proxy_or_netrc_of_the_environment_changes_the_destination_or_the_header(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    collector: RecordingCollector,
+    path: str,
+    export: Callable[[str, str | None], None],
+    authorization: str | None,
+) -> None:
+    netrc = tmp_path / "netrc"
+    netrc.write_text(f"machine {LOOPBACK} login netrc-user password netrc-password\n")
+    monkeypatch.setenv("NETRC", str(netrc))
+    for variable in PROXY_VARIABLES:
+        monkeypatch.setenv(variable, CLOSED_PROXY)
+    for variable in ("NO_PROXY", "no_proxy", *OTEL_VARIABLES):
+        monkeypatch.delenv(variable, raising=False)
+
+    export(collector.base_url, authorization)
+
+    assert collector.received == [ReceivedExport(path, authorization)]

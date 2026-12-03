@@ -29,6 +29,7 @@ from app.platform.adapters.telemetry import (
     EXPORT_BATCH_SIZE,
     LOGS_PATH,
     export_headers,
+    export_session,
     signal_endpoint,
 )
 from app.platform.domain import MILLISECONDS_PER_SECOND, EventAttributeValue, EventLevel
@@ -115,6 +116,7 @@ def create_otlp_log_exporter(
         timeout=timeout_ms / MILLISECONDS_PER_SECOND,
         headers=export_headers(authorization),
         compression=Compression.NoCompression,
+        session=export_session(),
     )
 
 
