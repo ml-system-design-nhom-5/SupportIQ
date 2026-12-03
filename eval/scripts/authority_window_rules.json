@@ -1,0 +1,19 @@
+{
+  "format": "supportiq-authority-window-rules/1",
+  "description": "Compare the pooled, window-maximum, and noisy-OR rules of the model half of the authority check on validation data only (Window Voting design, Revision).",
+  "release_id": "release-2026-12-02-01",
+  "seed": 20261203,
+  "filler_counts": [0, 1, 2, 3, 5, 8, 12],
+  "clean_messages_per_count": 200,
+  "labelled_sets": {
+    "dev": "data/intent/dev/v1/cases.synthetic-dev-only.psv",
+    "dev_escalation": "data/intent/dev_escalation/v1/cases.synthetic-dev-only.psv",
+    "dev_independent": "data/intent/dev_independent/v1/cases.synthetic-dev-only.jsonl"
+  },
+  "multi_sets": {
+    "dev_multi": "data/intent/dev_multi/v1/cases.synthetic-dev-only.psv"
+  },
+  "out_of_domain_sets": {
+    "dev_oos": "data/intent/dev/v1/oos.synthetic-dev-only.psv"
+  }
+}
