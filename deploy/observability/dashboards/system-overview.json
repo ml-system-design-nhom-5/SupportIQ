@@ -563,7 +563,7 @@
       "id": 15,
       "type": "stat",
       "title": "Readiness of ai-service",
-      "description": "From supportiq.ai_service.unavailable over supportiq.suggestion.outcomes of backend: one minus the failed calls to ai-service per suggestion, floored at 0 %. Over the time range of the dashboard. A suggestion calls ai-service up to twice, for the analysis and the draft, so two failed calls of one suggestion count twice.",
+      "description": "From supportiq.suggestion.reason_codes over supportiq.suggestion.outcomes of backend: the share of suggestions, without cancelled ones, whose draft part did not end unavailable with ai_service_unavailable. Over the time range of the dashboard. A suggestion counts once, however many of its calls to ai-service failed and were retried; the failed calls are on the ai-service dashboard.",
       "gridPos": {
         "h": 4,
         "w": 8,
@@ -582,7 +582,7 @@
             "uid": "${metrics}"
           },
           "editorMode": "code",
-          "expr": "clamp_min(1 - (sum(((increase(supportiq_ai_service_unavailable_total{${backend_metric_selector}}[$__range]) and supportiq_ai_service_unavailable_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_ai_service_unavailable_total{${backend_metric_selector}}[$__range]) unless supportiq_ai_service_unavailable_total{${backend_metric_selector}} offset $__range))) or vector(0)) / sum(((increase(supportiq_suggestion_outcomes_total{${backend_metric_selector}}[$__range]) and supportiq_suggestion_outcomes_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_suggestion_outcomes_total{${backend_metric_selector}}[$__range]) unless supportiq_suggestion_outcomes_total{${backend_metric_selector}} offset $__range))), 0)",
+          "expr": "clamp_min(1 - (sum(((increase(supportiq_suggestion_reason_codes_total{${backend_metric_selector}, reason_code=\"ai_service_unavailable\"}[$__range]) and supportiq_suggestion_reason_codes_total{${backend_metric_selector}, reason_code=\"ai_service_unavailable\"} offset $__range) or (last_over_time(supportiq_suggestion_reason_codes_total{${backend_metric_selector}, reason_code=\"ai_service_unavailable\"}[$__range]) unless supportiq_suggestion_reason_codes_total{${backend_metric_selector}, reason_code=\"ai_service_unavailable\"} offset $__range))) or vector(0)) / sum(((increase(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"}[$__range]) and supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"} offset $__range) or (last_over_time(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"}[$__range]) unless supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"} offset $__range))), 0)",
           "legendFormat": "__auto",
           "instant": true,
           "range": false
