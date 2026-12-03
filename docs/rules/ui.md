@@ -1,6 +1,6 @@
 # UI rules
 
-> **Status:** Active · **Owner:** frontend · **Last reviewed:** 2026-11-29
+> **Status:** Active · **Owner:** frontend · **Last reviewed:** 2026-12-03
 
 A strict design system and interaction rules, so every screen looks and behaves the same, staff can work quickly and safely, and developers can build and review UI with confidence. The console exists to help staff check the AI, not to make them trust it blindly. Design-system structure: [ADR-0008](../decisions/0008-ui-design-system.md). Shop scope: [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md). Roles: [ADR-0012](../decisions/0012-roles-v1.md).
 
@@ -119,7 +119,7 @@ flowchart TB
 
 ## Layout and performance
 
-**UI-33.** The console and the admin area target desktop widths of 1280 px and above. The shop supports widths from 360 px.
+**UI-33.** The console and the admin area target desktop widths of 1280 px and above. Below 1280 px, as with browser zoom, no content runs past the window or its column: the console columns collapse as the [console UI design](../design/console-ui.md#narrow-windows) defines, and wide tables scroll inside their own box. The shop supports widths from 360 px.
 
 **UI-34.** Every interaction gives visible feedback within 100 ms.
 
@@ -138,7 +138,7 @@ Customers never get dev mode. It never changes permissions, never shows data tha
 
 ## Shop
 
-**UI-38.** The shop uses the same design system and adds no components outside it. Its scope is fixed by [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md) and [ADR-0015](../decisions/0015-account-creation-and-password-changes.md): a read-only catalog, "My orders", the support form, sent replies, and the own password change. Every product shows the same neutral product image from the design system.
+**UI-38.** The shop uses the same design system and adds no components outside it. Its scope is fixed by [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md) and [ADR-0015](../decisions/0015-account-creation-and-password-changes.md): a read-only catalog, "My orders", the support form, sent replies, and the own password change. [ADR-0041](../decisions/0041-star-ratings-of-support-replies.md) adds one rating of each sent reply, from 1 to 5 stars, without text. Every product shows the same neutral product image from the design system.
 
 ## Reports
 

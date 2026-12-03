@@ -11,6 +11,7 @@ from app.tickets.domain.console import (
     check_reply_allowed,
     check_suggestion_is_current,
     compute_allowed_actions,
+    compute_handling_time,
 )
 from app.tickets.domain.decisions import (
     DecisionId,
@@ -63,8 +64,10 @@ from app.tickets.domain.reply_requests import (
 from app.tickets.domain.tickets import (
     HandlingMode,
     NewShopTicket,
+    ReplyRatingRecord,
     ShopReply,
     ShopTicket,
+    ShopTicketRating,
     ShopTicketRecord,
     TicketId,
     TicketPage,
@@ -117,6 +120,7 @@ __all__ = [
     "ReplyId",
     "ReplyProposal",
     "ReplyProposalStore",
+    "ReplyRatingRecord",
     "ReplyRecord",
     "ReplyRequest",
     "ReplyStore",
@@ -126,6 +130,7 @@ __all__ = [
     "SentReply",
     "ShopReply",
     "ShopTicket",
+    "ShopTicketRating",
     "ShopTicketRecord",
     "StaffDecision",
     "StaffReasonCode",
@@ -150,6 +155,7 @@ __all__ = [
     "check_suggestion_is_current",
     "compute_allowed_actions",
     "compute_change_ratio",
+    "compute_handling_time",
     "derive_decision",
     "derive_escalation_decision",
     "is_proposal_changed",

@@ -30,6 +30,7 @@ EVERY_WRITE_OF_THE_CONTRACT = {
     ("DELETE", "/v1/sessions/current"),
     ("POST", "/v1/sessions/current/password-changes"),
     ("POST", "/v1/shop/tickets"),
+    ("POST", "/v1/shop/tickets/{ticket_id}/rating"),
     ("POST", "/v1/console/tickets/{ticket_id}/views"),
     ("POST", "/v1/console/tickets/{ticket_id}/suggestions"),
     ("POST", "/v1/console/tickets/{ticket_id}/reply-proposals"),

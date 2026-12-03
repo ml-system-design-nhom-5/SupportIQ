@@ -16,6 +16,13 @@ type ShopReply = {
   readonly sentAt: string;
 };
 
+/** The customer's rating of the reply, which never changes once sent (ADR-0041). */
+export type ShopTicketRating = {
+  /** From 1 to 5 stars. */
+  readonly stars: number;
+  readonly ratedAt: string;
+};
+
 /** A ticket as the customer sees it. */
 export type ShopTicket = {
   readonly ticketId: string;
@@ -26,6 +33,8 @@ export type ShopTicket = {
   readonly status: ShopTicketStatusName;
   /** Absent until staff send the reply. */
   readonly reply?: ShopReply;
+  /** Absent until the customer rates the reply. */
+  readonly rating?: ShopTicketRating;
 };
 
 /** One page of the customer's tickets (CON-14). */
@@ -64,7 +73,15 @@ export function toShopTicket(ticket: ShopTicketContract): ShopTicket {
     return mapped;
   }
   requireMembers(ticket.reply, ["body", "sent_at"]);
-  return { ...mapped, reply: { body: ticket.reply.body, sentAt: ticket.reply.sent_at } };
+  const replied = {
+    ...mapped,
+    reply: { body: ticket.reply.body, sentAt: ticket.reply.sent_at },
+  };
+  if (ticket.rating === undefined) {
+    return replied;
+  }
+  requireMembers(ticket.rating, ["stars", "rated_at"]);
+  return { ...replied, rating: { stars: ticket.rating.stars, ratedAt: ticket.rating.rated_at } };
 }
 
 /**

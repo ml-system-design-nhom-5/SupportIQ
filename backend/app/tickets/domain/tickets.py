@@ -85,6 +85,38 @@ class ShopReply:
     sent_at: datetime
 
 
+@dataclass(frozen=True, slots=True)
+class ShopTicketRating:
+    """The customer's rating of the reply, which never changes once recorded (ADR-0041).
+
+    It holds no text, so it is Internal.
+
+    Attributes:
+        stars: From 1 to 5.
+        rated_at: When the customer rated the reply.
+    """
+
+    stars: int
+    rated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class ReplyRatingRecord:
+    """Everything that the store writes for a new rating.
+
+    Attributes:
+        rating_id: The identifier of the rating.
+        ticket_id: The ticket whose reply the customer rated.
+        rated_by_account_id: The customer's account, as `accounts` gives it.
+        rating: The stars and the time.
+    """
+
+    rating_id: UUID
+    ticket_id: TicketId
+    rated_by_account_id: str
+    rating: ShopTicketRating
+
+
 @dataclass(frozen=True, slots=True, repr=False)
 class ShopTicket:
     """A customer's ticket, as the shop shows it. It holds no AI output (ADR-0013).
@@ -94,6 +126,7 @@ class ShopTicket:
         message: The customer's message, exactly as written.
         created_at: When the customer sent the message.
         reply: The reply, once staff sent it.
+        rating: The customer's rating of the reply, once given.
     """
 
     ticket_id: TicketId
@@ -101,6 +134,7 @@ class ShopTicket:
     message: str
     created_at: datetime
     reply: ShopReply | None = None
+    rating: ShopTicketRating | None = None
 
 
 @dataclass(frozen=True, slots=True)

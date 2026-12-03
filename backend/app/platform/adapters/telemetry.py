@@ -1,25 +1,45 @@
-"""The trace setup of backend: tracer provider, exporter, instrumentation, redaction (ADR-0007).
+"""The telemetry setup of backend: providers, exporters, instrumentation, redaction (ADR-0007).
 
-Spans are created even when nothing is exported, so every request has a trace ID for its
-Problem Details bodies (LOG-04). Before a finished span reaches the exporter, every attribute
-that is not allow-listed is dropped, exception events keep only the error type, and a status
-keeps only its code. The
+`backend` exports spans, metrics, and log records over OTLP/HTTP to one destination, or keeps
+them in the process (telemetry export and dashboards design). Spans are created even when
+nothing is exported, so every request has a trace ID for its Problem Details bodies (LOG-04).
+Before a finished span reaches the exporter, every attribute that is not allow-listed is
+dropped, exception events keep only the error type, and a status keeps only its code. The
 FastAPI instrumentation records the raw path and query, which can hold an order ID, so those
 attributes never leave the process; the route template does (backend foundation design,
-Errors and guardrails).
+Errors and guardrails). The metrics are in `metrics_export.py`, and the export of the log
+records of `logging_setup.py` is in `log_export.py`.
+
+Every provider, processor, reader, and exporter gets its settings as arguments, and the
+resource is built from fixed values, so no `OTEL_*` variable changes the resource, the
+destination, the intervals, or the temporality (ADR-0039, Instrumentation and dependencies).
+Every exporter sends with a session from `export_session`, which takes no proxy, CA bundle, or
+credentials from the environment.
 """
 
-from collections.abc import Generator, Mapping
+import os
+import threading
+import time
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 
+import requests
 from fastapi import FastAPI
-from opentelemetry import trace
+from opentelemetry import metrics, trace
 from opentelemetry.context import Context
+from opentelemetry.exporter.otlp.proto.http import Compression
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import Event, ReadableSpan, Span, SpanProcessor, TracerProvider
+from opentelemetry.sdk.trace import (
+    Event,
+    ReadableSpan,
+    Span,
+    SpanLimits,
+    SpanProcessor,
+    TracerProvider,
+)
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter
 from opentelemetry.sdk.trace.id_generator import RandomIdGenerator
 from opentelemetry.sdk.trace.sampling import ALWAYS_ON, ParentBased
@@ -81,10 +101,34 @@ ALLOWED_SPAN_ATTRIBUTES = frozenset(
     }
 )
 ALLOWED_EXCEPTION_ATTRIBUTES = frozenset({"exception.type"})
+# The OTLP/HTTP path of each signal under the base URL of the destination.
+TRACES_PATH = "/v1/traces"
+METRICS_PATH = "/v1/metrics"
+LOGS_PATH = "/v1/logs"
+# The instrumentation library reads this variable once per process. `http` alone selects the
+# stable HTTP conventions, so the FastAPI instrumentation records `http.server.request.duration`
+# in seconds and not the old `http.server.duration` in milliseconds (telemetry design, Metrics,
+# rule 6). `http/dup` would record both.
+SEMCONV_STABILITY_VARIABLE = "OTEL_SEMCONV_STABILITY_OPT_IN"
+SEMCONV_STABILITY_HTTP = "http"
 _NO_NAMES: frozenset[str] = frozenset()
 _STEP_TRACER_NAME = "app.steps"
 _HEXADECIMAL_BASE = 16
 _AUTHORIZATION_HEADER = "Authorization"
+_SERVICE_NAME_KEY = "service.name"
+_SERVICE_VERSION_KEY = "service.version"
+_SHUTDOWN_THREAD_NAME = "telemetry-shutdown"
+# An empty list of URL patterns: every request is traced and measured.
+_NO_EXCLUDED_URLS = ""
+# The limits and batch sizes are the documented defaults of the SDK, given as arguments so that
+# no `OTEL_*` variable can change them. An attribute value has no length limit, as before. The
+# batch processors of 1.45.x keep their export timeout without using it; each exporter has its
+# own (`otlp_export_timeout_ms`).
+ATTRIBUTE_COUNT_LIMIT = 128
+EXPORT_BATCH_SIZE = 512
+BATCH_EXPORT_TIMEOUT_MS = 30_000
+_SPAN_BATCH_QUEUE_SIZE = 2_048
+_SPAN_BATCH_DELAY_MS = 5_000
 
 
 class OpenTelemetryTraceContext:
@@ -238,45 +282,159 @@ def redact_span(span: ReadableSpan) -> ReadableSpan:
     )
 
 
+def telemetry_resource(service_version: str | None) -> Resource:
+    """Build the resource of every span, metric, and log record from fixed values.
+
+    `Resource(...)` reads no environment variable, unlike `Resource.create`, which would merge
+    `OTEL_RESOURCE_ATTRIBUTES` and `OTEL_SERVICE_NAME` (ADR-0039, Instrumentation and
+    dependencies, statement 3).
+
+    Args:
+        service_version: The build version of backend, or None before the settings are read.
+    """
+    attributes: dict[str, AttributeValue] = {_SERVICE_NAME_KEY: SERVICE_NAME}
+    if service_version is not None:
+        attributes[_SERVICE_VERSION_KEY] = service_version
+    return Resource(attributes)
+
+
+def signal_endpoint(base_endpoint: str, signal_path: str) -> str:
+    """Return the URL of one signal under the base URL of the destination.
+
+    Args:
+        base_endpoint: The base URL, such as `http://otel-lgtm:4318`, with or without a final
+            slash.
+        signal_path: The path of the signal, such as `/v1/traces`.
+    """
+    return base_endpoint.rstrip("/") + signal_path
+
+
+def export_headers(authorization: str | None) -> dict[str, str]:
+    """Return the headers of every export of every signal.
+
+    Args:
+        authorization: The value of the `Authorization` header, a secret, or None to send no
+            such header.
+    """
+    return {} if authorization is None else {_AUTHORIZATION_HEADER: authorization}
+
+
+def export_session() -> requests.Session:
+    """Return a new HTTP session for one exporter, which reads nothing from the environment.
+
+    Without it, `requests` would take a proxy from `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, or
+    `NO_PROXY`, a CA bundle from `REQUESTS_CA_BUNDLE` or `CURL_CA_BUNDLE`, and an
+    `Authorization` header from a `.netrc` file, and the exporter would load a credential
+    provider session from `OTEL_PYTHON_EXPORTER_OTLP_HTTP_*_CREDENTIAL_PROVIDER`. Each exporter
+    gets its own session, because each exports from its own thread.
+    """
+    session = requests.Session()
+    session.trust_env = False
+    return session
+
+
 def create_otlp_span_exporter(
     endpoint: str, *, timeout_ms: int, authorization: str | None
 ) -> SpanExporter:
     """Create the OTLP/HTTP exporter of finished spans.
 
     Args:
-        endpoint: The traces endpoint of the collector, such as `http://collector:4318/v1/traces`.
+        endpoint: The base URL of the destination, such as `http://otel-lgtm:4318`; the
+            exporter adds `/v1/traces`.
         timeout_ms: The longest wait for one export (ERR-09).
         authorization: The value of the `Authorization` header of every export, a secret, or
             None to send no such header.
     """
-    headers = None if authorization is None else {_AUTHORIZATION_HEADER: authorization}
     return OTLPSpanExporter(
-        endpoint=endpoint, timeout=timeout_ms / MILLISECONDS_PER_SECOND, headers=headers
+        endpoint=signal_endpoint(endpoint, TRACES_PATH),
+        timeout=timeout_ms / MILLISECONDS_PER_SECOND,
+        headers=export_headers(authorization),
+        compression=Compression.NoCompression,
+        session=export_session(),
     )
 
 
-def create_tracer_provider(exporter: SpanExporter | None) -> TracerProvider:
+def create_tracer_provider(exporter: SpanExporter | None, resource: Resource) -> TracerProvider:
     """Create the tracer provider of the process; it is never installed as a global.
 
     Args:
         exporter: Where finished spans go, or None to keep them in the process.
+        resource: The resource of every span, from `telemetry_resource`.
 
     Returns:
         The provider. The composition root shuts it down at shutdown, which flushes it.
     """
     provider = TracerProvider(
         sampler=ParentBased(ALWAYS_ON),
-        resource=Resource({"service.name": SERVICE_NAME}),
+        resource=resource,
+        shutdown_on_exit=False,
+        id_generator=RandomIdGenerator(),
+        span_limits=SpanLimits(
+            max_attributes=ATTRIBUTE_COUNT_LIMIT,
+            max_events=ATTRIBUTE_COUNT_LIMIT,
+            max_links=ATTRIBUTE_COUNT_LIMIT,
+            max_span_attributes=ATTRIBUTE_COUNT_LIMIT,
+            max_event_attributes=ATTRIBUTE_COUNT_LIMIT,
+            max_link_attributes=ATTRIBUTE_COUNT_LIMIT,
+            max_attribute_length=SpanLimits.UNSET,
+            max_span_attribute_length=SpanLimits.UNSET,
+        ),
     )
     if exporter is not None:
-        provider.add_span_processor(RedactingSpanProcessor(BatchSpanProcessor(exporter)))
+        batch = BatchSpanProcessor(
+            exporter,
+            max_queue_size=_SPAN_BATCH_QUEUE_SIZE,
+            schedule_delay_millis=_SPAN_BATCH_DELAY_MS,
+            max_export_batch_size=EXPORT_BATCH_SIZE,
+            export_timeout_millis=BATCH_EXPORT_TIMEOUT_MS,
+        )
+        provider.add_span_processor(RedactingSpanProcessor(batch))
     return provider
 
 
-def instrument_application(app: FastAPI, tracer_provider: TracerProvider) -> None:
-    """Start a server span for every request, continuing a valid `traceparent` (LOG-05)."""
+def shut_down_within(shutdowns: Sequence[Callable[[], object]], deadline_ms: int) -> None:
+    """Run each shutdown in order, all within one deadline (telemetry design, Shutdown).
+
+    Shutting a provider down exports what it still holds. The batch processors of the SDK can
+    wait longer than any timeout they are given: their flush ignores its timeout
+    (https://github.com/open-telemetry/opentelemetry-python/issues/4568). So each shutdown
+    runs in a daemon thread; once the deadline passes, the rest is dropped and the caller goes
+    on. A flush never keeps the process alive.
+
+    Args:
+        shutdowns: The shutdowns, in order: tracer, meter, and logger provider.
+        deadline_ms: The time that all of them share, in milliseconds.
+    """
+    deadline = time.monotonic() + deadline_ms / MILLISECONDS_PER_SECOND
+    for shutdown in shutdowns:
+        remaining_s = deadline - time.monotonic()
+        if remaining_s <= 0:
+            return
+        worker = threading.Thread(target=shutdown, name=_SHUTDOWN_THREAD_NAME, daemon=True)
+        worker.start()
+        worker.join(remaining_s)
+
+
+def instrument_application(
+    app: FastAPI, tracer_provider: TracerProvider, meter_provider: metrics.MeterProvider
+) -> None:
+    """Start a server span for every request, and record its duration (LOG-05, LOG-24).
+
+    The stable HTTP conventions are selected first, because the instrumentation reads the
+    choice once per process (telemetry design, Metrics, rule 6). No URL is excluded, given here
+    so that `OTEL_PYTHON_FASTAPI_EXCLUDED_URLS` cannot drop a route from the spans and from
+    `http.server.request.duration` (ADR-0039, Instrumentation and dependencies, statement 3).
+    The headers that `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_*` would capture cannot be
+    turned off by an argument, because the middleware reads the variables for an empty list
+    too; they never leave the process, as neither the span allow-list nor a View keeps them.
+    """
+    os.environ[SEMCONV_STABILITY_VARIABLE] = SEMCONV_STABILITY_HTTP
     FastAPIInstrumentor.instrument_app(
-        app, tracer_provider=tracer_provider, exclude_spans=["receive", "send"]
+        app,
+        tracer_provider=tracer_provider,
+        meter_provider=meter_provider,
+        excluded_urls=_NO_EXCLUDED_URLS,
+        exclude_spans=["receive", "send"],
     )
 
 

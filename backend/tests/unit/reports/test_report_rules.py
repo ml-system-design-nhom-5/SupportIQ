@@ -13,6 +13,7 @@ from app.reports import (
     DraftDecisions,
     Escalations,
     InvalidReportPeriodError,
+    ReplyRatings,
     ReportPeriod,
     build_report_period,
     compute_rounded_average,
@@ -222,3 +223,33 @@ def test_rounded_average_is_within_half_of_the_exact_average(total: int, count: 
 
     assert rounded is not None
     assert abs(rounded - total / count) <= HALF
+
+
+@pytest.mark.parametrize(
+    ("count_by_stars", "average"),
+    [
+        ({5: 1, 4: 1}, 4.5),
+        ({5: 2, 4: 1}, 4.67),
+        ({5: 1, 4: 2}, 4.33),
+        ({1: 3}, 1.0),
+        ({}, None),
+    ],
+)
+def test_reply_ratings_average_is_rounded_to_two_decimals(
+    count_by_stars: dict[int, int], average: float | None
+) -> None:
+    assert ReplyRatings(count_by_stars).average_stars == average
+
+
+def test_reply_ratings_count_every_star_value_from_five_down_to_one() -> None:
+    two_star_count = 3
+    ratings = ReplyRatings({2: two_star_count})
+
+    assert ratings.rating_count == two_star_count
+    assert [(item.stars, item.rating_count) for item in ratings.by_stars] == [
+        (5, 0),
+        (4, 0),
+        (3, 0),
+        (2, 3),
+        (1, 0),
+    ]

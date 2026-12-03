@@ -4,6 +4,7 @@
  * support", or a line that says that a person replies. Text is rendered as text (SEC-22).
  */
 import { Clock } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { InlineMessage } from "@/design-system/components/inline-message";
 import { MessageBubble } from "@/design-system/components/message-bubble";
@@ -29,6 +30,8 @@ type TicketItemProps = {
   readonly createdAt: string;
   /** The reply; absent until staff send it. */
   readonly reply?: TicketItemReply;
+  /** The rating of the reply, or the stars to rate it, under the reply (ADR-0041). */
+  readonly rating?: ReactNode;
 };
 
 /**
@@ -44,9 +47,14 @@ export function TicketItem({
   message,
   createdAt,
   reply,
+  rating,
 }: TicketItemProps) {
   return (
-    <li id={anchorId} tabIndex={-1} className="flex scroll-mt-4 flex-col gap-2">
+    <li
+      id={anchorId}
+      tabIndex={-1}
+      className="flex scroll-mt-4 flex-col gap-3 not-first:border-t not-first:border-border not-first:pt-6"
+    >
       <p className="flex items-center justify-end gap-2">
         <span className="min-w-0 font-mono text-xs text-text-muted">{ticketId}</span>
         <StatusBadge presentation={status} />
@@ -76,6 +84,9 @@ export function TicketItem({
           }
           text={reply.body}
         />
+      )}
+      {reply === undefined || rating === undefined ? null : (
+        <div className="self-start sm:ps-4">{rating}</div>
       )}
     </li>
   );

@@ -8,7 +8,7 @@
  * are not focus targets and need no ID that is unique in the page.
  */
 import { cva } from "class-variance-authority";
-import type { ReactNode } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from "react";
 
 import { cn } from "@/design-system/primitives/class-names";
 import { FOCUS_RING_CLASSES } from "@/design-system/primitives/focus-ring";
@@ -88,6 +88,8 @@ export function DataTable<Key extends string>({
   rows,
   density = "comfortable",
 }: DataTableProps<Key>) {
+  const scrollBoxRef = useRef<HTMLDivElement>(null);
+  const isOverflowing = useIsOverflowing(scrollBoxRef);
   const table = (
     <table className="w-full border-collapse text-sm text-text">
       <caption className="sr-only">{caption}</caption>
@@ -110,7 +112,10 @@ export function DataTable<Key extends string>({
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.id} className="border-t border-border">
+          <tr
+            key={row.id}
+            className="border-t border-border transition-colors duration-100 hover:bg-background/60"
+          >
             {columns.map((column) => (
               <BodyCell key={column.key} row={row} column={column} density={density} />
             ))}
@@ -119,12 +124,31 @@ export function DataTable<Key extends string>({
       </tbody>
     </table>
   );
+  // A table wider than its column scrolls inside this box, not the page. Only then is the box a
+  // named region that keyboard users can focus to scroll it (axe scrollable-region-focusable), so
+  // a table that fits adds no Tab stop and no landmark.
+  const scrollBox = isOverflowing ? (
+    <div
+      ref={scrollBoxRef}
+      role="region"
+      aria-label={caption}
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region needs keyboard focus (axe scrollable-region-focusable)
+      tabIndex={0}
+      className={cn("overflow-x-auto", FOCUS_RING_CLASSES, "focus-visible:-outline-offset-2")}
+    >
+      {table}
+    </div>
+  ) : (
+    <div ref={scrollBoxRef} className="overflow-x-auto">
+      {table}
+    </div>
+  );
   if (density === "compact") {
-    return table;
+    return scrollBox;
   }
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
-      {table}
+      {scrollBox}
     </div>
   );
 }
@@ -160,4 +184,34 @@ function BodyCell<Key extends string>({ row, column, density }: BodyCellProps<Ke
       {content}
     </th>
   );
+}
+
+/**
+ * Tell whether an element's content is wider than the element, and again whenever either resizes.
+ *
+ * @param ref - The element that scrolls sideways.
+ * @returns True while its content overflows it; false until it is measured.
+ */
+function useIsOverflowing(ref: RefObject<HTMLElement | null>): boolean {
+  const [isOverflowing, setIsOverflowing] = useState(false);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (element === null) {
+      return;
+    }
+    const measure = () => {
+      setIsOverflowing(element.scrollWidth > element.clientWidth);
+    };
+    // Measured before the first paint as well, so a scrolling box is never shown unfocusable.
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    if (element.firstElementChild !== null) {
+      observer.observe(element.firstElementChild);
+    }
+    return () => {
+      observer.disconnect();
+    };
+  }, [ref, isOverflowing]);
+  return isOverflowing;
 }

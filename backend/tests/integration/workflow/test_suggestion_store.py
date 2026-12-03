@@ -30,6 +30,7 @@ from app.suggestions import (
     SuggestionRequest,
     SuggestionTicketId,
     SuggestionTrigger,
+    SupersededSuggestion,
     UnavailablePart,
     build_analysis_completion,
     build_draft_completion,
@@ -112,7 +113,7 @@ async def load_suggestion(engine: AsyncEngine, suggestion_id: SuggestionId) -> S
 
 async def cancel_pending(
     engine: AsyncEngine, ticket_id: SuggestionTicketId
-) -> tuple[SuggestionId, ...]:
+) -> tuple[SupersededSuggestion, ...]:
     async with create_session_factory(engine)() as session:
         cancelled = await PostgresSuggestionStore(session).cancel_pending_suggestions(
             ticket_id, CANCELLED_AT
@@ -329,7 +330,11 @@ async def test_cancel_pending_suggestions_returns_the_suggestions_with_a_pending
 
     cancelled = await cancel_pending(app_engine, ticket_id)
 
-    assert cancelled == (current,)
+    stored = await load_suggestion(app_engine, current)
+    assert stored is not None
+    assert cancelled == (
+        SupersededSuggestion(current, SuggestionTrigger.TICKET_CREATED, stored.created_at),
+    )
 
 
 async def test_cancel_pending_suggestions_leaves_the_suggestions_of_other_tickets(

@@ -11,7 +11,7 @@ records a failed call once, at the level that tells a defect from degradation (E
 from dataclasses import dataclass
 
 from app.accounts import Authorizer, Principal, SupportPrincipal
-from app.platform import EventRecorder, OperationId, SpanName, StepTracer
+from app.platform import AiServiceMetrics, EventRecorder, OperationId, SpanName, StepTracer
 from app.suggestions.application.ai_service_failures import (
     AiServiceOperation,
     record_ai_service_failure,
@@ -36,12 +36,14 @@ class AiServiceReadPorts:
 
     Attributes:
         events: Where a failed call is recorded.
+        ai_service_metrics: Where a failed call is counted.
         steps: Runs each call in its span.
     """
 
     authorizer: Authorizer
     ai_service: AiService
     events: EventRecorder
+    ai_service_metrics: AiServiceMetrics
     steps: StepTracer
 
 
@@ -98,10 +100,14 @@ class GetConsoleKbDocumentVersion:
                 )
             # A contract error is also an `AiServiceUnavailableError`, so it is caught first.
             except AiServiceContractError as error:
-                record_ai_service_failure(self._ports.events, operation, error)
+                record_ai_service_failure(
+                    self._ports.events, self._ports.ai_service_metrics, operation, error
+                )
                 raise AiServiceReadContractError from error
             except AiServiceUnavailableError as error:
-                record_ai_service_failure(self._ports.events, operation, error)
+                record_ai_service_failure(
+                    self._ports.events, self._ports.ai_service_metrics, operation, error
+                )
                 raise AiServiceReadUnavailableError from error
         if document is None:
             raise KbDocumentVersionNotFoundError
@@ -138,6 +144,8 @@ class GetAdminVersions:
             try:
                 versions = await self._ports.ai_service.fetch_asset_versions()
             except AiServiceUnavailableError as error:
-                record_ai_service_failure(self._ports.events, operation, error)
+                record_ai_service_failure(
+                    self._ports.events, self._ports.ai_service_metrics, operation, error
+                )
                 return VersionsInUse(self._backend_version, None)
         return VersionsInUse(self._backend_version, versions)
