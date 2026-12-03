@@ -10,7 +10,7 @@ import { FOCUS_RING_CLASSES } from "@/design-system/primitives/focus-ring";
 
 /** The classes of every one-line input, defined once for {@link PasswordInput} too (CODE-48). */
 export const TEXT_INPUT_CLASSES = cn(
-  "h-8 w-full rounded-md border border-border-strong bg-surface px-3 text-base text-text placeholder:text-text-muted aria-invalid:border-danger sm:text-sm",
+  "h-8 w-full rounded-md border border-border-strong bg-surface px-3 text-base text-text transition-colors duration-100 placeholder:text-text-muted hover:border-text aria-invalid:border-danger sm:text-sm",
   FOCUS_RING_CLASSES,
 );
 
@@ -32,7 +32,7 @@ export function TextInput({ leadingText, ...inputAttributes }: TextInputProps) {
   }
   return (
     <div className="flex w-full min-w-0">
-      <span className="flex items-center rounded-l-md border border-r-0 border-border-strong bg-background px-2 font-mono text-xs text-text">
+      <span className="flex items-center rounded-l-md border border-r-0 border-border-strong bg-background px-3 font-mono text-sm text-text-muted">
         {leadingText}
       </span>
       <input className={cn(TEXT_INPUT_CLASSES, "rounded-l-none")} {...inputAttributes} />

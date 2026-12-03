@@ -43,6 +43,7 @@ EVERY_TABLE = (
     "replies",
     "escalations",
     "staff_decisions",
+    "reply_ratings",
 )
 WRITES_OF_COMMERCE_DATA = (
     "INSERT INTO customers DEFAULT VALUES",
@@ -119,6 +120,9 @@ async def test_app_cannot_write_commerce_data(app_engine_raw: AsyncEngine, state
         "UPDATE audit_log_entries SET event_type = 'reply.sent'",
         "DELETE FROM audit_log_entries",
         "TRUNCATE audit_log_entries",
+        "UPDATE reply_ratings SET stars = 1",
+        "DELETE FROM reply_ratings",
+        "TRUNCATE reply_ratings",
         "DELETE FROM tickets",
         "UPDATE tickets SET customer_id = NULL",
         "UPDATE tickets SET order_id = NULL",

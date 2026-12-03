@@ -37,6 +37,7 @@ class EventName(StrEnum):
     SIGN_IN_THROTTLED = "sign_in.throttled"
     PERMISSION_DENIED = "permission.denied"
     TICKET_CREATED = "ticket.created"
+    REPLY_RATED = "reply.rated"
     SUGGESTION_REQUESTED = "suggestion.requested"
     SUGGESTION_SUPERSEDED = "suggestion.superseded"
     SUGGESTION_PART_CANCELLED = "suggestion.part_cancelled"
@@ -140,6 +141,7 @@ EVENT_DESCRIPTIONS: Mapping[EventName, EventDescription] = MappingProxyType(
             EventLevel.WARNING, "Request refused because the role may not call the operation"
         ),
         EventName.TICKET_CREATED: EventDescription(EventLevel.INFO, "Ticket created"),
+        EventName.REPLY_RATED: EventDescription(EventLevel.INFO, "Reply rated by the customer"),
         EventName.SUGGESTION_REQUESTED: EventDescription(
             EventLevel.INFO, "Suggestion created and its job queued"
         ),

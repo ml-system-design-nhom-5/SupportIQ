@@ -85,14 +85,62 @@ export function getIntentAreaState(workspace: TicketWorkspace): IntentAreaState 
   return { kind: "intent", intent, alternatives, canCorrect };
 }
 
+/** A group of Other intent: a name and its intents. */
+export type ChoosableIntentGroup = {
+  readonly name: string;
+  readonly intents: readonly ChoosableIntent[];
+};
+
 /**
- * List the intents that Other intent offers: every intent but the one on the strip.
+ * The 12 in-scope intents by business area, in the order of requirements §3.2 (console UI design,
+ * Other intent menu). A change to the in-scope intents changes this list in the same change.
+ */
+const inScopeGroups: readonly {
+  readonly name: string;
+  readonly labels: readonly ChoosableIntentLabel[];
+}[] = [
+  { name: "Orders", labels: ["track_order", "cancel_order"] },
+  { name: "Delivery", labels: ["delivery_time", "delivery_issue", "shipping_costs"] },
+  {
+    name: "Returns and refunds",
+    labels: ["return_policy", "return_product", "refund_policy", "request_refund", "refund_status"],
+  },
+  { name: "Payment", labels: ["payment_issue"] },
+  { name: "Human support", labels: ["human_agent"] },
+];
+
+/** The name of the group of the labels outside the 12 in-scope intents. */
+export const UNSUPPORTED_INTENT_GROUP_NAME = "Not a supported intent";
+
+const inScopeLabels: ReadonlySet<ChoosableIntentLabel> = new Set(
+  inScopeGroups.flatMap((group) => group.labels),
+);
+
+/**
+ * List the intents that Other intent offers, every intent but the one on the strip, in two
+ * sections: the in-scope intents by business area, then one group of the other labels, by name
+ * (console UI design, Other intent menu). A group that is left empty is not listed.
  *
  * @param intent - The intent on the strip.
- * @returns The other intents, in the order of the contract.
+ * @returns The sections of groups.
  */
-export function listOtherIntents(intent: Intent): readonly ChoosableIntent[] {
-  return choosableIntents.filter((choosable) => choosable.label !== intent.label);
+export function listOtherIntentSections(
+  intent: Intent,
+): readonly (readonly ChoosableIntentGroup[])[] {
+  const isOther = (label: ChoosableIntentLabel) => label !== intent.label;
+  const inScope = inScopeGroups.map((group) => ({
+    name: group.name,
+    intents: group.labels.filter(isOther).map((label) => ({ label, name: toIntent(label).name })),
+  }));
+  const unsupported = {
+    name: UNSUPPORTED_INTENT_GROUP_NAME,
+    intents: choosableIntents.filter(
+      (choosable) => !inScopeLabels.has(choosable.label) && isOther(choosable.label),
+    ),
+  };
+  return [inScope, [unsupported]]
+    .map((section) => section.filter((group) => group.intents.length > 0))
+    .filter((section) => section.length > 0);
 }
 
 /**

@@ -14,6 +14,7 @@ from app.accounts import (
     InternalPrincipal,
     InternalRole,
 )
+from app.audit import AuditEventType
 from app.commerce import OrderId, OrderNotFoundError
 from app.idempotency import (
     IdempotencyGuard,
@@ -28,6 +29,7 @@ from app.platform import (
     SpanName,
 )
 from app.suggestions import (
+    InvalidTicketStateError,
     SuggestionStarter,
     SuggestionStarterPorts,
     SuggestionTrigger,
@@ -39,13 +41,19 @@ from app.tickets import (
     HandlingMode,
     ListShopTickets,
     NewShopTicket,
+    RateShopTicket,
+    RateShopTicketPorts,
+    ReplyRatingRecord,
+    ShopReply,
     ShopTicket,
+    ShopTicketRating,
     ShopTicketStores,
     TicketId,
     TicketNotFoundError,
     TicketPosition,
     build_new_shop_ticket,
 )
+from tests.unit.audit.fakes import FakeAuditLog
 from tests.unit.commerce.fakes import FakeCommerceGateway, build_order
 from tests.unit.idempotency.fakes import FakeIdempotencyStore
 from tests.unit.platform.fakes import (
@@ -87,7 +95,9 @@ def render_ticket_id(ticket: ShopTicket) -> StoredResponse:
 
 
 def build_stores(
-    tickets: FakeTicketStore | None = None, suggestions: FakeSuggestionStore | None = None
+    tickets: FakeTicketStore | None = None,
+    suggestions: FakeSuggestionStore | None = None,
+    audit: FakeAuditLog | None = None,
 ) -> ShopTicketStores:
     return ShopTicketStores(
         tickets=tickets or FakeTicketStore(),
@@ -97,6 +107,7 @@ def build_stores(
         idempotency=FakeIdempotencyStore(),
         suggestions=suggestions or FakeSuggestionStore(),
         links=FakeTicketLinks(),
+        audit=audit or FakeAuditLog(),
     )
 
 
@@ -438,3 +449,162 @@ async def test_a_manual_ticket_gets_no_suggestion_and_wakes_no_claim_loop() -> N
 
     assert suggestions.data.suggestions == {}
     assert queue.notifications == []
+
+
+# Rating a reply (ADR-0041).
+
+REPLY = ShopReply("We have refunded you.", FAKE_CLOCK_START)
+REPLIED_TICKET = ShopTicket(FIRST_TICKET_ID, ORDER_ID, "First", FAKE_CLOCK_START, REPLY)
+STARS = 4
+
+
+def render_rating(ticket: ShopTicket) -> StoredResponse:
+    rating = ticket.rating
+    return StoredResponse(201, json.dumps(None if rating is None else rating.stars))
+
+
+def build_rate(
+    tickets: FakeTicketStore,
+    audit: FakeAuditLog | None = None,
+    events: RecordingEventRecorder | None = None,
+) -> tuple[RateShopTicket, FakeTransactionRunner[ShopTicketStores]]:
+    recorder = events or RecordingEventRecorder()
+    clock = FakeClock()
+    transactions = FakeTransactionRunner(build_stores(tickets, audit=audit))
+    use_case = RateShopTicket(
+        transactions,
+        RateShopTicketPorts(
+            guard=IdempotencyGuard(clock, RETENTION_MS),
+            authorizer=Authorizer(recorder),
+            clock=clock,
+            ids=SequentialIdGenerator(),
+            traces=FixedTraceContext(),
+            events=recorder,
+        ),
+        render_rating,
+    )
+    return use_case, transactions
+
+
+def store_with(ticket: ShopTicket) -> FakeTicketStore:
+    return FakeTicketStore(tickets={CUSTOMER_ID: (ticket,)})
+
+
+async def test_rating_records_the_stars_once_with_its_audit_entry() -> None:
+    tickets = store_with(REPLIED_TICKET)
+    audit = FakeAuditLog()
+    use_case, transactions = build_rate(tickets, audit)
+
+    response = await use_case.execute(CUSTOMER, FIRST_TICKET_ID, STARS, KEY)
+
+    assert response == StoredResponse(201, json.dumps(STARS))
+    (rating,) = tickets.ratings
+    assert rating.ticket_id == FIRST_TICKET_ID
+    assert rating.rated_by_account_id == CUSTOMER.account_id
+    assert rating.rating == ShopTicketRating(STARS, FAKE_CLOCK_START)
+    (entry,) = audit.entries
+    assert entry.event_type is AuditEventType.REPLY_RATED
+    assert entry.ticket_id == FIRST_TICKET_ID
+    assert entry.data == {"stars": STARS}
+    assert transactions.commit_count == 1
+
+
+async def test_rating_records_the_event_with_the_ticket_id_only() -> None:
+    events = RecordingEventRecorder()
+    use_case, _ = build_rate(store_with(REPLIED_TICKET), events=events)
+
+    await use_case.execute(CUSTOMER, FIRST_TICKET_ID, STARS, KEY)
+
+    (rated,) = events.of(EventName.REPLY_RATED)
+    assert rated.attributes == {"ticket_id": FIRST_TICKET_ID}
+
+
+async def test_rating_repeat_returns_the_first_response_and_rates_nothing_more() -> None:
+    tickets = store_with(REPLIED_TICKET)
+    use_case, _ = build_rate(tickets)
+
+    first = await use_case.execute(CUSTOMER, FIRST_TICKET_ID, STARS, KEY)
+    repeat = await use_case.execute(CUSTOMER, FIRST_TICKET_ID, STARS, KEY)
+
+    assert repeat == first
+    assert len(tickets.ratings) == 1
+
+
+async def test_rating_with_the_same_key_and_other_stars_is_refused() -> None:
+    use_case, _ = build_rate(store_with(REPLIED_TICKET))
+    await use_case.execute(CUSTOMER, FIRST_TICKET_ID, STARS, KEY)
+
+    with pytest.raises(IdempotencyKeyReusedError):
+        await use_case.execute(CUSTOMER, FIRST_TICKET_ID, STARS + 1, KEY)
+
+
+async def test_rating_before_the_reply_is_refused_and_records_nothing() -> None:
+    tickets = store_with(FIRST_TICKET)
+    audit = FakeAuditLog()
+    use_case, transactions = build_rate(tickets, audit)
+
+    with pytest.raises(InvalidTicketStateError):
+        await use_case.execute(CUSTOMER, FIRST_TICKET_ID, STARS, KEY)
+
+    assert tickets.ratings == []
+    assert audit.entries == []
+    assert transactions.commit_count == 0
+
+
+async def test_a_second_rating_is_refused_and_the_first_stays() -> None:
+    rated = ShopTicket(
+        FIRST_TICKET_ID,
+        ORDER_ID,
+        "First",
+        FAKE_CLOCK_START,
+        REPLY,
+        ShopTicketRating(5, FAKE_CLOCK_START),
+    )
+    tickets = store_with(rated)
+    use_case, _ = build_rate(tickets)
+
+    with pytest.raises(InvalidTicketStateError):
+        await use_case.execute(CUSTOMER, FIRST_TICKET_ID, 1, KEY)
+
+    assert tickets.ratings == []
+
+
+async def test_a_rating_that_loses_a_race_is_refused() -> None:
+    tickets = store_with(REPLIED_TICKET)
+    await tickets.insert_reply_rating(
+        # Another tab inserted its rating after this request loaded the ticket.
+        build_rating_record(stars=5)
+    )
+    use_case, transactions = build_rate(tickets)
+
+    with pytest.raises(InvalidTicketStateError):
+        await use_case.execute(CUSTOMER, FIRST_TICKET_ID, STARS, KEY)
+
+    assert [rating.rating.stars for rating in tickets.ratings] == [5]
+    assert transactions.commit_count == 0
+
+
+@pytest.mark.parametrize("customer", [OTHER_CUSTOMER, CUSTOMER])
+async def test_rating_another_customers_or_an_unknown_ticket_is_not_found(
+    customer: CustomerPrincipal,
+) -> None:
+    use_case, _ = build_rate(FakeTicketStore(tickets={OTHER_CUSTOMER_ID: ()}))
+
+    with pytest.raises(TicketNotFoundError):
+        await use_case.execute(customer, FIRST_TICKET_ID, STARS, KEY)
+
+
+def test_only_a_customer_may_rate() -> None:
+    use_case, _ = build_rate(FakeTicketStore())
+
+    with pytest.raises(ForbiddenRoleError):
+        use_case.authorize(STAFF)
+
+
+def build_rating_record(stars: int) -> ReplyRatingRecord:
+    return ReplyRatingRecord(
+        rating_id=UUID(int=999),
+        ticket_id=FIRST_TICKET_ID,
+        rated_by_account_id=CUSTOMER.account_id,
+        rating=ShopTicketRating(stars, FAKE_CLOCK_START),
+    )

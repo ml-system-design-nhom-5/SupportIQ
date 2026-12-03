@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import BigInteger, Computed, DateTime, Numeric, Text, text
+from sqlalchemy import BigInteger, Computed, DateTime, Numeric, SmallInteger, Text, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -63,6 +63,18 @@ class ReplyRow(TicketsTables):
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     body: Mapped[str] = mapped_column(Text)
     note: Mapped[str | None] = mapped_column(Text)
+
+
+class ReplyRatingRow(TicketsTables):
+    """A row of `reply_ratings`: at most one per ticket, never updated (ADR-0041). Internal."""
+
+    __tablename__ = "reply_ratings"
+
+    rating_id: Mapped[UUID] = mapped_column(primary_key=True)
+    ticket_id: Mapped[str] = mapped_column(Text)
+    stars: Mapped[int] = mapped_column(SmallInteger)
+    rated_by_account_id: Mapped[UUID]
+    rated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class StaffDecisionRow(TicketsTables):

@@ -11,6 +11,7 @@ import {
   type LucideIcon,
   PencilLine,
   Sparkles,
+  Star,
   Timer,
 } from "lucide-react";
 
@@ -22,6 +23,7 @@ const iconBySectionId: Readonly<Record<ReportSectionId, LucideIcon>> = {
   tickets: Inbox,
   draft_decisions: FileCheck,
   speed: Timer,
+  reply_ratings: Star,
   ai_health_and_cost: Activity,
   escalations: CircleArrowUp,
   ai_outcomes: Sparkles,
@@ -42,7 +44,7 @@ type ReportGridProps = {
  */
 export function ReportGrid({ sections }: ReportGridProps) {
   return (
-    <Grid>
+    <Grid align="start">
       {sections.map((section) => (
         <FigureTable
           key={section.id}

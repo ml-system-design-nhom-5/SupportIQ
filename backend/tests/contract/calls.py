@@ -160,10 +160,20 @@ def valid_calls(world: World) -> Mapping[str, Call]:
     Returns:
         The calls by `operationId`.
     """
+    console_calls = _console_calls(world)
     return {
         **_session_and_health_calls(),
         **_shop_calls(world),
-        **_console_calls(world),
+        # A reply comes only from staff (FR-04), so the rating sends it first (ADR-0041).
+        "createShopTicketRating": Call(
+            "POST",
+            f"{TICKETS}/{world.ticket_id}/rating",
+            role="customer",
+            key=KEY,
+            body={"stars": 4},
+            prior=console_calls["sendReply"],
+        ),
+        **console_calls,
         **_admin_calls(world),
     }
 

@@ -43,14 +43,14 @@ export function RadioGroup<Value extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex items-center gap-2 text-sm font-medium text-text"
+            className="flex cursor-pointer items-center gap-2 text-sm font-medium text-text"
           >
             <input
               type="radio"
               name={name}
               value={option.value}
               checked={option.value === value}
-              className={cn("size-4 shrink-0 accent-primary", FOCUS_RING_CLASSES)}
+              className={cn("size-4 shrink-0 cursor-pointer accent-primary", FOCUS_RING_CLASSES)}
               onChange={() => {
                 onValueChange(option.value);
               }}

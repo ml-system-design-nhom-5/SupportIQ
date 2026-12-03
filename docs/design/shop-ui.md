@@ -1,9 +1,9 @@
 # Design: Shop UI
 
-- **Status:** Approved
+- **Status:** In review
 - **Owner:** frontend engineer
 - **Reviewers:** backend engineer, contracts gatekeeper
-- **Last reviewed:** 2026-11-12
+- **Last reviewed:** 2026-12-02
 - **Related:** [Requirements](../product/requirements.md) (FR-08, FR-11), [ADR-0008](../decisions/0008-ui-design-system.md), [ADR-0009](../decisions/0009-demo-accounts-and-cookie-sessions.md), [ADR-0012](../decisions/0012-roles-v1.md), [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md), [ADR-0015](../decisions/0015-account-creation-and-password-changes.md), [contracts v1 design](contracts-v1.md) (revision 2, in review), [account management design](account-management.md), [console UI design](console-ui.md) (tokens), [UI rules](../rules/ui.md#shop)
 
 ## Summary
@@ -15,6 +15,8 @@ On 2026-11-05 the team chose the layout: My orders is a list, and each order pag
 **Revision of 2026-11-07, decided by the project lead:** after a timeout, a lost connection, `502`, or `504`, nobody knows whether a message arrived: `backend` may finish a write after `frontend` stopped waiting (`backend` contract, Timeouts), and a write in flight can fail with `502` ([ADR-0011](../decisions/0011-deployment-and-runtime-topology.md)). Version 1.0.1 of the `backend` contract states this in its text on responses from the ingress. The same holds for a `2xx` whose body cannot be read, and for a later failure with the same key, unless `backend` refuses it with `422` or `404`. The `Idempotency-Key` now stays with a message until the send succeeds or the text changes, and the banner says that the message may have arrived. The first decision is kept under [Alternatives considered](#alternatives-considered). The revision also records that a product appears at most once in an order, and where the focus goes after sending.
 
 **Revision of 2026-11-11, for [ADR-0015](../decisions/0015-account-creation-and-password-changes.md):** the account menu replaces the customer's display name and Sign out in the top bar, and adds Change password, which opens the shared page `/change-password`. Both are defined in the [account management design](account-management.md#account-menu). The earlier top bar is kept under [Alternatives considered](#alternatives-considered).
+
+**Revision of 2026-12-02, in review, for reply ratings:** under each reply, the customer can rate it once with 1 to 5 stars ([reply ratings design](reply-ratings.md), [ADR-0041](../decisions/0041-star-ratings-of-support-replies.md)). The same day, a Contact support button in the bottom right corner of every shop page was built and then removed at the request of the author; it is kept under [Alternatives considered](#alternatives-considered).
 
 ## Goals and non-goals
 
@@ -88,6 +90,7 @@ The order page ends with one card that holds the tickets of the order and the me
 - **Tickets:** oldest first. `listShopTickets` returns them newest first, so the order page reverses the list, and Show earlier tickets loads the next page when an order has more tickets than one page holds. The customer's message sits on the right, marked "You". The reply sits on the left, marked "Reply from support", because `ShopTicketView` carries no staff name. Each ticket shows its ID and its status.
 - **Message box:** a visible label, "Write to support about this order"; a counter from 0 to 2 000 characters (`MessageText`); and Send message, disabled while the box is empty, over the limit, or sending. The help line says that each message gets one reply from a person on the support team, so the box does not read as a live chat.
 - **Contact support:** the button at the top of the order page moves focus to the message box. It helps on long pages and at phone width.
+- **Rating of a reply:** under each reply, the customer rates it once with 1 to 5 stars ([reply ratings design](reply-ratings.md), ADR-0041).
 - **After sending:** the box empties, a banner says "Message sent. A person from our support team replies here.", and the new ticket appears as Received. When the send settles, with a success or a failure, the focus moves from Send message to the box ([UI-30](../rules/ui.md#accessibility)).
 
 ![After sending a message](assets/shop-ui/order-sent.png)
@@ -226,7 +229,9 @@ Each badge has an icon and a label, so color is never the only signal. The tones
 - **Option A, the form and the tickets only on the order page, without a Support page:** not chosen. A customer who forgets which order a ticket was about has to open the orders one by one.
 - **Option B, a separate Support area with its own form page and ticket pages:** not chosen. The reply sits away from the order it is about, and writing a message takes one more step.
 - **Option C as first drawn, with the form on its own page:** changed by the team. The form moved into the order page, and My orders became a list like Support.
-- **A chat window on every page, including Products:** not chosen. ADR-0013 attaches every message to one of the customer's orders, a ticket holds one message and one reply, and a chat window would read as the autonomous chatbot that the requirements exclude. A Contact support panel with an order picker is drawn as a proposal (Open questions).
+- **A chat window on every page, including Products:** not chosen. ADR-0013 attaches every message to one of the customer's orders, a ticket holds one message and one reply, and a chat window would read as the autonomous chatbot that the requirements exclude. A Contact support button in the bottom right corner, which opened an order picker, was built on 2026-12-02 and removed the same day at the request of the author.
+- **A Contact support button in the bottom right corner of every shop page:** removed by the author on 2026-12-02, after it was built. It opened a panel that asked which order a question was about and led to that order's message box ([mockup](assets/shop-ui/proposal-contact-panel.png)). The Contact support button at the top of the order page stays.
+- **Support questions that are not about an order:** not chosen. They need a revision of ADR-0013, a contract change for tickets without an order, and a new view in the console.
 - **Polling for the reply while the page is open:** not chosen, because the customer does not wait on the page. On 2026-11-05 the project lead decided that the order page loads its data again when the window regains focus instead.
 - **The customer's display name and Sign out directly in the top bar:** the layout of this design until 2026-11-11. Replaced by the account menu, so that every role finds Change password in the same place ([ADR-0015](../decisions/0015-account-creation-and-password-changes.md)).
 - **A new `Idempotency-Key` for each Send message, and "Your message was not sent" after every failure:** the first decision of this design, replaced on 2026-11-07. After a timeout, a lost connection, `502`, or `504`, `backend` may still finish the write, so that banner could be false, and sending again with a new key could create a second ticket.
@@ -257,6 +262,7 @@ Each badge has an icon and a label, so color is never the only signal. The tones
 3. Contract PR 2 implements `ShopTicketView` with `replied` and the `order_id` filter of `listShopTickets`.
 4. Implementation: the shop blocks join the design system with stories first ([UI-38](../rules/ui.md#shop)), then the screens, against Prism mocks.
 5. Done on 2026-11-11: the project lead approved the revision of 2026-11-11, in place of a PR review. The account menu is built after `backend` contract 1.1.0 ([account management design](account-management.md#rollout)).
+6. For the revision of 2026-12-02: the project lead reviews it. The `frontend` code of PR #79 already builds the rating of replies of the [reply ratings design](reply-ratings.md); the status of this design changes to Approved when the lead records the approval.
 
 ### Mockup sources
 
@@ -267,10 +273,6 @@ docs/design/assets/shop-ui/render.sh
 ```
 
 ## Open questions
-
-- A Contact support panel on every shop page, including Products, with a picker of the customer's orders. It stays within ADR-0013, because each message is still about one order, and the reply still appears on the order page. The team decides whether to add it.
-
-  ![Proposal: Contact support panel with an order picker](assets/shop-ui/proposal-contact-panel.png)
 
 - Whether the console order popover adopts the status badges above, so that order, shipment, and refund statuses look the same in both areas (UI-12).
 - This design was approved on 2026-11-05 while contracts v1 revision 2 was still in review. If it changes, this design is revised.

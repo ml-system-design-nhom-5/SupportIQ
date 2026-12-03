@@ -87,6 +87,8 @@ export const OtherIntentOpen: Story = {
       await within(canvasElement).findByRole("button", { name: "Other intent" }),
     );
 
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Returns and refunds" }));
+
     await expect(await screen.findByRole("menuitem", { name: "Request refund" })).toBeVisible();
   },
 };
@@ -104,6 +106,8 @@ export const ChooseAnotherIntent: Story = {
     await userEvent.click(
       await within(canvasElement).findByRole("button", { name: "Other intent" }),
     );
+
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Orders" }));
 
     await expect(await screen.findByRole("menuitem", { name: "Cancel order" })).toBeVisible();
   },

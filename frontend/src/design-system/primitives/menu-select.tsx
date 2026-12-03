@@ -54,7 +54,7 @@ export function MenuSelect<Value extends string>({
       <DropdownMenuPrimitive.Trigger
         aria-label={`${label}: ${chosenLabel}`}
         className={cn(
-          "flex h-8 items-center gap-2 rounded-md border border-border-strong bg-surface px-3 text-sm font-medium text-text hover:bg-background",
+          "flex h-8 shrink-0 items-center gap-2 rounded-md border border-border-strong bg-surface px-3 text-sm font-medium whitespace-nowrap text-text transition-colors duration-100 hover:bg-background",
           FOCUS_RING_CLASSES,
         )}
       >

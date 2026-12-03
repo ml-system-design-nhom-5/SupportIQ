@@ -16,6 +16,7 @@ from app.reports import (
     LlmCost,
     ModeCounts,
     ModeHandlingTime,
+    ReplyRatings,
     TicketCounts,
     build_report_period,
 )
@@ -31,6 +32,7 @@ from tests.unit.reports.fakes import (
     LATENCY,
     LLM_COST,
     PERIOD,
+    REPLY_RATINGS,
 )
 
 EXAMPLES = Path(__file__).parents[4] / "contracts/examples/getConsoleReport"
@@ -50,6 +52,7 @@ EMPTY_REPORT = ConsoleReport(
     ai_error_rate=AiErrorRate(0, 0),
     llm_cost=LlmCost(0, 0),
     handling_time=HandlingTime(assisted=NOT_MEASURED, manual=NOT_MEASURED),
+    reply_ratings=ReplyRatings({}),
 )
 REPORT = ConsoleReport(
     period=PERIOD,
@@ -61,6 +64,7 @@ REPORT = ConsoleReport(
     ai_error_rate=ERROR_RATE,
     llm_cost=LLM_COST,
     handling_time=HANDLING_TIME,
+    reply_ratings=REPLY_RATINGS,
 )
 
 
@@ -129,3 +133,27 @@ def test_report_writes_the_handling_time_of_each_mode_without_an_absent_median()
         "assisted": {"ticket_count": 2, "p50_ms": 1_050_000},
         "manual": {"ticket_count": 0},
     }
+
+
+def test_reply_ratings_list_every_star_value_with_their_average() -> None:
+    body = render(REPORT)
+
+    assert body["reply_ratings"] == {
+        "rating_count": 4,
+        "average_stars": 3.75,
+        "by_stars": [
+            {"stars": 5, "rating_count": 2},
+            {"stars": 4, "rating_count": 1},
+            {"stars": 3, "rating_count": 0},
+            {"stars": 2, "rating_count": 0},
+            {"stars": 1, "rating_count": 1},
+        ],
+    }
+
+
+def test_reply_ratings_without_any_rating_have_no_average() -> None:
+    body = render(EMPTY_REPORT)
+
+    ratings = body["reply_ratings"]
+    assert isinstance(ratings, dict)
+    assert "average_stars" not in ratings
