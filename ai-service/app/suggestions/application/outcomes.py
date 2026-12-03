@@ -16,6 +16,9 @@ from app.platform import (
     EventAttributeValue,
     EventName,
     EventRecorder,
+    SpanCount,
+    SpanName,
+    StepTracer,
 )
 from app.suggestions.application.trace_builder import DraftingState, StageTimings
 from app.suggestions.domain import (
@@ -93,18 +96,24 @@ def elapsed_ms(monotonic: Callable[[], float], started: float) -> int:
     return round((monotonic() - started) * MILLISECONDS_PER_SECOND)
 
 
-def masked_and_recorded(events: EventRecorder, message: str) -> MaskedText:
-    """Mask personal data that pseudonymization missed, and record each type that it masked.
+def masked_and_recorded(events: EventRecorder, tracer: StepTracer, message: str) -> MaskedText:
+    """Mask personal data that pseudonymization missed, in the span `mask_personal_data`.
+
+    Each type that it masked is recorded as an event, and the span carries the number of masks.
 
     Args:
         events: Where the masks are recorded.
+        tracer: The tracer of the steps.
         message: The text to mask.
 
     Returns:
         The masked text and its counts.
     """
-    masked = mask_personal_data(message)
-    for mask_type, count in dataclasses.asdict(masked.counts).items():
+    with tracer.step(SpanName.MASK_PERSONAL_DATA):
+        masked = mask_personal_data(message)
+        counts = dataclasses.asdict(masked.counts)
+        tracer.record_count(SpanCount.MASK_COUNT, sum(counts.values()))
+    for mask_type, count in counts.items():
         if count:
             # The type and the number only: every mask means that pseudonymization missed a
             # value (SEC-06), and the value itself never reaches a log (LOG-29).

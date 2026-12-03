@@ -12,7 +12,7 @@ from app.drafting.adapters.gemini import (
     GeminiClient,
     GeminiFailure,
 )
-from app.platform.egress import EgressAllowList, create_egress_client
+from app.platform.egress import create_egress_client
 from tests.unit.drafting.fakes import (
     API_KEY,
     AUTHORITY_INSTRUCTIONS,
@@ -292,10 +292,8 @@ def test_a_transport_failure_is_retryable(raised: httpx.HTTPError, failure: Gemi
 
 def test_a_refusal_of_the_egress_allow_list_is_never_retried() -> None:
     network = ScriptedNetwork([])
-    # An allow-list without the host of Gemini.
-    http_client = create_egress_client(
-        EgressAllowList(version="1", hosts=frozenset({"other.example"})), network
-    )
+    # A list without the host of Gemini.
+    http_client = create_egress_client(frozenset({"other.example"}), network)
     client = GeminiClient(http_client, OPTIONS, PROMPTS, FakeClock())
 
     with pytest.raises(GeminiCallError) as raised:

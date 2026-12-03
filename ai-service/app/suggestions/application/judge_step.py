@@ -17,6 +17,7 @@ from app.drafting import (
     DraftRequest,
     InsufficiencyType,
     JudgeCallError,
+    JudgeFailure,
     JudgeRequest,
     JudgeStatus,
     JudgeVerdict,
@@ -25,7 +26,7 @@ from app.drafting import (
     WrittenDraft,
     apply_critical_gates,
 )
-from app.platform import EventName, EventRecorder
+from app.platform import EventName, EventRecorder, SpanName, StepTracer
 from app.suggestions.application.outcomes import (
     BUDGET_EXCEEDED,
     INVALID_OUTPUT,
@@ -106,6 +107,14 @@ class JudgeContext:
     state: RegenState
 
 
+@dataclass(frozen=True, slots=True)
+class _GatedVerdict:
+    # The verdict of one judge call, before and after its critical gates.
+    raw_verdict: JudgeVerdict
+    verdict: JudgeVerdict
+    gates_ms: int
+
+
 # Runs the writer, the grounding check, and the judge again with the feedback of the judge.
 type Regenerate = Callable[
     [DraftingState, DraftRequest, RequestBudget, RegenState], Awaitable[DraftOutcome]
@@ -122,6 +131,7 @@ class JudgeStep:
     events: EventRecorder
     monotonic: Callable[[], float]
     regenerate: Regenerate
+    tracer: StepTracer
 
     async def evaluate(self, ctx: JudgeContext) -> DraftOutcome:
         """Evaluate the draft of `ctx` and return the outcome of its verdict.
@@ -134,7 +144,7 @@ class JudgeStep:
         """
         if ctx.budget.exhausted():
             return self._failed(ctx, BUDGET_EXCEEDED, judge_started=None)
-        masked_draft = masked_and_recorded(self.events, ctx.reply.text)
+        masked_draft = masked_and_recorded(self.events, self.tracer, ctx.reply.text)
         judge_request = JudgeRequest(
             message=ctx.draft_request.message,
             intent=ctx.draft_request.intent,
@@ -148,17 +158,11 @@ class JudgeStep:
         judge_started = self.monotonic()
         timeout = min(self.settings.attempt_timeout_seconds, ctx.budget.remaining())
         try:
-            raw_verdict = await asyncio.to_thread(ctx.judge.evaluate, judge_request, timeout)
+            gated = await self._evaluate_in_span(ctx, judge_request, timeout)
         except JudgeCallError as error:
             ctx.budget.add_usage(error.usage)
             return self._failed(ctx, ReasonCode(error.failure.value), judge_started)
-        ctx.budget.add_usage(raw_verdict.usage)
-        if ctx.budget.exhausted():
-            return self._failed(ctx, BUDGET_EXCEEDED, judge_started)
-
-        gates_started = self.monotonic()
-        verdict = apply_critical_gates(raw_verdict, self.settings.critical_score_min)
-        gates_ms = elapsed_ms(self.monotonic, gates_started)
+        raw_verdict, verdict, gates_ms = gated.raw_verdict, gated.verdict, gated.gates_ms
         this_judge_ms = elapsed_ms(self.monotonic, judge_started)
         self._record_judged(verdict, this_judge_ms, ctx.state.regen_count)
         judge_res = JudgeResult(
@@ -173,6 +177,28 @@ class JudgeStep:
             ),
         )
         return await self._dispatch(ctx, judge_res, len(masked_draft.text))
+
+    async def _evaluate_in_span(
+        self, ctx: JudgeContext, request: JudgeRequest, attempt_seconds: float
+    ) -> _GatedVerdict:
+        # One call of the judge and its critical gates, in the span `judge_draft` with the
+        # verdict that `draft.judged` records, or the reason code of a failure, which goes on up
+        # (LOG-22). A budget spent by the call is a failure of the judge step, as before.
+        with self.tracer.step(SpanName.JUDGE_DRAFT):
+            try:
+                raw_verdict = await asyncio.to_thread(ctx.judge.evaluate, request, attempt_seconds)
+            except JudgeCallError as error:
+                self.tracer.record_failure(error.failure.value)
+                raise
+            ctx.budget.add_usage(raw_verdict.usage)
+            if ctx.budget.exhausted():
+                self.tracer.record_failure(BUDGET_EXCEEDED)
+                raise JudgeCallError(JudgeFailure.BUDGET_EXCEEDED)
+            gates_started = self.monotonic()
+            verdict = apply_critical_gates(raw_verdict, self.settings.critical_score_min)
+            gates_ms = elapsed_ms(self.monotonic, gates_started)
+            self.tracer.record_outcome(verdict.status)
+            return _GatedVerdict(raw_verdict, verdict, gates_ms)
 
     def _with_subsequent(
         self, ctx: JudgeContext, verdict: JudgeVerdict, judge_ms: int, draft_chars: int
@@ -250,7 +276,10 @@ class JudgeStep:
             regen_started=self.monotonic(),
         )
         request = dataclasses.replace(ctx.draft_request, regeneration_feedback=feedback)
-        return await self.regenerate(ctx.drafting, request, ctx.budget, state)
+        # The writer, the checks, and the judge of the one regeneration are steps of their own,
+        # under this span.
+        with self.tracer.step(SpanName.REGENERATE_DRAFT):
+            return await self.regenerate(ctx.drafting, request, ctx.budget, state)
 
     def _insufficient(
         self,
@@ -415,9 +444,12 @@ class JudgeStep:
         }
         return RegenerationFeedback(
             failed_criteria=tuple(name for name in _CRITERIA if below[name]),
-            issues=tuple(masked_and_recorded(self.events, item).text for item in verdict.issues),
+            issues=tuple(
+                masked_and_recorded(self.events, self.tracer, item).text for item in verdict.issues
+            ),
             unsupported_claims=tuple(
-                masked_and_recorded(self.events, item).text for item in verdict.unsupported_claims
+                masked_and_recorded(self.events, self.tracer, item).text
+                for item in verdict.unsupported_claims
             ),
         )
 

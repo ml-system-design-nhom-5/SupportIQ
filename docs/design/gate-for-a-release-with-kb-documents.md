@@ -3,7 +3,7 @@
 - **Status:** Approved
 - **Owner:** Project lead
 - **Reviewers:** Project lead, the reviewer of #41
-- **Last reviewed:** 2026-11-23
+- **Last reviewed:** 2026-12-03
 - **Related:** FR-03, FR-05, FR-06, NFR-03 to NFR-07; [DATA-20](../rules/data-and-ml.md#splits-and-evaluation-protocol), [DATA-23](../rules/data-and-ml.md#splits-and-evaluation-protocol), [DATA-46](../rules/data-and-ml.md#evaluation-and-reporting), [DATA-57](../rules/data-and-ml.md#models-and-artifacts); [ADR-0021, Release and the offline evaluation gate](../decisions/0021-repository-layout-and-ai-ml-migration.md#release-and-the-offline-evaluation-gate), [ADR-0025](../decisions/0025-routing-configuration-of-the-first-release.md), [ADR-0027](../decisions/0027-retrieval-index-configuration-of-the-first-release.md), [ADR-0031](../decisions/0031-retiring-apps-and-the-evaluation-runners-of-main.md); issues [#15](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/15) and [#38](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/38)
 
 ## Summary
@@ -48,7 +48,7 @@ Nobody can write by hand the exact top documents of the real search: the BGE enc
 How the citation guardrail holds without a draft:
 
 - the gate proves that only admitted versions, in effect and not in conflict, reach the LLM step (statement 2);
-- `check_draft` of `ai-service` refuses a citation of any source that the request did not send (`ai-service/app/suggestions/domain/grounding.py:65-68`), and its unit tests prove it.
+- `check_grounding` of `ai-service` refuses a citation of any source that the request did not send (`ai-service/app/suggestions/domain/grounding.py:108-114`), and its unit tests prove it.
 
 So a citation can only name an admitted version. The text of a draft is graded on the real LLM ([Groundedness](#groundedness)).
 
@@ -122,7 +122,7 @@ The gate writes no draft, so DATA-46 is met on the drafts of the real LLM in the
 
 ## Alternatives considered
 
-- **A recording fake that writes a deterministic draft from the snippets.** It would run `check_draft` and return citations in the gate. It needs a writer whose text passes the grounding rules, a parser of the draft response, and expected citations in each case. It proves only that a draft built to pass the check passes it. Not chosen for now: it is [Later, as technical debt](#later-as-technical-debt), item 1.
+- **A recording fake that writes a deterministic draft from the snippets.** It would run `check_placeholders` and `check_grounding` and return citations in the gate. It needs a writer whose text passes the grounding rules, a parser of the draft response, and expected citations in each case. It proves only that a draft built to pass the check passes it. Not chosen for now: it is [Later, as technical debt](#later-as-technical-debt), item 1.
 - **Keep the name `no_llm_call`.** The name would state the opposite of the rule. Not chosen.
 - **An injected search result with an exact set of pairs.** It needs the KB documents in the gate's search port, so new code in `ai-service` or in the gate. Not chosen for now: [Later, as technical debt](#later-as-technical-debt), item 2.
 - **An exact set with the real search.** A set written by hand that misses the real top 3 fails the gate, and only a new frozen set fixes it. Not chosen.
@@ -155,7 +155,7 @@ No text leaves the process, and no provider is called. The record holds identifi
 
 Each item gets one issue labeled `tech-debt`, opened with this design's code ([WF-22 to WF-24](../rules/workflow.md#technical-debt)):
 
-1. A fake LLM step that writes a deterministic draft, so the gate checks citations and `check_draft` end to end.
+1. A fake LLM step that writes a deterministic draft, so the gate checks citations and `check_placeholders` and `check_grounding` end to end.
 2. Injected search results with exact sets of pairs, and more than one case per path, including expired and conflicting versions (NFR-03).
 3. A labeled question set for Recall@3 (NFR-03), a graded set for grounding (NFR-04), and their tolerances in the evaluation protocol (DATA-20).
 4. Tuning τ, δ, and λ (#15) and `relevance_min_score` (#38), which already have issues.

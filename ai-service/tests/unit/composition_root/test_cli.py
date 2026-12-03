@@ -1,5 +1,6 @@
 """`ai-service serve` stops on bad settings or a bad release, or runs a replica (ARCH-34)."""
 
+import dataclasses
 import importlib.abc
 import importlib.machinery
 import importlib.util
@@ -81,6 +82,8 @@ EVENT_ATTRIBUTES = {
     },
 }
 SERVICE_TOKEN_HEADERS = {"Authorization": f"Bearer {SERVICE_TOKEN}"}
+# A telemetry host that a test adds to the allow-list, whose packaged telemetry list is empty.
+TELEMETRY_HOST = "otlp-gateway.example.test"
 
 
 @dataclass(slots=True)
@@ -181,6 +184,22 @@ def test_invalid_settings_stop_with_status_2_before_the_server_starts(
 
 
 @pytest.mark.usefixtures("environment")
+def test_an_opentelemetry_variable_stops_with_status_2_before_the_server_starts(
+    monkeypatch: pytest.MonkeyPatch, server: RecordingServer, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://collector.example.com")
+
+    status = cli.main(SERVE_ARGUMENTS)
+
+    assert status == cli.EXIT_CONFIGURATION_INVALID
+    assert not server.runs
+    out = capsys.readouterr().out
+    assert '"event":"settings.invalid"' in out
+    assert '"setting_names":"OTEL_EXPORTER_OTLP_ENDPOINT"' in out
+    assert "collector.example.com" not in out
+
+
+@pytest.mark.usefixtures("environment")
 def test_an_invalid_egress_allow_list_stops_with_status_2_before_the_server_starts(
     monkeypatch: pytest.MonkeyPatch, server: RecordingServer, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -277,14 +296,78 @@ def test_a_release_that_fails_its_check_stops_with_status_2_before_anything_is_c
 
 
 @pytest.mark.usefixtures("environment")
-def test_serve_creates_one_client_of_the_packaged_allow_list_before_the_server_starts(
+def test_serve_creates_one_client_of_the_llm_list_before_the_server_starts(
     server: RecordingServer, client_factory: RecordingEgressClientFactory
 ) -> None:
     cli.main(SERVE_ARGUMENTS)
 
-    ((allow_list, client),) = client_factory.created
-    assert allow_list == packaged_egress_allow_list()
+    ((hosts, client),) = client_factory.created
+    assert hosts == packaged_egress_allow_list().llm_hosts
     assert not client.is_closed
+    assert len(server.runs) == 1
+
+
+def _with_telemetry_host() -> EgressAllowList:
+    return dataclasses.replace(
+        packaged_egress_allow_list(), telemetry_hosts=frozenset({TELEMETRY_HOST})
+    )
+
+
+@pytest.mark.parametrize(
+    ("exporter", "endpoint"),
+    [
+        ("otlp", f"http://{TELEMETRY_HOST}/otlp"),
+        ("otlp", "https://otlp.elsewhere.example.test/otlp"),
+        ("otlp", f"https://{TELEMETRY_HOST}:8443/otlp"),
+        ("otlp", "https://generativelanguage.googleapis.com/otlp"),
+        ("otlp_local", "http://collector.example.test:4318"),
+        ("otlp_local", "https://127.0.0.1:4318"),
+    ],
+)
+@pytest.mark.usefixtures("environment")
+def test_an_otlp_endpoint_outside_the_destinations_of_its_exporter_stops_with_status_2(
+    monkeypatch: pytest.MonkeyPatch,
+    server: RecordingServer,
+    client_factory: RecordingEgressClientFactory,
+    capsys: pytest.CaptureFixture[str],
+    exporter: str,
+    endpoint: str,
+) -> None:
+    monkeypatch.setattr(cli, "packaged_egress_allow_list", _with_telemetry_host)
+    monkeypatch.setenv("TELEMETRY_EXPORTER", exporter)
+    monkeypatch.setenv("OTLP_ENDPOINT", endpoint)
+
+    status = cli.main(SERVE_ARGUMENTS)
+
+    assert status == cli.EXIT_CONFIGURATION_INVALID
+    assert not server.runs
+    assert not client_factory.created
+    output = capsys.readouterr().out
+    (invalid,) = [line for line in map(json.loads, output.splitlines()) if "setting_names" in line]
+    assert (invalid["event"], invalid["setting_names"]) == ("settings.invalid", "otlp_endpoint")
+    assert endpoint not in output
+    assert '"event":"release.loaded"' not in output
+
+
+@pytest.mark.parametrize(
+    ("exporter", "endpoint"),
+    [
+        ("otlp", f"https://{TELEMETRY_HOST}/otlp"),
+        ("otlp_local", "http://otel-lgtm:4318"),
+        ("otlp_local", "http://127.0.0.1:4318"),
+    ],
+)
+@pytest.mark.usefixtures("environment")
+def test_an_otlp_endpoint_of_its_exporter_lets_the_replica_start(
+    monkeypatch: pytest.MonkeyPatch, server: RecordingServer, exporter: str, endpoint: str
+) -> None:
+    monkeypatch.setattr(cli, "packaged_egress_allow_list", _with_telemetry_host)
+    monkeypatch.setenv("TELEMETRY_EXPORTER", exporter)
+    monkeypatch.setenv("OTLP_ENDPOINT", endpoint)
+
+    status = cli.main(SERVE_ARGUMENTS)
+
+    assert status == cli.EXIT_SUCCESS
     assert len(server.runs) == 1
 
 
@@ -379,8 +462,8 @@ async def test_the_events_of_a_draft_carry_codes_counts_and_times_and_no_text(
         ]
     )
 
-    def create_client(allow_list: EgressAllowList) -> httpx.Client:
-        return create_egress_client(allow_list, network)
+    def create_client(hosts: frozenset[str]) -> httpx.Client:
+        return create_egress_client(hosts, network)
 
     monkeypatch.setattr(cli, "create_egress_client", create_client)
     cli.main(SERVE_ARGUMENTS)

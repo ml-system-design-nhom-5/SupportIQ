@@ -10,8 +10,10 @@ from app.suggestions.domain.evidence import (
     CONFLICTING_SOURCES,
     NO_VALID_DOCUMENT,
     ONLY_EXPIRED_DOCUMENTS,
+    Evidence,
     Ranking,
-    assess_evidence,
+    assess_validity,
+    rank_evidence,
 )
 from tests.unit.retrieval.fakes import EXAMPLE_DOCUMENT
 
@@ -43,6 +45,22 @@ def _match(document: object, score: float) -> DocumentMatch:
     return DocumentMatch(document=document, score=score, snippets=(document.body,))
 
 
+def _evidence(matches: tuple[DocumentMatch, ...], as_of: datetime, ranking: Ranking) -> Evidence:
+    # The two steps of the evidence, as the analysis runs them: validity, then reranking.
+    return rank_evidence(assess_validity(matches, as_of), ranking)
+
+
+def test_validity_leaves_out_a_future_version_and_keeps_the_order_of_retrieval() -> None:
+    matches = (_match(EXPIRED, 0.9), _match(FUTURE, 0.8), _match(REFUND, 0.7))
+
+    validated = assess_validity(matches, AS_OF)
+
+    assert [(version.match, version.validity) for version in validated] == [
+        (matches[0], DocumentValidity.EXPIRED),
+        (matches[2], DocumentValidity.VALID),
+    ]
+
+
 def _ranking(
     top_intent: str = "track_order", rerank_weight: float = 0.0, top_k: int = 3
 ) -> Ranking:
@@ -56,7 +74,7 @@ def _ranking(
 
 
 def test_each_version_gets_its_validity_and_a_version_from_the_future_is_left_out() -> None:
-    evidence = assess_evidence(
+    evidence = _evidence(
         (_match(DELIVERY, 0.9), _match(EXPIRED, 0.8), _match(FUTURE, 0.95)), AS_OF, _ranking()
     )
 
@@ -71,13 +89,13 @@ def test_each_version_gets_its_validity_and_a_version_from_the_future_is_left_ou
 def test_a_version_that_ends_at_as_of_has_expired() -> None:
     ending = dataclasses.replace(DELIVERY, effective_end_at=AS_OF)
 
-    (ranked,) = assess_evidence((_match(ending, 0.9),), AS_OF, _ranking()).documents
+    (ranked,) = _evidence((_match(ending, 0.9),), AS_OF, _ranking()).documents
 
     assert ranked.validity is DocumentValidity.EXPIRED
 
 
 def test_two_versions_in_effect_with_one_policy_key_conflict_and_abstain() -> None:
-    evidence = assess_evidence(
+    evidence = _evidence(
         (_match(REFUND, 0.9), _match(SECOND_REFUND, 0.8), _match(DELIVERY, 0.7)), AS_OF, _ranking()
     )
 
@@ -91,8 +109,8 @@ def test_two_versions_in_effect_with_one_policy_key_conflict_and_abstain() -> No
 
 
 def test_only_expired_versions_or_none_at_all_abstain() -> None:
-    expired = assess_evidence((_match(EXPIRED, 0.9),), AS_OF, _ranking())
-    nothing = assess_evidence((), AS_OF, _ranking())
+    expired = _evidence((_match(EXPIRED, 0.9),), AS_OF, _ranking())
+    nothing = _evidence((), AS_OF, _ranking())
 
     assert expired.reason_codes == {ONLY_EXPIRED_DOCUMENTS}
     assert nothing.reason_codes == {NO_VALID_DOCUMENT}
@@ -100,7 +118,7 @@ def test_only_expired_versions_or_none_at_all_abstain() -> None:
 
 
 def test_reranking_adds_lambda_times_the_probability_of_the_mapped_intents() -> None:
-    evidence = assess_evidence(
+    evidence = _evidence(
         (_match(REFUND, 0.8), _match(DELIVERY, 0.7)), AS_OF, _ranking(rerank_weight=0.5)
     )
 
@@ -112,17 +130,15 @@ def test_reranking_adds_lambda_times_the_probability_of_the_mapped_intents() -> 
 
 
 def test_only_the_top_k_documents_are_kept() -> None:
-    evidence = assess_evidence(
-        (_match(DELIVERY, 0.9), _match(REFUND, 0.8)), AS_OF, _ranking(top_k=1)
-    )
+    evidence = _evidence((_match(DELIVERY, 0.9), _match(REFUND, 0.8)), AS_OF, _ranking(top_k=1))
 
     assert [ranked.document for ranked in evidence.documents] == [DELIVERY]
 
 
 def test_no_top_document_mapped_to_the_top_intent_is_a_disagreement() -> None:
-    agrees = assess_evidence((_match(REFUND, 0.9), _match(DELIVERY, 0.8)), AS_OF, _ranking())
-    disagrees = assess_evidence((_match(REFUND, 0.9),), AS_OF, _ranking())
-    unmapped = assess_evidence((_match(SECOND_REFUND, 0.9),), AS_OF, _ranking("request_refund"))
+    agrees = _evidence((_match(REFUND, 0.9), _match(DELIVERY, 0.8)), AS_OF, _ranking())
+    disagrees = _evidence((_match(REFUND, 0.9),), AS_OF, _ranking())
+    unmapped = _evidence((_match(SECOND_REFUND, 0.9),), AS_OF, _ranking("request_refund"))
 
     assert (agrees.disagreement, disagrees.disagreement, unmapped.disagreement) == (
         False,
@@ -132,9 +148,7 @@ def test_no_top_document_mapped_to_the_top_intent_is_a_disagreement() -> None:
 
 
 def test_an_expired_version_never_pushes_a_version_in_effect_out_of_the_top_k() -> None:
-    evidence = assess_evidence(
-        (_match(EXPIRED, 0.9), _match(DELIVERY, 0.5)), AS_OF, _ranking(top_k=1)
-    )
+    evidence = _evidence((_match(EXPIRED, 0.9), _match(DELIVERY, 0.5)), AS_OF, _ranking(top_k=1))
 
     assert [ranked.document for ranked in evidence.documents] == [DELIVERY]
     assert evidence.reason_codes == frozenset()
@@ -143,6 +157,6 @@ def test_an_expired_version_never_pushes_a_version_in_effect_out_of_the_top_k() 
 def test_a_version_that_starts_at_as_of_is_in_effect() -> None:
     starting = dataclasses.replace(DELIVERY, effective_start_at=AS_OF)
 
-    (ranked,) = assess_evidence((_match(starting, 0.9),), AS_OF, _ranking()).documents
+    (ranked,) = _evidence((_match(starting, 0.9),), AS_OF, _ranking()).documents
 
     assert ranked.validity is DocumentValidity.VALID

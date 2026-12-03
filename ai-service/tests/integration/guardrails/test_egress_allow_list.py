@@ -1,14 +1,19 @@
 """ai-service connects outside the system only to the hosts of its egress allow-list (SEC-40).
 
-The allow-list ships with the package and holds only the Gemini host (ADR-0010, Egress
-control; ADR-0018, Egress). The one client that the command creates refuses every other
-request before it connects, and the lifespan closes it at shutdown. No module other than the
-egress module creates an HTTP client or a transport, opens a connection, or imports a library
-that exists to open one. Integration tests may connect only to loopback, so a request that the
-client did not refuse would fail here with a blocked socket, not with `EgressRefusedError`.
+The allow-list ships with the package. Its LLM list holds only the Gemini host, and its
+telemetry list at most one host, never an LLM host (ADR-0010, Egress control; ADR-0018,
+Egress; ADR-0039, Destination and egress). The LLM client that the command creates refuses
+every other request before it connects, and the lifespan closes it at shutdown. No module
+other than the egress module creates an HTTP client or a transport, opens a connection, or
+imports a library that exists to open one. Integration tests may connect only to loopback, so a
+request that the client did not refuse would fail here with a blocked socket, not with
+`EgressRefusedError`.
 """
 
 import ast
+import dataclasses
+import io
+import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,18 +22,39 @@ import httpx
 import pytest
 
 import app
-from app.composition_root import cli
+from app.composition_root import cli, telemetry_wiring
 from app.platform.adapters.egress import (
     EgressAllowList,
     EgressRefusedError,
+    create_local_telemetry_client,
     packaged_egress_allow_list,
+)
+from app.platform.adapters.logging_setup import (
+    GENERIC_REDACTION_PATTERNS,
+    Redactor,
+    StandardLibraryEventRecorder,
+    configure_logging,
 )
 from tests.integration.application import build_settings
 from tests.unit.composition_root.fakes import load_fake_models
-from tests.unit.platform.fakes import RecordingEgressClientFactory, RecordingEventRecorder
+from tests.unit.platform.fakes import (
+    RecordingEgressClientFactory,
+    RecordingEventRecorder,
+    RecordingNetwork,
+)
 from tests.unit.release.release_folder import write_release
 
 GEMINI_HOST = "generativelanguage.googleapis.com"
+ALLOW_LIST_VERSION = "2"
+# A telemetry host that a test adds, because the packaged telemetry list is empty until the
+# Grafana Cloud stack exists (ADR-0039, Destination and egress, statement 2).
+TELEMETRY_HOST = "otlp-gateway.example.test"
+GEMINI_URL = f"https://{GEMINI_HOST}/v1beta/models"
+# What the local telemetry client must refuse besides the other hosts: Gemini, and another port
+# of the local Grafana stack.
+LOCAL_CLIENT_OTHER_URLS = (GEMINI_URL, "http://otel-lgtm:4317/v1/traces")
+# ADR-0039, Destination and egress, statement 2: the OTLP host of the Grafana Cloud stack only.
+MAX_TELEMETRY_HOSTS = 1
 # Hosts outside the allow-list, as addresses, so that a client that failed to refuse would
 # reach the socket block without a DNS lookup.
 OTHER_HOST_URLS = (
@@ -63,19 +89,28 @@ FORBIDDEN_MODULES = (
 )
 
 
-def test_the_packaged_allow_list_holds_only_the_gemini_host() -> None:
-    assert packaged_egress_allow_list() == EgressAllowList("1", frozenset({GEMINI_HOST}))
+def test_the_llm_list_holds_only_the_gemini_host() -> None:
+    assert packaged_egress_allow_list().llm_hosts == frozenset({GEMINI_HOST})
 
 
-def assert_refuses_other_hosts(client: httpx.Client) -> None:
-    """Check that the client refuses each request outside the allow-list, without connecting.
+def test_the_telemetry_list_holds_at_most_one_host_and_never_an_llm_host() -> None:
+    allow_list = packaged_egress_allow_list()
+
+    assert len(allow_list.telemetry_hosts) <= MAX_TELEMETRY_HOSTS
+    assert allow_list.telemetry_hosts.isdisjoint(allow_list.llm_hosts)
+    assert allow_list.version == ALLOW_LIST_VERSION
+
+
+def assert_refuses_other_hosts(client: httpx.Client, more_urls: tuple[str, ...] = ()) -> None:
+    """Check that the client refuses each request outside its list, without connecting.
 
     Args:
         client: The client of the replica.
+        more_urls: Other destinations that this client must refuse too.
     """
     assert client.trust_env is False
     assert client.follow_redirects is False
-    for url in OTHER_HOST_URLS:
+    for url in (*OTHER_HOST_URLS, *more_urls):
         with pytest.raises(EgressRefusedError):
             client.get(url)
 
@@ -91,12 +126,112 @@ async def test_the_client_of_a_replica_refuses_every_other_host_before_it_connec
 
     app = cli.build_application(settings, RecordingEventRecorder())
 
-    ((allow_list, client),) = factory.created
-    assert allow_list == packaged_egress_allow_list()
+    ((hosts, client),) = factory.created
+    assert hosts == packaged_egress_allow_list().llm_hosts
     async with app.router.lifespan_context(app):
         assert_refuses_other_hosts(client)
         assert not client.is_closed
     assert client.is_closed
+
+
+@pytest.fixture
+def restored_logging() -> Iterator[None]:
+    root = logging.getLogger()
+    handlers, level = tuple(root.handlers), root.level
+    yield
+    for handler in tuple(root.handlers):
+        root.removeHandler(handler)
+    for handler in handlers:
+        root.addHandler(handler)
+    root.setLevel(level)
+
+
+def json_line_events() -> StandardLibraryEventRecorder:
+    # With export on, the command attaches the log export to the JSON lines of the logging setup.
+    return StandardLibraryEventRecorder(
+        configure_logging(io.StringIO(), Redactor(GENERIC_REDACTION_PATTERNS))
+    )
+
+
+def _with_telemetry_host() -> EgressAllowList:
+    return dataclasses.replace(
+        packaged_egress_allow_list(), telemetry_hosts=frozenset({TELEMETRY_HOST})
+    )
+
+
+@pytest.mark.anyio
+async def test_the_llm_client_of_a_replica_refuses_the_telemetry_host_before_it_connects(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    factory = RecordingEgressClientFactory()
+    monkeypatch.setattr(cli, "create_egress_client", factory)
+    monkeypatch.setattr(cli, "packaged_egress_allow_list", _with_telemetry_host)
+    monkeypatch.setattr(cli, "load_release_models", load_fake_models)
+    settings = build_settings(write_release(tmp_path))
+
+    app = cli.build_application(settings, RecordingEventRecorder())
+
+    ((hosts, client),) = factory.created
+    assert hosts == frozenset({GEMINI_HOST})
+    async with app.router.lifespan_context(app):
+        with pytest.raises(EgressRefusedError):
+            client.post(f"https://{TELEMETRY_HOST}/otlp/v1/traces", content=b"")
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("restored_logging")
+async def test_the_telemetry_client_of_a_replica_refuses_gemini_and_every_other_host(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    factory = RecordingEgressClientFactory()
+    network = RecordingNetwork()
+
+    def create_client(hosts: frozenset[str]) -> httpx.Client:
+        return factory(hosts, network)
+
+    monkeypatch.setattr(telemetry_wiring, "create_egress_client", create_client)
+    monkeypatch.setattr(cli, "packaged_egress_allow_list", _with_telemetry_host)
+    monkeypatch.setattr(cli, "load_release_models", load_fake_models)
+    telemetry = {"telemetry_exporter": "otlp", "otlp_endpoint": f"https://{TELEMETRY_HOST}/otlp"}
+    settings = build_settings(write_release(tmp_path), telemetry)
+
+    app = cli.build_application(settings, json_line_events())
+
+    ((hosts, client),) = factory.created
+    assert hosts == frozenset({TELEMETRY_HOST})
+    async with app.router.lifespan_context(app):
+        assert_refuses_other_hosts(client, (GEMINI_URL,))
+        assert not client.is_closed
+    assert client.is_closed
+    assert {request.url.host for request in network.requests} <= {TELEMETRY_HOST}
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("restored_logging")
+async def test_the_local_telemetry_client_of_a_replica_reaches_only_its_endpoint(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    created: list[httpx.Client] = []
+    network = RecordingNetwork()
+
+    def create_local_client(endpoint: str) -> httpx.Client:
+        created.append(create_local_telemetry_client(endpoint, network))
+        return created[-1]
+
+    monkeypatch.setattr(telemetry_wiring, "create_local_telemetry_client", create_local_client)
+    monkeypatch.setattr(cli, "load_release_models", load_fake_models)
+    telemetry = {"telemetry_exporter": "otlp_local", "otlp_endpoint": "http://otel-lgtm:4318"}
+    settings = build_settings(write_release(tmp_path), telemetry)
+
+    app = cli.build_application(settings, json_line_events())
+
+    (client,) = created
+    async with app.router.lifespan_context(app):
+        assert_refuses_other_hosts(client, LOCAL_CLIENT_OTHER_URLS)
+    assert client.is_closed
+    assert {(request.url.host, request.url.port) for request in network.requests} <= {
+        ("otel-lgtm", 4318)
+    }
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,8 +354,8 @@ def test_only_the_egress_module_creates_an_http_client_or_opens_a_connection() -
 
 def test_the_scan_finds_the_transport_and_the_client_of_the_egress_module() -> None:
     assert [connection.what for connection in find_connections(EGRESS_MODULE)] == [
-        "httpx.HTTPTransport()",
         "httpx.Client()",
+        "httpx.HTTPTransport()",
     ]
 
 

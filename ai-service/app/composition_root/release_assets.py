@@ -34,7 +34,7 @@ from app.drafting.adapters.prompt_files import (
 )
 from app.intent import IntentClassifier
 from app.intent.adapters.model_artifact import ModelArtifact, read_model_artifact
-from app.platform import MILLISECONDS_PER_SECOND, EventName, EventRecorder
+from app.platform import MILLISECONDS_PER_SECOND, EventName, EventRecorder, StepTracer
 from app.platform.adapters.system_clock import SystemClock
 from app.platform.settings import Settings
 from app.release.manifest import (
@@ -248,6 +248,7 @@ def build_release_services(
     events: EventRecorder,
     egress_client: httpx.Client,
     timing: Timing,
+    tracer: StepTracer,
 ) -> ReleaseServices:
     """Wire the pipeline of a release, with no I/O.
 
@@ -255,8 +256,9 @@ def build_release_services(
         assets: The checked assets of the release.
         settings: The validated settings.
         events: Where events are recorded.
-        egress_client: The one HTTP client of the egress allow-list (SEC-40).
+        egress_client: The LLM client of the egress allow-list (SEC-40).
         timing: The sources of time and randomness.
+        tracer: Runs each step of the pipeline in a span of its own (LOG-20).
 
     Returns:
         The pipeline and the KB of the release.
@@ -302,7 +304,7 @@ def build_release_services(
         assets.retriever,
         (writer, judge),
     )
-    return _release_services(assets, settings, events, ports, timing)
+    return _release_services(assets, settings, events, ports, timing, tracer)
 
 
 def build_candidate_services(
@@ -311,6 +313,7 @@ def build_candidate_services(
     events: EventRecorder,
     ports: CandidatePorts,
     timing: Timing,
+    tracer: StepTracer,
 ) -> ReleaseServices:
     """Wire the pipeline of a candidate with the ports of the offline evaluation gate, no I/O.
 
@@ -320,6 +323,7 @@ def build_candidate_services(
         events: Where events are recorded.
         ports: The ports of the gate, around the intent model and the search of the candidate.
         timing: The sources of time and randomness.
+        tracer: Runs each step of the pipeline in a span of its own (LOG-20).
 
     Returns:
         The pipeline and the KB of the candidate.
@@ -330,7 +334,7 @@ def build_candidate_services(
         ports.search(assets.retriever),
         (ports.writer, ports.judge),
     )
-    return _release_services(assets, settings, events, pipeline_ports, timing)
+    return _release_services(assets, settings, events, pipeline_ports, timing, tracer)
 
 
 def _pipeline_ports(
@@ -357,6 +361,7 @@ def _release_services(
     events: EventRecorder,
     ports: PipelinePorts,
     timing: Timing,
+    tracer: StepTracer,
 ) -> ReleaseServices:
     pipeline = ReleasePipeline(
         ports,
@@ -379,5 +384,6 @@ def _release_services(
         ),
         events,
         timing.monotonic,
+        tracer=tracer,
     )
     return ReleaseServices(pipeline=pipeline, kb_documents=ReleaseKbDocuments(assets.kb_documents))

@@ -6,7 +6,7 @@ from app.drafting import DraftRequest, OrderFact, PolicySource, TokenUsage, Writ
 from app.suggestions.domain.grounding import (
     GROUNDING_FAILED,
     DraftCheckError,
-    check_draft,
+    check_grounding,
 )
 
 MAX_CHARS = 60
@@ -44,7 +44,7 @@ def test_a_short_greeting_and_closing_pass_without_citation() -> None:
         "S1",
     )
 
-    draft = check_draft(written, _request(), MAX_CHARS)
+    draft = check_grounding(written, _request(), MAX_CHARS)
 
     assert len(draft.segments) == EXPECTED_SEGMENTS
 
@@ -61,7 +61,7 @@ def test_a_greeting_does_not_excuse_an_uncited_commitment(greeting: str) -> None
     written = _written(f"{greeting}\n\nReturns are allowed within 30 days [S1].", "S1")
 
     with pytest.raises(DraftCheckError) as raised:
-        check_draft(written, _request(), MAX_CHARS)
+        check_grounding(written, _request(), MAX_CHARS)
 
     assert raised.value.reason_code == GROUNDING_FAILED
 
@@ -71,7 +71,7 @@ def test_a_greeting_longer_than_the_limit_fails() -> None:
     written = _written(f"{greeting}\n\nReturns are allowed within 30 days [S1].", "S1")
 
     with pytest.raises(DraftCheckError) as raised:
-        check_draft(written, _request(), MAX_CHARS)
+        check_grounding(written, _request(), MAX_CHARS)
 
     assert raised.value.reason_code == GROUNDING_FAILED
 
@@ -80,7 +80,7 @@ def test_a_greeting_longer_than_the_limit_fails() -> None:
 def test_a_zero_cents_amount_may_be_stated_with_or_without_cents(text: str) -> None:
     fact = OrderFact(source_id="S2", field="refund_amount", value="$25.00")
 
-    draft = check_draft(_written(text, "S2"), _request(fact), MAX_CHARS)
+    draft = check_grounding(_written(text, "S2"), _request(fact), MAX_CHARS)
 
     assert len(draft.segments) == 1
 
@@ -92,6 +92,6 @@ def test_a_zero_cents_amount_never_matches_a_longer_amount(text: str) -> None:
     fact = OrderFact(source_id="S2", field="refund_amount", value="$25.00")
 
     with pytest.raises(DraftCheckError) as raised:
-        check_draft(_written(text, "S2"), _request(fact), MAX_CHARS)
+        check_grounding(_written(text, "S2"), _request(fact), MAX_CHARS)
 
     assert raised.value.reason_code == GROUNDING_FAILED
