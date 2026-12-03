@@ -45,7 +45,7 @@ const weekFigureCases: readonly (readonly [ReportSectionId, readonly (readonly s
     "reply_ratings",
     [
       ["Ratings", "12 ratings", "No target"],
-      ["Average", "4.0 out of 5", "No target"],
+      ["Average", "4 out of 5", "No target"],
       ["5 stars", "6 ratings", "No target"],
       ["4 stars", "3 ratings", "No target"],
       ["3 stars", "1 rating", "No target"],

@@ -10,6 +10,7 @@ import {
   formatDuration,
   formatMicroUsd,
   formatShareOneDecimal,
+  formatUpToTwoDecimals,
 } from "@/design-system";
 import { requireMembers } from "@/features/backend-requests";
 import type {
@@ -208,7 +209,7 @@ function buildReplyRatingsSection(ratings: ConsoleReportContract["reply_ratings"
         value:
           ratings.average_stars === undefined
             ? NO_RATINGS_TEXT
-            : `${ratings.average_stars.toFixed(1)} out of 5`,
+            : `${formatUpToTwoDecimals(ratings.average_stars)} out of 5`,
       }),
       ...ratings.by_stars.map((item) =>
         buildFigure({

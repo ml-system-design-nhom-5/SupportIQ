@@ -183,7 +183,7 @@ export interface paths {
         put?: never;
         /**
          * Rate the reply of one of the caller's tickets
-         * @description Records the customer's rating of the reply to one of their tickets, from 1 to 5 stars (ADR-0041). Role: `customer`. `backend` checks in this order: the role (`403`); the ticket is one of the caller's shop tickets (`404`, the same answer as `getShopTicket`, SEC-17); the `Idempotency-Key`; staff sent the reply and the ticket has no rating yet (`409 invalid-ticket-state`); then the body (`422`). A rating never changes, and no role can change or delete it. A retry with the same `Idempotency-Key` and the same body returns the original `201`. A rating never reaches `ai-service`.
+         * @description Records the customer's rating of the reply to one of their tickets, from 1 to 5 stars (ADR-0041). Role: `customer`. After the `Origin` check and the session, `backend` checks in this order: the role (`403`); the `Idempotency-Key` header and the body (`422`), so `{"stars": 9}` gets `422` on any ticket; the ticket is one of the caller's shop tickets (`404`, the same answer as `getShopTicket`, SEC-17); the key was not used with another request (`409 idempotency-key-reused`); then staff sent the reply and the ticket has no rating yet (`409 invalid-ticket-state`). A rating never changes, and no role can change or delete it. A retry with the same `Idempotency-Key` and the same body returns the original `201`. A rating never reaches `ai-service`.
          */
         post: operations["createShopTicketRating"];
         delete?: never;

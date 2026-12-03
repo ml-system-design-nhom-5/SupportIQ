@@ -77,6 +77,14 @@ INSERT_ENTRIES_OF_THE_NEW_EVENT_TYPES = (
 )
 
 
+# The revision before `r0004`, and an audit entry of its new event type (ADR-0041).
+TICKET_WORKFLOW_REVISION = "0003"
+INSERT_A_REPLY_RATED_ENTRY = (
+    "INSERT INTO audit_log_entries (entry_id, occurred_at, event_type, trace_id, data) VALUES"
+    " (gen_random_uuid(), now(), 'reply.rated', :trace_id, '{\"stars\": 4}')"
+)
+
+
 def table_columns(connection: Connection) -> dict[str, dict[str, bool]]:
     inspector = inspect(connection)
     return {
@@ -206,3 +214,26 @@ async def test_orm_models_of_the_features_match_the_migrated_columns(
     await engine.dispose()
 
     assert columns == orm_columns()
+
+
+async def test_r0004_downgrade_keeps_reply_rated_entries_and_refuses_new_ones(
+    migration_engine: AsyncEngine,
+) -> None:
+    await upgrade_database(migration_engine)
+    async with migration_engine.begin() as connection:
+        await connection.execute(text(INSERT_A_REPLY_RATED_ENTRY), {"trace_id": TRACE_ID})
+
+    revision = await downgrade_database(migration_engine, revision=TICKET_WORKFLOW_REVISION)
+    refused = await sqlstate_of_refusal(
+        migration_engine, INSERT_A_REPLY_RATED_ENTRY, trace_id=TRACE_ID
+    )
+    async with migration_engine.connect() as connection:
+        kept = await connection.scalar(
+            text("SELECT count(*) FROM audit_log_entries WHERE event_type = 'reply.rated'")
+        )
+        ratings_table = await connection.scalar(text("SELECT to_regclass('reply_ratings')"))
+
+    assert revision == TICKET_WORKFLOW_REVISION
+    assert refused == CHECK_VIOLATION
+    assert kept == 1
+    assert ratings_table is None

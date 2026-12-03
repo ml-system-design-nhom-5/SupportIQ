@@ -70,7 +70,7 @@ sequenceDiagram
 - After a failure: the choice stays, and a message says the rating was not sent. Send rating sends the same choice again with the same `Idempotency-Key`. A `409`, such as when another tab rated the ticket, loads the tickets again and shows the sent rating.
 - While the ticket is `received`: no rating.
 
-**Reports page** ([console UI design](console-ui.md#reports)): a new section Reply ratings, after Speed, with the rows Ratings; Average; 5 stars; 4 stars; 3 stars; 2 stars; 1 star. The unit is ratings, and the average shows one decimal, such as "4.2 out of 5". The average is "No ratings" when the count is 0. Every row shows "No target".
+**Reports page** ([console UI design](console-ui.md#reports)): a new section Reply ratings, after Speed, with the rows Ratings; Average; 5 stars; 4 stars; 3 stars; 2 stars; 1 star. The unit is ratings, and the average shows the two decimals that `backend` rounded, without rounding them again, such as "4.25 out of 5" or "4 out of 5". The average is "No ratings" when the count is 0. Every row shows "No target".
 
 ### Data and contracts
 
@@ -95,7 +95,7 @@ The insert and an audit entry of the new event type `reply.rated`, with the tick
 
 ### Errors and guardrails
 
-- `backend` checks in this order: role, ticket owner, the ticket was replied to, no rating yet, the value. Every check runs in `backend`; the screen only hides the stars where rating is not possible ([UI-40](../rules/ui.md#boundaries)).
+- `backend` checks in this order: the role; the `Idempotency-Key` header and the body (`422`); the ticket owner (`404`); a reused key (`409`); then the ticket was replied to and has no rating yet (`409`). Every check runs in `backend`; the screen only hides the stars where rating is not possible ([UI-40](../rules/ui.md#boundaries)).
 - A rating has no text field, so no personal data enters with it, and nothing needs pseudonymization.
 - No code path passes a rating to `ai-service`, the decision-record export, training, tuning, or a prompt. A test checks the export and the `SuggestionRequest` builder ([DATA-23](../rules/data-and-ml.md#leakage)).
 - The report holds aggregates only, never a rating of a single ticket.

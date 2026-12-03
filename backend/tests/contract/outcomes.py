@@ -236,7 +236,8 @@ OUTCOMES: tuple[Outcome, ...] = (
     ),
     Outcome("recordTicketView", HTTPStatus.CONFLICT, change=with_key_reused_on_another_ticket),
     Outcome("createSuggestion", HTTPStatus.CONFLICT, change=after_the_reply),
-    Outcome("createShopTicketRating", HTTPStatus.CONFLICT, change=before_the_reply),
+    Outcome("createShopTicketRating", HTTPStatus.CONFLICT, change=with_reused_key({"stars": 1})),
+    Outcome("createShopTicketRating", HTTPStatus.CONFLICT, change=before_the_reply, label="-state"),
     Outcome(
         "createReplyProposal",
         HTTPStatus.CONFLICT,

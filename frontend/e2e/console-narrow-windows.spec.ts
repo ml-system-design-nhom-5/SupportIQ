@@ -23,6 +23,10 @@ const checkedWidths = [1280, 1064, 1024, 900, 768] as const;
 const NARROWEST_CONSOLE_WIDTH = 680;
 /** A width below which the open inbox and AI sidebar do not fit, but the AI sidebar alone does. */
 const INBOX_RAIL_WIDTH = 1000;
+/** The width of the console with AI details open at its lower limit and the inbox as a rail. */
+const CONSOLE_WIDTH_WITH_AI_DETAILS = 912;
+/** The width of the console with the inbox open at its lower limit and AI details as a rail. */
+const CONSOLE_WIDTH_WITH_INBOX = 832;
 /** A width at which only the two rails fit. */
 const BOTH_RAILS_WIDTH = 800;
 
@@ -93,6 +97,36 @@ test("an inbox opened from its rail while narrow stays open, and the AI sidebar 
   );
   await expect(main.getByRole("button", { name: "Open AI details" })).toBeVisible();
   await expectNoContentPastItsBox(page);
+});
+
+test("AI details opened from its rail at 800 px stays open, and the page scrolls sideways", async ({
+  page,
+}) => {
+  await openDraftReadyTicket(page, BOTH_RAILS_WIDTH);
+  const main = page.getByRole("main");
+
+  await main.getByRole("button", { name: "Open AI details" }).click();
+
+  await expect(main.getByRole("region", { name: "Sources" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Collapse AI details" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Open inbox" })).toBeVisible();
+  const consoleWidth = await main.evaluate((element) => element.getBoundingClientRect().width);
+  expect(Math.round(consoleWidth)).toBe(CONSOLE_WIDTH_WITH_AI_DETAILS);
+});
+
+test("the inbox opened from its rail at 760 px stays open, and the page scrolls sideways", async ({
+  page,
+}) => {
+  await openDraftReadyTicket(page, 760);
+  const main = page.getByRole("main");
+
+  await main.getByRole("button", { name: "Open inbox" }).click();
+
+  await expect(main.getByRole("navigation", { name: "Inbox" }).getByRole("link")).not.toHaveCount(
+    0,
+  );
+  const consoleWidth = await main.evaluate((element) => element.getBoundingClientRect().width);
+  expect(Math.round(consoleWidth)).toBe(CONSOLE_WIDTH_WITH_INBOX);
 });
 
 test("the focus moves to the rail when the window collapses the column that held it", async ({

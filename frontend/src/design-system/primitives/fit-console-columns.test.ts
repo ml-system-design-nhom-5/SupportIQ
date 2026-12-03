@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  CONSOLE_WIDTH_WITH_AI_DETAILS,
+  CONSOLE_WIDTH_WITH_INBOX,
   fitConsoleColumns,
   isConsoleNarrow,
+  minimumConsoleWidthOf,
   NARROWEST_CONSOLE_WIDTH,
 } from "@/design-system/primitives/fit-console-columns";
 
@@ -86,14 +89,40 @@ describe("fitConsoleColumns (console UI design, Narrow windows)", () => {
     ).toEqual({ inbox: open, aiDetails: railForWidth });
   });
 
-  it("collapses even a column opened while narrow when nothing else gives room", () => {
+  it.each([700, 800, 680] as const)(
+    "keeps the inbox opened while narrow open at %s px, so its Open button always opens it",
+    (consoleWidth) => {
+      expect(
+        fitConsoleColumns({
+          consoleWidth,
+          isCollapsedByChoice: bothOpen,
+          openedWhileNarrow: "inbox",
+        }),
+      ).toEqual({ inbox: open, aiDetails: railForWidth });
+    },
+  );
+
+  it("keeps AI details opened while narrow open at 800 px, so staff can read the sources", () => {
     expect(
       fitConsoleColumns({
-        consoleWidth: 700,
+        consoleWidth: 800,
         isCollapsedByChoice: bothOpen,
-        openedWhileNarrow: "inbox",
+        openedWhileNarrow: "aiDetails",
       }),
-    ).toEqual({ inbox: railForWidth, aiDetails: railForWidth });
+    ).toEqual({ inbox: railForWidth, aiDetails: open });
+  });
+});
+
+describe("minimumConsoleWidthOf", () => {
+  it("widens the console only for the column that staff opened while narrow", () => {
+    expect(minimumConsoleWidthOf(undefined)).toBe("both-rails");
+    expect(minimumConsoleWidthOf("inbox")).toBe("inbox-open");
+    expect(minimumConsoleWidthOf("aiDetails")).toBe("ai-details-open");
+  });
+
+  it("matches the widths of the console tokens: 832 px and 912 px", () => {
+    expect(CONSOLE_WIDTH_WITH_INBOX).toBe(832);
+    expect(CONSOLE_WIDTH_WITH_AI_DETAILS).toBe(912);
   });
 });
 

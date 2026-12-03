@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Info } from "lucide-react";
 import { useState } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { AppBar } from "@/design-system/components/app-bar";
 import type { ColumnRailMark } from "@/design-system/components/column-rail";
@@ -35,7 +35,12 @@ const draggedConsoleWidths = [1260, 1240, 1220, 1200];
 /** The console at its least width (console UI design, Layout). */
 const consoleViewport = {
   console: { name: "Console, 1280 px", styles: { width: "1280", height: "900" } },
+  narrow: { name: "Narrow window, 1000 px", styles: { width: "1000", height: "900" } },
+  narrower: { name: "Narrower window, 800 px", styles: { width: "800", height: "900" } },
 };
+
+/** The width of the console with AI details opened while narrow (console UI design, Narrow windows). */
+const CONSOLE_WIDTH_WITH_AI_DETAILS = 912;
 
 const meta = {
   title: "Design system/Components/ConsoleColumns",
@@ -243,6 +248,54 @@ export const BothCollapsed: Story = {
     await expect(
       within(canvasElement).queryByRole("img", { name: staffNoteMark.label }),
     ).not.toBeInTheDocument();
+  },
+};
+
+export const NarrowWindowShowsTheInboxAsARail: Story = {
+  globals: { viewport: { value: "narrow" } },
+  play: async ({ canvasElement }) => {
+    // The window takes the width of the viewport after the first render, so the layout settles
+    // over several frames.
+    await waitFor(async () => {
+      await expect(columnWidth(canvasElement, "Inbox")).toBe(railWidth);
+      await expect(columnWidth(canvasElement, "AI details")).toBe(aiDetails.defaultWidth);
+    });
+    await expect(
+      within(canvasElement).getByRole("button", { name: "Open inbox" }),
+    ).toBeInTheDocument();
+  },
+};
+
+export const NarrowerWindowShowsBothRails: Story = {
+  globals: { viewport: { value: "narrower" } },
+  play: async ({ canvasElement }) => {
+    await waitFor(async () => {
+      await expect(columnWidth(canvasElement, "Inbox")).toBe(railWidth);
+      await expect(columnWidth(canvasElement, "AI details")).toBe(railWidth);
+    });
+    await expect(middleWidth(canvasElement)).toBeGreaterThanOrEqual(middleMinWidth);
+  },
+};
+
+export const AiDetailsOpenedWhileNarrowStaysOpen: Story = {
+  globals: { viewport: { value: "narrower" } },
+  play: async ({ canvasElement }) => {
+    await waitFor(async () => {
+      await expect(columnWidth(canvasElement, "AI details")).toBe(railWidth);
+    });
+
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Open AI details" }));
+
+    await expect(
+      await within(canvasElement).findByRole("button", { name: "Collapse AI details" }),
+    ).toBeVisible();
+    const main = within(canvasElement).getByRole("main");
+    await waitFor(async () => {
+      await expect(columnWidth(canvasElement, "Inbox")).toBe(railWidth);
+      await expect(Math.round(main.getBoundingClientRect().width)).toBe(
+        CONSOLE_WIDTH_WITH_AI_DETAILS,
+      );
+    });
   },
 };
 

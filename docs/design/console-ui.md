@@ -106,11 +106,11 @@ Proposed in the revision of 2026-12-02. The columns need 1064 px with the inbox 
 
 - **What gives way, in order.** When the columns no longer fit at their limits, the inbox collapses to its rail first. If the window is still too narrow, the AI sidebar collapses to its rail next. Staff then keep the ticket and its AI evidence for as long as possible, because the evidence helps them check the draft ([ASM-04](../product/requirements.md#6-assumptions-and-constraints)). With both rails, the console needs 48 + 16 + 520 + 16 + 48 + 32 = 680 px. Below 680 px the console keeps that width and the page scrolls sideways.
 - **The preference does not change.** An automatic collapse is never saved as the account's preference ([Column controls](#column-controls), UI-15). When the window gets wider again, each column returns to the width and state that staff chose. `frontend` derives the state that it shows from two inputs, the saved preference and the width of the console, in one pure function, so there is no second flag that can go stale.
-- **Opening a rail while the window is narrow.** "Open inbox" or "Open AI details" opens the column for as long as the window stays narrow, and collapses the other side column if both cannot fit. This choice is not saved either.
+- **Opening a rail while the window is narrow.** "Open inbox" or "Open AI details" always opens the column, for as long as the window stays narrow, and collapses the other side column if both cannot fit. The column that staff opened never collapses again on its own. When even then the console does not fit, it keeps the width of that column, 832 px with the inbox or 912 px with AI details, and the page scrolls sideways, so staff can always reach the sources and the staff note. This choice is not saved either.
 - **The rail of the AI sidebar** keeps the mark of a hidden staff note ([Column controls](#column-controls)), so staff see that a note is hidden.
 - **Focus.** When the column that holds the focus collapses on its own, the focus moves to the open button of its rail ([UI-30](../rules/ui.md#accessibility)).
 - **Never a squeezed column.** No column is ever drawn narrower than its lower limit with its full content. It is either open within its limits or a rail. While the inbox is open, its splitter stops where the ticket would get narrower than the middle column and the AI sidebar need.
-- **Token.** The least width, 680 px, is the token `--container-console` ([Design tokens](#design-tokens)).
+- **Tokens.** The least width, 680 px, is the token `--container-console`; with a column opened while narrow it is `--container-console-inbox-open`, 832 px, or `--container-console-ai-details-open`, 912 px ([Design tokens](#design-tokens)).
 
 ![Layout, inbox collapsed, staff](assets/console-ui/layout-inbox-collapsed.png)
 
@@ -349,7 +349,7 @@ The page shows the fields of `getConsoleReport` for a chosen period ([contracts 
 | Tickets | Created, assisted; Created, manual; Closed, assisted; Closed, manual | Tickets |
 | Draft decisions | Approved; Edited; Rejected | Replies, each with its share |
 | Speed | End-to-end latency p50; End-to-end latency p95; Tickets measured for latency; Handling time p50, assisted; Handling time p50, manual; Closed tickets measured, assisted; Closed tickets measured, manual | Seconds, or minutes and seconds; tickets |
-| Reply ratings | Ratings; Average, such as "4.2 out of 5", or "No ratings"; 5 stars down to 1 star ([reply ratings design](reply-ratings.md), ADR-0041) | Ratings |
+| Reply ratings | Ratings; Average with the two decimals of `backend`, such as "4.25 out of 5", or "No ratings"; 5 stars down to 1 star ([reply ratings design](reply-ratings.md), ADR-0041) | Ratings |
 | AI health and cost | AI error rate; LLM cost, total; LLM cost per suggestion that called the LLM; Suggestions that called the LLM | A share with the failed and the counted suggestions; US dollars; suggestions |
 | Escalations by staff reason | Escalations, then one row per staff reason code | Escalations |
 | AI outcomes | One row per completed draft status, with `llm_unavailable` apart from `unavailable` ([Status presentations](#status-presentations-ui-12)) | Suggestions |
@@ -382,7 +382,7 @@ The page shows the fields of `getConsoleReport` for a chosen period ([contracts 
 | `success-subtle`, `warning-subtle`, `danger-subtle`, `info-subtle`, `ai-subtle` | `#F0FDF4`, `#FFFBEB`, `#FEF2F2`, `#F0F9FF`, `#F5F3FF` | Each role color on its subtle background is at least 4.7:1 |
 
 - Typography: Inter for UI text and JetBrains Mono for IDs and versions ([UI-08](../rules/ui.md#tokens)). Both are served from the `frontend` bundle, not from a third-party font server, so the Content Security Policy can keep blocking unknown origins ([SEC-23](../rules/security-and-privacy.md#input-and-output-handling)). Adding them follows the dependency rules ([WF-27](../rules/workflow.md#dependencies)).
-- Widths: the least width of the console, 680 px, is `--container-console`, proposed in the revision of 2026-12-02 ([Narrow windows](#narrow-windows)).
+- Widths: the least width of the console, 680 px, is `--container-console`; with the inbox or AI details opened while narrow, it is `--container-console-inbox-open`, 832 px, or `--container-console-ai-details-open`, 912 px. All three are proposed in the revision of 2026-12-02 ([Narrow windows](#narrow-windows)).
 - Spacing uses the steps of UI-07. Radius: 4, 6, and 8 px. Elevation: three shadow levels. Motion: 100 ms and 200 ms with `cubic-bezier(0.2, 0, 0, 1)` ([UI-09](../rules/ui.md#tokens)).
 
 ### Status presentations (UI-12)
@@ -527,7 +527,7 @@ An invalid value stops `frontend` at startup with the name of the setting ([ARCH
 10. Done on 2026-11-15, for the layout revision: `mockup.js` and `mockup.css` draw the column controls in three new mockups, [layout-inbox-collapsed.png](assets/console-ui/layout-inbox-collapsed.png), [layout-sidebar-collapsed.png](assets/console-ui/layout-sidebar-collapsed.png), and [layout-both-collapsed.png](assets/console-ui/layout-both-collapsed.png). The other mockups show the default widths without the splitters and the collapse buttons. After the decisions of the project lead on 2026-11-15, the two mockups with a collapsed AI sidebar were rendered again with the mark of a hidden staff note, because the draft of both holds a staff note.
 11. `frontend` builds the column controls with the width limits that the lead settled on 2026-11-15 and the mark of a hidden staff note.
 12. Done on 2026-11-15: the project lead approved both revisions of 2026-11-15 and the sentences that they add to [UI-12](../rules/ui.md#visual-semantics) and [UI-15](../rules/ui.md#console-interaction).
-13. Done on 2026-12-02: the revision of 2026-12-02 and the new text of UI-33 ([Rule change](#rule-change)) were approved, and UI-33 changed in [the UI rules](../rules/ui.md#layout-and-performance). `frontend` builds narrow windows and the Other intent menu, with a Playwright check of the console, Reports, and Accounts at 1280, 1064, 1024, 900, and 768 px that fails when an element runs past the window or past its column.
+13. For the revision of 2026-12-02: the project lead reviews it and the new text of UI-33 ([Rule change](#rule-change)). PR #79 already puts that text in [the UI rules](../rules/ui.md#layout-and-performance) and builds narrow windows and the Other intent menu; the status of this design changes to Approved when the lead records the approval. A Playwright check fails when an element runs past the window or past its column: it opens a ticket at 1280, 1064, 1024, 900, and 768 px, an open column at 800 px, and Reports and Accounts at 768 px.
 
 ### Rule change
 

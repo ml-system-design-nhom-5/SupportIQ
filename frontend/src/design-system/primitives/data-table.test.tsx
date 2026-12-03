@@ -1,5 +1,5 @@
 import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { buildRowHeaderId, DataTable } from "@/design-system/primitives/data-table";
 import { renderUi } from "@/test/render-app";
@@ -60,6 +60,7 @@ describe("DataTable", () => {
   });
 
   it("scrolls a wide table inside a box that keyboard users can focus (UI-32)", async () => {
+    showEveryTableWiderThanItsBox();
     const { user } = renderUi(
       <DataTable
         caption="Internal accounts"
@@ -74,6 +75,24 @@ describe("DataTable", () => {
     expect(scrollBox).toHaveFocus();
     expect(scrollBox).toHaveClass("overflow-x-auto");
     expect(within(scrollBox).getByRole("table", { name: "Internal accounts" })).toBeInTheDocument();
+  });
+
+  it("adds no Tab stop and no region for a table that fits its box", async () => {
+    const { user } = renderUi(
+      <>
+        <DataTable
+          caption="Internal accounts"
+          columns={[{ key: "account", label: "Account" }]}
+          rows={[{ id: "1", cells: { account: "Hoa Pham" } }]}
+        />
+        <button type="button">After the table</button>
+      </>,
+    );
+
+    await user.tab();
+
+    expect(screen.getByRole("button", { name: "After the table" })).toHaveFocus();
+    expect(screen.queryByRole("region", { name: "Internal accounts" })).toBeNull();
   });
 
   it("renders the header without rows when the list is empty", () => {
@@ -108,9 +127,9 @@ describe("DataTable, compact", () => {
   it("has no panel of its own, only its scroll box, so it fits inside a panel", () => {
     const { container } = renderCompactTable("Speed");
 
-    const scrollBox = screen.getByRole("region", { name: "Speed" });
-    expect(container.firstElementChild).toBe(scrollBox);
-    expect(scrollBox.firstElementChild).toBe(screen.getByRole("table", { name: "Speed" }));
+    const scrollBox = container.firstElementChild;
+    expect(scrollBox).toHaveClass("overflow-x-auto");
+    expect(scrollBox?.firstElementChild).toBe(screen.getByRole("table", { name: "Speed" }));
   });
 
   it("keeps its row headers out of the focus targets, so tables can share row IDs", () => {
@@ -156,4 +175,30 @@ function buildCompactTable(caption: string) {
  */
 function renderCompactTable(caption: string) {
   return renderUi(buildCompactTable(caption));
+}
+
+/**
+ * Make every table wider than its box: jsdom lays nothing out, so the test reports the sizes that
+ * a browser would, and a size observer that reports each element when it starts to observe it.
+ */
+function showEveryTableWiderThanItsBox(): void {
+  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      readonly #callback: ResizeObserverCallback;
+
+      constructor(callback: ResizeObserverCallback) {
+        this.#callback = callback;
+      }
+
+      readonly observe = () => {
+        this.#callback([], this);
+      };
+
+      readonly unobserve = () => undefined;
+      readonly disconnect = () => undefined;
+    },
+  );
 }
