@@ -199,6 +199,26 @@ def error_response(
     return httpx.Response(status, json=body, headers=headers)
 
 
+def judge_pass_payload() -> str:
+    """Build a valid PASS Gemini judge JSON string."""
+    return json.dumps(
+        {
+            "status": "PASS",
+            "insufficiency_type": None,
+            "scores": {
+                "factual_grounding": 1.0,
+                "intent_alignment": 1.0,
+                "completeness": 1.0,
+                "consistency": 1.0,
+                "policy_compliance": 1.0,
+            },
+            "critical_policy_violation": False,
+            "issues": [],
+            "unsupported_claims": [],
+        }
+    )
+
+
 def retry_info(delay: str) -> dict[str, object]:
     """Return an error body with a `google.rpc.RetryInfo` detail.
 

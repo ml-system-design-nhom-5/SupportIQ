@@ -24,8 +24,10 @@ type ProductCardProps = {
  */
 export function ProductCard({ name, category, price, href }: ProductCardProps) {
   return (
-    <li className="flex flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
-      <ProductImage size="card" />
+    <li className="flex flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-sm transition-colors duration-100 hover:border-border-strong">
+      <div className="border-b border-border">
+        <ProductImage size="card" />
+      </div>
       <div className="flex flex-col gap-1 px-4 py-3">
         <h2 className="text-base">
           <TextLink to={href} emphasis="strong">
@@ -33,7 +35,7 @@ export function ProductCard({ name, category, price, href }: ProductCardProps) {
           </TextLink>
         </h2>
         <p className="text-sm text-text-muted">{category}</p>
-        <p className="text-lg font-semibold text-text">
+        <p className="pt-1 text-lg font-semibold text-text tabular-nums">
           <MoneyText money={price} />
         </p>
       </div>

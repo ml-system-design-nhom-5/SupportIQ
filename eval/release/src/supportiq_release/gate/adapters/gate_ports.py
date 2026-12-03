@@ -9,7 +9,11 @@ decision driver 1). The fakes are here:
 - the LLM step records each call and fails with `llm_unavailable`, so a gate run never calls a
   provider (ADR-0021, CI, statement 2). Of each call it keeps only the document versions of
   the policy sources, never their text. A case that injects the failure of the LLM gets the
-  same step.
+  same step;
+- the runtime judge counts its calls and fails closed with `llm_unavailable`, so the pipeline
+  of a candidate is wired as `serve` wires it, the judge included, and still calls no provider.
+  The writer of the gate never returns a draft, so no case reaches the judge; the verdicts of
+  the judge are evaluated apart from the gate (judge alignment design).
 
 The runner sets the case before it sends the requests of that case, so the two models load once.
 """
@@ -17,7 +21,16 @@ The runner sets the case before it sends the requests of that case, so the two m
 from collections.abc import Sequence
 
 from app.composition_root import CandidatePorts
-from app.drafting import DraftReply, DraftRequest, LlmCallError, LlmFailure
+from app.drafting import (
+    DraftReply,
+    DraftRequest,
+    JudgeCallError,
+    JudgeFailure,
+    JudgeRequest,
+    JudgeVerdict,
+    LlmCallError,
+    LlmFailure,
+)
 from app.intent import (
     INTENT_LABELS,
     IntentClassifier,
@@ -42,6 +55,7 @@ class GatePorts:
         self._labels = tuple(labels)
         self._injection: Injection | None = None
         self.llm_calls = 0
+        self.judge_calls = 0
         # The document versions of the policy sources of each call, in the order of the calls.
         self.llm_sources: list[frozenset[DocumentVersion]] = []
 
@@ -57,10 +71,14 @@ class GatePorts:
         """Return the ports for `build_candidate_application`.
 
         Returns:
-            The wrappers of the intent model and the search, and the LLM step of the gate.
+            The wrappers of the intent model and the search, and the LLM step and the judge of
+            the gate.
         """
         return CandidatePorts(
-            classifier=self._classifier, search=self._search, writer=_GateWriter(self)
+            classifier=self._classifier,
+            search=self._search,
+            writer=_GateWriter(self),
+            judge=_GateJudge(self),
         )
 
     @property
@@ -135,3 +153,17 @@ class _GateWriter:
             frozenset((source.document_id, source.version) for source in request.policy_sources)
         )
         raise LlmCallError(LlmFailure.UNAVAILABLE)
+
+
+class _GateJudge:
+    def __init__(self, ports: GatePorts) -> None:
+        self._ports = ports
+
+    @property
+    def model_name(self) -> str:
+        return "gate-judge"
+
+    def evaluate(self, request: JudgeRequest, timeout_seconds: float) -> JudgeVerdict:
+        del request, timeout_seconds
+        self._ports.judge_calls += 1
+        raise JudgeCallError(JudgeFailure.UNAVAILABLE)

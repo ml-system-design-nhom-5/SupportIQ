@@ -7,6 +7,7 @@ import pytest
 from app.accounts import SupportPrincipal, SupportRole
 from app.audit import AuditEventType
 from app.idempotency import IdempotencyKey
+from app.platform import DatabaseUnavailableError, MetricName
 from app.suggestions import (
     AiReasonCode,
     IntentLabel,
@@ -42,6 +43,8 @@ from tests.unit.suggestions.create_suggestion_fakes import (
 KEY = IdempotencyKey(UUID("00000000-0000-4000-8000-000000000321"))
 SUPPORT = SupportPrincipal(STAFF_ACCOUNT_ID, SupportRole.STAFF)
 CHOSEN_INTENT = IntentLabel.REQUEST_REFUND
+# How long the cancelled suggestion ran before the correction superseded it.
+CANCELLED_AFTER_MS = 7_000
 
 
 def build_harness(
@@ -193,3 +196,55 @@ def test_a_pending_suggestion_blocks_every_view_trigger() -> None:
     )
 
     assert trigger is None
+
+
+def build_harness_with_pending_draft(
+    *, commit_failure: DatabaseUnavailableError | None = None
+) -> CreateSuggestionHarness:
+    pending_draft = build_suggestion(analysis=build_ready_suggestion().analysis)
+    ticket = TicketForSuggestion(SUGGESTION_ID, True, True, "open")
+    return build_create_suggestion_harness(
+        {TICKET_ID: ticket}, pending_draft, commit_failure=commit_failure
+    )
+
+
+@pytest.mark.anyio
+async def test_a_cancelled_draft_counts_one_cancelled_outcome_without_reason_codes() -> None:
+    harness = build_harness_with_pending_draft()
+
+    await harness.create.execute(SUPPORT, TICKET_ID, CHOSEN_INTENT, KEY)
+
+    (outcome,) = harness.metrics.of(MetricName.SUGGESTION_OUTCOMES)
+    assert outcome.attributes == {"draft_status": "cancelled"}
+    assert harness.metrics.of(MetricName.SUGGESTION_REASON_CODES) == ()
+
+
+@pytest.mark.anyio
+async def test_a_cancelled_draft_records_its_duration_with_its_own_trigger() -> None:
+    harness = build_harness_with_pending_draft()
+    harness.clock.advance(CANCELLED_AFTER_MS)
+
+    await harness.create.execute(SUPPORT, TICKET_ID, CHOSEN_INTENT, KEY)
+
+    (duration,) = harness.metrics.of(MetricName.SUGGESTION_DURATION)
+    assert duration.value == CANCELLED_AFTER_MS
+    assert duration.attributes == {"trigger": "ticket_created", "draft_status": "cancelled"}
+
+
+@pytest.mark.anyio
+async def test_a_suggestion_that_cancels_nothing_records_no_metric() -> None:
+    harness = build_harness(build_ready_suggestion())
+
+    await harness.create.execute(SUPPORT, TICKET_ID, CHOSEN_INTENT, KEY)
+
+    assert harness.metrics.readings == []
+
+
+@pytest.mark.anyio
+async def test_a_cancellation_whose_commit_fails_records_no_metric() -> None:
+    harness = build_harness_with_pending_draft(commit_failure=DatabaseUnavailableError())
+
+    with pytest.raises(DatabaseUnavailableError):
+        await harness.create.execute(SUPPORT, TICKET_ID, CHOSEN_INTENT, KEY)
+
+    assert harness.metrics.readings == []

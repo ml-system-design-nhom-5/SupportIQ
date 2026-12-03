@@ -1,0 +1,787 @@
+{
+  "id": null,
+  "uid": "supportiq-system-overview",
+  "title": "System overview",
+  "description": "The home screen of SupportIQ: one tile per dashboard, the targets of NFR-08, the LLM cost per suggestion, and the readiness of each component (LOG-27; the telemetry export and dashboards design, Dashboards). The hidden constants *_selector hold the label selectors of each service, the one place to change when a store names a label otherwise.",
+  "tags": [
+    "supportiq"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "fiscalYearStartMonth": 0,
+  "liveNow": false,
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "SupportIQ dashboards",
+      "tags": [
+        "supportiq"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false,
+      "icon": "external link",
+      "tooltip": "",
+      "url": ""
+    }
+  ],
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Dashboards",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "text",
+      "title": "AI pipeline",
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 0,
+        "y": 1
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### [AI pipeline](/d/supportiq-ai-pipeline/ai-pipeline)\n\nLatency per step, outcomes and reason codes, abstention and escalation rates, LLM tokens and cost, and the guardrail counters."
+      }
+    },
+    {
+      "id": 3,
+      "type": "text",
+      "title": "Staff outcomes",
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 5,
+        "y": 1
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### [Staff outcomes](/d/supportiq-staff-outcomes/staff-outcomes)\n\nApprove, edit, reject, and escalate rates by intent, staff reason codes, and the handling time, assisted against manual."
+      }
+    },
+    {
+      "id": 4,
+      "type": "text",
+      "title": "Ticket trace",
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 10,
+        "y": 1
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### [Ticket trace](/d/supportiq-ticket-trace/ticket-trace)\n\nThe traces of a ticket, one trace, and its log lines."
+      }
+    },
+    {
+      "id": 5,
+      "type": "text",
+      "title": "Backend",
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 15,
+        "y": 1
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### [Backend](/d/supportiq-backend/backend)\n\nRequests, 5xx share, and latency of backend by route, and its log lines."
+      }
+    },
+    {
+      "id": 6,
+      "type": "text",
+      "title": "ai-service",
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### [ai-service](/d/supportiq-ai-service/ai-service)\n\nThe step latency and failed calls that backend measures, and the requests, steps, and log lines of ai-service."
+      }
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "Targets of NFR-08 and the LLM cost",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "panels": []
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "End-to-end p50",
+      "description": "From supportiq.suggestion.duration of backend: suggestions triggered by ticket_created, without cancelled. Over the time range of the dashboard. Red above 4 s, the p50 target of NFR-08. It informs the region and min_containers of ai-service (ADR-0018, Validation). Owner: the owner of ai-service. First action: open AI pipeline and compare the step p95 with the cold starts in the trace of a slow suggestion.",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 0,
+        "y": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le) (((increase(supportiq_suggestion_duration_seconds_bucket{${backend_metric_selector}, trigger=\"ticket_created\", draft_status!=\"cancelled\"}[$__range]) and supportiq_suggestion_duration_seconds_bucket{${backend_metric_selector}, trigger=\"ticket_created\", draft_status!=\"cancelled\"} offset $__range) or (last_over_time(supportiq_suggestion_duration_seconds_bucket{${backend_metric_selector}, trigger=\"ticket_created\", draft_status!=\"cancelled\"}[$__range]) unless supportiq_suggestion_duration_seconds_bucket{${backend_metric_selector}, trigger=\"ticket_created\", draft_status!=\"cancelled\"} offset $__range))))",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 4.001
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "End-to-end p95",
+      "description": "From supportiq.suggestion.duration of backend: suggestions triggered by ticket_created, without cancelled. Over the time range of the dashboard. Red above 12 s, the p95 target of NFR-08. It informs the region and min_containers of ai-service (ADR-0018, Validation). Owner: the owner of ai-service. First action: open AI pipeline and compare the step p95 with the cold starts in the trace of a slow suggestion.",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 4,
+        "y": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le) (((increase(supportiq_suggestion_duration_seconds_bucket{${backend_metric_selector}, trigger=\"ticket_created\", draft_status!=\"cancelled\"}[$__range]) and supportiq_suggestion_duration_seconds_bucket{${backend_metric_selector}, trigger=\"ticket_created\", draft_status!=\"cancelled\"} offset $__range) or (last_over_time(supportiq_suggestion_duration_seconds_bucket{${backend_metric_selector}, trigger=\"ticket_created\", draft_status!=\"cancelled\"}[$__range]) unless supportiq_suggestion_duration_seconds_bucket{${backend_metric_selector}, trigger=\"ticket_created\", draft_status!=\"cancelled\"} offset $__range))))",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 12.001
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "HTTP 5xx share of backend",
+      "description": "From http.server.request.duration of backend: the share of responses with a 5xx status, all routes. Over the time range of the dashboard. Red above 1 %, the error rate of NFR-08. It informs whether a release of backend is rolled back. Owner: the owner of backend. First action: filter the Backend dashboard by route, open the newest error line and its trace.",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 8,
+        "y": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "(sum(((increase(http_server_request_duration_seconds_count{${backend_metric_selector}, http_response_status_code=~\"5..\"}[$__range]) and http_server_request_duration_seconds_count{${backend_metric_selector}, http_response_status_code=~\"5..\"} offset $__range) or (last_over_time(http_server_request_duration_seconds_count{${backend_metric_selector}, http_response_status_code=~\"5..\"}[$__range]) unless http_server_request_duration_seconds_count{${backend_metric_selector}, http_response_status_code=~\"5..\"} offset $__range))) or vector(0)) / sum(((increase(http_server_request_duration_seconds_count{${backend_metric_selector}}[$__range]) and http_server_request_duration_seconds_count{${backend_metric_selector}} offset $__range) or (last_over_time(http_server_request_duration_seconds_count{${backend_metric_selector}}[$__range]) unless http_server_request_duration_seconds_count{${backend_metric_selector}} offset $__range)))",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.010001
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "AI error rate",
+      "description": "From supportiq.suggestion.outcomes of backend: the share of draft parts that ended unavailable or llm_unavailable, among the draft parts that ended without cancelled. Over the time range of the dashboard. Red above 1 %, the error rate of NFR-08. It informs whether staff fall back to manual handling too often (NFR-07). Owner: the owner of ai-service. First action: split by reason code on AI pipeline: ai_service_unavailable points to Modal, llm_unavailable and budget_exceeded to the LLM call.",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 12,
+        "y": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "(sum(((increase(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status=~\"unavailable|llm_unavailable\"}[$__range]) and supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status=~\"unavailable|llm_unavailable\"} offset $__range) or (last_over_time(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status=~\"unavailable|llm_unavailable\"}[$__range]) unless supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status=~\"unavailable|llm_unavailable\"} offset $__range))) or vector(0)) / sum(((increase(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"}[$__range]) and supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"} offset $__range) or (last_over_time(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"}[$__range]) unless supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"} offset $__range)))",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.010001
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "LLM cost per suggestion",
+      "description": "From supportiq.llm.cost of backend, in micro-USD, shown in USD, over supportiq.suggestion.outcomes without cancelled. Over the time range of the dashboard. NFR-10 asks for a measurement only, so no threshold.",
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 16,
+        "y": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "(sum(((increase(supportiq_llm_cost_total{${backend_metric_selector}}[$__range]) and supportiq_llm_cost_total{${backend_metric_selector}} offset $__range) or (last_over_time(supportiq_llm_cost_total{${backend_metric_selector}}[$__range]) unless supportiq_llm_cost_total{${backend_metric_selector}} offset $__range))) or vector(0)) / 1000000 / sum(((increase(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"}[$__range]) and supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"} offset $__range) or (last_over_time(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"}[$__range]) unless supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"} offset $__range)))",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 6
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Readiness",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 11
+      },
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Readiness of backend",
+      "description": "From http.server.request.duration of backend: the share of /health/ready answers with a 2xx status. Over the time range of the dashboard.",
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 0,
+        "y": 12
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "(sum(((increase(http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=\"/health/ready\", http_response_status_code=~\"2..\"}[$__range]) and http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=\"/health/ready\", http_response_status_code=~\"2..\"} offset $__range) or (last_over_time(http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=\"/health/ready\", http_response_status_code=~\"2..\"}[$__range]) unless http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=\"/health/ready\", http_response_status_code=~\"2..\"} offset $__range))) or vector(0)) / sum(((increase(http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=\"/health/ready\"}[$__range]) and http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=\"/health/ready\"} offset $__range) or (last_over_time(http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=\"/health/ready\"}[$__range]) unless http_server_request_duration_seconds_count{${backend_metric_selector}, http_route=\"/health/ready\"} offset $__range)))",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "Readiness of ai-service",
+      "description": "From supportiq.suggestion.reason_codes over supportiq.suggestion.outcomes of backend: the share of suggestions, without cancelled ones, whose draft part did not end unavailable with ai_service_unavailable. Over the time range of the dashboard. A suggestion counts once, however many of its calls to ai-service failed and were retried; the failed calls are on the ai-service dashboard.",
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 8,
+        "y": 12
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "clamp_min(1 - (sum(((increase(supportiq_suggestion_reason_codes_total{${backend_metric_selector}, reason_code=\"ai_service_unavailable\"}[$__range]) and supportiq_suggestion_reason_codes_total{${backend_metric_selector}, reason_code=\"ai_service_unavailable\"} offset $__range) or (last_over_time(supportiq_suggestion_reason_codes_total{${backend_metric_selector}, reason_code=\"ai_service_unavailable\"}[$__range]) unless supportiq_suggestion_reason_codes_total{${backend_metric_selector}, reason_code=\"ai_service_unavailable\"} offset $__range))) or vector(0)) / sum(((increase(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"}[$__range]) and supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"} offset $__range) or (last_over_time(supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"}[$__range]) unless supportiq_suggestion_outcomes_total{${backend_metric_selector}, draft_status!=\"cancelled\"} offset $__range))), 0)",
+          "legendFormat": "__auto",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 16,
+      "type": "text",
+      "title": "Readiness of frontend",
+      "description": "",
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 16,
+        "y": 12
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### Not measured\n\nfrontend exports no telemetry in v1 (LOG-04)."
+      }
+    },
+    {
+      "id": 17,
+      "type": "row",
+      "title": "End-to-end latency over time",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 16
+      },
+      "panels": []
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "End-to-end p50 and p95 against the targets",
+      "description": "From supportiq.suggestion.duration of backend: suggestions triggered by ticket_created, without cancelled. The lines are the targets of NFR-08: 4 s for the p50 and 12 s for the p95.",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 17
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${metrics}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(supportiq_suggestion_duration_seconds_bucket{${backend_metric_selector}, trigger=\"ticket_created\", draft_status!=\"cancelled\"}[$__rate_interval])))",
+          "legendFormat": "p50",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${metrics}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(supportiq_suggestion_duration_seconds_bucket{${backend_metric_selector}, trigger=\"ticket_created\", draft_status!=\"cancelled\"}[$__rate_interval])))",
+          "legendFormat": "p95",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 4
+              },
+              {
+                "color": "red",
+                "value": 12
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "interval": "2m"
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "templating": {
+    "list": [
+      {
+        "type": "datasource",
+        "name": "metrics",
+        "label": "Metrics",
+        "query": "prometheus",
+        "regex": "",
+        "current": {},
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "options": [],
+        "refresh": 1,
+        "skipUrlSync": false
+      },
+      {
+        "type": "constant",
+        "name": "backend_metric_selector",
+        "label": "backend_metric_selector",
+        "description": "The label selector of the metrics of backend: the resource attribute service.name as the metric store names it. The one place to change when the store names it otherwise.",
+        "query": "job=\"backend\"",
+        "hide": 2,
+        "skipUrlSync": true
+      }
+    ]
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "version": 1,
+  "weekStart": ""
+}

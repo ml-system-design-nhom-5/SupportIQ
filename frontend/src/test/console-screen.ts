@@ -24,6 +24,7 @@ import {
   getConsoleKbDocumentVersionRoute,
   getConsoleTicketRoute,
   getCurrentSessionRoute,
+  getSuggestionDeveloperDetailsRoute,
   listConsoleTicketsRoute,
   recordTicketViewRoute,
   sendReplyRoute,
@@ -51,6 +52,7 @@ export type ConsoleAnswers = {
   readonly queue?: readonly FakeAnswer[];
   readonly view?: readonly FakeAnswer[];
   readonly workspace?: readonly FakeAnswer[];
+  readonly developerDetails?: readonly FakeAnswer[];
   readonly kbDocument?: readonly FakeAnswer[];
   /** The answers of `createSuggestion`; the `intent-override` example by default. */
   readonly suggestion?: readonly FakeAnswer[];
@@ -134,6 +136,7 @@ export function answerConsole(backend: FakeBackend, answers: ConsoleAnswers = {}
   backend.answer(listConsoleTicketsRoute, ...all.queue);
   backend.answer(recordTicketViewRoute, ...all.view);
   backend.answer(getConsoleTicketRoute, ...all.workspace);
+  backend.answer(getSuggestionDeveloperDetailsRoute, ...all.developerDetails);
   backend.answer(getConsoleKbDocumentVersionRoute, ...all.kbDocument);
   backend.answer(createSuggestionRoute, ...all.suggestion);
   backend.answer(sendReplyRoute, ...all.reply);
@@ -153,6 +156,7 @@ function readDefaultAnswers() {
     queue: [exampleAnswer(200, "listConsoleTickets", "open-queue")],
     view: [noContentAnswer],
     workspace: [workspaceExample("draft-ready")],
+    developerDetails: [exampleAnswer(200, "getSuggestionDeveloperDetails", "ready")],
     kbDocument: [exampleAnswer(200, "getConsoleKbDocumentVersion", "document-version")],
     suggestion: [exampleAnswer(202, "createSuggestion", "intent-override")],
     reply: [exampleAnswer(201, "sendReply", "from-ai-draft")],

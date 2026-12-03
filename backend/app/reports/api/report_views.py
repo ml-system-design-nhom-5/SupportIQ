@@ -22,7 +22,9 @@ from app.generated import (
     CompletedDraftStatus,
     LlmCostMicroUsd,
     Period,
+    RatingStars,
     StaffReasonReplyCount,
+    StarRatingCount,
 )
 from app.generated import (
     ConsoleReport as ContractConsoleReport,
@@ -46,6 +48,9 @@ from app.generated import (
     ModeHandlingTime as ContractModeHandlingTime,
 )
 from app.generated import (
+    ReplyRatings as ContractReplyRatings,
+)
+from app.generated import (
     StaffReasonCode as ContractStaffReasonCode,
 )
 from app.generated import (
@@ -64,6 +69,7 @@ from app.reports.domain import (
     LlmCost,
     ModeCounts,
     ModeHandlingTime,
+    ReplyRatings,
     TicketCounts,
 )
 from app.tickets import StaffReasonCode
@@ -83,6 +89,18 @@ def to_console_report(report: ConsoleReport) -> ContractConsoleReport:
         ai_error_rate=_to_ai_error_rate(report.ai_error_rate),
         llm_cost_micro_usd=_to_llm_cost(report.llm_cost),
         handling_time=_to_handling_time(report.handling_time),
+        reply_ratings=_to_reply_ratings(report.reply_ratings),
+    )
+
+
+def _to_reply_ratings(ratings: ReplyRatings) -> ContractReplyRatings:
+    return ContractReplyRatings(
+        rating_count=ratings.rating_count,
+        average_stars=_or_missing(ratings.average_stars),
+        by_stars=[
+            StarRatingCount(stars=RatingStars(item.stars), rating_count=item.rating_count)
+            for item in ratings.by_stars
+        ],
     )
 
 

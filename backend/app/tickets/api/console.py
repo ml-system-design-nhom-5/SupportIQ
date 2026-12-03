@@ -11,6 +11,7 @@ from http import HTTPStatus
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import MISSING
 
 from app.accounts import AuthenticatedSession
@@ -30,6 +31,7 @@ from app.suggestions import (
     CreateSuggestion,
     IntentLabel,
     Suggestion,
+    SuggestionId,
     SuggestionTicketId,
 )
 from app.tickets.api.console_queues import (
@@ -40,8 +42,10 @@ from app.tickets.api.console_queues import (
 from app.tickets.api.console_suggestion_views import to_pending_suggestion_view
 from app.tickets.api.console_view_mappers import ConsoleViewMappers
 from app.tickets.api.console_views import to_workspace
+from app.tickets.api.developer_details_views import developer_details_body
 from app.tickets.application import (
     GetConsoleTicket,
+    GetSuggestionDeveloperDetails,
     ListConsoleTickets,
     RecordTicketView,
 )
@@ -64,6 +68,7 @@ class ConsoleTicketRoutes:
     create_suggestion: CreateSuggestion
     guards: WebGuards[AuthenticatedSession]
     views: ConsoleViewMappers
+    get_suggestion_developer_details: GetSuggestionDeveloperDetails
 
 
 def render_created_suggestion(suggestion: Suggestion) -> StoredResponse:
@@ -167,3 +172,20 @@ def _add_suggestion_route(router: APIRouter, routes: ConsoleTicketRoutes) -> Non
         )
         stored = await use_case.execute(support, SuggestionTicketId(ticket_id), override, key)
         return stored_json_response(stored.status_code, stored.body)
+
+    @router.get(
+        "/v1/console/tickets/{ticket_id}/suggestions/{suggestion_id}/developer-details",
+        status_code=HTTPStatus.OK,
+    )
+    async def handle_get_suggestion_developer_details(
+        ticket_id: str,
+        suggestion_id: str,
+        session: Annotated[AuthenticatedSession, current_session],
+        use_case: Annotated[
+            GetSuggestionDeveloperDetails,
+            Depends(provide(routes.get_suggestion_developer_details)),
+        ],
+    ) -> Response:
+        support = use_case.authorize(session.principal)
+        details = await use_case.execute(support, TicketId(ticket_id), SuggestionId(suggestion_id))
+        return JSONResponse(developer_details_body(details), status_code=HTTPStatus.OK)

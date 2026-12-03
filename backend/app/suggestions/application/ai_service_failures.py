@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-from app.platform import EventAttributeValue, EventName, EventRecorder
+from app.platform import AiServiceMetrics, EventAttributeValue, EventName, EventRecorder
 from app.suggestions.domain import AiServiceContractError, AiServiceUnavailableError
 
 
@@ -17,6 +17,7 @@ class AiServiceOperation(StrEnum):
 
 def record_ai_service_failure(
     events: EventRecorder,
+    metrics: AiServiceMetrics,
     operation: AiServiceOperation,
     error: AiServiceUnavailableError,
     **attributes: EventAttributeValue,
@@ -25,10 +26,12 @@ def record_ai_service_failure(
 
     A `4xx` or a response outside the contract means that one side broke the contract, which
     is a defect; a timeout, a connection error, or a `5xx` is degradation that backend
-    handles (backend ticket workflow design, The `ai-service` client; LOG-15).
+    handles (backend ticket workflow design, The `ai-service` client; LOG-15). Both count in
+    `supportiq.ai_service.unavailable` (LOG-24).
 
     Args:
         events: Where the event is recorded.
+        metrics: Where the failed call is counted.
         operation: The operation that failed.
         error: The failure.
         **attributes: The IDs of the ticket and the suggestion, when there are some.
@@ -39,3 +42,4 @@ def record_ai_service_failure(
         else EventName.AI_SERVICE_CALL_FAILED
     )
     events.record(event, ai_service_operation=operation.value, **attributes)
+    metrics.record_ai_service_unavailable()

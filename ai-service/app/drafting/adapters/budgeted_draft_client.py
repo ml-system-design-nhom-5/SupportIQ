@@ -25,6 +25,7 @@ from app.drafting.domain import (
     DraftRequest,
     LlmCallError,
     LlmFailure,
+    RequestBudget,
     TokenUsage,
 )
 
@@ -78,11 +79,20 @@ class BudgetedDraftWriter:
         self._sleep = sleep
         self._random = random
 
-    def write(self, request: DraftRequest) -> DraftReply:
+    def write(
+        self,
+        request: DraftRequest,
+        budget: RequestBudget | None = None,
+        min_reserve_seconds: float = 0.0,
+    ) -> DraftReply:
         """Draft one reply, retrying within the budget.
 
         Args:
             request: What the LLM receives.
+            budget: Optional shared request-level budget. When omitted, a per-call budget from
+                `policy.budget_seconds` is created.
+            min_reserve_seconds: Minimum seconds to keep in `budget` before retrying, so a
+                downstream judge call is not starved by retries.
 
         Returns:
             The draft before the grounding check, or the finding that the sources do not
@@ -92,22 +102,34 @@ class BudgetedDraftWriter:
             LlmCallError: The step gave no reply within the budget and the attempts.
         """
         policy = self._policy
-        deadline = self._monotonic() + policy.budget_seconds
+        active_budget = (
+            budget
+            if budget is not None
+            else RequestBudget(self._monotonic() + policy.budget_seconds, self._monotonic)
+        )
         usage: TokenUsage | None = None
         for attempt in range(policy.max_attempts):
-            remaining = deadline - self._monotonic()
+            remaining = active_budget.remaining()
             if remaining <= 0:
                 break
             try:
                 reply = self._model.call(request, min(policy.attempt_timeout_seconds, remaining))
             except GeminiCallError as error:
                 usage = _added(usage, error.usage)
+                active_budget.add_usage(error.usage)
                 delay = self._retry_delay(error, attempt)
                 last_attempt = attempt + 1 >= policy.max_attempts
-                if delay is None or last_attempt or delay >= deadline - self._monotonic():
+                remaining_after = active_budget.remaining()
+                if (
+                    delay is None
+                    or last_attempt
+                    or delay >= remaining_after
+                    or (remaining_after - delay) <= min_reserve_seconds
+                ):
                     raise LlmCallError(error.failure.llm_failure, usage) from error
                 self._sleep(delay)
             else:
+                active_budget.add_usage(reply.usage)
                 return _with_usage(reply, _added(usage, reply.usage))
         raise LlmCallError(LlmFailure.UNAVAILABLE, usage)
 

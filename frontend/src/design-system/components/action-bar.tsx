@@ -75,8 +75,12 @@ export function ActionBar({
         </InlineMessage>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {actions}
-        {moreItems.length === 0 ? null : <MoreMenu items={moreItems} isDisabled={isMoreDisabled} />}
+        <div className="flex flex-wrap items-center gap-1">
+          {actions}
+          {moreItems.length === 0 ? null : (
+            <MoreMenu items={moreItems} isDisabled={isMoreDisabled} />
+          )}
+        </div>
         <div className="ml-auto">{primaryAction}</div>
       </div>
     </div>
@@ -108,7 +112,7 @@ function MoreMenu({ items, isDisabled }: MoreMenuProps) {
         disabled={isDisabled}
         className={cn(
           buttonVariants({ variant: "secondary", size: "md" }),
-          "aria-expanded:bg-background",
+          "w-8 px-0 aria-expanded:bg-background",
           FOCUS_RING_CLASSES,
         )}
       >

@@ -90,6 +90,10 @@ def after_the_reply(call: Call, world: World) -> Call:
     return replace(call, prior=valid_calls(world)["sendReply"])
 
 
+def before_the_reply(call: Call, _world: World) -> Call:
+    return replace(call, prior=None)
+
+
 def after_a_retry(call: Call, world: World) -> Call:
     return replace(call, prior=valid_calls(world)["createSuggestion"])
 

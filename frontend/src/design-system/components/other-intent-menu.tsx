@@ -1,10 +1,12 @@
 /**
- * Other intent (UI-22, UI-42; console UI design, Workspace regions and States): a menu of the other
- * intents that staff can choose, on Radix DropdownMenu (UI-31). The intent strip offers it next to
+ * Other intent (UI-22, UI-42; console UI design, Workspace regions, States, and Other intent menu):
+ * a menu of groups of the other intents that staff can choose, each opening its intents in a
+ * submenu, on Radix DropdownMenu (UI-31). The intent strip offers it next to
  * its candidates, and the choice of an intent below them.
  */
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { ChevronRight } from "lucide-react";
+import { Fragment } from "react";
 
 import { Button } from "@/design-system/primitives/button";
 import { cn } from "@/design-system/primitives/class-names";
@@ -27,10 +29,19 @@ type IntentOption<Value extends string = string> = {
   readonly name: string;
 };
 
+/** A group of Other intent, which opens its intents in a submenu. */
+export type IntentGroup<Value extends string = string> = {
+  readonly name: string;
+  readonly intents: readonly IntentOption<Value>[];
+};
+
 /** How staff correct the intent from the strip (UI-22), or choose one from the choice (UI-42). */
 export type IntentCorrection<Value extends string = string> = IntentUse<Value> & {
-  /** The intents that Other intent lists, in the order of the menu. */
-  readonly otherIntents: readonly IntentOption<Value>[];
+  /**
+   * The groups that Other intent lists, in sections that a separator divides, in the order of the
+   * menu (console UI design, Other intent menu).
+   */
+  readonly otherIntentSections: readonly (readonly IntentGroup<Value>[])[];
   /**
    * The ID of the Other intent button, which a script moves the focus to, such as when the
    * element that held the focus is gone (UI-30). The menu stays named by the button.
@@ -64,7 +75,7 @@ export function OtherIntentMenu<Value extends string>({ correction }: OtherInten
         // TODO(#69): inline, because design-system cannot import optionalField (TS-06).
         {...(otherIntentId === undefined ? {} : { id: otherIntentId })}
       >
-        <Button size="sm" variant="ghost">
+        <Button size="sm" variant="secondary">
           Other intent
           <Icon icon={ChevronRight} />
         </Button>
@@ -78,7 +89,47 @@ export function OtherIntentMenu<Value extends string>({ correction }: OtherInten
           // TODO(#69): inline, because design-system cannot import optionalField (TS-06).
           {...(otherIntentId === undefined ? {} : { "aria-labelledby": otherIntentId })}
         >
-          {correction.otherIntents.map((option) => (
+          {correction.otherIntentSections.map((section, index) => (
+            <Fragment key={section.map((group) => group.name).join("/")}>
+              {index === 0 ? null : (
+                <DropdownMenuPrimitive.Separator className="my-1 border-t border-border" />
+              )}
+              {section.map((group) => (
+                <IntentGroupMenu key={group.name} group={group} correction={correction} />
+              ))}
+            </Fragment>
+          ))}
+        </DropdownMenuPrimitive.Content>
+      </DropdownMenuPrimitive.Portal>
+    </DropdownMenuPrimitive.Root>
+  );
+}
+
+type IntentGroupMenuProps<Value extends string> = {
+  readonly group: IntentGroup<Value>;
+  readonly correction: IntentUse<Value>;
+};
+
+/**
+ * Render a group of Other intent: an item that opens its intents in a submenu. The right arrow,
+ * Enter, or a click opens it, and the left arrow or Escape closes it (WAI-ARIA menu pattern).
+ *
+ * @param props - The group, and how staff use an intent.
+ * @returns The group and its submenu.
+ */
+function IntentGroupMenu<Value extends string>({ group, correction }: IntentGroupMenuProps<Value>) {
+  return (
+    <DropdownMenuPrimitive.Sub>
+      <DropdownMenuPrimitive.SubTrigger className={cn(MENU_ITEM_CLASSES, "justify-between")}>
+        {group.name}
+        <Icon icon={ChevronRight} size="sm" />
+      </DropdownMenuPrimitive.SubTrigger>
+      <DropdownMenuPrimitive.Portal>
+        <DropdownMenuPrimitive.SubContent
+          sideOffset={4}
+          className={cn(MENU_CONTENT_CLASSES, "max-h-screen overflow-y-auto")}
+        >
+          {group.intents.map((option) => (
             <DropdownMenuPrimitive.Item
               key={option.value}
               className={MENU_ITEM_CLASSES}
@@ -90,8 +141,8 @@ export function OtherIntentMenu<Value extends string>({ correction }: OtherInten
               {option.name}
             </DropdownMenuPrimitive.Item>
           ))}
-        </DropdownMenuPrimitive.Content>
+        </DropdownMenuPrimitive.SubContent>
       </DropdownMenuPrimitive.Portal>
-    </DropdownMenuPrimitive.Root>
+    </DropdownMenuPrimitive.Sub>
   );
 }

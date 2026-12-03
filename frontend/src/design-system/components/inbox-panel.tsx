@@ -28,10 +28,10 @@ type InboxPanelProps = {
 export function InboxPanel({ statusSelect, orderLabel, onCollapse, children }: InboxPanelProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-3 py-3">
         <IconButton label="Collapse inbox" icon={PanelLeftClose} isExpanded onClick={onCollapse} />
         {statusSelect}
-        <span className="ml-auto text-sm text-text-muted">{orderLabel}</span>
+        <span className="ml-auto text-xs whitespace-nowrap text-text-muted">{orderLabel}</span>
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
     </div>

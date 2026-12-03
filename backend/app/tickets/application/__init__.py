@@ -1,6 +1,10 @@
 """Use cases of tickets: the shop's tickets and the console workflow."""
 
-from app.tickets.application.console import GetConsoleTicket, ListConsoleTickets
+from app.tickets.application.console import (
+    GetConsoleTicket,
+    GetSuggestionDeveloperDetails,
+    ListConsoleTickets,
+)
 from app.tickets.application.console_ports import ConsolePorts, ConsoleStores
 from app.tickets.application.escalations import CreateEscalation
 from app.tickets.application.proposals import CreateReplyProposal
@@ -10,6 +14,8 @@ from app.tickets.application.shop_tickets import (
     CreateShopTicketPorts,
     GetShopTicket,
     ListShopTickets,
+    RateShopTicket,
+    RateShopTicketPorts,
     ShopTicketStores,
 )
 from app.tickets.application.ticket_views import RecordTicketView
@@ -23,8 +29,11 @@ __all__ = [
     "CreateShopTicketPorts",
     "GetConsoleTicket",
     "GetShopTicket",
+    "GetSuggestionDeveloperDetails",
     "ListConsoleTickets",
     "ListShopTickets",
+    "RateShopTicket",
+    "RateShopTicketPorts",
     "RecordTicketView",
     "SendReply",
     "ShopTicketStores",

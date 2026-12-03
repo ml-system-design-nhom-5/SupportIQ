@@ -8,12 +8,22 @@ loop of this replica.
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from app.accounts import AccountId
-from app.platform import Clock, EventName, EventRecorder, IdGenerator, TraceContext
+from app.platform import (
+    Clock,
+    EventName,
+    EventRecorder,
+    IdGenerator,
+    SuggestionMetrics,
+    TraceContext,
+)
+from app.suggestions.application.suggestion_metrics import DraftPartEnd, record_draft_part_end
 from app.suggestions.domain import (
     IntentLabel,
     NewSuggestion,
+    PartStatus,
     ProgressNotifier,
     SuggestionId,
     SuggestionQueue,
@@ -21,6 +31,7 @@ from app.suggestions.domain import (
     SuggestionTicketId,
     SuggestionTickets,
     SuggestionTrigger,
+    SupersededSuggestion,
 )
 
 
@@ -46,10 +57,12 @@ class StartedSuggestion:
 
     Attributes:
         superseded_ids: The suggestions whose pending parts it cancelled.
+        cancelled_drafts: The draft parts of those suggestions, which ended `cancelled`.
     """
 
     suggestion: NewSuggestion
     superseded_ids: tuple[SuggestionId, ...]
+    cancelled_drafts: tuple[DraftPartEnd, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +72,7 @@ class SuggestionStarterPorts:
     Attributes:
         ids: Generates suggestion IDs.
         traces: Tells the trace of the request, which the suggestion keeps (LOG-04).
+        suggestion_metrics: Where the end of each cancelled draft part is recorded.
         queue: The claim loop of this replica.
         progress: The suggestion progress streams of this replica.
     """
@@ -67,6 +81,7 @@ class SuggestionStarterPorts:
     ids: IdGenerator
     traces: TraceContext
     events: EventRecorder
+    suggestion_metrics: SuggestionMetrics
     queue: SuggestionQueue
     progress: ProgressNotifier
 
@@ -86,7 +101,7 @@ class SuggestionStarter:
             The suggestion, to announce once the transaction committed.
         """
         now = self._ports.clock.now()
-        superseded_ids = await suggestions.cancel_pending_suggestions(start.ticket_id, now)
+        superseded = await suggestions.cancel_pending_suggestions(start.ticket_id, now)
         suggestion = NewSuggestion(
             suggestion_id=SuggestionId(str(self._ports.ids.generate())),
             ticket_id=start.ticket_id,
@@ -98,10 +113,14 @@ class SuggestionStarter:
         )
         await suggestions.insert_suggestion(suggestion)
         await tickets.set_current_suggestion(start.ticket_id, suggestion.suggestion_id)
-        return StartedSuggestion(suggestion, superseded_ids)
+        return StartedSuggestion(
+            suggestion,
+            tuple(cancelled.suggestion_id for cancelled in superseded),
+            _cancelled_drafts(superseded, now),
+        )
 
     def announce(self, started: StartedSuggestion) -> None:
-        """Record the events of a committed suggestion and wake the claim loop and the streams.
+        """Record the events and metrics of a committed suggestion and wake the loop and streams.
 
         Args:
             started: The suggestion, committed already.
@@ -113,6 +132,8 @@ class SuggestionStarter:
                 ticket_id=suggestion.ticket_id,
                 suggestion_id=superseded_id,
             )
+        for cancelled_draft in started.cancelled_drafts:
+            record_draft_part_end(self._ports.suggestion_metrics, cancelled_draft)
         self._ports.events.record(
             EventName.SUGGESTION_REQUESTED,
             ticket_id=suggestion.ticket_id,
@@ -121,3 +142,21 @@ class SuggestionStarter:
         )
         self._ports.queue.notify_new_suggestion(suggestion.ticket_id, suggestion.suggestion_id)
         self._ports.progress.notify_progress(suggestion.ticket_id)
+
+
+def _cancelled_drafts(
+    superseded: tuple[SupersededSuggestion, ...], cancelled_at: datetime
+) -> tuple[DraftPartEnd, ...]:
+    # A suggestion has a pending part only while its draft part is pending: every result that
+    # ends the draft part ends the analysis part in the same transaction. So the draft part of
+    # each superseded suggestion was cancelled.
+    return tuple(
+        DraftPartEnd(
+            trigger=suggestion.trigger,
+            status=PartStatus.CANCELLED,
+            reason_codes=(),
+            created_at=suggestion.created_at,
+            ended_at=cancelled_at,
+        )
+        for suggestion in superseded
+    )

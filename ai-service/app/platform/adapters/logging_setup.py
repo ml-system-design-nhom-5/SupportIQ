@@ -67,6 +67,15 @@ ALLOWED_ATTRIBUTES = frozenset(
         "input_token_count",
         "output_token_count",
         "cost_micro_usd",
+        "judge_status",
+        "judge_ms",
+        "regen_count",
+        "regen_outcome",
+        "factual_grounding_bps",
+        "intent_alignment_bps",
+        "completeness_bps",
+        "consistency_bps",
+        "policy_compliance_bps",
     }
 )
 # Email addresses, and long random tokens such as the service token or an API key.

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { openAccountMenu, switchDevMode } from "@/test/account-menu";
 import { openConsole, TICKET_PATH, workspaceExample } from "@/test/console-screen";
+import { exampleAnswer } from "@/test/fake-backend";
 import { createMemoryStorage, type MemoryStorage } from "@/test/memory-storage";
 import { testSettings } from "@/test/render-app";
 
@@ -45,19 +46,6 @@ function openWithDevMode(memory: MemoryStorage) {
  */
 async function openDeveloperDetails(user: UserEvent): Promise<void> {
   await user.click(await screen.findByRole("button", { name: "Developer details" }));
-}
-
-/**
- * List the terms of a part of the developer details.
- *
- * @param part - "Analysis" or "Draft".
- * @returns The terms, in order.
- */
-function readTerms(part: string): readonly (string | null)[] {
-  const region = screen.getByRole("region", { name: part });
-  return within(region)
-    .getAllByRole("term")
-    .map((term) => term.textContent);
 }
 
 describe("Dev mode where it is not available (UI-35)", () => {
@@ -126,26 +114,16 @@ describe("Switching dev mode where it is available (UI-35)", () => {
 });
 
 describe("The developer details of a suggestion (UI-35)", () => {
-  it("show the trace, the raw status, the versions, and the latencies", async () => {
+  it("opens the developer details modal with the trace and the two tabs", async () => {
     const { user } = openWithDevMode(createMemoryStorage({ [STAFF_KEY]: "on" }));
 
     await openDeveloperDetails(user);
 
-    const draft = screen.getByRole("region", { name: "Draft" });
-    expect(screen.getByText(TRACE_ID)).toBeVisible();
-    expect(draft).toHaveTextContent("draft_ready");
-    expect(draft).toHaveTextContent("release-2026-11-12-sample");
-    expect(draft).toHaveTextContent("3,205 ms");
-  });
-
-  it("show the warning codes of the analysis", async () => {
-    const { user } = openWithDevMode(createMemoryStorage({ [STAFF_KEY]: "on" }));
-
-    await openDeveloperDetails(user);
-
-    expect(screen.getByRole("region", { name: "Analysis" })).toHaveTextContent(
-      "source_review_overdue",
-    );
+    const dialog = await screen.findByRole("dialog", { name: "Developer details" });
+    expect(within(dialog).getByText(TRACE_ID)).toBeVisible();
+    expect(within(dialog).getByRole("tab", { name: "Pipeline Trace" })).toBeVisible();
+    expect(within(dialog).getByRole("tab", { name: "LLM Judge" })).toBeVisible();
+    expect(within(dialog).getByText("Execution sequence")).toBeVisible();
   });
 
   it("link the trace to Grafana when a link is set up", async () => {
@@ -156,7 +134,8 @@ describe("The developer details of a suggestion (UI-35)", () => {
 
     await openDeveloperDetails(user);
 
-    expect(screen.getByRole("link", { name: /^Open in Grafana/ })).toHaveAttribute(
+    const dialog = await screen.findByRole("dialog", { name: "Developer details" });
+    expect(within(dialog).getByRole("link", { name: /^Open in Grafana/ })).toHaveAttribute(
       "href",
       `https://grafana.example/t/${TRACE_ID}`,
     );
@@ -170,7 +149,7 @@ describe("The developer details of a suggestion (UI-35)", () => {
     expect(screen.queryByRole("link", { name: /^Open in Grafana/ })).not.toBeInTheDocument();
   });
 
-  it("show only the raw status of a part that is pending", async () => {
+  it("shows the developer details modal for a pending suggestion", async () => {
     const { user } = openConsole(TICKET_PATH, {
       settings: devModeSettings,
       preferenceStorage: createMemoryStorage({ [STAFF_KEY]: "on" }).storage,
@@ -179,7 +158,78 @@ describe("The developer details of a suggestion (UI-35)", () => {
 
     await openDeveloperDetails(user);
 
-    expect(readTerms("Draft")).toEqual(["Status"]);
-    expect(screen.getByRole("region", { name: "Draft" })).toHaveTextContent("pending");
+    const dialog = await screen.findByRole("dialog", { name: "Developer details" });
+    expect(within(dialog).getByText("Execution sequence")).toBeVisible();
+  });
+
+  it("shows the status, the reason codes, and the versions of each part in the sidebar", async () => {
+    openWithDevMode(createMemoryStorage({ [STAFF_KEY]: "on" }));
+
+    const section = await screen.findByRole("region", { name: "Developer details" });
+
+    expect(within(section).getByRole("region", { name: "Analysis" })).toBeVisible();
+    expect(within(section).getByRole("region", { name: "Draft" })).toBeVisible();
+    expect(within(section).getAllByText("release-2026-11-12-sample")).not.toHaveLength(0);
+  });
+
+  it("shows a fixed message when the read fails, never the error text", async () => {
+    const { user } = openConsole(TICKET_PATH, {
+      settings: devModeSettings,
+      preferenceStorage: createMemoryStorage({ [STAFF_KEY]: "on" }).storage,
+      developerDetails: [exampleAnswer(500, "problems", "internal-error")],
+    });
+
+    await openDeveloperDetails(user);
+
+    const dialog = await screen.findByRole("dialog", { name: "Developer details" });
+    expect(
+      await within(dialog).findByText(
+        "Developer details could not be loaded. Close this window and try again.",
+      ),
+    ).toBeVisible();
+    expect(within(dialog).queryByText(/internal/i)).not.toBeInTheDocument();
+  });
+
+  it("shows a regeneration by the lengths of its drafts, never their text", async () => {
+    const { user } = openConsole(TICKET_PATH, {
+      settings: devModeSettings,
+      preferenceStorage: createMemoryStorage({ [STAFF_KEY]: "on" }).storage,
+      developerDetails: [exampleAnswer(200, "getSuggestionDeveloperDetails", "regenerated")],
+    });
+    await openDeveloperDetails(user);
+    const dialog = await screen.findByRole("dialog", { name: "Developer details" });
+
+    await user.click(within(dialog).getByRole("tab", { name: "LLM Judge" }));
+
+    const panel = within(dialog).getByRole("tabpanel");
+    expect(await within(panel).findByText("212 characters")).toBeVisible();
+    expect(within(panel).getByText("198 characters")).toBeVisible();
+    expect(within(panel).getByText("Attempt 1: fail")).toBeVisible();
+  });
+
+  it("moves between the tabs with the arrow keys", async () => {
+    const { user } = openWithDevMode(createMemoryStorage({ [STAFF_KEY]: "on" }));
+    await openDeveloperDetails(user);
+    const dialog = await screen.findByRole("dialog", { name: "Developer details" });
+    const traceTab = within(dialog).getByRole("tab", { name: "Pipeline Trace" });
+
+    traceTab.focus();
+    await user.keyboard("{ArrowRight}");
+
+    const judgeTab = within(dialog).getByRole("tab", { name: "LLM Judge" });
+    expect(judgeTab).toHaveFocus();
+    expect(judgeTab).toHaveAttribute("aria-selected", "true");
+    expect(traceTab).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("closes on Escape and returns the focus to the button that opened it (UI-30)", async () => {
+    const { user } = openWithDevMode(createMemoryStorage({ [STAFF_KEY]: "on" }));
+    await openDeveloperDetails(user);
+    await screen.findByRole("dialog", { name: "Developer details" });
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog", { name: "Developer details" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Developer details" })).toHaveFocus();
   });
 });

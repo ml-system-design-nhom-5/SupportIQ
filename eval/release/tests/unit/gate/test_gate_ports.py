@@ -1,7 +1,14 @@
 """The ports of the gate: the real model and search, unless the case injects a part."""
 
 import pytest
-from app.drafting import DraftRequest, LlmCallError, LlmFailure
+from app.drafting import (
+    DraftRequest,
+    JudgeCallError,
+    JudgeFailure,
+    JudgeRequest,
+    LlmCallError,
+    LlmFailure,
+)
 from app.intent import (
     IntentClassifier,
     IntentDistribution,
@@ -199,3 +206,16 @@ def test_the_fake_distribution_is_the_real_answer_of_the_tests() -> None:
         tuple((entry.label, entry.probability) for entry in _real_distribution().probabilities)
         == FAKE_DISTRIBUTION
     )
+
+
+def test_the_judge_counts_every_call_and_fails_it_closed_without_a_provider() -> None:
+    ports = GatePorts(labels=LABELS)
+    judge = ports.candidate_ports().judge
+    request = JudgeRequest(MESSAGE, "track_order", "A draft [S1].", ("S1",), False, (), (), False)
+
+    with pytest.raises(JudgeCallError) as raised:
+        judge.evaluate(request, 1.0)
+
+    assert raised.value.failure is JudgeFailure.UNAVAILABLE
+    assert ports.judge_calls == 1
+    assert ports.llm_calls == 0

@@ -1,4 +1,4 @@
-"""The `TicketFigures` port on `tickets`, `staff_decisions`, and `escalations`.
+"""The `TicketFigures` port on `tickets`, `staff_decisions`, `escalations`, and `reply_ratings`.
 
 Each figure is one read-only aggregate over the period, and a breakdown by staff reason code is
 one more, over the JSON array of codes expanded by `code_arrays`, so a record with two codes
@@ -18,13 +18,14 @@ from app.reports.adapters.sql_periods import (
     median_ms,
     to_optional_milliseconds,
 )
-from app.reports.adapters.tables import ESCALATIONS, STAFF_DECISIONS, TICKETS
+from app.reports.adapters.tables import ESCALATIONS, REPLY_RATINGS, STAFF_DECISIONS, TICKETS
 from app.reports.domain import (
     DraftDecisions,
     Escalations,
     HandlingTime,
     ModeCounts,
     ModeHandlingTime,
+    ReplyRatings,
     ReportPeriod,
     TicketCounts,
 )
@@ -122,6 +123,18 @@ class PostgresTicketFigures:
             edit_count_by_reason=_count_by_reason(reason_counts, DecisionType.EDIT),
             reject_count_by_reason=_count_by_reason(reason_counts, DecisionType.REJECT),
         )
+
+    async def load_reply_ratings(self, period: ReportPeriod) -> ReplyRatings:
+        """Count the customers' ratings of replies of the period, by star value (ADR-0041).
+
+        The query reads the star value and the time only, never the ticket or the account.
+        """
+        rows = await self._session.execute(
+            select(REPLY_RATINGS.c.stars, func.count())
+            .where(in_period(REPLY_RATINGS.c.rated_at, period))
+            .group_by(REPLY_RATINGS.c.stars)
+        )
+        return ReplyRatings(count_by_stars=dict(rows.tuples().all()))
 
     async def load_escalations(self, period: ReportPeriod) -> Escalations:
         """Count the escalations of the period.

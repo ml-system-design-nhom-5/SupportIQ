@@ -21,6 +21,7 @@ dependencies = [
     "pydantic==2.14.3",
     "pydantic-core==2.50.4",
     "pydantic-settings==2.16.2",
+    "requests==2.34.2",
     "spacy==3.8.18",
     "sqlalchemy[asyncio]==2.0.57",
     "starlette==1.10.0",

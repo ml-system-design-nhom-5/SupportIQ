@@ -99,7 +99,7 @@ readonly ARCHIVE_SIZE_PATTERN='^[1-9][0-9]{0,9}$'
 readonly HIGHEST_ARCHIVE_SIZE_BYTES=2147483647
 readonly RELEASE_MANIFEST=release-manifest.json
 # The form of a key of Google AI Studio. A key of another form only gets a warning.
-readonly GEMINI_KEY_PATTERN='^AIza[0-9A-Za-z_-]{35}$'
+readonly GEMINI_KEY_PATTERN='^(AIza[0-9A-Za-z_-]{35}|AQ\.[0-9A-Za-z_.-]{30,70})$'
 readonly GEMINI_KEY_ADDRESS=https://aistudio.google.com/apikey
 # The placeholder of ai-service/.env.example, and a common one. Each counts as no key.
 readonly GEMINI_KEY_PLACEHOLDERS="replace-with-a-gemini-api-key YOUR_GEMINI_API_KEY"
@@ -109,14 +109,28 @@ readonly SECRET_NAMES="LOCAL_DB_SUPERUSER_PASSWORD LOCAL_DB_OWNER_PASSWORD LOCAL
 LOCAL_SERVICE_TOKEN SEED_PASSWORD_CUSTOMER SEED_PASSWORD_STAFF SEED_PASSWORD_MANAGER \
 SEED_PASSWORD_ADMIN"
 readonly GRAFANA_PASSWORD_NAME=LOCAL_GRAFANA_ADMIN_PASSWORD
-# The names that this script sets for Compose, and the model and prices of the price file. A
-# value of the environment would win over the env files when Compose interpolates, so the script
-# clears them first. LOCAL_DB_PORT, LOCAL_GRAFANA_ADMIN_PASSWORD, GEMINI_API_KEY,
-# SUPPORTIQ_RELEASE_TOKEN, and SUPPORTIQ_RELEASE_CACHE stay: the guide documents them as settings
-# of the user.
-readonly OWNED_NAMES="$SECRET_NAMES $PRICE_NAMES LOCAL_ALLOWED_ORIGINS LOCAL_BACKEND_BUILD_VERSION \
-LOCAL_TRACE_EXPORTER LOCAL_RELEASE_FOLDER LOCAL_RUN_UID LOCAL_RUN_GID COMPOSE_PROFILES COMPOSE_FILE \
-COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES"
+# With --observability: the telemetry destination of backend and ai-service, and the links of
+# dev mode to the dashboards of the local Grafana, by their fixed UIDs; frontend puts the trace ID
+# in place of {trace_id} (docs/design/telemetry-export-and-dashboards.md, Settings of backend and
+# Grafana links in dev mode). compose.yaml names these settings without a value, so without
+# --observability they stay unset in the containers.
+readonly TELEMETRY_SETTING_NAMES="TELEMETRY_EXPORTER OTLP_ENDPOINT"
+readonly LOCAL_TELEMETRY_EXPORTER=otlp_local
+readonly LOCAL_OTLP_ENDPOINT=http://otel-lgtm:4318
+readonly GRAFANA_LINK_NAMES="VITE_GRAFANA_TRACE_URL VITE_GRAFANA_SYSTEM_OVERVIEW_URL \
+VITE_GRAFANA_AI_PIPELINE_URL"
+readonly GRAFANA_TRACE_PATH='/d/supportiq-ticket-trace/ticket-trace?var-trace_id={trace_id}'
+readonly GRAFANA_SYSTEM_OVERVIEW_PATH=/d/supportiq-system-overview/system-overview
+readonly GRAFANA_AI_PIPELINE_PATH=/d/supportiq-ai-pipeline/ai-pipeline
+# The names that this script sets for Compose, those that compose.yaml takes from the
+# environment without a value, and the model and prices of the price file. A value of the
+# environment would win over the env files when Compose interpolates, and would reach a container
+# through a name without a value, so the script clears them first. LOCAL_DB_PORT,
+# LOCAL_GRAFANA_ADMIN_PASSWORD, GEMINI_API_KEY, SUPPORTIQ_RELEASE_TOKEN, and SUPPORTIQ_RELEASE_CACHE
+# stay: the guide documents them as settings of the user.
+readonly OWNED_NAMES="$SECRET_NAMES $PRICE_NAMES $TELEMETRY_SETTING_NAMES $GRAFANA_LINK_NAMES \
+LOCAL_ALLOWED_ORIGINS LOCAL_BACKEND_BUILD_VERSION LOCAL_RELEASE_FOLDER LOCAL_RUN_UID LOCAL_RUN_GID \
+COMPOSE_PROFILES COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES"
 # The events of backend-setup that `start` reports: the app role, the migrations, the demo data.
 readonly SETUP_EVENTS='database_role.applied|database.migrated|seed.loaded|seed.skipped'
 
@@ -140,7 +154,8 @@ usage() {
   --without-ai      run without ai-service: staff handle every ticket manually
   --release         run ai-service with this published release instead of the default one
   --release-folder  run ai-service with a release folder on this machine, without the cache
-  --observability   also run the local Grafana stack
+  --observability   also run the local Grafana stack with the dashboards, and send it the
+                    telemetry of backend and ai-service
   --yes             answer the question of start with yes; it never enters a Gemini key
   releases          list the published releases, the default one, and those in the cache
   set-key           enter or replace the Gemini API key in .local-run/gemini.env
@@ -194,6 +209,7 @@ env_value() {
   value=$(sed -n "s/^$1=//p" "$2" | tail -n 1)
   case "$value" in
     "'"*"'") value=${value#"'"} && value=${value%"'"} ;;
+    '"'*'"') value=${value#'"'} && value=${value%'"'} ;;
   esac
   printf '%s' "$value"
 }
@@ -1144,6 +1160,16 @@ explain_ai_service_failure() {
   esac
 }
 
+# The settings that compose.yaml names without a value, for --observability only: backend and
+# ai-service export to otel-lgtm, and frontend links to the local Grafana.
+export_observability_settings() {
+  local grafana_origin="http://127.0.0.1:$grafana_port"
+  export TELEMETRY_EXPORTER="$LOCAL_TELEMETRY_EXPORTER" OTLP_ENDPOINT="$LOCAL_OTLP_ENDPOINT" \
+    VITE_GRAFANA_TRACE_URL="$grafana_origin$GRAFANA_TRACE_PATH" \
+    VITE_GRAFANA_SYSTEM_OVERVIEW_URL="$grafana_origin$GRAFANA_SYSTEM_OVERVIEW_PATH" \
+    VITE_GRAFANA_AI_PIPELINE_URL="$grafana_origin$GRAFANA_AI_PIPELINE_PATH"
+}
+
 start_compose() {
   local profiles="" first_parts first_names first_verb
   export LOCAL_RUN_UID LOCAL_RUN_GID
@@ -1152,7 +1178,7 @@ start_compose() {
   if [ "$is_with_ai" = true ]; then profiles=ai; fi
   if [ "$is_observability" = true ]; then
     profiles="${profiles:+$profiles,}observability"
-    export LOCAL_TRACE_EXPORTER=otlp
+    export_observability_settings
   fi
   export COMPOSE_PROFILES="$profiles"
   build_image backend "$BACKEND_IMAGE"
@@ -1217,6 +1243,7 @@ report_started() {
   if [ "$is_observability" = true ]; then
     say "Grafana runs at http://localhost:$grafana_port. Sign in as admin, with the password"
     say "LOCAL_GRAFANA_ADMIN_PASSWORD of your shell, or of .local-run/secrets.env when your shell has none."
+    say "Its home dashboard is System overview, and the folder SupportIQ holds the six dashboards."
   fi
   if [ "$is_with_ai" = true ]; then
     say "ai-service runs with the release folder $release_folder."
@@ -1341,6 +1368,10 @@ set_key() {
     fail "set-key needs a terminal, so that the key is typed hidden and never passes through a command line or a pipe; .local-run/gemini.env is unchanged"
   fi
   prompt_for_key "keep the saved key"
+  entered_key="${entered_key#\"}"
+  entered_key="${entered_key%\"}"
+  entered_key="${entered_key#\'}"
+  entered_key="${entered_key%\'}"
   if [ -z "$entered_key" ]; then
     say "Nothing changed."
     return 0

@@ -21,12 +21,13 @@ from typing import Protocol
 
 import httpx
 
-from app.drafting import DraftWriter, TokenPrices
+from app.drafting import DraftJudge, DraftWriter, TokenPrices
 from app.drafting.adapters.budgeted_draft_client import (
     BudgetedDraftWriter,
     RetryPolicy,
 )
 from app.drafting.adapters.gemini import GeminiClient, GeminiOptions
+from app.drafting.adapters.gemini_judge import GeminiJudgeClient
 from app.drafting.adapters.prompt_files import (
     DraftingPrompts,
     read_drafting_prompts,
@@ -146,11 +147,14 @@ class CandidatePorts:
         classifier: Takes the intent model of the candidate and returns the one to use.
         search: Takes the search of the candidate and returns the one to use.
         writer: The LLM step to use instead of the Gemini client.
+        judge: The runtime judge to use instead of the Gemini judge. It is required, so a
+            candidate runs the same pipeline as `serve`, the judge included.
     """
 
     classifier: Callable[[IntentClassifier], IntentClassifier]
     search: Callable[[DocumentSearch], DocumentSearch]
     writer: DraftWriter
+    judge: DraftJudge
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,6 +176,8 @@ def read_release_assets(
     load_models: ModelLoader,
     events: EventRecorder,
     timing: Timing,
+    *,
+    require_judge_prompt: bool = False,
 ) -> ReleaseAssets:
     """Read and check every asset of a verified release, then load its models and its KB.
 
@@ -181,6 +187,8 @@ def read_release_assets(
         load_models: The loader of the two models.
         events: Where `model.loaded` and `kb.loaded` are recorded (LOG-19).
         timing: The clock of the loading time.
+        require_judge_prompt: Refuse a prompts asset without `judge-system.txt`, as for a
+            candidate release.
 
     Returns:
         The assets, ready to wire.
@@ -199,7 +207,9 @@ def read_release_assets(
     routing = read_routing_configuration(source.asset_files("routing"), versions.model_version)
     check_sensitive_intents(routing, frozenset(artifact.labels))
     index = read_index_configuration(source.asset_files("index"), versions.kb_version)
-    prompts = read_drafting_prompts(source.asset_files("prompts"))
+    prompts = read_drafting_prompts(
+        source.asset_files("prompts"), require_judge=require_judge_prompt
+    )
     started = timing.monotonic()
     models = load_models(artifact, index, settings.model_cpu_threads)
     events.record(
@@ -275,7 +285,23 @@ def build_release_services(
         timing.sleep,
         timing.random,
     )
-    ports = _pipeline_ports(assets, assets.models.classifier, assets.retriever, writer)
+    judge = GeminiJudgeClient(
+        egress_client,
+        GeminiOptions(
+            model=settings.gemini_model,
+            api_key=settings.gemini_api_key,
+            max_output_tokens=settings.judge_max_output_tokens,
+            temperature=0.0,
+        ),
+        assets.prompts.judge_instructions,
+        SystemClock(),
+    )
+    ports = _pipeline_ports(
+        assets,
+        assets.models.classifier,
+        assets.retriever,
+        (writer, judge),
+    )
     return _release_services(assets, settings, events, ports, timing)
 
 
@@ -302,7 +328,7 @@ def build_candidate_services(
         assets,
         ports.classifier(assets.models.classifier),
         ports.search(assets.retriever),
-        ports.writer,
+        (ports.writer, ports.judge),
     )
     return _release_services(assets, settings, events, pipeline_ports, timing)
 
@@ -311,15 +337,17 @@ def _pipeline_ports(
     assets: ReleaseAssets,
     classifier: IntentClassifier,
     search: DocumentSearch,
-    writer: DraftWriter,
+    writer_judge: tuple[DraftWriter, DraftJudge | None],
 ) -> PipelinePorts:
     # Tokens are always counted by the encoder of the release, as the index was built with it.
     encoder = assets.models.encoder
+    writer, judge = writer_judge
     return PipelinePorts(
         classifier=classifier,
         search=search,
         writer=writer,
         count_tokens=lambda text: len(encoder.token_spans(text)),
+        judge=judge,
     )
 
 
@@ -342,6 +370,12 @@ def _release_services(
                 input_micro_usd_per_million_tokens=settings.llm_input_price_micro_usd_per_million_tokens,
                 output_micro_usd_per_million_tokens=settings.llm_output_price_micro_usd_per_million_tokens,
             ),
+            llm_budget_seconds=settings.llm_budget_ms / MILLISECONDS_PER_SECOND,
+            judge_attempt_timeout_seconds=settings.judge_attempt_timeout_ms
+            / MILLISECONDS_PER_SECOND,
+            judge_min_regen_remaining_seconds=settings.judge_min_regen_remaining_ms
+            / MILLISECONDS_PER_SECOND,
+            judge_critical_score_min=settings.judge_critical_score_min,
         ),
         events,
         timing.monotonic,

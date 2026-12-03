@@ -77,4 +77,7 @@ def load_fake_models(
         The fake classifier and the keyword encoder.
     """
     del artifact, index, cpu_threads
-    return ReleaseModels(classifier=FakeClassifier(), encoder=KeywordEncoder())
+    return ReleaseModels(
+        classifier=FakeClassifier(),
+        encoder=KeywordEncoder(),
+    )

@@ -26,6 +26,21 @@ export type OrderLineContract = Schemas["ShopOrderLine"];
 /** `SuggestionView`: the current suggestion of a ticket. */
 export type SuggestionContract = Schemas["SuggestionView"];
 
+/** `SuggestionDeveloperDetails`: per-suggestion trace and judge payload. */
+export type SuggestionDeveloperDetailsContract = Schemas["SuggestionDeveloperDetails"];
+
+/** `PipelineTrace`: stage-by-stage execution trace. */
+export type PipelineTraceContract = Schemas["PipelineTrace"];
+
+/** `TraceStage`: one stage of the pipeline trace. */
+export type TraceStageContract = Schemas["TraceStage"];
+
+/** `JudgeEvaluation`: LLM-as-a-Judge evaluation record. */
+export type JudgeEvaluationContract = Schemas["JudgeEvaluation"];
+
+/** `RegenerationAttempt`: one judge-triggered regeneration attempt. */
+export type RegenerationAttemptContract = Schemas["RegenerationAttempt"];
+
 /** `AnalysisPart`: the analysis part of a suggestion. */
 export type AnalysisPartContract = Schemas["AnalysisPart"];
 

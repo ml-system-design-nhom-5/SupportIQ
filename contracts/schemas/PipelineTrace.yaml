@@ -1,0 +1,57 @@
+description: >-
+  The trace of one drafting call, stage by stage, in the order of the pipeline. Every outcome
+  carries the same stages: the ones that did not run say `not_executed` instead of disappearing,
+  and a failed stage keeps its reason code. Data class: Internal.
+type: object
+required:
+  - total_duration_ms
+  - stages
+properties:
+  total_duration_ms:
+    type: integer
+    minimum: 0
+    description: >-
+      The end-to-end time of the call, in milliseconds. Data class: Internal.
+  stages:
+    type: array
+    minItems: 1
+    items:
+      $ref: ./TraceStage.yaml
+    description: >-
+      The stages in chronological order: text normalization, DistilBERT inference,
+      intent classification, knowledge retrieval, Gemini writer, grounding validation,
+      Gemini Judge, critical gates, regeneration, and final decision. Data class: Internal.
+  stage_durations:
+    type: object
+    description: >-
+      Separated stage durations in milliseconds so aggregate LLM time is never conflated with
+      judge time. Data class: Internal.
+    properties:
+      classification_ms:
+        type: integer
+        minimum: 0
+        description: "DistilBERT inference and intent classification duration in milliseconds. Data class: Internal."
+      retrieval_ms:
+        type: integer
+        minimum: 0
+        description: "Knowledge retrieval duration in milliseconds. Data class: Internal."
+      writer_ms:
+        type: integer
+        minimum: 0
+        description: "Gemini writer duration in milliseconds. Data class: Internal."
+      grounding_validation_ms:
+        type: integer
+        minimum: 0
+        description: "Grounding validation duration in milliseconds. Data class: Internal."
+      judge_ms:
+        type: integer
+        minimum: 0
+        description: "Gemini Judge duration in milliseconds. Data class: Internal."
+      regeneration_ms:
+        type: integer
+        minimum: 0
+        description: "Regeneration duration in milliseconds. Data class: Internal."
+      total_ms:
+        type: integer
+        minimum: 0
+        description: "Total pipeline duration in milliseconds. Data class: Internal."

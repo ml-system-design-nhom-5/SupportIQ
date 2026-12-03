@@ -53,6 +53,7 @@ from tests.unit.platform.fakes import (
     FakeClock,
     FixedTraceContext,
     RecordingEventRecorder,
+    RecordingMetricRecorder,
     RecordingStepTracer,
     SequentialIdGenerator,
 )
@@ -244,6 +245,7 @@ async def test_failure_after_the_insert_leaves_no_record_in_postgresql(
                     ids=SequentialIdGenerator(start=100),
                     traces=FixedTraceContext(),
                     events=events,
+                    suggestion_metrics=RecordingMetricRecorder(),
                     queue=RecordingSuggestionQueue(),
                     progress=RecordingProgressNotifier(),
                 )

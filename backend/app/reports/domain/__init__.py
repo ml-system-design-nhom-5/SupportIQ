@@ -31,6 +31,8 @@ from app.reports.domain.report import (
     LlmCost,
     ModeCounts,
     ModeHandlingTime,
+    ReplyRatings,
+    StarCount,
     TicketCounts,
 )
 from app.reports.domain.report_rules import (
@@ -66,7 +68,9 @@ __all__ = [
     "LlmCost",
     "ModeCounts",
     "ModeHandlingTime",
+    "ReplyRatings",
     "ReportPeriod",
+    "StarCount",
     "SuggestionSnapshot",
     "TicketCounts",
     "TicketFigures",

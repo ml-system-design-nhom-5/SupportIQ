@@ -10,6 +10,9 @@ calibration, so the scores are the softmax of the outputs (README.md, Known limi
 This module needs torch, which only the `torch` dependency group installs on Linux, so only the
 composition root imports it, and only its own tests, marked `torch`, run it (ADR-0021, Python
 and dependencies, statement 2).
+
+A message of several windows is classified by Window Voting. The model, the tokenizer, and
+`max_length` stay those of the artifact.
 """
 
 from collections.abc import Mapping, Sequence
@@ -19,10 +22,18 @@ from typing import Protocol, cast
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 from app.intent.adapters.model_artifact import ModelArtifact
-from app.intent.domain import IntentDistribution, distribution_from_logits
+from app.intent.domain import (
+    IntentDistribution,
+    distribution_from_logits,
+    normalize_placeholders,
+    pool_distributions,
+    split_windows,
+)
 from app.release import ReleaseInvalidError, ReleaseInvalidReason
 
 _TENSOR_FORMAT = "pt"
+# The windows of one model call, so a message of many windows uses bounded memory.
+_MAX_BATCH_WINDOWS = 32
 
 
 class _Logits(Protocol):
@@ -48,6 +59,9 @@ class _Classifier(Protocol):
 
 
 class _Tokenizer(Protocol):
+    cls_token_id: int
+    sep_token_id: int
+
     def __call__(
         self,
         text: str,
@@ -55,6 +69,16 @@ class _Tokenizer(Protocol):
         max_length: int,
         padding: str,
         truncation: bool,
+        return_tensors: str,
+    ) -> Mapping[str, object]: ...
+
+    def encode(self, text: str, *, add_special_tokens: bool, verbose: bool) -> Sequence[int]: ...
+
+    def pad(
+        self,
+        encoded_inputs: Mapping[str, Sequence[Sequence[int]]],
+        *,
+        padding: bool,
         return_tensors: str,
     ) -> Mapping[str, object]: ...
 
@@ -79,7 +103,9 @@ class DistilBertClassifier:
         self._model = model
 
     def classify(self, message: str) -> IntentDistribution:
-        """Classify one message with the preprocessing of the artifact.
+        """Classify one message, by Window Voting when it has several windows.
+
+        A message of one window is classified whole, with the preprocessing of the artifact.
 
         Args:
             message: The pseudonymized message. Confidential.
@@ -90,15 +116,47 @@ class DistilBertClassifier:
         Raises:
             IntentModelError: The model returned an output that is not a score for every intent.
         """
+        windows = split_windows(message, self._content_tokens)
+        if len(windows) <= 1:
+            return self._classify_whole(message)
+        distributions = [
+            distribution
+            for start in range(0, len(windows), _MAX_BATCH_WINDOWS)
+            for distribution in self._classify_windows(windows[start : start + _MAX_BATCH_WINDOWS])
+        ]
+        return pool_distributions(distributions, self._artifact.labels)
+
+    def _content_tokens(self, text: str) -> Sequence[int]:
+        # Not verbose: a sentence over the length of the model is expected, as windows cut it.
+        return self._tokenizer.encode(text, add_special_tokens=False, verbose=False)
+
+    def _classify_whole(self, message: str) -> IntentDistribution:
         inputs = self._tokenizer(
-            message,
+            normalize_placeholders(message),
             max_length=self._artifact.max_length,
             padding="max_length",
             truncation=True,
             return_tensors=_TENSOR_FORMAT,
         )
-        (logits,) = self._model(**inputs).logits.tolist()
-        return distribution_from_logits(logits, self._artifact.labels)
+        (distribution,) = self._distributions(inputs)
+        return distribution
+
+    def _classify_windows(self, windows: Sequence[Sequence[int]]) -> Sequence[IntentDistribution]:
+        tokenizer = self._tokenizer
+        sequences = [
+            [tokenizer.cls_token_id, *window, tokenizer.sep_token_id] for window in windows
+        ]
+        inputs = tokenizer.pad(
+            {"input_ids": sequences}, padding=True, return_tensors=_TENSOR_FORMAT
+        )
+        return self._distributions(inputs)
+
+    def _distributions(self, inputs: Mapping[str, object]) -> Sequence[IntentDistribution]:
+        temperature = self._artifact.temperature if self._artifact.temperature is not None else 1.0
+        return [
+            distribution_from_logits(logits, self._artifact.labels, temperature=temperature)
+            for logits in self._model(**inputs).logits.tolist()
+        ]
 
 
 def load_distilbert_classifier(artifact: ModelArtifact) -> DistilBertClassifier:
