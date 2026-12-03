@@ -41,7 +41,7 @@ _JUDGE_REQUEST = JudgeRequest(
 
 
 def _client(network: ScriptedNetwork) -> GeminiJudgeClient:
-    http = create_egress_client(packaged_egress_allow_list(), network)
+    http = create_egress_client(packaged_egress_allow_list().llm_hosts, network)
     return GeminiJudgeClient(http, OPTIONS, "Judge instructions.", FakeClock())
 
 

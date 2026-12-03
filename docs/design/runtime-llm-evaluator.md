@@ -3,18 +3,18 @@
 - **Status:** Approved
 - **Owner:** FatPandaC8
 - **Reviewers:** Goldfish review panel (egm-review)
-- **Last reviewed:** 2026-12-02
+- **Last reviewed:** 2026-12-03
 - **Related:** [Requirements](../product/requirements.md) (FR-03, FR-04, FR-06, NFR-07, NFR-08), [Errors and reliability](../rules/errors-and-reliability.md) (ERR-10), [Security and privacy](../rules/security-and-privacy.md) (SEC-06, SEC-24, SEC-25, SEC-26, SEC-40), [Logging and observability](../rules/logging-and-observability.md) (LOG-09 to LOG-12, LOG-20, LOG-29), [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md)
 
 ## Summary
 
-SupportIQ's `ai-service` generates customer reply drafts inside [release_pipeline.py](../../ai-service/app/suggestions/application/release_pipeline.py) and validates them with deterministic rules (`check_draft` in [grounding.py](../../ai-service/app/suggestions/domain/grounding.py)). This design adds a synchronous runtime LLM-as-a-Judge Evaluator (`DraftJudge`) inside `ai-service` that runs after every draft passes `check_draft`. The Evaluator scores five criteria with non-compensable critical gates on factual grounding and policy compliance, allows at most one budget-gated regeneration on `FAIL`, abstains by default on `INSUFFICIENT`, fails closed on technical errors, and maps verdicts into the existing `DraftOutcome` contract using a new warning-only `judge_flagged` reason code.
+SupportIQ's `ai-service` generates customer reply drafts inside [release_pipeline.py](../../ai-service/app/suggestions/application/release_pipeline.py) and validates them with deterministic rules (`check_placeholders` and `check_grounding` in [grounding.py](../../ai-service/app/suggestions/domain/grounding.py)). This design adds a synchronous runtime LLM-as-a-Judge Evaluator (`DraftJudge`) inside `ai-service` that runs after every draft passes `check_placeholders` and `check_grounding`. The Evaluator scores five criteria with non-compensable critical gates on factual grounding and policy compliance, allows at most one budget-gated regeneration on `FAIL`, abstains by default on `INSUFFICIENT`, fails closed on technical errors, and maps verdicts into the existing `DraftOutcome` contract using a new warning-only `judge_flagged` reason code.
 
 ## Goals and non-goals
 
 ### Goals
 
-- Evaluate every draft that passes `check_draft` with `DraftJudge` before returning it from `ai-service`.
+- Evaluate every draft that passes `check_placeholders` and `check_grounding` with `DraftJudge` before returning it from `ai-service`.
 - Enforce `factual_grounding` and `policy_compliance` as non-compensable critical gates.
 - Permit at most one regeneration attempt on `FAIL` when sufficient shared request budget remains; never auto-regenerate on `INSUFFICIENT`.
 - Enforce one shared 10,000 ms `RequestBudget` (`NFR-07`) and cumulative `LlmUsage` accounting across generation, evaluation, and optional regeneration.
@@ -31,15 +31,15 @@ SupportIQ's `ai-service` generates customer reply drafts inside [release_pipelin
 
 ## Background
 
-Auditing `check_draft` in [grounding.py](../../ai-service/app/suggestions/domain/grounding.py) confirms five failure modes that deterministic checks cannot detect reliably:
+Auditing `check_placeholders` and `check_grounding` in [grounding.py](../../ai-service/app/suggestions/domain/grounding.py) confirms five failure modes that deterministic checks cannot detect reliably:
 
-1. **Semantic contradiction or misrepresentation of KB snippets:** `check_draft` verifies that `[S1]` tags match `policy_sources` IDs, but never checks whether the draft text agrees with or contradicts `PolicySource.snippet`.
+1. **Semantic contradiction or misrepresentation of KB snippets:** `check_grounding` verifies that `[S1]` tags match `policy_sources` IDs, but never checks whether the draft text agrees with or contradicts `PolicySource.snippet`.
 2. **Non-regex factual commitments:** `_FACTUAL_COMMITMENT` only matches currency amounts, time durations, and specific keywords (`refund`, `return window`, `fee`, `warranty`). Other uncited claims under `uncited_segment_max_chars` pass unchecked.
-3. **Intent misalignment and omission:** `check_draft` does not inspect `request.intent` or `request.message`, so off-topic drafts or drafts omitting critical eligibility conditions pass.
+3. **Intent misalignment and omission:** neither `check_placeholders` nor `check_grounding` inspects `request.intent` or `request.message`, so off-topic drafts or drafts omitting critical eligibility conditions pass.
 4. **Cross-paragraph self-contradiction:** Paragraphs are validated independently (`_segment`), leaving contradictions between paragraphs or subtle conflicts with `order_facts` (beyond `_states_value` substring checks) undetected.
-5. **Unauthorized commitments (`requires_authority`):** `check_draft` receives `DraftRequest.requires_authority`, but implements no check on whether the draft makes unauthorized refund promises or policy exceptions when manager approval is required (`FR-06`).
+5. **Unauthorized commitments (`requires_authority`):** `check_grounding` receives `DraftRequest.requires_authority`, but implements no check on whether the draft makes unauthorized refund promises or policy exceptions when manager approval is required (`FR-06`).
 
-Do not replace `check_draft` with an LLM because `check_draft` runs in-process without network or LLM calls, catching structural, placeholder (`SEC-06`), and exact `OrderFact` errors deterministically before spending LLM tokens.
+Do not replace `check_placeholders` and `check_grounding` with an LLM because they run in-process without network or LLM calls, catching structural, placeholder (`SEC-06`), and exact `OrderFact` errors deterministically before spending LLM tokens.
 
 ## Design
 
@@ -64,7 +64,7 @@ flowchart TD
     Start["Routing == draft"] -->|suggestion input| Budget["Initialize RequestBudget (10,000 ms)"]
     Budget -->|budget + DraftRequest| Gen1["Generation 1 (DraftWriter)"]
     Gen1 -->|LlmCallError| NoDraftErr["NoDraft (llm_unavailable / budget_exceeded)"]
-    Gen1 -->|DraftReply| Det1["check_draft()"]
+    Gen1 -->|DraftReply| Det1["check_placeholders() and check_grounding()"]
     Det1 -->|Fail or Unanswerable| NoDraftDet["NoDraft (grounding_failed / llm_invalid_output / abstained)"]
     Det1 -->|Pass + mask_personal_data| Judge1["Evaluation 1 (DraftJudge, max_attempts=1)"]
 
@@ -80,7 +80,7 @@ flowchart TD
     BudgetCheck -->|No| RejectGrounding["Reject: NoDraft (judge_rejected)"]
     BudgetCheck -->|Yes| Gen2["Generation 2 (with bounded RegenerationFeedback)"]
     Gen2 -->|LlmCallError| NoDraftErr
-    Gen2 -->|DraftReply| Det2["check_draft()"]
+    Gen2 -->|DraftReply| Det2["check_placeholders() and check_grounding()"]
     Det2 -->|Fail or Unanswerable| NoDraftDet
     Det2 -->|Pass + mask_personal_data| Judge2["Evaluation 2 (DraftJudge, max_attempts=1)"]
     Judge2 -->|PASS| ReadyPass
@@ -120,7 +120,7 @@ flowchart TD
 
 | Failure | Behavior | Test |
 |---|---|---|
-| `check_draft` fails | Skip `DraftJudge`; return existing `NoDraft` (`grounding_failed` / `llm_invalid_output`) | Unit test: `check_draft` failure skips Judge |
+| `check_placeholders` or `check_grounding` fails | Skip `DraftJudge`; return existing `NoDraft` (`grounding_failed` / `llm_invalid_output`) | Unit test: a failure of `check_placeholders` or `check_grounding` skips Judge |
 | `DraftJudge` timeout / HTTP error / overrun | Fail closed: `NoDraft(llm_unavailable)` with `llm_unavailable` or `budget_exceeded` | Unit test: Judge timeout & overrun |
 | `DraftJudge` malformed JSON / invalid enum | Fail closed: `NoDraft(llm_unavailable)` with `llm_invalid_output` | Unit test: invalid JSON/enum |
 | Critical score `< 0.7` or `critical_policy_violation` | Force `FAIL` regardless of other scores | Unit test: critical gate non-compensable |
@@ -131,11 +131,11 @@ flowchart TD
 
 ## Alternatives considered
 
-### Alternative A: Replace `check_draft` with the LLM-as-a-Judge
+### Alternative A: Replace `check_placeholders` and `check_grounding` with the LLM-as-a-Judge
 
 - **Pros:** Single verification step; avoids maintaining regex patterns in `grounding.py`.
 - **Cons:** Loses deterministic guarantees for placeholder leaks (`SEC-06`), exact `OrderFact` value checks, and citation ID integrity; spends LLM tokens and latency on syntactically broken drafts.
-- **Reason for rejection:** Deterministic `check_draft` runs in-process without LLM calls and catches structural/placeholder violations before invoking `DraftJudge`.
+- **Reason for rejection:** Deterministic `check_placeholders` and `check_grounding` run in-process without LLM calls and catch structural/placeholder violations before invoking `DraftJudge`.
 
 ### Alternative B: Per-call independent 10-second budgets
 
@@ -224,7 +224,7 @@ None. All four initial open questions (`NFR-07` 10,000 ms budget, `4,000 ms` reg
 #### 7. [`release_pipeline.py`](../../ai-service/app/suggestions/application/release_pipeline.py) (Modify)
 
 - **Type / Scope:** Python Application Service
-- **Proposed Changes:** Add `judge: DraftJudge` to `PipelinePorts` and judge settings to `PipelineValues`. In `_drafted()`, initialize `RequestBudget`, run `Generation 1 -> check_draft -> mask_personal_data -> Evaluation 1`, handle `PASS`/`FLAG`/`INSUFFICIENT`/`FAIL` (at most 1 budget-gated regen), synthesize & validate `staff_note` (`ADR-0010`), update `Analysis.warnings` with unique `warning_id`, add `MISSING_INFORMATION` to `_NO_DRAFT_KINDS`, forward `staff_note` and cumulative `LlmUsage`/`StepLatencies` to `_details()`/`_no_draft()`, and emit `LOG-29` telemetry.
+- **Proposed Changes:** Add `judge: DraftJudge` to `PipelinePorts` and judge settings to `PipelineValues`. In `_drafted()`, initialize `RequestBudget`, run `Generation 1 -> check_placeholders -> check_grounding -> mask_personal_data -> Evaluation 1`, handle `PASS`/`FLAG`/`INSUFFICIENT`/`FAIL` (at most 1 budget-gated regen), synthesize & validate `staff_note` (`ADR-0010`), update `Analysis.warnings` with unique `warning_id`, add `MISSING_INFORMATION` to `_NO_DRAFT_KINDS`, forward `staff_note` and cumulative `LlmUsage`/`StepLatencies` to `_details()`/`_no_draft()`, and emit `LOG-29` telemetry.
 
 #### 8. [`events.py`](../../ai-service/app/platform/domain/events.py), [`logging_setup.py`](../../ai-service/app/platform/adapters/logging_setup.py), [`settings.py`](../../ai-service/app/platform/settings.py), `ai-service/.env.example`, & [`release_assets.py`](../../ai-service/app/composition_root/release_assets.py) (Modify)
 

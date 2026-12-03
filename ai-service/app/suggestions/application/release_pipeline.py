@@ -16,6 +16,7 @@ import inspect
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from enum import StrEnum
 
 from app.drafting import (
     DraftJudge,
@@ -26,11 +27,13 @@ from app.drafting import (
     PolicySource,
     RequestBudget,
     TokenPrices,
+    TokenUsage,
     UnanswerableRequest,
     WrittenDraft,
+    cost_micro_usd,
 )
 from app.intent import IntentClassifier
-from app.platform import EventRecorder
+from app.platform import EventRecorder, SpanCount, SpanName, StepOutcome, StepTracer
 from app.release import LoadedRelease
 from app.retrieval import DocumentSearch
 from app.suggestions.application.analysis_step import AnalysisStep, Analyzed
@@ -65,7 +68,11 @@ from app.suggestions.domain import (
     SuggestionInput,
 )
 from app.suggestions.domain.evidence import NO_VALID_DOCUMENT, Evidence
-from app.suggestions.domain.grounding import DraftCheckError, check_draft
+from app.suggestions.domain.grounding import (
+    DraftCheckError,
+    check_grounding,
+    check_placeholders,
+)
 from app.suggestions.domain.usage import UsageOutOfRangeError, contract_usage
 
 __all__ = ["JUDGE_FLAGGED", "PipelinePorts", "PipelineValues", "ReleasePipeline"]
@@ -106,6 +113,12 @@ class PipelineValues:
     judge_critical_score_min: float = 0.7
 
 
+class _WriterOutcome(StrEnum):
+    # The outcome of the span `generate_draft` when the LLM answered.
+    WRITTEN = "written"
+    UNANSWERABLE = "unanswerable"
+
+
 def _utc_now() -> datetime:
     return datetime.now(UTC)
 
@@ -120,21 +133,24 @@ class ReleasePipeline:
         events: EventRecorder,
         monotonic: Callable[[], float],
         *,
+        tracer: StepTracer,
         now: Callable[[], datetime] = _utc_now,
     ) -> None:
-        """Keep the adapters, the values, the event recorder, and the clocks.
+        """Keep the adapters, the values, the event recorder, the tracer, and the clocks.
 
         Args:
             ports: The adapters of the pipeline.
             values: The values of the release and the settings.
             events: Where the pipeline records its events.
             monotonic: A clock in seconds that never goes back, for latencies.
+            tracer: Runs each step in a span of its own (LOG-20).
             now: The wall clock in UTC, for the time of a judge evaluation.
         """
         self._ports = ports
         self._values = values
         self._events = events
         self._monotonic = monotonic
+        self._tracer = tracer
         self._outcomes = OutcomeFactory(events, values.prices, monotonic)
         self._traces = TraceBuilder(values.judge_critical_score_min, now)
         self._analysis = AnalysisStep(
@@ -145,6 +161,7 @@ class ReleasePipeline:
             top_k_documents=values.top_k_documents,
             events=events,
             monotonic=monotonic,
+            tracer=tracer,
         )
         self._judge_step = JudgeStep(
             settings=JudgeSettings(
@@ -157,6 +174,7 @@ class ReleasePipeline:
             events=events,
             monotonic=monotonic,
             regenerate=self._write_and_check,
+            tracer=tracer,
         )
 
     async def analyze(self, request: SuggestionInput, release: LoadedRelease) -> Analysis:
@@ -206,7 +224,7 @@ class ReleasePipeline:
         self, request: SuggestionInput, analyzed: Analyzed, started: float
     ) -> DraftOutcome:
         analysis = analyzed.analysis
-        masked = masked_and_recorded(self._events, request.message)
+        masked = masked_and_recorded(self._events, self._tracer, request.message)
         policy_sources = self._policy_sources(analyzed.evidence)
         draft_request = DraftRequest(
             message=masked.text,
@@ -231,8 +249,7 @@ class ReleasePipeline:
         # Write a draft, check its grounding, and send a checked draft to the judge.
         writer_started = drafting.llm_started if state.regen_count == 0 else self._monotonic()
         try:
-            reply, writer_tracked_budget = await asyncio.to_thread(
-                self._call_writer,
+            reply, writer_tracked_budget = await self._generate(
                 draft_request,
                 budget,
                 self._values.judge_attempt_timeout_seconds if state.regen_count == 0 else 0.0,
@@ -314,6 +331,38 @@ class ReleasePipeline:
         meta = DraftMeta(is_clarification=reply.is_clarification, pipeline_trace=trace)
         return self._outcomes.ready(drafting, checked, budget.usage, meta)
 
+    async def _generate(
+        self, request: DraftRequest, budget: RequestBudget, min_reserve_seconds: float
+    ) -> tuple[DraftReply, bool]:
+        # One LLM step, retries included, in the span `generate_draft` with its token usage and
+        # cost (LOG-21). A failed call marks the span with its reason code and goes on up.
+        with self._tracer.step(SpanName.GENERATE_DRAFT):
+            try:
+                reply, tracked = await asyncio.to_thread(
+                    self._call_writer, request, budget, min_reserve_seconds
+                )
+            except LlmCallError as error:
+                self._record_llm_usage(error.usage)
+                self._tracer.record_failure(error.failure.value)
+                raise
+            self._record_llm_usage(reply.usage)
+            outcome = (
+                _WriterOutcome.UNANSWERABLE
+                if isinstance(reply, UnanswerableRequest)
+                else _WriterOutcome.WRITTEN
+            )
+            self._tracer.record_outcome(outcome)
+            return reply, tracked
+
+    def _record_llm_usage(self, usage: TokenUsage | None) -> None:
+        if usage is None:
+            return
+        self._tracer.record_llm_usage(
+            usage.input_token_count,
+            usage.output_token_count,
+            cost_micro_usd(usage, self._values.prices),
+        )
+
     def _check_written_reply(
         self,
         drafting: DraftingState,
@@ -324,11 +373,32 @@ class ReleasePipeline:
         trace_ctx = TraceContext(analysis=drafting.analysis, drafting=drafting, reply=reply)
         try:
             contract_usage(budget.usage or reply.usage, self._values.prices)
-            return check_draft(reply, draft_request, self._values.uncited_segment_max_chars)
         except UsageOutOfRangeError:
             return self._no_draft(drafting, trace_ctx, INVALID_OUTPUT, None)
+        try:
+            with self._tracer.step(SpanName.CHECK_PLACEHOLDERS):
+                self._traced_check(lambda: check_placeholders(reply, draft_request))
+            with self._tracer.step(SpanName.CHECK_GROUNDING):
+                draft = self._traced_check(
+                    lambda: check_grounding(
+                        reply, draft_request, self._values.uncited_segment_max_chars
+                    )
+                )
+                self._tracer.record_count(SpanCount.SEGMENT_COUNT, len(draft.segments))
+                self._tracer.record_count(SpanCount.CITATION_COUNT, len(draft.citations))
         except DraftCheckError as error:
             return self._no_draft(drafting, trace_ctx, error.reason_code, budget)
+        return draft
+
+    def _traced_check[Checked](self, check: Callable[[], Checked]) -> Checked:
+        # The outcome of one check on the span of its step; a failure goes on up (LOG-22).
+        try:
+            checked = check()
+        except DraftCheckError as error:
+            self._tracer.record_failure(error.reason_code)
+            raise
+        self._tracer.record_outcome(StepOutcome.PASSED)
+        return checked
 
     def _no_draft(
         self,

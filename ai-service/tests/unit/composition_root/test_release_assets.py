@@ -56,7 +56,12 @@ from tests.unit.drafting.fakes import (
     gemini_response,
     judge_pass_payload,
 )
-from tests.unit.platform.fakes import LLM_ENVIRONMENT, RecordedEvent, RecordingEventRecorder
+from tests.unit.platform.fakes import (
+    LLM_ENVIRONMENT,
+    RecordedEvent,
+    RecordingEventRecorder,
+    RecordingStepTracer,
+)
 from tests.unit.release.fakes import EXAMPLE_VERSIONS
 from tests.unit.release.release_folder import verified_release
 from tests.unit.retrieval.fakes import KeywordEncoder
@@ -123,8 +128,8 @@ def _services(
     sources = (timing or FakeTiming()).timing()
     events = RecordingEventRecorder()
     assets = read_release_assets(source, settings, load_fake_models, events, sources)
-    client = create_egress_client(packaged_egress_allow_list(), network)
-    return build_release_services(assets, settings, events, client, sources)
+    client = create_egress_client(packaged_egress_allow_list().llm_hosts, network)
+    return build_release_services(assets, settings, events, client, sources, RecordingStepTracer())
 
 
 @pytest.mark.anyio

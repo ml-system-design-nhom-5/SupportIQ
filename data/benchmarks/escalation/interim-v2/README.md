@@ -149,7 +149,7 @@ Every case of interim-v1 has a case here with the same ID, except `esc03a-refund
 - **Exact codes with evidence rest on the same search.** A case that reuses the message of a draft case expects no evidence code, because the search finds at least one valid document for that message, as its draft case requires. If the search finds none, both cases fail together.
 - **ESC-04 with conflicting versions** has no case: KB v2.1 gives no two versions one `policy_key` ([gate design, Search in the draft cases](../../../../docs/design/gate-for-a-release-with-kb-documents.md#search-in-the-draft-cases), statement 4).
 - **The reason code `llm_unavailable`** is not a required code of the draft cases, because the gate compares required codes with `createAnalysis` too, which has no LLM step. `draft_status` `llm_unavailable` checks the failure of the LLM step instead.
-- **The text of a draft, its citations, and the grounding check** are not checked here. The unit tests of `check_draft` in `ai-service` and the grading of drafts of the real LLM cover them ([gate design, Groundedness](../../../../docs/design/gate-for-a-release-with-kb-documents.md#groundedness)).
+- **The text of a draft, its citations, and the grounding check** are not checked here. The unit tests of `check_placeholders` and `check_grounding` in `ai-service` and the grading of drafts of the real LLM cover them ([gate design, Groundedness](../../../../docs/design/gate-for-a-release-with-kb-documents.md#groundedness)).
 - **ESC-01 by a message alone, δ alone, ESC-05 by the time budget, and ESC-05 inside `backend`** have no case, for the reasons of [interim-v1, Limits of the set](../interim-v1/README.md#limits-of-the-set).
 
 ## Open questions

@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.intent import IntentClassifier, IntentDistribution
-from app.platform import EventName, EventRecorder
+from app.platform import EventName, EventRecorder, SpanCount, SpanName, StepTracer
 from app.release import LoadedRelease
 from app.retrieval import DocumentSearch
 from app.suggestions.application.outcomes import elapsed_ms, joined
@@ -29,7 +29,7 @@ from app.suggestions.domain import (
     StepLatencies,
     SuggestionInput,
 )
-from app.suggestions.domain.evidence import Evidence, Ranking, assess_evidence
+from app.suggestions.domain.evidence import Evidence, Ranking, assess_validity, rank_evidence
 from app.suggestions.domain.routing_rules import (
     IN_SCOPE_INTENTS,
     IntentAssessment,
@@ -62,6 +62,7 @@ class AnalysisStep:
     top_k_documents: int
     events: EventRecorder
     monotonic: Callable[[], float]
+    tracer: StepTracer
 
     async def run(
         self, request: SuggestionInput, release: LoadedRelease, started: float
@@ -77,31 +78,31 @@ class AnalysisStep:
             The analysis, the evidence, the authority flag, and the timings.
         """
         distilbert_started = self.monotonic()
-        distribution = await asyncio.to_thread(self.classifier.classify, request.message)
+        with self.tracer.step(SpanName.CLASSIFY_INTENT):
+            distribution = await asyncio.to_thread(self.classifier.classify, request.message)
         distilbert_ms = elapsed_ms(self.monotonic, distilbert_started)
 
         retrieval_started = self.monotonic()
-        matches = await asyncio.to_thread(self.search.search, request.message)
+        with self.tracer.step(SpanName.RETRIEVE_DOCUMENTS):
+            matches = await asyncio.to_thread(self.search.search, request.message)
+            self.tracer.record_count(SpanCount.CANDIDATE_COUNT, len(matches))
         intent_started = self.monotonic()
         intent = assess_intent(distribution, request.intent_override, self.routing)
-        label = intent.intent.label
-        evidence = assess_evidence(
-            matches,
-            request.as_of,
-            Ranking(
-                mapping=self.mapping,
-                probability_of=_probability_of(distribution, request.intent_override),
-                top_intent=label,
-                rerank_weight=self.routing.rerank_weight,
-                top_k=self.top_k_documents,
-            ),
-        )
+        with self.tracer.step(SpanName.FILTER_VALID_DOCUMENTS):
+            validated = assess_validity(matches, request.as_of)
+            self.tracer.record_count(SpanCount.DOCUMENT_COUNT, len(validated))
+        with self.tracer.step(SpanName.RERANK_DOCUMENTS):
+            evidence = rank_evidence(validated, self._ranking(request, distribution, intent))
+            self.tracer.record_count(SpanCount.DOCUMENT_COUNT, len(evidence.documents))
         retrieval_ms = elapsed_ms(self.monotonic, retrieval_started)
-        authority = requires_authority(
-            request.message, distribution, request.intent_override, self.routing
-        )
-        routing = route(intent, evidence.reason_codes, authority_required=authority)
+        with self.tracer.step(SpanName.ROUTE_TICKET):
+            authority = requires_authority(
+                request.message, distribution, request.intent_override, self.routing
+            )
+            routing = route(intent, evidence.reason_codes, authority_required=authority)
+            self.tracer.record_outcome(routing.recommendation, routing.reason_codes)
         intent_ms = elapsed_ms(self.monotonic, intent_started)
+        label = intent.intent.label
         warnings = (
             (AnalysisWarning(warning_id="warning-1", reason_code=SIGNAL_DISAGREEMENT),)
             if evidence.disagreement
@@ -143,6 +144,17 @@ class AnalysisStep:
             distilbert_ms=distilbert_ms, intent_ms=intent_ms, retrieval_ms=retrieval_ms
         )
         return Analyzed(analysis, evidence, authority, timings)
+
+    def _ranking(
+        self, request: SuggestionInput, distribution: IntentDistribution, intent: IntentAssessment
+    ) -> Ranking:
+        return Ranking(
+            mapping=self.mapping,
+            probability_of=_probability_of(distribution, request.intent_override),
+            top_intent=intent.intent.label,
+            rerank_weight=self.routing.rerank_weight,
+            top_k=self.top_k_documents,
+        )
 
 
 def _probability_of(

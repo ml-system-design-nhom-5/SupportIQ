@@ -66,12 +66,13 @@ def test_an_allowed_string_attribute_is_redacted(stream: io.StringIO) -> None:
     assert line["error_type"] == f"Failure {REDACTED} for {REDACTED}"
 
 
-def test_a_library_record_is_forwarded_with_a_redacted_message(stream: io.StringIO) -> None:
+def test_a_library_record_is_forwarded_with_a_fixed_message_only(stream: io.StringIO) -> None:
     configure_logging(stream, Redactor(GENERIC_REDACTION_PATTERNS))
 
-    logging.getLogger("some.library").warning("token %s rejected", LONG_TOKEN)
+    logging.getLogger("some.library").warning("ticket text %s rejected", "Where is my parcel?")
 
     (line,) = lines_of(stream)
     assert line["event"] == "log.forwarded"
     assert line["logger_name"] == "some.library"
-    assert line["message"] == f"token {REDACTED} rejected"
+    assert line["message"] == "Library log record"
+    assert "parcel" not in stream.getvalue()

@@ -1,9 +1,10 @@
 """The wired ai-service application, run in the test process with fakes for its ports."""
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 
 import httpx
 from fastapi import FastAPI
@@ -48,11 +49,15 @@ class RunningAiService:
     events: RecordingEventRecorder
 
 
-def build_settings(release_manifest_path: Path = UNCHECKED_RELEASE_MANIFEST_PATH) -> Settings:
+def build_settings(
+    release_manifest_path: Path = UNCHECKED_RELEASE_MANIFEST_PATH,
+    telemetry: Mapping[str, str] = MappingProxyType({}),
+) -> Settings:
     """Build the settings of a replica for tests, without reading the environment.
 
     Args:
         release_manifest_path: The release manifest; one that names no file by default.
+        telemetry: The telemetry settings by field name; none, so no export, by default.
 
     Returns:
         The validated settings with the test service token.
@@ -62,6 +67,7 @@ def build_settings(release_manifest_path: Path = UNCHECKED_RELEASE_MANIFEST_PATH
             "service_token": SERVICE_TOKEN,
             "release_manifest_path": release_manifest_path,
             **{name.lower(): value for name, value in LLM_ENVIRONMENT.items()},
+            **telemetry,
         }
     )
 
@@ -101,7 +107,7 @@ def build_app(ports: ServicePorts, events: RecordingEventRecorder) -> FastAPI:
     Returns:
         The application.
     """
-    egress_client = create_egress_client(packaged_egress_allow_list(), RecordingNetwork())
+    egress_client = create_egress_client(packaged_egress_allow_list().llm_hosts, RecordingNetwork())
     return create_app(build_settings(), events, FakeClock(), ports, egress_client)
 
 
