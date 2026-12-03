@@ -1,5 +1,6 @@
 # The build context holds only what the image needs (Dockerfile): no environment file, no
-# virtual environment, no tests, and no caches.
+# virtual environment, no tests, no caches, and of seed/ only the seed file that `SEED_FILE` names
+# (seed/README.md).
 .env
 .env.*
 .venv/
@@ -11,3 +12,5 @@ htmlcov/
 .pytest_cache/
 .ruff_cache/
 **/__pycache__/
+seed/*
+!seed/synthetic-dev-only-v2.json
