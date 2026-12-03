@@ -22,7 +22,7 @@ from schemathesis.core.adapter import OperationParameter, ResponsesContainer
 from schemathesis.python.asgi import shutdown_lifespans
 
 from app.composition_root import BackgroundWork, create_app
-from app.composition_root.seed_commands import seed
+from app.composition_root.seed_commands import SEED_FILE, seed
 from tests.contract.conftest import CONTRACT_FILE
 from tests.contract.test_permissions import OPERATIONS_WITH_ROLES
 from tests.integration.ai_service_doubles import FakeAiService, serve_examples
@@ -31,7 +31,7 @@ from tests.integration.builders import FAILED_SUGGESTION, DatabaseBuilder
 from tests.integration.database import WorkerDatabase, create_owner_engine
 from tests.unit.platform.fakes import FakeClock, RecordingEventRecorder
 
-SEED_PATH = Path(__file__).parents[2] / "seed" / "synthetic-dev-only-v1.json"
+SEED_PATH = Path(__file__).parents[2] / SEED_FILE
 SEED_PASSWORD = "contract-test-password"
 EXAMPLES_PER_OPERATION = 25
 SESSION_COOKIE = "supportiq_session"

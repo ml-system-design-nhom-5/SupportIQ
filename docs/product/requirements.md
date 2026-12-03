@@ -1,6 +1,6 @@
 # Requirements
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-17
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-03
 
 The scope, functional and quality requirements, assumptions, and constraints of SupportIQ. Read it before designing any feature. Reviewers check designs, contracts, and evaluation results against it.
 
@@ -206,7 +206,7 @@ End-to-end latency is measured from ticket creation until the draft part of the 
 
 - Group 2 has not yet confirmed the split procedure: a hold-out test set plus 10-fold cross-validation on the train and validation part (NFR-01, CST-02).
 - Knowledge base: Groups 2 and 5 agreed on one shared policy file. Its origin and the lecturer's approval are not yet confirmed, and its documents have no effective dates, policy keys, sources, or owners. The file is not yet in the repository. When it is added, its location, version, and checksums are recorded in `contracts/kb-contract.md`.
-- Simulated business data: Groups 2 and 5 agreed on one shared order file. Its origin and approval are not yet confirmed, and it does not yet match the commerce model ([contracts v1 design](../design/contracts-v1.md#open-questions)).
+- Simulated business data: Groups 2 and 5 agreed on one shared order file, which is now the source of the seed of `backend` ([ADR-0040](../decisions/0040-shared-order-file-as-the-source-of-the-commerce-seed.md)). Its origin and approval are still not confirmed, and its payment data is not used ([contracts v1 design](../design/contracts-v1.md#open-questions)).
 - English versions of the shared files: who translates them, and whether both groups use one translation (CST-02, CST-06).
 - The shared scenario test set: who provides it, and in what format.
 - Deadlines and reporting milestones.

@@ -3,7 +3,7 @@
 - **Status:** Approved
 - **Owner:** contracts gatekeeper
 - **Reviewers:** ML engineer, RAG engineer, backend engineer, frontend engineer
-- **Last reviewed:** 2026-11-17
+- **Last reviewed:** 2026-12-03
 - **Related:** [Requirements](../product/requirements.md) (FR-01 to FR-11, ESC-01 to ESC-05), [ADR-0001](../decisions/0001-system-architecture.md), [ADR-0004](../decisions/0004-api-conventions.md), [ADR-0005](../decisions/0005-intent-independent-retrieval.md), [ADR-0006](../decisions/0006-staff-feedback-and-reason-codes.md), [ADR-0009](../decisions/0009-demo-accounts-and-cookie-sessions.md), [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md), [ADR-0011](../decisions/0011-deployment-and-runtime-topology.md), [ADR-0012](../decisions/0012-roles-v1.md), [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md), [ADR-0014](../decisions/0014-citations-to-order-context.md), [ADR-0015](../decisions/0015-account-creation-and-password-changes.md), [ADR-0016](../decisions/0016-hosting-on-free-tiers.md), [account management design](account-management.md), [contract rules](../rules/contracts.md), [ADR-0022](../decisions/0022-server-sent-events-for-suggestion-progress.md)
 
 ## Summary
@@ -724,7 +724,7 @@ Infrastructure cost (NFR-10) is the price of the hosting plans ([ADR-0016](../de
 | Refund | `refund_id`, `order_id`, `refund_status`, `refund_amount`, `refund_requested_at`, `updated_at` | Confidential, except `refund_id` (Internal) |
 
 - The data is produced by a deterministic, versioned seed script ([DATA-04](../rules/data-and-ml.md#sources-and-acceptable-use)) and read through the `CommerceGateway` port. No operation writes it.
-- On 2026-11-05 the project lead decided that contract PR 2 uses this `synthetic-dev-only` model, with the status enums of `OrderContext`. Adopting the shared commerce data of groups 2 and 5 is a separate contract change ([Open questions](#open-questions)).
+- On 2026-11-05 the project lead decided that contract PR 2 uses this `synthetic-dev-only` model, with the status enums of `OrderContext`. The seed of this model comes from the shared order file of groups 2 and 5, converted without a contract change ([ADR-0040](../decisions/0040-shared-order-file-as-the-source-of-the-commerce-seed.md)). Payment data still needs a contract change ([Open questions](#open-questions)).
 - Order IDs, tracking codes, and transaction IDs each follow one documented format, so that pseudonymization can detect them in free text ([ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md#detection)).
 - `phone` and `shipping_address` exist so that pseudonymization can detect known values and the NFR-06 suite can seed them.
 
@@ -903,11 +903,9 @@ Nothing is deployed yet, so no migration or rollback is needed.
 
 ## Open questions
 
-- Groups 2 and 5 agreed on shared files for the KB and the commerce data, but their origin and approval are not yet confirmed ([requirements §8](../product/requirements.md#8-open-questions)). The commerce model and the product catalog map to them through `CommerceGateway`, and field names in this design may change. Adopting them is a separate contract change, which needs a decision on these gaps:
-  - `OrderContext` has no payment method or payment status, although `payment_issue` is in scope, refund times depend on the payment method, and [SEC-04](../rules/security-and-privacy.md#data-sent-to-llm-providers) forbids payment data in prompts unless it is narrowed to a method type without card digits.
-  - `order_status` has no value for the shared statuses `Returned` and `Payment_Failed`, and `Shipping` and `In_Transit` overlap.
-  - The shared orders have no `placed_at`, `shipping_address`, seller type, or product category, and customers have no email. The return period depends on the seller type, and return limits depend on the product category.
-  - One shared `customer_id` holds several names, and each order has its own product ID for the same product.
+- Groups 2 and 5 agreed on shared files for the KB and the commerce data, but their origin and approval are not yet confirmed ([requirements §8](../product/requirements.md#8-open-questions)). The seed of the commerce model comes from the shared order file ([ADR-0040](../decisions/0040-shared-order-file-as-the-source-of-the-commerce-seed.md)), whose conversion rules close the gaps on statuses, missing fields, one customer ID with several names, and product IDs (statements 3, 4, 6, and 7 of its Conversion rules). These gaps stay open:
+  - `OrderContext` has no payment method or payment status, although `payment_issue` is in scope, refund times depend on the payment method, and [SEC-04](../rules/security-and-privacy.md#data-sent-to-llm-providers) forbids payment data in prompts unless it is narrowed to a method type without card digits. Adding them is a contract change.
+  - The shared orders have no seller type, on which the return period depends.
   - The shared policy file needs a document-to-intent mapping and the fields of the [KB data contract](#kb-data-contract-contractskb-contractmd).
 - The KB source format is unknown, so the KB data contract structure may need adjustment when the files arrive.
 - The product-value study compares assisted and manual handling. In manual mode no ticket is flagged for authority, so the study protocol must decide how authority-related tickets are treated in both modes.

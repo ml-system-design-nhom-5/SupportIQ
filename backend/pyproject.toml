@@ -142,11 +142,12 @@ max-nested-blocks = 4
 ban-relative-imports = "all"
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "tests"]
+known-first-party = ["app", "seed", "tests"]
 
 # ----- Type checking (PY-03, CODE-26) -----
 [tool.pyright]
-include = ["app", "tests"]
+# `seed` holds the script that writes the commerce seed v2 (ADR-0040).
+include = ["app", "seed", "tests"]
 exclude = [
     "app/generated",
     "app/suggestions/adapters/generated",

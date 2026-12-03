@@ -74,7 +74,7 @@ Every subcommand validates the settings first. A missing or invalid setting stop
 | `backend serve --host <host> --port <port>` | `supportiq_app` | Runs one replica |
 | `backend create-app-role` | owner | Creates or updates `supportiq_app` with the password of `DATABASE_URL_APP`, from [`create_app_role.sql`](app/migrations/create_app_role.sql). It refuses a role that has `SUPERUSER`, `REPLICATION`, or `BYPASSRLS` |
 | `backend migrate` | owner | Applies every migration |
-| `backend seed` | owner | Loads [`seed/synthetic-dev-only-v1.json`](seed/synthetic-dev-only-v1.json) into an empty database. It fails on a seeded database and changes nothing |
+| `backend seed` | owner | Loads [`seed/synthetic-dev-only-v2.json`](seed/synthetic-dev-only-v2.json) into an empty database. It fails on a seeded database and changes nothing. [`seed/README.md`](seed/README.md) tells how the file is made from the shared order file |
 | `backend seed --if-empty` | owner | Loads the seed as `backend seed` does when the tables that the seed writes hold no row. When one of them holds a row, it changes nothing, logs `seed.skipped`, and exits with status 0. The check and the inserts share one transaction. The local run calls it at every start ([local run design](../docs/design/local-run.md#data-and-contracts)) |
 | `backend reset` | owner | Empties every backend table and seeds again in one transaction. It asks first; `--yes` skips the question |
 | `python -m tests.trials.named_entity_trial <path>`, with `uv run` | — | Runs the trial of the named-entity detector on [its `synthetic-dev-only` set](tests/trials/synthetic-dev-only-named-entity-trial-v1.json) and writes the report to `<path>`, a file in the git-ignored folder `exports/` ([design, Choice 1](../docs/design/backend-ticket-workflow.md#choice-1-the-named-entity-library)). It needs no database |
@@ -111,7 +111,7 @@ Every account can then change its own password, and an admin can create `staff` 
 | `manager-1`, `manager-2` | `manager` |
 | `admin-1`, `admin-2` | `admin` |
 
-All seed data is simulated and labeled `synthetic-dev-only`.
+All seed data is simulated and labeled `synthetic-dev-only`. The customers, the catalog, and the orders come from the shared order file of groups 2 and 5, converted as [ADR-0040](../docs/decisions/0040-shared-order-file-as-the-source-of-the-commerce-seed.md) decides; [`seed/README.md`](seed/README.md) is the manifest of the folder. `customer-1`, `customer-2`, and `customer-3` are Bui Thi An, Phan Van An, and Vu Thanh Linh, with 15, 1, and 7 orders, and prices are in VND.
 
 ## Layout
 
@@ -130,7 +130,7 @@ backend/
 │   ├── composition_root/   # The only place that wires everything: the command and the app
 │   ├── migrations/         # Alembic migrations and the SQL script of supportiq_app
 │   └── generated/          # Models generated from the backend contract; never edited by hand
-├── seed/                   # The seed file
+├── seed/                   # The seed file, the script that makes it, and its manifest (README.md)
 ├── tests/
 │   ├── unit/               # Domain and application, with fakes; the network is blocked
 │   ├── integration/        # PostgreSQL, HTTP flows, and guardrails/, as supportiq_app
@@ -174,7 +174,7 @@ uv run datamodel-codegen --profile ai-service
 
 A database URL holds no query. Any query, such as `?ssl=require`, stops `backend` with `settings.invalid` that names the setting of the URL, never its value. The composition root creates the engine at startup, in `serve` and in each one-off command, so with `verify-full`, a `DATABASE_CA_FILE` that holds no certificate stops `backend` there with `settings.invalid` that names `database_ca_file`. With `disable`, the file is never read.
 
-The default of `DATABASE_CA_FILE` is [`certs/supabase-root-ca.crt`](certs/supabase-root-ca.crt), relative to the working directory, like the seed file `seed/synthetic-dev-only-v1.json`: `backend/` in a clone, and the working directory of the image, which copies `certs/`. It is a public certificate, not a secret:
+The default of `DATABASE_CA_FILE` is [`certs/supabase-root-ca.crt`](certs/supabase-root-ca.crt), relative to the working directory, like the seed file `seed/synthetic-dev-only-v2.json`: `backend/` in a clone, and the working directory of the image, which copies `certs/`. It is a public certificate, not a secret:
 
 | Field | Value |
 |---|---|
@@ -236,7 +236,7 @@ Every request has a trace with its database spans, and ticket creation has the s
 - No detector is complete. The named-entity model found 1 of 12 addresses and 10 of 12 names in its trial ([design, Choice 1](../docs/design/backend-ticket-workflow.md#choice-1-the-named-entity-library)), so addresses and Vietnamese names now also have rule detectors, and a pre-send check stops a text with a residue of a value ([personal-data leak fixes design](../docs/design/personal-data-leak-fixes.md)). A value that every detector and the check miss still reaches `ai-service`; the measurement reports it against NFR-06.
 - The pre-send check sends some tickets to manual handling although nothing was left, such as a placeholder inside a link or a quantity right before a name. The re-measurement counts these false stops ([design, Evaluation](../docs/design/personal-data-leak-fixes.md#evaluation)).
 - The rules have known limits, which their tests state as they are. Place names that start or end with a family name become names, and family names off the list, and some written without diacritics, are not found ([design, Layer 1, names](../docs/design/personal-data-leak-fixes.md#layer-1-names)). Street names in lowercase, "To" and "Day" for "Tổ" and "Dãy" without diacritics, and abbreviations other than "Q.", "P.", and "TP." are not read, and some English words spelled as an address word, such as "2 Pho Bowls", become addresses ([design, Layer 1, addresses](../docs/design/personal-data-leak-fixes.md#layer-1-addresses)). A phone extension after a space, as in "0901 110 001 ext. 12", is not part of the value ([design, Layer 1, phone](../docs/design/personal-data-leak-fixes.md#layer-1-phone)).
-- The seed file has no dataset manifest: its source, checksum, row counts, producing script, and creation date are not recorded, so a change of the seed goes unnoticed (DATA-09, #11).
+- The order IDs of the seed have one zero more than those of the shared order file and the eval cases (`ORD-01001` for `ORD-1001`), and the seed keeps no payment data of that file ([ADR-0040](../docs/decisions/0040-shared-order-file-as-the-source-of-the-commerce-seed.md#negative)).
 - Eight `pyright: ignore` comments remain in `tests/contract/`, on calls into Schemathesis, whose public types leave generics unparametrized ([PY-13](../docs/rules/python.md), #3).
 
 ## Tests

@@ -3,7 +3,7 @@
 - **Status:** Approved
 - **Owner:** backend engineer
 - **Reviewers:** frontend engineer, contracts gatekeeper
-- **Last reviewed:** 2026-11-12
+- **Last reviewed:** 2026-12-03
 - **Related:** [Requirements](../product/requirements.md) (FR-08, FR-11, NFR-09), [ADR-0001](../decisions/0001-system-architecture.md), [ADR-0003](../decisions/0003-tech-stack.md), [ADR-0009](../decisions/0009-demo-accounts-and-cookie-sessions.md), [ADR-0011](../decisions/0011-deployment-and-runtime-topology.md), [ADR-0016](../decisions/0016-hosting-on-free-tiers.md), [ADR-0012](../decisions/0012-roles-v1.md), [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md), [contracts v1 design](contracts-v1.md) (revision 2, in review), [shop UI](shop-ui.md), [admin UI](admin-ui.md), [architecture rules](../rules/architecture.md), [security rules](../rules/security-and-privacy.md)
 
 ## Summary
@@ -15,6 +15,8 @@ The ticket workflow that involves the AI (suggestion jobs, pseudonymization, the
 **Revision of 2026-11-07.** The implementation added the settings `trace_exporter`, `otlp_traces_endpoint`, and `otlp_export_timeout_ms`. The request hash now also covers the path parameters. `supportiq_owner` also runs the create-app-role command, with `CREATEROLE` and `CREATEDB`. The seed file answers the open question about its content: 9 accounts, 3 customers, 8 products, and 10 orders. On 2026-11-08, version 1.0.1 of `contracts/backend.openapi.yaml` recorded the same rule for the `Idempotency-Key`, and stated that a product appears at most once in an order; `order_lines` now enforces this with a unique constraint. The decisions that this revision replaces are under Alternatives considered.
 
 **Revision of 2026-11-17.** The implementation added the settings `database_tls` and `database_ca_file`, so that every connection to the hosted database checks the server certificate ([SEC-28](../rules/security-and-privacy.md#transport-and-runtime)). `database_tls` is `verify-full` by default, and `disable` serves only a database on the same host. A database URL now holds no query. This revision replaces no earlier decision.
+
+**Revision of 2026-12-03.** The seed file is `synthetic-dev-only-v2.json`, which [ADR-0040](../decisions/0040-shared-order-file-as-the-source-of-the-commerce-seed.md) makes from the shared order file: 9 accounts, 86 customers, 15 products, and 106 orders, with prices in VND. Its order IDs have one zero more than those of the shared file. The ID formats and the tables do not change. It replaces the content of the seed that the revision of 2026-11-07 records.
 
 ## Goals and non-goals
 
@@ -222,7 +224,7 @@ sequenceDiagram
 
 ### Seed and reset
 
-- **Seed** (`backend seed`, a one-off command run as `supportiq_owner`, [ADR-0011](../decisions/0011-deployment-and-runtime-topology.md)) loads a versioned data file, `backend/seed/synthetic-dev-only-v1.json`. The same file always produces the same rows, IDs, and times, apart from `password_hash`, which Argon2id salts randomly.
+- **Seed** (`backend seed`, a one-off command run as `supportiq_owner`, [ADR-0011](../decisions/0011-deployment-and-runtime-topology.md)) loads a versioned data file, `backend/seed/synthetic-dev-only-v2.json`, made by `backend/seed/make_seed_v2.py` from the shared order file ([ADR-0040](../decisions/0040-shared-order-file-as-the-source-of-the-commerce-seed.md)); `backend/seed/README.md` is its manifest. The same file always produces the same rows, IDs, and times, apart from `password_hash`, which Argon2id salts randomly.
 - The file holds at least one account per role ([ADR-0012](../decisions/0012-roles-v1.md)); customers with orders that cover every order, shipment, and refund status; and the catalog. Login names follow the pattern `customer-1`, `staff-1`, `manager-1`, `admin-1`. They name a role, not a person, so they are Internal and the README lists them. Passwords are never written in the repository, the README, or slides ([SEC-09](../rules/security-and-privacy.md#secrets)); each person sets them in their own `.env`.
 - Passwords come from one secret setting per role, never from the file ([ADR-0009](../decisions/0009-demo-accounts-and-cookie-sessions.md), statement 1). The seed hashes them with Argon2id.
 - **Reset** (`backend reset`, also run as `supportiq_owner`) truncates every `backend` table in one transaction and then runs the seed, so role changes, deactivations, tickets, and audit log entries all return to the seeded state ([SEC-32](../rules/security-and-privacy.md#retention-and-exports)). It asks for confirmation unless it gets `--yes`.
