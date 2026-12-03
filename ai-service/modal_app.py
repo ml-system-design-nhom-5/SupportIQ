@@ -17,6 +17,9 @@ The project lead deploys it from the repository root, with the folder that
 - The function starts `ai-service serve` as the user `ai-service` of the image, because Modal
   runs every container as root (SEC-29), and returns only once the port accepts a connection.
   A server that exits first, such as on `release.invalid`, fails the container at once.
+- The function refuses to start with `TELEMETRY_EXPORTER=otlp_local`, which sends telemetry
+  over plain HTTP and which only the local run sets, so the deployed ai-service sends telemetry
+  only over HTTPS to the telemetry list (ADR-0039, Destination and egress, statement 4).
 
 Modal imports this module on the deploying machine and again in the container. The checks of a
 deploy run only on the deploying machine (`modal.is_local()`): in the container, the image is
@@ -63,6 +66,10 @@ MAX_CONTAINERS = 1
 MAX_CONCURRENT_INPUTS = 10
 # The default `timeout` of a Modal function, until the measured cold start sets it.
 SERVER_STARTUP_TIMEOUT_MS = 300_000
+# The setting of ai-service that chooses the telemetry destination, and its value of the local
+# run (ADR-0039, Destination and egress, statement 4).
+TELEMETRY_EXPORTER_VARIABLE = "TELEMETRY_EXPORTER"
+LOCAL_TELEMETRY_EXPORTER = "otlp_local"
 PRICE_NAMES = (
     "GEMINI_MODEL",
     "LLM_INPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS",
@@ -123,6 +130,16 @@ class ServerExitedError(ModalAppError):
         """
         super().__init__(f"ai-service serve exited with status {exit_status} before it served.")
         self.exit_status = exit_status
+
+
+class LocalTelemetryRefusedError(ModalAppError):
+    """The container sets `TELEMETRY_EXPORTER=otlp_local`, which only the local run may set."""
+
+    def __init__(self) -> None:
+        """Build the error with a fixed message."""
+        super().__init__(
+            f"{TELEMETRY_EXPORTER_VARIABLE}={LOCAL_TELEMETRY_EXPORTER} is for the local run only."
+        )
 
 
 class ServerStartTimeoutError(ModalAppError):
@@ -410,6 +427,23 @@ def server_environment(environment: Mapping[str, str], home: str) -> dict[str, s
     return {**kept, "HOME": home}
 
 
+def refuse_local_telemetry(environment: Mapping[str, str]) -> None:
+    """Refuse `TELEMETRY_EXPORTER=otlp_local` in the container, before the server starts.
+
+    ai-service reads the names of its settings in any case, so every case of the name counts.
+
+    Args:
+        environment: The environment of the container.
+
+    Raises:
+        LocalTelemetryRefusedError: The environment sets `otlp_local`, in any case.
+    """
+    for name, value in environment.items():
+        is_exporter = name.casefold() == TELEMETRY_EXPORTER_VARIABLE.casefold()
+        if is_exporter and value.strip().casefold() == LOCAL_TELEMETRY_EXPORTER:
+            raise LocalTelemetryRefusedError
+
+
 def start_server(
     starter: Callable[..., ServerProcess],
     find_account: Callable[[str], pwd.struct_passwd],
@@ -418,7 +452,8 @@ def start_server(
     """Start `ai-service serve` as the user and group `ai-service`, without other groups.
 
     Modal runs the container as root, so the process that serves drops to the user of the
-    image (SEC-29).
+    image (SEC-29). The local telemetry destination is refused first (ADR-0039, Destination and
+    egress, statement 4).
 
     Args:
         starter: Starts a process, `subprocess.Popen` in the container.
@@ -427,7 +462,11 @@ def start_server(
 
     Returns:
         The process of the server.
+
+    Raises:
+        LocalTelemetryRefusedError: The environment sets `TELEMETRY_EXPORTER=otlp_local`.
     """
+    refuse_local_telemetry(environment)
     account = find_account(SERVER_USER)
     return starter(
         SERVER_COMMAND,

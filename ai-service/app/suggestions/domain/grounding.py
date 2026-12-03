@@ -71,26 +71,37 @@ class DraftCheckError(Exception):
         self.reason_code = reason_code
 
 
-def check_draft(
-    written: WrittenDraft, request: DraftRequest, uncited_segment_max_chars: int
-) -> Draft:
-    """Check a written draft against the sources that its request sent.
+def check_placeholders(written: WrittenDraft, request: DraftRequest) -> None:
+    """Check that the draft holds only placeholders that the message holds (ADR-0010).
 
     Args:
         written: The draft that the LLM wrote.
         request: What the LLM received.
-        uncited_segment_max_chars: The longest segment that may go without a citation, such as
-            a greeting; any statement of a fact needs one whatever its length.
+
+    Raises:
+        DraftCheckError: The draft holds another placeholder (`llm_invalid_output`).
+    """
+    if not placeholders_in(written.text) <= placeholders_in(request.message):
+        raise DraftCheckError(LLM_INVALID_OUTPUT)
+
+
+def check_grounding(
+    written: WrittenDraft, request: DraftRequest, uncited_segment_max_chars: int
+) -> Draft:
+    """Check that every statement of the draft cites a source of the right kind (ADR-0014).
+
+    Args:
+        written: The draft that the LLM wrote, whose placeholders passed their check.
+        request: What the LLM received.
+        uncited_segment_max_chars: The longest segment that may go without a citation.
 
     Returns:
         The draft as segments with their citations.
 
     Raises:
-        DraftCheckError: The draft holds a placeholder that the message does not hold
-            (`llm_invalid_output`), or a statement without the right source (`grounding_failed`).
+        DraftCheckError: A statement without the right source (`grounding_failed`), or a
+            draft longer than the contract allows (`llm_invalid_output`).
     """
-    if not placeholders_in(written.text) <= placeholders_in(request.message):
-        raise DraftCheckError(LLM_INVALID_OUTPUT)
     sources: dict[str, _Source] = {
         source.source_id: source for source in (*request.policy_sources, *request.order_facts)
     }

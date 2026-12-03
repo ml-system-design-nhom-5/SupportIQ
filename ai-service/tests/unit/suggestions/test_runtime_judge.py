@@ -174,8 +174,8 @@ async def test_critical_policy_violation_cannot_be_overridden_by_high_scores() -
 
 
 @pytest.mark.anyio
-async def test_check_draft_failure_skips_judge() -> None:
-    # Cites unknown source S9 -> fails check_draft deterministically.
+async def test_a_grounding_failure_skips_judge() -> None:
+    # Cites unknown source S9 -> fails check_grounding deterministically.
     writer = ScriptedWriter(
         [
             WrittenDraft(

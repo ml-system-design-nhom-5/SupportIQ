@@ -1,6 +1,6 @@
 # Logging and observability rules
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-04
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-03
 
 Telemetry that is easy to read, collected in one place, and viewed on one screen. It must trace any ticket across components, help reconstruct any suggestion (FR-07), and measure latency, cost, and product value, without carrying confidential data. The stack is defined in [ADR-0007](../decisions/0007-observability-stack.md).
 
@@ -113,7 +113,7 @@ The full event list of each flow is in its design doc, for example the [contract
 **LOG-20.** There is one span per pipeline step and per external call. Span names are low-cardinality `snake_case` operations:
 
 - `backend`: `create_ticket`, `run_suggestion_job`, `pseudonymize_message`, `call_ai_service`, `save_decision`, `send_reply`, `build_report`;
-- `ai-service`: `classify_intent`, `retrieve_documents`, `filter_valid_documents`, `rerank_documents`, `route_ticket`, `mask_personal_data`, `generate_draft`, `check_placeholders`, `check_grounding`.
+- `ai-service`: `classify_intent`, `retrieve_documents`, `filter_valid_documents`, `rerank_documents`, `route_ticket`, `mask_personal_data`, `generate_draft`, `check_placeholders`, `check_grounding`, and, for the runtime judge of [ADR-0038](../decisions/0038-ai-service-changes-with-the-fit3-v19-release.md), `judge_draft` and `regenerate_draft` ([ADR-0039](../decisions/0039-telemetry-export-from-ai-service.md#content)).
 
 HTTP and database spans come from auto-instrumentation.
 

@@ -16,7 +16,8 @@ from app.suggestions.domain.grounding import (
     LLM_INVALID_OUTPUT,
     MAX_DRAFT_CHARS,
     DraftCheckError,
-    check_draft,
+    check_grounding,
+    check_placeholders,
 )
 from tests.unit.drafting.fakes import REQUEST
 
@@ -33,7 +34,7 @@ def _written(text: str, *cited: str, clarification: bool = False) -> WrittenDraf
 
 def _rejection(written: WrittenDraft, request: DraftRequest = FULL_REQUEST) -> str:
     with pytest.raises(DraftCheckError) as raised:
-        check_draft(written, request, MAX_CHARS)
+        check_grounding(written, request, MAX_CHARS)
     return raised.value.reason_code
 
 
@@ -44,7 +45,7 @@ def test_a_grounded_draft_becomes_segments_with_their_citations() -> None:
         "S2",
     )
 
-    draft = check_draft(written, FULL_REQUEST, MAX_CHARS)
+    draft = check_grounding(written, FULL_REQUEST, MAX_CHARS)
 
     assert draft.segments == (
         DraftSegment("segment-1", 0, "Hello!", ()),
@@ -64,14 +65,19 @@ def test_a_grounded_draft_becomes_segments_with_their_citations() -> None:
 def test_a_placeholder_that_the_message_does_not_hold_is_invalid_output() -> None:
     written = _written("Your order [ORDER_ID_2] is in_transit [S2].", "S2")
 
-    assert _rejection(written) == LLM_INVALID_OUTPUT
+    with pytest.raises(DraftCheckError) as raised:
+        check_placeholders(written, FULL_REQUEST)
+
+    assert raised.value.reason_code == LLM_INVALID_OUTPUT
 
 
 def test_a_placeholder_of_the_message_may_stay() -> None:
     written = _written("Your order [ORDER_ID_1] is in_transit [S2].", "S2")
 
+    check_placeholders(written, FULL_REQUEST)
+
     assert (
-        check_draft(written, FULL_REQUEST, MAX_CHARS)
+        check_grounding(written, FULL_REQUEST, MAX_CHARS)
         .segments[0]
         .text.startswith("Your order [ORDER_ID_1]")
     )
@@ -105,7 +111,9 @@ def test_an_uncited_long_segment_or_an_uncited_commitment_fails(text: str) -> No
 
 def test_an_order_citation_must_repeat_the_value_of_its_field() -> None:
     assert _rejection(_written("Your parcel is on its way [S2].", "S2")) == GROUNDING_FAILED
-    assert check_draft(_written("Your parcel is IN_TRANSIT [S2].", "S2"), FULL_REQUEST, MAX_CHARS)
+    assert check_grounding(
+        _written("Your parcel is IN_TRANSIT [S2].", "S2"), FULL_REQUEST, MAX_CHARS
+    )
 
 
 @pytest.mark.parametrize(
@@ -123,7 +131,7 @@ def test_a_policy_supported_only_by_an_order_citation_fails(text: str) -> None:
 def test_a_policy_with_a_kb_citation_and_a_fact_with_an_order_citation_pass() -> None:
     written = _written("Your refund is approved [S3]. Refunds follow our policy [S1].", "S3", "S1")
 
-    assert check_draft(written, FULL_REQUEST, MAX_CHARS).citations[0] == OrderContextCitation(
+    assert check_grounding(written, FULL_REQUEST, MAX_CHARS).citations[0] == OrderContextCitation(
         "S3", OrderFieldName("refund_status")
     )
 
@@ -134,7 +142,7 @@ def test_a_clarification_may_go_without_citations_but_never_with_a_commitment() 
     )
     promising = _written("Could you tell us the item? We will refund it.", clarification=True)
 
-    assert check_draft(asking, FULL_REQUEST, MAX_CHARS).citations == ()
+    assert check_grounding(asking, FULL_REQUEST, MAX_CHARS).citations == ()
     assert _rejection(promising) == GROUNDING_FAILED
 
 
@@ -158,7 +166,7 @@ def test_an_order_value_must_appear_whole(value: str, text: str) -> None:
 
 
 def test_an_order_value_may_be_followed_by_punctuation() -> None:
-    draft = check_draft(
+    draft = check_grounding(
         _written("Your parcel is in_transit [S2].", "S2"), _with_fact("in_transit"), MAX_CHARS
     )
 
@@ -166,7 +174,7 @@ def test_an_order_value_may_be_followed_by_punctuation() -> None:
 
 
 def test_a_removed_citation_takes_the_spaces_before_it() -> None:
-    draft = check_draft(
+    draft = check_grounding(
         _written("Deliveries take a few days  [S1], and more [S1] .", "S1"), FULL_REQUEST, MAX_CHARS
     )
 
@@ -178,20 +186,20 @@ def test_a_draft_longer_than_the_contract_allows_is_invalid_output() -> None:
     fitting = _written(f"{'a' * half} [S1]\n\n{'b' * half} [S1]", "S1")
     too_long = _written(f"{'a' * half} [S1]\n\n{'b' * (half + 1)} [S1]", "S1")
 
-    assert check_draft(fitting, FULL_REQUEST, MAX_CHARS)
+    assert check_grounding(fitting, FULL_REQUEST, MAX_CHARS)
     assert _rejection(too_long) == LLM_INVALID_OUTPUT
 
 
 def test_a_short_draft_without_any_citation_fails_unless_it_asks_for_information() -> None:
     assert _rejection(_written("Hello!")) == GROUNDING_FAILED
-    assert check_draft(_written("Hello!", clarification=True), FULL_REQUEST, MAX_CHARS)
+    assert check_grounding(_written("Hello!", clarification=True), FULL_REQUEST, MAX_CHARS)
 
 
 def test_an_uncited_segment_may_be_exactly_as_long_as_the_limit() -> None:
     fitting = _written(f"{'x' * MAX_CHARS}\n\nIt is in_transit [S2].", "S2")
     too_long = _written(f"{'x' * (MAX_CHARS + 1)}\n\nIt is in_transit [S2].", "S2")
 
-    assert check_draft(fitting, FULL_REQUEST, MAX_CHARS)
+    assert check_grounding(fitting, FULL_REQUEST, MAX_CHARS)
     assert _rejection(too_long) == GROUNDING_FAILED
 
 
@@ -199,9 +207,9 @@ def test_a_grouped_citation_counts_as_one_citation_per_source() -> None:
     grouped = _written("Your parcel is in_transit, deliveries take days [S1, S2].", "S1", "S2")
     single = _written("Your parcel is in_transit, deliveries take days [S1] [S2].", "S1", "S2")
 
-    draft = check_draft(grouped, FULL_REQUEST, MAX_CHARS)
+    draft = check_grounding(grouped, FULL_REQUEST, MAX_CHARS)
 
-    assert draft == check_draft(single, FULL_REQUEST, MAX_CHARS)
+    assert draft == check_grounding(single, FULL_REQUEST, MAX_CHARS)
     assert draft.segments[0].text == "Your parcel is in_transit, deliveries take days."
     assert draft.segments[0].citation_ids == ("S1", "S2")
 
