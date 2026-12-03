@@ -1,5 +1,5 @@
 /**
- * Cart list container and row component rendered on `/shop/cart` (ADR-0038).
+ * Cart list container and row component rendered on `/shop/cart` (ADR-0040).
  */
 import { Trash2 } from "lucide-react";
 import type { ReactNode } from "react";

@@ -4,13 +4,13 @@
 - **Owner:** team
 - **Reviewers:** backend engineer, frontend engineer, contracts gatekeeper
 - **Last reviewed:** 2026-12-02
-- **Related:** [Requirements](../product/requirements.md) (FR-04, FR-06, FR-08, FR-09, FR-11, CST-03, CST-06, NFR-05, NFR-06, NFR-09), [ADR-0038](../decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md), [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md), [ADR-0009](../decisions/0009-demo-accounts-and-cookie-sessions.md), [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md), [ADR-0012](../decisions/0012-roles-v1.md), [ADR-0014](../decisions/0014-citations-to-order-context.md), [ADR-0029](../decisions/0029-rule-based-detectors-and-a-pre-send-check.md), [contracts v1 design](contracts-v1.md), [backend foundation design](backend-foundation.md), [shop UI design](shop-ui.md), [contract rules](../rules/contracts.md), [security and privacy rules](../rules/security-and-privacy.md), [UI rules](../rules/ui.md)
+- **Related:** [Requirements](../product/requirements.md) (FR-04, FR-06, FR-08, FR-09, FR-11, CST-03, CST-06, NFR-05, NFR-06, NFR-09), [ADR-0040](../decisions/0040-shop-demo-cart-ordering-and-mock-orders-schema.md), [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md), [ADR-0009](../decisions/0009-demo-accounts-and-cookie-sessions.md), [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md), [ADR-0012](../decisions/0012-roles-v1.md), [ADR-0014](../decisions/0014-citations-to-order-context.md), [ADR-0029](../decisions/0029-rule-based-detectors-and-a-pre-send-check.md), [contracts v1 design](contracts-v1.md), [backend foundation design](backend-foundation.md), [shop UI design](shop-ui.md), [contract rules](../rules/contracts.md), [security and privacy rules](../rules/security-and-privacy.md), [UI rules](../rules/ui.md)
 
 ## Summary
 
 This design extends the `backend` commerce database schema (`r0004`) around the full 100-order dataset in [mock_orders.json](../../data/knowledge/mock_orders.json), replaces the minimal `synthetic-dev-only-v1.json` catalog seed with `demo-accounts-v2.json` plus a deterministic relational loader reading `mock_orders.json` (mounted read-only in local Docker Compose without changing `backend/Dockerfile` or duplicating data), adds local static `.svg` product images under `frontend/public/images/products/`, and adds a PostgreSQL-backed customer shopping cart with simulated non-payment order placement and eligible `processing` order cancellation (`POST /v1/shop/orders/{order_id}/cancellations`) under `/shop`.
 
-This design implements [ADR-0038](../decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md) (accepted 2026-12-02).
+This design implements [ADR-0040](../decisions/0040-shop-demo-cart-ordering-and-mock-orders-schema.md) (accepted 2026-12-02).
 
 ## Goals and non-goals
 
@@ -54,7 +54,7 @@ Inspecting [mock_orders.json](../../data/knowledge/mock_orders.json) (2,507 line
 
 | Component | Responsibilities in this design |
 |---|---|
-| `contracts/` | Bump `backend.openapi.yaml` from `1.4.0` to `1.5.0` (compatible additive change per [CON-19](../rules/contracts.md#evolution)). Add `/v1/shop/cart` endpoints, `POST /v1/shop/orders`, optional `POST /v1/shop/orders/{order_id}/cancellations`, `ShopProductView.image_path`, and optional enriched fields on `ShopOrderView`, `ShipmentView`, and `RefundView`. Add `returned` and `payment_failed` to `OrderStatus.yaml` and `processing` to `RefundStatus.yaml`. Add example files and contract assertions. |
+| `contracts/` | Bump `backend.openapi.yaml` to `1.6.0` (compatible additive change per [CON-19](../rules/contracts.md#evolution)). Add `/v1/shop/cart` endpoints, `POST /v1/shop/orders`, optional `POST /v1/shop/orders/{order_id}/cancellations`, `ShopProductView.image_path`, and optional enriched fields on `ShopOrderView`, `ShipmentView`, and `RefundView`. Add `returned` and `payment_failed` to `OrderStatus.yaml` and `processing` to `RefundStatus.yaml`. Add example files and contract assertions. |
 | `backend` | Redesign the commerce schema in a new Alembic migration, update `TRUNCATE_EVERY_TABLE` and `supportiq_app` privileges, replace the commerce seed loader to ingest `data/knowledge/mock_orders.json` deterministically alongside internal demo accounts, implement cart and simulated order use cases with idempotency and audit logging, extend pseudonymization detectors for 4-digit `ORD-` IDs, carrier tracking prefixes, `TIKI-TXN-` IDs, and dot-formatted phones, and keep `OrderContext` strictly allow-listed and identifier-free. |
 | `frontend` | Add 15 local static product illustrations under `frontend/public/images/products/`, add a `ProductImage` design-system component with Storybook stories and axe tests ([UI-03, UI-04](../rules/ui.md#design-system-structure)), add `/shop/cart` and top-bar cart link with item count, add Add-to-cart controls on `/shop` and `/shop/products/{product_id}`, render VND amounts with shared formatters ([UI-29](../rules/ui.md#content)), display enriched order timelines/payment/warranty details on `/shop/orders/{order_id}` and `/console`, and remove the "The demo shop has no cart" notice. |
 | `ai-service` | No write endpoints, no tools, and no breaking changes. Accepts the new additive enum values in `OrderStatus` and `RefundStatus` via `OrderContext` (backward-compatible per [CON-19, CON-22](../rules/contracts.md#evolution)) and continues returning identifier-free citations ([ADR-0014](../decisions/0014-citations-to-order-context.md)). |
@@ -202,7 +202,7 @@ Every column belongs to an explicit data class ([SEC-01](../rules/security-and-p
 | Table | `supportiq_app` privileges | Notes |
 |---|---|---|
 | `products`, `product_source_aliases` | `SELECT` | Catalog is managed only by `supportiq_owner` seed/migrations |
-| `customers` | `SELECT` | Customer profiles remain read-only (`ADR-0038`) |
+| `customers` | `SELECT` | Customer profiles remain read-only (`ADR-0040`) |
 | `cart_items` | `SELECT, INSERT, UPDATE, DELETE` | Scoped strictly to authenticated caller's `customer_id` (`SEC-17`) |
 | `orders`, `order_lines`, `shipments` | `SELECT, INSERT` (plus column-scoped `UPDATE (order_status, can_cancel)` on `orders`) | Trigger `reject_disallowed_order_update` restricts `supportiq_app` updates strictly to `processing` (`can_cancel = true`) -> `cancelled`; no `DELETE` granted |
 | `shipment_events`, `refunds` | `SELECT` | Only seeded timeline events and refunds exist; neither AI nor staff nor customers mutate them (FR-06) |
@@ -394,7 +394,7 @@ sequenceDiagram
 
 ### Data and contracts
 
-All contract changes follow [CON-01](../rules/contracts.md#contract-first-process) and are backward-compatible ([CON-19](../rules/contracts.md#evolution)), bumping `contracts/backend.openapi.yaml` from `1.4.0` to `1.5.0`:
+All contract changes follow [CON-01](../rules/contracts.md#contract-first-process) and are backward-compatible ([CON-19](../rules/contracts.md#evolution)), bumping `contracts/backend.openapi.yaml` from `1.5.0` to `1.6.0`:
 
 #### New operations in `contracts/backend.openapi.yaml`
 
@@ -476,8 +476,8 @@ Following [TEST-01](../rules/testing.md#required-tests-per-change) and [TEST-26]
 
 Changes land in four small, independently reviewable PRs ([WF-11](../rules/workflow.md#pull-requests), [CON-01](../rules/contracts.md#contract-first-process)):
 
-1. **PR 1 — Design approval (this PR):** Review and resolve [Open questions](#open-questions), accept [ADR-0038](../decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md) (renumbering to `ADR-0039` if PR #77 merges first), mark `ADR-0013` as superseded, approve this design doc, and update `docs/product/requirements.md`, `docs/glossary.md`, and `docs/design/contracts-v1.md`.
-2. **PR 2 — Contracts (`contracts/`):** Bump `backend.openapi.yaml` to `1.5.0`, update `OrderStatus.yaml` and `RefundStatus.yaml`, add cart/order endpoints, examples, CHANGELOG entry, and contract tests; verify `pnpm run check` and `pnpm run check:mock`.
+1. **PR 1 — Design approval (this PR):** Review and resolve [Open questions](#open-questions), accept [ADR-0040](../decisions/0040-shop-demo-cart-ordering-and-mock-orders-schema.md), mark `ADR-0013` as superseded, approve this design doc, and update `docs/product/requirements.md`, `docs/glossary.md`, and `docs/design/contracts-v1.md`.
+2. **PR 2 — Contracts (`contracts/`):** Bump `backend.openapi.yaml` to `1.6.0`, update `OrderStatus.yaml` and `RefundStatus.yaml`, add cart/order endpoints, examples, CHANGELOG entry, and contract tests; verify `pnpm run check` and `pnpm run check:mock`.
 3. **PR 3 — Backend (`backend/`):** Add Alembic schema migration + `supportiq_app` privileges, replace commerce seed with `mock_orders.json` + `demo-accounts-v2.json` loader, implement cart and simulated order endpoints, extend pseudonymization detectors, regenerate contract models (`uv run datamodel-codegen`), and update unit/integration/Schemathesis tests.
 4. **PR 4 — Frontend (`frontend/`):** Add local SVG images in `frontend/public/images/products/`, add `ProductImage` to the design system with Storybook stories, update `UI-38` in `docs/rules/ui.md`, regenerate the TypeScript API client, implement `/shop/cart`, Add-to-cart, simulated order placement, VND formatting, and enriched order views, and update Playwright E2E tests.
 
@@ -485,7 +485,7 @@ Changes land in four small, independently reviewable PRs ([WF-11](../rules/workf
 
 ## Resolved decisions (approved 2026-12-02)
 
-1. **ADR numbering:** Kept `ADR-0038` (to be renumbered to `ADR-0039` only if PR #77 merges first).
+1. **ADR numbering:** Renumbered from `ADR-0038` to `ADR-0040` after `main` merged `ADR-0038` and `ADR-0039`.
 2. **Customer account linkage:** `"demo-customer"` outside the `customer-2`/`customer-3` slices (13 orders) links to `customer-1`; `ORD-1002`..`ORD-1006` (5 orders) link to `customer-2`; `ORD-1007`..`ORD-1011` (5 orders) link to `customer-3` (with `source_customer_code`, `recipient_name`, and `recipient_phone` preserved on `orders`), and all remaining `cust-*` orders link to deterministic `uuid5` `customers` rows without `accounts` rows (80 customers total).
 3. **Canonical product deduplication:** `PROD-1`..`PROD-100` deduplicate into 15 canonical catalog products with `product_source_aliases`.
 4. **Customer self-cancellation:** `POST /v1/shop/orders/{order_id}/cancellations` (`cancelShopOrder`) is included for the order owner when `order_status = 'processing'` and `can_cancel = true`.

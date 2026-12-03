@@ -68,6 +68,7 @@ class World:
     order_id: str
     cancellable_order_id: str
     ticket_id: str
+    suggestion_id: UUID
     other_ticket_id: str
     authority_ticket_id: str
     target_account_id: UUID
@@ -125,6 +126,7 @@ async def build_world(builder: DatabaseBuilder, password_hash: PasswordHash) -> 
     await builder.account(AccountSpec("manager"))
     admin = await builder.account(AccountSpec("admin"))
     await builder.account(AccountSpec("staff", login_name=LOGIN_NAME, password_hash=password_hash))
+    ticket_id, suggestion_id = await ticket_with_failed_suggestion(builder, customer_id, order_id)
     return World(
         tokens={
             "customer": await builder.session(customer_account, "customer"),
@@ -135,7 +137,8 @@ async def build_world(builder: DatabaseBuilder, password_hash: PasswordHash) -> 
         product_id=product_id,
         order_id=order_id,
         cancellable_order_id=cancellable_order_id,
-        ticket_id=await ticket_with_failed_suggestion(builder, customer_id, order_id),
+        ticket_id=ticket_id,
+        suggestion_id=suggestion_id,
         other_ticket_id=await builder.ticket(customer_id, order_id),
         authority_ticket_id=await builder.ticket(
             customer_id, order_id, TicketSpec(is_authority_required=True)
@@ -147,7 +150,7 @@ async def build_world(builder: DatabaseBuilder, password_hash: PasswordHash) -> 
 
 async def ticket_with_failed_suggestion(
     builder: DatabaseBuilder, customer_id: UUID, order_id: str
-) -> str:
+) -> tuple[str, UUID]:
     """Insert a ticket whose current suggestion ended unavailable.
 
     Args:
@@ -156,11 +159,11 @@ async def ticket_with_failed_suggestion(
         order_id: The customer's order.
 
     Returns:
-        The ticket ID.
+        The ticket ID and suggestion ID.
     """
     ticket_id = await builder.ticket(customer_id, order_id)
-    await builder.suggestion(ticket_id, FAILED_SUGGESTION)
-    return ticket_id
+    suggestion_id = await builder.suggestion(ticket_id, FAILED_SUGGESTION)
+    return ticket_id, suggestion_id
 
 
 def valid_calls(world: World) -> Mapping[str, Call]:
@@ -272,6 +275,11 @@ def _console_calls(world: World) -> Mapping[str, Call]:
             "POST", f"{console_ticket}/escalations", role="staff", key=KEY, body=ESCALATION
         ),
         # The current suggestion of `ticket_id` has no pending part, so this call gets `204`.
+        "getSuggestionDeveloperDetails": Call(
+            "GET",
+            f"{console_ticket}/suggestions/{world.suggestion_id}/developer-details",
+            role="staff",
+        ),
         "getSuggestionEvents": Call("GET", f"{console_ticket}/suggestion-events", role="staff"),
         "getConsoleKbDocumentVersion": Call("GET", KB_DOCUMENT_VERSION, role="staff"),
         "getConsoleReport": Call("GET", CONSOLE_REPORTS, role="manager", params=REPORT_PERIOD),

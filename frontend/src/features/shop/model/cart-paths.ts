@@ -1,5 +1,5 @@
 /**
- * The paths of the Cart screen (`/shop/cart`, ADR-0038).
+ * The paths of the Cart screen (`/shop/cart`, ADR-0040).
  */
 import { rootPathByArea } from "@/features/session";
 

@@ -1,0 +1,122 @@
+description: >-
+  The evaluation of one draft by the runtime judge. Every value is what the judge returned or
+  what the critical gates computed from it; nothing is inferred. A judge call that failed has no
+  evaluation: its trace stage says why. Data class: Confidential.
+type: object
+required:
+  - provider
+  - model
+  - verdict
+  - initial_verdict
+  - has_critical_gate_override
+  - scores
+  - has_critical_policy_violation
+  - can_pass_critical_gates
+  - regeneration_count
+  - execution_duration_ms
+  - evaluated_at
+  - final_decision
+properties:
+  provider:
+    type: string
+    minLength: 1
+    description: >-
+      The provider of the judge model, for example `google`. Data class: Internal.
+  model:
+    type: string
+    minLength: 1
+    description: >-
+      The judge model that answered, for example `gemini-2.5-flash`. Data class: Internal.
+  verdict:
+    $ref: ./JudgeVerdict.yaml
+    description: >-
+      The verdict of the last evaluation, after the critical gates. Data class: Internal.
+  initial_verdict:
+    $ref: ./JudgeVerdict.yaml
+    description: >-
+      The verdict that the judge returned for the last evaluation, before the critical gates.
+      Data class: Internal.
+  has_critical_gate_override:
+    type: boolean
+    description: >-
+      Whether the critical gates changed the verdict that the judge returned. Data class:
+      Internal.
+  scores:
+    $ref: ./JudgeScores.yaml
+    description: "The scores of the last evaluation. Data class: Internal."
+  has_critical_policy_violation:
+    type: boolean
+    description: >-
+      Whether the judge found a critical policy violation or an unauthorized commitment. Data
+      class: Internal.
+  can_pass_critical_gates:
+    type: boolean
+    description: >-
+      Whether the critical gates on factual grounding and policy compliance passed. Data class:
+      Internal.
+  insufficiency_type:
+    type: string
+    enum:
+      - missing_source_evidence
+      - missing_customer_info
+    description: >-
+      Why the verdict is `insufficient`. Present exactly when `verdict` is `insufficient`. Data
+      class: Internal.
+  issues:
+    type: array
+    maxItems: 5
+    items:
+      type: string
+      minLength: 1
+      maxLength: 160
+      description: "One issue that the judge named. Data class: Confidential."
+    description: >-
+      The issues that the judge named, at most five. Absent when it named none. Data class:
+      Confidential.
+  unsupported_claims:
+    type: array
+    maxItems: 5
+    items:
+      type: string
+      minLength: 1
+      maxLength: 160
+      description: "One claim of the draft that the judge found unsupported. Data class: Confidential."
+    description: >-
+      The claims of the draft that the judge found unsupported, at most five. Absent when it
+      found none. Data class: Confidential.
+  regeneration_count:
+    type: integer
+    minimum: 0
+    maximum: 1
+    description: >-
+      The number of regenerations that ran before the last evaluation, 0 or 1. Data class:
+      Internal.
+  execution_duration_ms:
+    type: integer
+    minimum: 0
+    description: >-
+      The time of every judge call of the request together, in milliseconds. Data class:
+      Internal.
+  evaluated_at:
+    $ref: ./Timestamp.yaml
+    description: "When the last evaluation ended. Data class: Internal."
+  final_decision:
+    type: string
+    enum:
+      - draft_ready
+      - abstained
+      - judge_rejected
+      - llm_unavailable
+    description: >-
+      What the pipeline did after the evaluation: `draft_ready` showed the draft, `abstained`
+      asked staff for information, `judge_rejected` discarded the draft after its one
+      regeneration, and `llm_unavailable` discarded it because the judge output was unusable.
+      Consumers show an unknown value as an unspecified decision (CON-22). Data class: Internal.
+  regeneration_attempts:
+    type: array
+    maxItems: 1
+    items:
+      $ref: ./RegenerationAttempt.yaml
+    description: >-
+      The regeneration that a `fail` verdict started, if any. Absent when none ran. Data class:
+      Confidential.

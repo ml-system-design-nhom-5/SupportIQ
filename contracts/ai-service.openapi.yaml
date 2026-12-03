@@ -1,13 +1,14 @@
 openapi: 3.1.0
 info:
   title: SupportIQ ai-service API
-  version: 1.1.0
+  version: 1.2.0
   description: |
     The contract between `backend` and `ai-service`: intent analysis, drafting with citations,
     KB document versions, and the versions of the loaded release. Version 1.0.0 is contract PR 1
     of the [contracts v1 design](../docs/design/contracts-v1.md) (revision 2). Version 1.1.0 adds
+    runtime judge evaluation, pipeline trace metadata, and judge reason codes. Version 1.2.0 adds
     non-identifying product line summaries (`OrderContext.items`) and `OrderContextField.order_items`
-    per [ADR-0039](../docs/decisions/0039-product-order-context-and-money-grounding.md). `backend`
+    per [ADR-0041](../docs/decisions/0041-product-order-context-and-money-grounding.md). `backend`
     is the only consumer; `frontend` never calls `ai-service`.
 
     ## Responsibility
@@ -76,7 +77,15 @@ info:
     Version 1.0.0 is the first version and has no earlier consumer. Compatible and breaking
     changes follow CON-19 and CON-20. Consumers ignore unknown response fields (CON-21) and map
     unknown enum values to a safe default (CON-22): an unknown draft status means manual
-    handling, and an unknown reason code is shown as an unspecified reason.
+    handling, and an unknown reason code is shown as an unspecified reason. Version 1.1.0 adds
+    the reason codes `judge_rejected` and `judge_flagged` of the
+    [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md), and the
+    optional `evaluation` and `pipeline_trace` of a draft outcome of the
+    [runtime LLM-as-a-Judge design](../docs/design/runtime-llm-evaluator.md): compatible new
+    enum values and response fields. Version 1.2.0 adds optional non-identifying product line
+    summaries (`OrderContext.items`) and `OrderContextField.order_items` per
+    [ADR-0041](../docs/decisions/0041-product-order-context-and-money-grounding.md) (additive
+    CON-19 change).
 servers:
   - url: /
     description: >-
@@ -193,6 +202,10 @@ paths:
                   $ref: ./examples/createDraft/llm-unavailable.json
                 grounding-failed:
                   $ref: ./examples/createDraft/grounding-failed.json
+                judge-rejected:
+                  $ref: ./examples/createDraft/judge-rejected.json
+                judge-flagged:
+                  $ref: ./examples/createDraft/judge-flagged.json
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '422':
@@ -499,7 +512,7 @@ components:
           $ref: '#/components/schemas/OrderContext'
           description: >-
             The allow-listed facts of the ticket's order, including optional non-identifying product
-            lines (`items`, ADR-0039). Absent when the ticket has no order, such as an imported
+            lines (`items`, ADR-0041). Absent when the ticket has no order, such as an imported
             ticket. Data class: Confidential.
         as_of:
           $ref: '#/components/schemas/Timestamp'
@@ -856,6 +869,15 @@ components:
             The LLM usage of this call. Present when the LLM answered at least once, also when
             its output was then rejected; absent when no LLM request was made or none was
             answered. Data class: Internal.
+        evaluation:
+          $ref: '#/components/schemas/JudgeEvaluation'
+          description: >-
+            The LLM-as-a-Judge evaluation of the draft when the judge ran. Data class:
+            Confidential.
+        pipeline_trace:
+          $ref: '#/components/schemas/PipelineTrace'
+          description: >-
+            The stage-by-stage execution trace of this drafting call. Data class: Confidential.
     Draft:
       description: >-
         An AI-proposed reply for the customer, made of segments with citations. Joined as
@@ -949,3 +971,21 @@ components:
           type: integer
           minimum: 0
           maximum: 10000000
+    JudgeScores:
+      $ref: ./schemas/JudgeScores.yaml
+    JudgeVerdict:
+      $ref: ./schemas/JudgeVerdict.yaml
+    JudgeCriterion:
+      $ref: ./schemas/JudgeCriterion.yaml
+    TraceValue:
+      $ref: ./schemas/TraceValue.yaml
+    TraceStageStatus:
+      $ref: ./schemas/TraceStageStatus.yaml
+    RegenerationAttempt:
+      $ref: ./schemas/RegenerationAttempt.yaml
+    JudgeEvaluation:
+      $ref: ./schemas/JudgeEvaluation.yaml
+    TraceStage:
+      $ref: ./schemas/TraceStage.yaml
+    PipelineTrace:
+      $ref: ./schemas/PipelineTrace.yaml

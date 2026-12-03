@@ -69,6 +69,11 @@ class Settings(BaseSettings):
     llm_max_output_tokens: Annotated[int, Field(ge=1)] = 1_024
     # The temperature of a draft, which only Gemini 2.5 models take; the value of `main`.
     llm_temperature: Annotated[float, Field(ge=0, le=_MAX_TEMPERATURE)] = 0.1
+    # Runtime LLM-as-a-Judge settings within the shared NFR-07 budget.
+    judge_attempt_timeout_ms: Annotated[int, Field(ge=1, le=_MAX_LLM_BUDGET_MS)] = 2_500
+    judge_min_regen_remaining_ms: Annotated[int, Field(ge=1, le=_MAX_LLM_BUDGET_MS)] = 4_000
+    judge_critical_score_min: Annotated[float, Field(ge=0.0, le=1.0)] = 0.7
+    judge_max_output_tokens: Annotated[int, Field(ge=1)] = 256
     # The number of top documents of an analysis, after validity and reranking (ADR-0005,
     # statement 2); the value of `main`.
     retrieval_top_k_documents: Annotated[int, Field(ge=1)] = 3
@@ -90,6 +95,10 @@ class Settings(BaseSettings):
     def _llm_values_fit_together(self) -> Self:
         if self.llm_attempt_timeout_ms > self.llm_budget_ms:
             raise _ATTEMPT_TIMEOUT_RULE.error()
+        if self.judge_attempt_timeout_ms > self.llm_budget_ms:
+            raise _JUDGE_TIMEOUT_RULE.error()
+        if self.judge_min_regen_remaining_ms > self.llm_budget_ms:
+            raise _JUDGE_REGEN_RULE.error()
         if self.llm_backoff_max_ms < self.llm_backoff_base_ms:
             raise _BACKOFF_MAXIMUM_RULE.error()
         prices = (
@@ -126,4 +135,14 @@ _BACKOFF_MAXIMUM_RULE = _SettingRule(
     "backoff_maximum_below_base",
     "The longest backoff must not be shorter than the first one",
     "llm_backoff_max_ms",
+)
+_JUDGE_TIMEOUT_RULE = _SettingRule(
+    "judge_timeout_above_budget",
+    "Judge attempt timeout must fit in the budget of the LLM step",
+    "judge_attempt_timeout_ms",
+)
+_JUDGE_REGEN_RULE = _SettingRule(
+    "judge_regen_above_budget",
+    "Judge minimum regeneration threshold must fit in the budget of the LLM step",
+    "judge_min_regen_remaining_ms",
 )

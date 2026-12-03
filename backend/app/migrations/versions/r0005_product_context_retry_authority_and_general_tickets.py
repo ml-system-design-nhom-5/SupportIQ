@@ -3,11 +3,11 @@
 Revision ID: 0005
 Revises: 0004
 
-Drops `tickets_shop_tickets_have_an_order` (ADR-0041), expands `suggestions_trigger_check`
+Drops `tickets_shop_tickets_have_an_order` (ADR-0043), expands `suggestions_trigger_check`
 with `retry_draft`, adds `ticket.authority_changed` to `audit_log_entries_event_type_check`,
 and replaces `reject_authority_flag_clearing()` so `tickets.is_authority_required` may clear
 only when a completed `intent_override` suggestion on an open assisted ticket concludes without
-`requires_authority` (ADR-0040).
+`requires_authority` (ADR-0042).
 """
 
 from alembic import op
@@ -18,7 +18,7 @@ branch_labels: str | None = None
 depends_on: str | None = None
 
 _UPGRADE = (
-    # ADR-0041: shop tickets may be general questions without an attached order.
+    # ADR-0043: shop tickets may be general questions without an attached order.
     "ALTER TABLE tickets DROP CONSTRAINT tickets_shop_tickets_have_an_order",
     # Support retrying a ready draft while keeping its effective intent.
     "ALTER TABLE suggestions DROP CONSTRAINT suggestions_trigger_check",
@@ -29,7 +29,7 @@ _UPGRADE = (
         )
     )
     """,
-    # ADR-0040: audit authority flag transitions.
+    # ADR-0042: audit authority flag transitions.
     "ALTER TABLE audit_log_entries DROP CONSTRAINT audit_log_entries_event_type_check",
     """
     ALTER TABLE audit_log_entries ADD CONSTRAINT audit_log_entries_event_type_check
@@ -42,7 +42,7 @@ _UPGRADE = (
             'order.placed', 'order.cancelled'
         ))
     """,
-    # ADR-0040: fail closed on every transition except a completed non-authority intent_override
+    # ADR-0042: fail closed on every transition except a completed non-authority intent_override
     # whose analysis and draft parts both concluded without `requires_authority`.
     """
     CREATE OR REPLACE FUNCTION reject_authority_flag_clearing()

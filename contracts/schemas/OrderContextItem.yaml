@@ -1,5 +1,5 @@
 description: >-
-  One non-identifying product line of the ticket's order sent to `ai-service` (ADR-0039). Never
+  One non-identifying product line of the ticket's order sent to `ai-service` (ADR-0041). Never
   carries `product_id` or `image_path` (SEC-04). Data class: Confidential.
 type: object
 additionalProperties: false

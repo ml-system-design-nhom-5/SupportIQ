@@ -1,5 +1,5 @@
 /**
- * The customer general-question flow on Support against the Prism mock (ADR-0041): open Support,
+ * The customer general-question flow on Support against the Prism mock (ADR-0043): open Support,
  * ask a question without attaching an order, view the question at `/shop/support/{ticket_id}`,
  * recover safely from a lost connection with `Idempotency-Key`, and verify 360 px mobile layout.
  */

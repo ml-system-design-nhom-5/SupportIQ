@@ -2,7 +2,7 @@
 
 `suggestions` reads and links ticket rows through these ports: it locks a ticket, makes a
 suggestion current, reads the message of a job, sets the authority flag, and clears it only
-when a completed `intent_override` finishes without `requires_authority` (ADR-0040).
+when a completed `intent_override` finishes without `requires_authority` (ADR-0042).
 """
 
 from collections.abc import AsyncIterator

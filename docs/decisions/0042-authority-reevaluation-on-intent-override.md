@@ -1,4 +1,4 @@
-# ADR-0040: Authority re-evaluation on explicit `intent_override`
+# ADR-0042: Authority re-evaluation on explicit `intent_override`
 
 - **Status:** Accepted
 - **Date:** 2026-12-03

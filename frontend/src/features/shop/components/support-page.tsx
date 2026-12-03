@@ -2,7 +2,7 @@
  * The Support screen (`/shop/support`, shop UI design): Ask a question button and every ticket
  * of the customer, newest first, with Show more messages while there is a next page (CON-14).
  * Order-attached rows open their order page at that ticket; general questions open
- * `/shop/support/{ticket_id}` (ADR-0041).
+ * `/shop/support/{ticket_id}` (ADR-0043).
  */
 import { Info, MessageSquarePlus } from "lucide-react";
 import { useState } from "react";

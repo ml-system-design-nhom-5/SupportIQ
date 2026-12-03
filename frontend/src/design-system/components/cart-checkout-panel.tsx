@@ -1,5 +1,5 @@
 /**
- * Simulated checkout panel of the shopping cart screen (ADR-0038).
+ * Simulated checkout panel of the shopping cart screen (ADR-0040).
  */
 import { CreditCard, Info } from "lucide-react";
 import type { ReactNode } from "react";

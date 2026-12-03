@@ -28,6 +28,7 @@ class OperationId(StrEnum):
     RECORD_TICKET_VIEW = "recordTicketView"
     CREATE_SUGGESTION = "createSuggestion"
     GET_SUGGESTION_EVENTS = "getSuggestionEvents"
+    GET_SUGGESTION_DEVELOPER_DETAILS = "getSuggestionDeveloperDetails"
     CREATE_REPLY_PROPOSAL = "createReplyProposal"
     SEND_REPLY = "sendReply"
     CREATE_ESCALATION = "createEscalation"

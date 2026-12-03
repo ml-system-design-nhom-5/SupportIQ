@@ -61,6 +61,7 @@ REASON_CODE_ORDER = tuple(
         "missing_information",
         "source_review_overdue",
         "grounding_failed",
+        "judge_rejected",
         "llm_unavailable",
         "llm_invalid_output",
         "budget_exceeded",
@@ -167,8 +168,10 @@ def requires_authority(
     """Tell whether a manager decides the request (FR-06, ESC-03).
 
     Two signals can only add the flag: a sensitive intent with a significant probability, even
-    when it is not first, and a term of the sensitive-term list. A staff choice replaces the
-    distribution. The LLM never sets the flag (contracts v1 design, Authority rule).
+    when it is not first, and a term of the sensitive-term list. The probability is the higher of
+    the pooled one and the peak in any window, so other sentences cannot dilute it (Window Voting
+    design, Authority check). A staff choice replaces the distribution. The LLM never sets the
+    flag (contracts v1 design, Authority rule).
 
     Args:
         message: The pseudonymized message. Confidential.
@@ -183,7 +186,8 @@ def requires_authority(
         sensitive = override in configuration.sensitive_intents
     else:
         sensitive = any(
-            distribution.probability_of(label) >= configuration.sensitive_intent_min_probability
+            distribution.highest_probability_of(label)
+            >= configuration.sensitive_intent_min_probability
             for label in configuration.sensitive_intents
         )
     return sensitive or any(

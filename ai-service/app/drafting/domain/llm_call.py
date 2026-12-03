@@ -8,9 +8,12 @@ send themselves (FR-04).
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import ClassVar, Protocol
+from typing import TYPE_CHECKING, ClassVar, Protocol
 
 from app.platform import AiServiceError, ErrorCode
+
+if TYPE_CHECKING:
+    from app.drafting.domain.judge import RegenerationFeedback
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,7 +37,7 @@ class PolicySource:
 
 @dataclass(frozen=True, slots=True)
 class OrderFact:
-    """One field of the order context that the LLM may cite (ADR-0014, ADR-0039).
+    """One field of the order context that the LLM may cite (ADR-0014, ADR-0041).
 
     Attributes:
         source_id: The identifier that the LLM writes to cite it.
@@ -68,6 +71,7 @@ class DraftRequest:
     policy_sources: tuple[PolicySource, ...]
     order_facts: tuple[OrderFact, ...]
     requires_authority: bool
+    regeneration_feedback: "RegenerationFeedback | None" = None
 
 
 @dataclass(frozen=True, slots=True)

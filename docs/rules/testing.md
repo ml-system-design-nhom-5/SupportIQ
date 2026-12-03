@@ -130,7 +130,7 @@ describe("DraftEditor", () => {
 
 - No code path sends a reply without a staff action.
 - A customer never sees a draft before staff send a reply.
-- No `ai-service`, `/v1/console/`, or `/v1/admin/` endpoint performs a refund, an order creation or change, or any other transaction; customer-initiated `/v1/shop/` cart and simulated order endpoints perform no real payment or refund and enforce the `customer` role and object-level ownership ([ADR-0038](../decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md), [SEC-17](security-and-privacy.md#authentication-and-authorization)).
+- No `ai-service`, `/v1/console/`, or `/v1/admin/` endpoint performs a refund, an order creation or change, or any other transaction; customer-initiated `/v1/shop/` cart and simulated order endpoints perform no real payment or refund and enforce the `customer` role and object-level ownership ([ADR-0040](../decisions/0040-shop-demo-cart-ordering-and-mock-orders-schema.md), [SEC-17](security-and-privacy.md#authentication-and-authorization)).
 - The AI abstains when no valid source supports the claims a draft would make.
 - Every draft segment that states a fact or a policy carries a citation of the right kind: a policy cites a valid KB document version, and a fact about the order cites a field of the order context sent with the request ([ADR-0014](../decisions/0014-citations-to-order-context.md)).
 - Mandatory escalation cases from the shared scenario set are routed correctly.

@@ -1,6 +1,6 @@
 /**
  * The product image frame: renders the local static product illustration and falls back to a
- * neutral icon if the image fails to load or no path is provided (UI-38, ADR-0038).
+ * neutral icon if the image fails to load or no path is provided (UI-38, ADR-0040).
  */
 import { cva } from "class-variance-authority";
 import { Box } from "lucide-react";

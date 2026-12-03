@@ -195,7 +195,7 @@ describe("The order chip (console UI design, Order chip)", () => {
     });
   });
 
-  it("shows order_items and formatted shipping_cost in order-items citation hints (ADR-0039)", async () => {
+  it("shows order_items and formatted shipping_cost in order-items citation hints (ADR-0041)", async () => {
     const { user, main } = await openWorkspace({ workspace: workspaceExample("order-items") });
     const [firstMarker, secondMarker] = within(main).getAllByRole("button", {
       name: "Order facts, from order records, not AI",

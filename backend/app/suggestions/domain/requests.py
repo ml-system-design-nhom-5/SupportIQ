@@ -10,7 +10,7 @@ def build_order_context(order: Order) -> OrderContext:
     """Keep only the allow-listed facts of an order (contracts v1 design, `OrderContext`).
 
     No identifier, no address, no image path, and no product description leaves backend (SEC-04,
-    ADR-0039).
+    ADR-0041).
 
     Args:
         order: The ticket's order.

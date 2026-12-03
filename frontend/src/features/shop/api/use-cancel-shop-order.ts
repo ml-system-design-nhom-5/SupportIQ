@@ -1,6 +1,6 @@
 /**
  * Cancel an eligible `processing` order (`cancelShopOrder`), carrying an `Idempotency-Key`
- * (TS-29, ERR-15, ADR-0038).
+ * (TS-29, ERR-15, ADR-0040).
  */
 import { useMutation, type UseMutationResult, useQueryClient } from "@tanstack/react-query";
 

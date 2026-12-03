@@ -31,7 +31,7 @@ class NoDraftStatus(StrEnum):
 
 @dataclass(frozen=True, slots=True, repr=False)
 class OrderContextItem:
-    """One purchased item of a ticket's order, without IDs or image paths (ADR-0039).
+    """One purchased item of a ticket's order, without IDs or image paths (ADR-0041).
 
     Confidential because `quantity` and `unit_price` belong to the order's items.
     """
@@ -325,6 +325,8 @@ class DraftOutcomeDetails:
         step_latencies: The time of each step of the call.
         mask_counts: The masks applied before the LLM call.
         llm_usage: The LLM usage, when the LLM answered.
+        evaluation: The LLM-as-a-Judge evaluation, when present.
+        pipeline_trace: The unified execution trace of all pipeline stages, when present.
     """
 
     reason_codes: tuple[AiReasonCode, ...]
@@ -334,6 +336,8 @@ class DraftOutcomeDetails:
     step_latencies: StepLatencies
     mask_counts: MaskCounts
     llm_usage: LlmUsage | None
+    evaluation: object | None = None
+    pipeline_trace: object | None = None
 
 
 @dataclass(frozen=True, slots=True, repr=False)

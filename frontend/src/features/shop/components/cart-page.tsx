@@ -1,5 +1,5 @@
 /**
- * The shopping cart and simulated demo checkout screen (`/shop/cart`, ADR-0038).
+ * The shopping cart and simulated demo checkout screen (`/shop/cart`, ADR-0040).
  */
 import { ShoppingCart } from "lucide-react";
 import { useState } from "react";

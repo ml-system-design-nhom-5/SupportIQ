@@ -182,7 +182,7 @@ describe("SupportPage", () => {
   });
 });
 
-describe("SupportPage, Ask a question (ADR-0041)", () => {
+describe("SupportPage, Ask a question (ADR-0043)", () => {
   it("validates message length, creates a general ticket without order_id, and updates the list", async () => {
     const { user, backend } = openSupportWith({
       tickets: [exampleAnswer(200, "listShopTickets", "empty"), { kind: "no_answer" }],

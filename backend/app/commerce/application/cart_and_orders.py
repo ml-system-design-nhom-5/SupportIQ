@@ -1,4 +1,4 @@
-"""The shop's cart, simulated checkout, and cancellation use cases (ADR-0038)."""
+"""The shop's cart, simulated checkout, and cancellation use cases (ADR-0040)."""
 
 from collections.abc import Callable
 from dataclasses import dataclass

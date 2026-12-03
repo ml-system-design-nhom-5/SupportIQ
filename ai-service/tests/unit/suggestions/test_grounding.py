@@ -245,3 +245,26 @@ def test_formatted_money_citation_accepts_canonical_variants_and_rejects_mismatc
         _rejection(_written("Your order total is $21.00 [S2].", "S2"), usd_request)
         == GROUNDING_FAILED
     )
+
+
+def test_a_grouped_citation_counts_as_one_citation_per_source() -> None:
+    grouped = _written("Your parcel is in_transit, deliveries take days [S1, S2].", "S1", "S2")
+    single = _written("Your parcel is in_transit, deliveries take days [S1] [S2].", "S1", "S2")
+
+    draft = check_draft(grouped, FULL_REQUEST, MAX_CHARS)
+
+    assert draft == check_draft(single, FULL_REQUEST, MAX_CHARS)
+    assert draft.segments[0].text == "Your parcel is in_transit, deliveries take days."
+    assert draft.segments[0].citation_ids == ("S1", "S2")
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        _written("Deliveries take a few days [S1, S9].", "S1", "S9"),
+        _written("Deliveries take a few days [S1,S2].", "S1"),
+        _written("Your refund is pending [S1, S3].", "S1", "S3"),
+    ],
+)
+def test_a_grouped_citation_fails_as_its_single_citations_would(written: WrittenDraft) -> None:
+    assert _rejection(written) == GROUNDING_FAILED

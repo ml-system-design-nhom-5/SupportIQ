@@ -1,6 +1,6 @@
 /**
  * The view models of the customer's PostgreSQL-backed shopping cart and simulated payment method
- * choices (ADR-0038), mapped from the contract (TS-09).
+ * choices (ADR-0040), mapped from the contract (TS-09).
  */
 import type { Money } from "@/design-system";
 import { requireMembers, toMoney } from "@/features/backend-requests";

@@ -1,4 +1,4 @@
-"""Redesign commerce schema around `mock_orders.json` and add shopping cart (ADR-0038).
+"""Redesign commerce schema around `mock_orders.json` and add shopping cart (ADR-0040).
 
 Revision ID: 0004
 Revises: 0003

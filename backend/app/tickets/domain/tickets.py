@@ -131,7 +131,7 @@ def build_new_shop_ticket(order_id: str | None, message: str) -> NewShopTicket:
     """Check what a customer sent, without changing it.
 
     An `order_id` that cannot be stored names no order, so the use case answers it like any
-    unknown order. Absence of `order_id` records a general support question (ADR-0041). A
+    unknown order. Absence of `order_id` records a general support question (ADR-0043). A
     message that cannot be stored would be lost, so it is an invalid request.
 
     Args:

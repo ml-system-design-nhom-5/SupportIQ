@@ -1,5 +1,5 @@
 /**
- * Shared add-to-cart control used on product cards and product detail pages (ADR-0038).
+ * Shared add-to-cart control used on product cards and product detail pages (ADR-0040).
  */
 import { AlertCircle, Check, ShoppingCart } from "lucide-react";
 

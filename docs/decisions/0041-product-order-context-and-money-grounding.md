@@ -1,9 +1,9 @@
-# ADR-0039: Order line product facts and currency-formatted amounts in `OrderContext`
+# ADR-0041: Order line product facts and currency-formatted amounts in `OrderContext`
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
 - **Deciders:** Team (approved on 2026-12-03)
-- **Related:** [Requirements](../product/requirements.md) (FR-02, FR-03, FR-09, NFR-04, NFR-06, ESC-04), [ADR-0010](0010-pseudonymization-and-egress-control.md), [ADR-0014](0014-citations-to-order-context.md), [ADR-0038](0038-shop-demo-cart-ordering-and-mock-orders-schema.md), [security rules](../rules/security-and-privacy.md#data-sent-to-llm-providers), [testing rules](../rules/testing.md#guardrail-tests), [design doc](../design/product-context-retry-draft-and-staff-recovery.md)
+- **Related:** [Requirements](../product/requirements.md) (FR-02, FR-03, FR-09, NFR-04, NFR-06, ESC-04), [ADR-0010](0010-pseudonymization-and-egress-control.md), [ADR-0014](0014-citations-to-order-context.md), [ADR-0040](0040-shop-demo-cart-ordering-and-mock-orders-schema.md), [security rules](../rules/security-and-privacy.md#data-sent-to-llm-providers), [testing rules](../rules/testing.md#guardrail-tests), [design doc](../design/product-context-retry-draft-and-staff-recovery.md)
 
 ## Context
 
@@ -11,7 +11,7 @@
 - Furthermore, `ai-service` strips all three monetary fields (`order_total`, `shipping_cost`, `refund_amount`) before building LLM prompt facts ([`ai-service` README](../../ai-service/README.md)), because `Money` encodes `amount_minor` in ISO 4217 minor units and no currency exponent table was included in a release yet.
 - As observed in live testing, when a customer asks about the specific shipping cost of their order (`TCK-1001`) or about the product(s) inside their order (`TCK-1002`), Gemini receives neither the ordered items nor the `shipping_cost` amount and therefore falls back to generic KB policy ranges or cannot cite order product facts.
 - At the same time, [FR-09](../product/requirements.md#4-functional-requirements), [NFR-06](../product/requirements.md#5-quality-requirements), and [SEC-04](../rules/security-and-privacy.md#data-sent-to-llm-providers) strictly forbid sending customer or personal data (`display_name`, `email`, `phone`, `shipping_address`, `recipient_name`, `recipient_phone`, `customer_id`, `order_id`, `product_id`, `tracking_code`, `transaction_id`, `destination`) to `ai-service` or external LLM providers.
-- Catalog `Product` records (`name`, `category`, `price`) are classified as `Public` in [ADR-0038](0038-shop-demo-cart-ordering-and-mock-orders-schema.md) and [contracts v1](../design/contracts-v1.md#simulated-commerce-data-owned-by-backend), and [ADR-0010](0010-pseudonymization-and-egress-control.md#detection) already excludes catalog product names from NER pseudonymization.
+- Catalog `Product` records (`name`, `category`, `price`) are classified as `Public` in [ADR-0040](0040-shop-demo-cart-ordering-and-mock-orders-schema.md) and [contracts v1](../design/contracts-v1.md#simulated-commerce-data-owned-by-backend), and [ADR-0010](0010-pseudonymization-and-egress-control.md#detection) already excludes catalog product names from NER pseudonymization.
 
 ## Decision drivers
 

@@ -1,4 +1,4 @@
-"""Format allow-listed order facts and ISO 4217 currency amounts for LLM prompts (ADR-0039)."""
+"""Format allow-listed order facts and ISO 4217 currency amounts for LLM prompts (ADR-0041)."""
 
 from datetime import UTC
 from types import MappingProxyType
@@ -7,7 +7,7 @@ from app.drafting import OrderFact
 from app.suggestions.domain.request import MoneyAmount, OrderFacts, OrderItemSummary
 
 # ISO 4217 minor-unit exponents for supported currencies. Unsupported currency codes return None so
-# an amount is safely omitted rather than mis-scaled (ADR-0039, statement 3).
+# an amount is safely omitted rather than mis-scaled (ADR-0041, statement 3).
 _MINOR_UNIT_EXPONENTS: MappingProxyType[str, int] = MappingProxyType(
     {
         "AUD": 2,

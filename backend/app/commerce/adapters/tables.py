@@ -2,7 +2,7 @@
 
 Products and source aliases are read-only for `supportiq_app`; `cart_items` is read/write
 scoped to the caller's customer ID; `orders`, `order_lines`, and `shipments` allow simulated
-demo inserts plus trigger-guarded `processing -> cancelled` updates (ADR-0038). Order IDs,
+demo inserts plus trigger-guarded `processing -> cancelled` updates (ADR-0040). Order IDs,
 tracking codes, transaction IDs, recipients, and everything about an order are Confidential;
 products are Public.
 """

@@ -1,4 +1,4 @@
-"""PostgreSQL persistence for shopping cart items and simulated demo orders (ADR-0038)."""
+"""PostgreSQL persistence for shopping cart items and simulated demo orders (ADR-0040)."""
 
 from datetime import datetime
 from uuid import UUID

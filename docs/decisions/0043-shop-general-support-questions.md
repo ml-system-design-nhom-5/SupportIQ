@@ -1,9 +1,9 @@
-# ADR-0041: General support questions on the shop Support page without a required order
+# ADR-0043: General support questions on the shop Support page without a required order
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
 - **Deciders:** Team
-- **Related:** [Requirements](../product/requirements.md) (FR-03, FR-04, FR-06, FR-08, FR-09, FR-11), [ADR-0010](0010-pseudonymization-and-egress-control.md), [ADR-0013](0013-shop-demo-with-read-only-catalog.md), [ADR-0014](0014-citations-to-order-context.md), [ADR-0038](0038-shop-demo-cart-ordering-and-mock-orders-schema.md), [ADR-0039](0039-product-order-context-and-money-grounding.md), [ADR-0040](0040-authority-reevaluation-on-intent-override.md), [shop general support questions design](../design/shop-general-support-questions.md), [shop UI design](../design/shop-ui.md), [backend foundation design](../design/backend-foundation.md), [contracts v1 design](../design/contracts-v1.md), [CON-19, CON-20](../rules/contracts.md#evolution), [SEC-17](../rules/security-and-privacy.md#authentication-and-authorization), [TEST-26](../rules/testing.md#guardrail-tests)
+- **Related:** [Requirements](../product/requirements.md) (FR-03, FR-04, FR-06, FR-08, FR-09, FR-11), [ADR-0010](0010-pseudonymization-and-egress-control.md), [ADR-0013](0013-shop-demo-with-read-only-catalog.md), [ADR-0014](0014-citations-to-order-context.md), [ADR-0040](0040-shop-demo-cart-ordering-and-mock-orders-schema.md), [ADR-0041](0041-product-order-context-and-money-grounding.md), [ADR-0042](0042-authority-reevaluation-on-intent-override.md), [shop general support questions design](../design/shop-general-support-questions.md), [shop UI design](../design/shop-ui.md), [backend foundation design](../design/backend-foundation.md), [contracts v1 design](../design/contracts-v1.md), [CON-19, CON-20](../rules/contracts.md#evolution), [SEC-17](../rules/security-and-privacy.md#authentication-and-authorization), [TEST-26](../rules/testing.md#guardrail-tests)
 
 ## Context
 
@@ -22,7 +22,7 @@
 1. **Direct general-support workflow (`NFR-11`, `UI-31`):** Asking a non-order question directly from `/shop/support` should take one click on **Ask a question**, typing the message, and submitting, without adding a multi-step wizard or requiring an order selection.
 2. **Single unified ticket history and API surface:** Customers should continue seeing all of their messages—both order-specific and general—in one chronological list (`GET /v1/shop/tickets`) with unified cursor pagination, rather than merging two separate endpoints in `frontend`.
 3. **Zero AI leakage and strict customer ownership (`ADR-0013`, `SEC-17`, `TEST-26`):** `ShopTicketView` continues to omit all AI output (`suggestion`, intent, confidence, draft, staff note, escalation), and `getShopTicket`, `listShopTickets`, and `createShopTicket` strictly scope access to the authenticated caller's `customer_id`.
-4. **Grounded AI assistance without order context (`FR-03`, `ADR-0014`, `ADR-0039`):** Orderless shop tickets run the standard `assisted` suggestion pipeline with `order_context` omitted. `ai-service` retrieves policy KB documents to draft grounded policy replies or abstains (`missing_information` / `low_confidence`), and staff keep full reply control (`FR-04`, `FR-06`, `ADR-0040`).
+4. **Grounded AI assistance without order context (`FR-03`, `ADR-0014`, `ADR-0041`):** Orderless shop tickets run the standard `assisted` suggestion pipeline with `order_context` omitted. `ai-service` retrieves policy KB documents to draft grounded policy replies or abstains (`missing_information` / `low_confidence`), and staff keep full reply control (`FR-04`, `FR-06`, `ADR-0042`).
 5. **Explicit contract coordination (`CON-19`, `CON-20`):** Making `ShopTicketView.order_id` optional removes a required response field under `CON-20` and therefore requires an explicit decision coordinated with `frontend` (the sole consumer of `/v1/shop/` in the monorepo).
 
 ## Considered options
@@ -46,7 +46,7 @@ flowchart LR
     UI -.->|"ShopTicketView: zero AI fields (ADR-0013, TEST-26)"| C
 ```
 
-1. **Lift the non-order support restriction (`ADR-0013`, [shop UI design](../design/shop-ui.md#non-goals)).** Support questions submitted from `/shop` are no longer required to reference an order or product. Order-specific messages sent from `/shop/orders/{order_id}` keep attaching `order_id` (and item context per `ADR-0039`), while general questions may be submitted directly from `/shop/support` without an order.
+1. **Lift the non-order support restriction (`ADR-0013`, [shop UI design](../design/shop-ui.md#non-goals)).** Support questions submitted from `/shop` are no longer required to reference an order or product. Order-specific messages sent from `/shop/orders/{order_id}` keep attaching `order_id` (and item context per `ADR-0041`), while general questions may be submitted directly from `/shop/support` without an order.
 2. **Contract update on `/v1/shop/tickets` (`CON-19`, `CON-20`).** In `contracts/backend.openapi.yaml`:
    - `CreateShopTicketRequest.order_id` becomes optional (`required: [message]`). Omitting `order_id` creates a general support ticket with no attached order; sending a non-empty `order_id` verifies customer ownership (`404 not-found` otherwise).
    - `ShopTicketView.order_id` becomes optional (`required: [ticket_id, message, created_at, customer_status]`) and is omitted per `CON-12` when the ticket has no attached order. When `listShopTickets` is called with the `order_id` query filter, every returned item belongs to that order and carries `order_id`.
@@ -55,7 +55,7 @@ flowchart LR
 4. **Shop UI on `/shop/support` and `/shop/support/{ticket_id}` (`UI-24`, `UI-25`, `UI-30`, `SEC-22`).**
    - `/shop/support` adds an **Ask a question** button in `PageHeader` opening a modal `FormDialog` containing a 1–2,000-character message box, clear expectation text (*"Each message gets one reply from a person on our support team."*), `Idempotency-Key` retry safety, and unknown-outcome banner handling identical to `OrderSupportSection`—with no required order or item field.
    - `SupportTicketRow` keeps a uniform `RowList` of links: order-attached tickets navigate to `/shop/orders/{order_id}#ticket-{ticket_id}`, while general tickets show `"General question"` in their metadata and navigate to `/shop/support/{ticket_id}` backed by `getShopTicket` (`useShopTicket` with `refetchOnWindowFocus: true`), rendering the full customer message and `"Reply from support"` (or `"No reply yet..."`).
-5. **AI pipeline and console behavior unchanged in guarantees (`FR-04`, `FR-06`, `ADR-0040`).** Orderless shop tickets follow `default_handling_mode` (`assisted`), pseudonymize the customer message, invoke `ai-service` with `order_context` omitted, and allow staff (or managers when authority is required) to review and send replies in `/console` (`"No order attached"` in the header). `ShopTicketView` never exposes AI fields.
+5. **AI pipeline and console behavior unchanged in guarantees (`FR-04`, `FR-06`, `ADR-0042`).** Orderless shop tickets follow `default_handling_mode` (`assisted`), pseudonymize the customer message, invoke `ai-service` with `order_context` omitted, and allow staff (or managers when authority is required) to review and send replies in `/console` (`"No order attached"` in the header). `ShopTicketView` never exposes AI fields.
 
 ## Consequences
 
@@ -68,7 +68,7 @@ flowchart LR
 ### Negative
 
 - Removing `order_id` from `ShopTicketView.required` is a coordinated `CON-20` response relaxation requiring regenerated `frontend` TypeScript types, updated schema assertions, and updated OpenAPI examples.
-- General tickets that omit an order cannot cite order-specific facts (`OrderContext` absent), so questions that turn out to depend on an unmentioned order will still abstain with `missing_information` or let staff check `other_orders` in `/console` or reply manually (`ADR-0040`).
+- General tickets that omit an order cannot cite order-specific facts (`OrderContext` absent), so questions that turn out to depend on an unmentioned order will still abstain with `missing_information` or let staff check `other_orders` in `/console` or reply manually (`ADR-0042`).
 - Dropping `tickets_shop_tickets_have_an_order` requires updating any backend schema/constraint integration tests that previously assumed every `source = 'shop'` ticket had a non-null `order_id`.
 
 ### Follow-ups

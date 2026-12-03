@@ -1,4 +1,4 @@
-"""The shop's catalog, shopping cart, and simulated order routes (ADR-0038)."""
+"""The shop's catalog, shopping cart, and simulated order routes (ADR-0040)."""
 
 from dataclasses import dataclass
 from http import HTTPStatus

@@ -4,11 +4,11 @@
 - **Owner:** team
 - **Reviewers:** backend engineer, ai-service engineer, frontend engineer, contracts gatekeeper (approved on 2026-12-03)
 - **Last reviewed:** 2026-12-03
-- **Related:** [Requirements](../product/requirements.md) (FR-01 to FR-06, FR-09, NFR-04 to NFR-09, NFR-11, ESC-01 to ESC-05), [ADR-0005](../decisions/0005-intent-independent-retrieval.md), [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md), [ADR-0014](../decisions/0014-citations-to-order-context.md), [ADR-0038](../decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md), [ADR-0039](../decisions/0039-product-order-context-and-money-grounding.md) (Proposed), [ADR-0040](../decisions/0040-authority-reevaluation-on-intent-override.md) (Proposed), [contract rules](../rules/contracts.md#contract-first-process), [security rules](../rules/security-and-privacy.md), [UI rules](../rules/ui.md#console-interaction)
+- **Related:** [Requirements](../product/requirements.md) (FR-01 to FR-06, FR-09, NFR-04 to NFR-09, NFR-11, ESC-01 to ESC-05), [ADR-0005](../decisions/0005-intent-independent-retrieval.md), [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md), [ADR-0014](../decisions/0014-citations-to-order-context.md), [ADR-0040](../decisions/0040-shop-demo-cart-ordering-and-mock-orders-schema.md), [ADR-0041](../decisions/0041-product-order-context-and-money-grounding.md) (Accepted), [ADR-0042](../decisions/0042-authority-reevaluation-on-intent-override.md) (Accepted), [contract rules](../rules/contracts.md#contract-first-process), [security rules](../rules/security-and-privacy.md), [UI rules](../rules/ui.md#console-interaction)
 
 ## Summary
 
-This design covers three coordinated improvements requested after live stack testing on simulated orders while keeping every [FR-04, FR-06, and FR-09](../product/requirements.md#4-functional-requirements) guardrail intact. First, under [ADR-0039](../decisions/0039-product-order-context-and-money-grounding.md), `backend` sends non-identifying product line summaries (`OrderContext.items`) and `ai-service` formats both item prices and order/shipping/refund `Money` amounts using an ISO 4217 minor-unit mapping so Gemini can answer product-specific and shipping-cost questions with verifiable citations (no customer PII or IDs leave `backend`). Second, `/console` gains a **Retry draft** action (`retry_draft`) allowing staff or managers to regenerate a fresh draft when a ready draft already exists, without misrecording an intent override. Third, `/console` unlocks the manual reply editor during `low_confidence` (`choose_intent`) so staff can reply manually without waiting for an intent choice, and under [ADR-0040](../decisions/0040-authority-reevaluation-on-intent-override.md), an explicit `intent_override` re-evaluates `tickets.is_authority_required` on completion so benign questions falsely flagged by low-probability model spillover can be unblocked after staff confirmation.
+This design covers three coordinated improvements requested after live stack testing on simulated orders while keeping every [FR-04, FR-06, and FR-09](../product/requirements.md#4-functional-requirements) guardrail intact. First, under [ADR-0041](../decisions/0041-product-order-context-and-money-grounding.md), `backend` sends non-identifying product line summaries (`OrderContext.items`) and `ai-service` formats both item prices and order/shipping/refund `Money` amounts using an ISO 4217 minor-unit mapping so Gemini can answer product-specific and shipping-cost questions with verifiable citations (no customer PII or IDs leave `backend`). Second, `/console` gains a **Retry draft** action (`retry_draft`) allowing staff or managers to regenerate a fresh draft when a ready draft already exists, without misrecording an intent override. Third, `/console` unlocks the manual reply editor during `low_confidence` (`choose_intent`) so staff can reply manually without waiting for an intent choice, and under [ADR-0042](../decisions/0042-authority-reevaluation-on-intent-override.md), an explicit `intent_override` re-evaluates `tickets.is_authority_required` on completion so benign questions falsely flagged by low-probability model spillover can be unblocked after staff confirmation.
 
 ## Goals and non-goals
 
@@ -40,14 +40,17 @@ This design covers three coordinated improvements requested after live stack tes
 
 | Component | Changes |
 |---|---|
-| `contracts/` | Bump `ai-service.openapi.yaml` (`1.1.0`) and `backend.openapi.yaml` (`1.6.0`); extend [`OrderContext.yaml`](../../contracts/schemas/OrderContext.yaml) (`items`), [`OrderContextField.yaml`](../../contracts/schemas/OrderContextField.yaml) (`order_items`), `TicketAction` (`retry_draft`), `SuggestionTrigger` (`retry_draft`), `CreateSuggestionRequest` (`is_draft_retry`), `AuditEventType` (`ticket.authority_changed` in internal audit docs), examples, and `CHANGELOG.md` (`CON-01`). |
+| `contracts/` | Bump `ai-service.openapi.yaml` (`1.2.0`) and `backend.openapi.yaml` (`1.7.0`); extend [`OrderContext.yaml`](../../contracts/schemas/OrderContext.yaml) (`items`), [`OrderContextField.yaml`](../../contracts/schemas/OrderContextField.yaml) (`order_items`), `TicketAction` (`retry_draft`), `SuggestionTrigger` (`retry_draft`), `CreateSuggestionRequest` (`is_draft_retry`), `AuditEventType` (`ticket.authority_changed` in internal audit docs), examples, and `CHANGELOG.md` (`CON-01`). |
+
+| Component | Change summary |
+|---|---|
 | `ai-service/` | Validate and ingest `OrderContext.items`; add ISO 4217 minor-unit exponent mapping for `Money` formatting (`shipping_cost`, `order_total`, `refund_amount`, `unit_price`); emit `order_items` and money `OrderFact`s in `_order_facts`; update `grounding.py` matching for `order_items` and formatted amounts; author prompt version `grounded-v5` instructing Gemini how to cite product lines and amounts; pack and gate a new release manifest (`DATA-56`, `DATA-57`). |
-| `backend/` | Regenerate Pydantic models from contracts; enrich `OrderContext` in `build_order_context` / `CommerceGateway` with non-identifying catalog categories + `OrderLine` items (`product_name`, `category`, `quantity`, `unit_price`); populate `CitationView.value` for `order_items`; implement `retry_draft` in `Suggestion.can_retry_draft` / `TicketAction` / `plan_requested_suggestion` / `CreateSuggestion`; update `JobRunner` authority update rule per [ADR-0040](../decisions/0040-authority-reevaluation-on-intent-override.md) with new DB migration replacing the unconditional sticky trigger and adding `retry_draft` trigger enum + `ticket.authority_changed` audit event. |
+| `backend/` | Regenerate Pydantic models from contracts; enrich `OrderContext` in `build_order_context` / `CommerceGateway` with non-identifying catalog categories + `OrderLine` items (`product_name`, `category`, `quantity`, `unit_price`); populate `CitationView.value` for `order_items`; implement `retry_draft` in `Suggestion.can_retry_draft` / `TicketAction` / `plan_requested_suggestion` / `CreateSuggestion`; update `JobRunner` authority update rule per [ADR-0042](../decisions/0042-authority-reevaluation-on-intent-override.md) with new DB migration replacing the unconditional sticky trigger and adding `retry_draft` trigger enum + `ticket.authority_changed` audit event. |
 | `frontend/` | Regenerate/update API contract types; add `retry_draft` to `TicketAction` and render a **Retry draft** action button in `DraftReplyPanel` / `DraftPanelHeader` (or secondary action next to `Edit draft` / `Reject draft`) showing `outdatedDraft` while regenerating (`UI-22`); render `WritingTools` in `NoDraftPanel` for `choose_intent` and remove the client-side `isIntentChoiceNeeded` send block; add `order_items` to [`order-citation.ts`](../../frontend/src/features/console/model/order-citation.ts). |
 
 ### Flow
 
-#### Flow 1: Order item enrichment and money grounding (`ADR-0039`)
+#### Flow 1: Order item enrichment and money grounding (`ADR-0041`)
 
 ```mermaid
 sequenceDiagram
@@ -92,7 +95,7 @@ sequenceDiagram
     end
 ```
 
-#### Flow 3: Manual reply under `choose_intent` and authority re-evaluation (`ADR-0040`)
+#### Flow 3: Manual reply under `choose_intent` and authority re-evaluation (`ADR-0042`)
 
 ```mermaid
 sequenceDiagram
@@ -128,7 +131,7 @@ sequenceDiagram
        - `quantity`: integer (`minimum: 1`, `maximum: 99`), data class: Confidential.
        - `unit_price`: `$ref: './Money.yaml'`, data class: Confidential.
    - [`OrderContextField.yaml`](../../contracts/schemas/OrderContextField.yaml): add enum member `order_items`.
-2. **`backend.openapi.yaml` (`1.6.0`, `CON-19` additive):**
+2. **`backend.openapi.yaml` (`1.7.0`, `CON-19` additive):**
    - Re-exports updated `OrderContext` and `OrderContextField` (`order_items`).
    - `OrderContextCitationView.value` already uses `oneOf: [string, Money]`; for `field: "order_items"`, `backend` emits a formatted summary string of the sent `items` (e.g., `"Mini Rechargeable Desktop Fan x 1 (210,000 VND); Anker Power Bank x 2 (890,000 VND)"`).
    - `TicketAction`: add `retry_draft`. Computed in `allowed_actions` exactly when `ticket.status == "open"`, `ticket.handling_mode == "assisted"`, no part is `pending`, and `suggestion.ready_draft is not None` (`staff` and `manager`).
@@ -137,7 +140,7 @@ sequenceDiagram
      - Validation rule: setting both `intent_override` and `is_draft_retry: true` returns `422 invalid-request`.
      - Calling `{}` (neither field set) remains failure-recovery `retry` (`allowed_actions` requires `retry_suggestion`; returns `422 invalid-request` otherwise).
      - Calling `{ "is_draft_retry": true }` requires `retry_draft` in `allowed_actions`; returns `409 suggestion-pending` if a part is `pending`, `409 invalid-ticket-state` if not `open` or `manual`, and `422 invalid-request` if no ready draft exists.
-   - Update `createSuggestion` and `TicketWorkspace.is_authority_required` descriptions per [ADR-0040](../decisions/0040-authority-reevaluation-on-intent-override.md).
+   - Update `createSuggestion` and `TicketWorkspace.is_authority_required` descriptions per [ADR-0042](../decisions/0042-authority-reevaluation-on-intent-override.md).
 3. **Database schema (`backend` migration):**
    - Extend `suggestions.trigger` check constraint / enum (whichever PostgreSQL type enforces `SuggestionTrigger`) with `retry_draft`.
    - Replace the existing unconditional `true -> false` trigger on `tickets.is_authority_required` ([backend foundation design](../design/backend-foundation.md#database-roles-and-privileges)) so `true -> false` is permitted only on `open` tickets whose `current_suggestion_id` points to a `suggestions` row with `trigger = 'intent_override'` having a completed non-pending result (`ready` / `draft_ready` / `abstained` / `escalation_recommended`) that did not carry `requires_authority`.
@@ -180,17 +183,17 @@ sequenceDiagram
 
 ## Security and privacy
 
-- **Data classes (`SEC-01`, `SEC-03`):** `OrderContext.items` is Confidential when linked to an order (`product_name`, `quantity`, `unit_price`) and Public for `category`; customer profile fields (`display_name`, `email`, `phone`, `shipping_address`, `recipient_*`), `order_id`, and `product_id` are never included (`SEC-04`, `SEC-05`, [ADR-0039](../decisions/0039-product-order-context-and-money-grounding.md)).
+- **Data classes (`SEC-01`, `SEC-03`):** `OrderContext.items` is Confidential when linked to an order (`product_name`, `quantity`, `unit_price`) and Public for `category`; customer profile fields (`display_name`, `email`, `phone`, `shipping_address`, `recipient_*`), `order_id`, and `product_id` are never included (`SEC-04`, `SEC-05`, [ADR-0041](../decisions/0041-product-order-context-and-money-grounding.md)).
 - **Role enforcement (`SEC-16`, `SEC-18`):** `backend` remains the sole authority enforcement point. Re-evaluating `is_authority_required` never overrides `sensitive_terms` or sensitive `intent_override` choices, and never opens a `pending` race window (`TEST-26`).
 
 ## Rollout
 
 Follow the strict component and contract order (`CON-01`):
 
-1. Review and approve [ADR-0039](../decisions/0039-product-order-context-and-money-grounding.md), [ADR-0040](../decisions/0040-authority-reevaluation-on-intent-override.md), and this design doc.
+1. Review and approve [ADR-0041](../decisions/0041-product-order-context-and-money-grounding.md), [ADR-0042](../decisions/0042-authority-reevaluation-on-intent-override.md), and this design doc.
 2. Contract PR (`contracts/`): update `ai-service.openapi.yaml`, `backend.openapi.yaml`, schemas, examples, and `CHANGELOG.md`; verify `pnpm run check` and `pnpm run check:mock`.
 3. `ai-service` + release PR: implement `items`, currency formatting, grounding updates, and new prompt version; run offline evaluation gate (`DATA-57`) and publish a new release archive (`ADR-0030`) with `pinned-release.txt` updated.
-4. `backend` PR: regenerate models, apply PostgreSQL migration, implement `build_order_context` enrichment, `retry_draft`, and `ADR-0040` authority re-evaluation + audit log; pass `ruff`, `pyright`, `lint-imports`, and full `pytest`.
+4. `backend` PR: regenerate models, apply PostgreSQL migration, implement `build_order_context` enrichment, `retry_draft`, and `ADR-0042` authority re-evaluation + audit log; pass `ruff`, `pyright`, `lint-imports`, and full `pytest`.
 5. `frontend` PR: regenerate client types, implement `Retry draft` button/state, `choose_intent` manual `WritingTools`, and `order_items` citation formatter; update UI rules/design doc and mockups; pass `pnpm run check` and `pnpm test`.
 
 ## Open questions

@@ -1,2 +1,2 @@
-release_id=release-2026-12-01-01
-archive_size_bytes=324316408
+release_id=release-2026-12-02-01
+archive_size_bytes=324317193

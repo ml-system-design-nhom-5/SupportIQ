@@ -1,7 +1,7 @@
 /**
  * One ticket on the Support screen: an excerpt of the message, the ticket ID, the order ID or
  * "General question", the time, and the status. Order-attached rows open their order page at that
- * ticket; general questions open `/shop/support/{ticket_id}` (ADR-0041).
+ * ticket; general questions open `/shop/support/{ticket_id}` (ADR-0043).
  */
 import {
   Identifier,

@@ -27,7 +27,7 @@ class MoneyAmount:
 
 @dataclass(frozen=True, slots=True)
 class OrderItemSummary:
-    """One non-identifying product line of an order (ADR-0039).
+    """One non-identifying product line of an order (ADR-0041).
 
     Attributes:
         product_name: The catalog product name on the order line. Confidential in context.

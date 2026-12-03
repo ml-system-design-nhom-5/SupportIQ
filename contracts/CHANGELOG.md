@@ -4,25 +4,25 @@ All notable changes to the contracts in this folder. The format follows [Keep a 
 
 ## `backend.openapi.yaml`
 
-### [1.6.0] - 2026-12-03
+### [1.7.0] - 2026-12-03
 
-Implements [ADR-0039](../docs/decisions/0039-product-order-context-and-money-grounding.md), [ADR-0040](../docs/decisions/0040-authority-reevaluation-on-intent-override.md), [ADR-0041](../docs/decisions/0041-shop-general-support-questions.md), the [product order context, `Retry draft`, and staff recovery design](../docs/design/product-context-retry-draft-and-staff-recovery.md), and the [general support questions design](../docs/design/shop-general-support-questions.md). Combines additive changes (CON-19) with one coordinated response relaxation under CON-20 (`ShopTicketView.order_id` optional for general tickets, consumed alongside `frontend` in the same monorepo).
+Implements [ADR-0041](../docs/decisions/0041-product-order-context-and-money-grounding.md), [ADR-0042](../docs/decisions/0042-authority-reevaluation-on-intent-override.md), [ADR-0043](../docs/decisions/0043-shop-general-support-questions.md), the [product order context, `Retry draft`, and staff recovery design](../docs/design/product-context-retry-draft-and-staff-recovery.md), and the [general support questions design](../docs/design/shop-general-support-questions.md). Combines additive changes (CON-19) with one coordinated response relaxation under CON-20 (`ShopTicketView.order_id` optional for general tickets, consumed alongside `frontend` in the same monorepo).
 
 #### Added
 
-- `OrderContextField.order_items`, `OrderItemsSummary` in `OrderFactValue`, and example `getConsoleTicket/order-items.json` for product-line `order_context` citations (ADR-0039).
+- `OrderContextField.order_items`, `OrderItemsSummary` in `OrderFactValue`, and example `getConsoleTicket/order-items.json` for product-line `order_context` citations (ADR-0041).
 - `TicketAction.retry_draft`, `SuggestionTrigger.retry_draft`, `CreateSuggestionRequest.is_draft_retry`, `TicketWorkspace.allowed_actions` (`maxItems: 6`), and example `createSuggestion/retry-draft.json` to regenerate a ready draft without altering `intent_override`.
-- General-question examples `createShopTicket/general-created.json`, `getShopTicket/general-received.json`, and `listShopTickets/mixed-page.json` (ADR-0041).
+- General-question examples `createShopTicket/general-created.json`, `getShopTicket/general-received.json`, and `listShopTickets/mixed-page.json` (ADR-0043).
 
 #### Changed
 
-- `CreateShopTicketRequest.order_id` and `ShopTicketView.order_id` are now optional so `/shop/support` can create and display general support questions without requiring an order (ADR-0041); `createShopTicket`, `listShopTickets`, and `shop` tag descriptions updated accordingly.
-- `createSuggestion`, `InvalidSuggestionRequest`, `TicketSummary.is_authority_required`, and `TicketWorkspace.is_authority_required` descriptions updated for `is_draft_retry` and completed `intent_override` authority re-evaluation (ADR-0040).
-- `info.version` bumped to `1.6.0`.
+- `CreateShopTicketRequest.order_id` and `ShopTicketView.order_id` are now optional so `/shop/support` can create and display general support questions without requiring an order (ADR-0043); `createShopTicket`, `listShopTickets`, and `shop` tag descriptions updated accordingly.
+- `createSuggestion`, `InvalidSuggestionRequest`, `TicketSummary.is_authority_required`, and `TicketWorkspace.is_authority_required` descriptions updated for `is_draft_retry` and completed `intent_override` authority re-evaluation (ADR-0042).
+- `info.version` bumped to `1.7.0`.
 
-### [1.5.0] - 2026-12-02
+### [1.6.0] - 2026-12-02
 
-Implements [ADR-0038](../docs/decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md) and the [shop cart and commerce redesign](../docs/design/shop-cart-and-commerce-redesign.md): adds local `image_path` on catalog products, a PostgreSQL-backed customer cart, customer-only simulated order creation and eligible `processing` order cancellation, and optional mock-order fields on orders, lines, shipments, and refunds. All changes are additive and compatible (CON-19). `ai-service`, `/v1/console/`, and `/v1/admin/` remain read-only on commerce data (FR-04, FR-06).
+Implements [ADR-0040](../docs/decisions/0040-shop-demo-cart-ordering-and-mock-orders-schema.md) and the [shop cart and commerce redesign](../docs/design/shop-cart-and-commerce-redesign.md): adds local `image_path` on catalog products, a PostgreSQL-backed customer cart, customer-only simulated order creation and eligible `processing` order cancellation, and optional mock-order fields on orders, lines, shipments, and refunds. All changes are additive and compatible (CON-19). `ai-service`, `/v1/console/`, and `/v1/admin/` remain read-only on commerce data (FR-04, FR-06).
 
 #### Added
 
@@ -36,7 +36,18 @@ Implements [ADR-0038](../docs/decisions/0038-shop-demo-cart-ordering-and-mock-or
 
 #### Changed
 
-- `info.version` bumped to `1.5.0`, and `info.description` and `shop` tag updated for ADR-0038.
+- `info.version` bumped to `1.6.0`, and `info.description` and `shop` tag updated for ADR-0040.
+
+### [1.5.0] - 2026-12-02
+
+Adds the runtime judge of the [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md) and the developer details of the [developer observability design](../docs/design/developer-observability.md). The change is compatible (CON-19): new enum values in responses, which consumers map to an unspecified reason (CON-22), new schemas, and one new operation.
+
+#### Added
+
+- `judge_rejected` in `AiReasonCode`: the runtime judge rejected the draft after its one regeneration, although the draft passed the grounding check.
+- `judge_flagged` in `AiReasonCode`: a warning only; the runtime judge flagged the draft for staff attention.
+- `getSuggestionDeveloperDetails` (`GET /v1/console/tickets/{ticket_id}/suggestions/{suggestion_id}/developer-details`), for `staff` and `manager`, with the schema `SuggestionDeveloperDetails` and the examples `getSuggestionDeveloperDetails/ready.json` and `getSuggestionDeveloperDetails/regenerated.json`.
+- The schemas `JudgeEvaluation`, `JudgeScores`, `JudgeVerdict`, `JudgeCriterion`, `RegenerationAttempt`, `PipelineTrace`, `TraceStage`, `TraceStageStatus`, and `TraceValue`. Their enum values are `lower_snake_case` (CON-18), and an absent field replaces `null` (CON-08). A `RegenerationAttempt` holds the length of a rejected draft, never its text (ESC-05).
 
 ### [1.4.0] - 2026-11-29
 
@@ -148,9 +159,9 @@ Contract PR 2. The first version of the `frontend` ↔ `backend` contract, for t
 
 ## `ai-service.openapi.yaml`
 
-### [1.1.0] - 2026-12-03
+### [1.2.0] - 2026-12-03
 
-Implements [ADR-0039](../docs/decisions/0039-product-order-context-and-money-grounding.md). Compatible additive extension (CON-19): zero customer PII or internal identifiers leave `backend`.
+Implements [ADR-0041](../docs/decisions/0041-product-order-context-and-money-grounding.md). Compatible additive extension (CON-19): zero customer PII or internal identifiers leave `backend`.
 
 #### Added
 
@@ -159,7 +170,17 @@ Implements [ADR-0039](../docs/decisions/0039-product-order-context-and-money-gro
 
 #### Changed
 
-- `info.version` bumped to `1.1.0`, and `info.description` and `SuggestionRequest.order_context` descriptions updated for ADR-0039.
+- `info.version` bumped to `1.2.0`, and `info.description` and `SuggestionRequest.order_context` descriptions updated for ADR-0041.
+
+### [1.1.0] - 2026-12-02
+
+Adds the runtime judge of the [runtime LLM-as-a-Judge design](../docs/design/runtime-llm-evaluator.md) and the [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md). The change is compatible (CON-19): new enum values and optional response fields.
+
+#### Added
+
+- `judge_rejected` in `AiReasonCode`, and the example `createDraft/judge-rejected.json`.
+- `judge_flagged` in `AiReasonCode`, a warning only, and the example `createDraft/judge-flagged.json`.
+- The optional `evaluation` (`JudgeEvaluation`) and `pipeline_trace` (`PipelineTrace`) of `DraftReadyOutcome` and `NoDraftOutcome`, with the schemas `JudgeScores`, `JudgeVerdict`, `JudgeCriterion`, `RegenerationAttempt`, `TraceStage`, `TraceStageStatus`, and `TraceValue`. Their enum values are `lower_snake_case` (CON-18), and an absent field replaces `null` (CON-08). A `RegenerationAttempt` holds the length of a rejected draft, never its text (ESC-05).
 
 ### [1.0.0] - 2026-11-12
 

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SupportIQ backend API
-  version: 1.6.0
+  version: 1.7.0
   description: |
     The contract between `frontend` and `backend` for sign-in, the demo shop, the review
     console of staff and managers, and the admin area. Version 1.0.1 holds the operations of
@@ -14,17 +14,22 @@ info:
     them. Version 1.2.1 states which tickets the end-to-end latency and the handling time of
     the report measure. Version 1.3.0 adds `getSuggestionEvents`, the suggestion progress
     stream of ADR-0022. Version 1.4.0 adds `checkReadinessHead`, the readiness check for
-    `HEAD` of ADR-0034. Version 1.5.0 adds local `image_path` on catalog products, the
-    PostgreSQL-backed shopping cart (`getShopCart`, `upsertShopCartItem`, `deleteShopCartItem`),
-    customer-only simulated demo order placement (`createShopOrder`), eligible processing order
-    cancellation (`cancelShopOrder`), and the structured order fields of the
+    `HEAD` of ADR-0034. Version 1.5.0 adds the reason codes `judge_rejected` and
+    `judge_flagged` of the
+    [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md), and
+    `getSuggestionDeveloperDetails` of the
+    [developer observability design](../docs/design/developer-observability.md). Version 1.6.0 adds
+    local `image_path` on catalog products, the PostgreSQL-backed shopping cart (`getShopCart`,
+    `upsertShopCartItem`, `deleteShopCartItem`), customer-only simulated demo order placement
+    (`createShopOrder`), eligible processing order cancellation (`cancelShopOrder`), and the
+    structured order fields of the
     [shop cart and commerce redesign](../docs/design/shop-cart-and-commerce-redesign.md)
-    (ADR-0038). Version 1.6.0 adds `OrderContextField.order_items` (`OrderItemsSummary` in
-    `OrderFactValue`) per ADR-0039, `TicketAction.retry_draft` / `SuggestionTrigger.retry_draft`
+    (ADR-0040). Version 1.7.0 adds `OrderContextField.order_items` (`OrderItemsSummary` in
+    `OrderFactValue`) per ADR-0041, `TicketAction.retry_draft` / `SuggestionTrigger.retry_draft`
     / `CreateSuggestionRequest.is_draft_retry`, `intent_override` authority re-evaluation per
-    ADR-0040 ([design doc](../docs/design/product-context-retry-draft-and-staff-recovery.md)), and
+    ADR-0042 ([design doc](../docs/design/product-context-retry-draft-and-staff-recovery.md)), and
     optional `order_id` on `CreateShopTicketRequest` and `ShopTicketView` for general support
-    questions from `/shop/support` per ADR-0041
+    questions from `/shop/support` per ADR-0043
     ([shop general support design](../docs/design/shop-general-support-questions.md)).
 
     ## Responsibility
@@ -36,7 +41,7 @@ info:
       authority, only a manager sends its reply (FR-06). No reply or proposal body may contain
       a placeholder (SEC-38).
     - No `ai-service`, `/v1/console/`, or `/v1/admin/` operation creates, changes, or deletes a
-      product, an order, a shipment, or a refund (FR-04, FR-06, ADR-0038). Customer-initiated
+      product, an order, a shipment, or a refund (FR-04, FR-06, ADR-0040). Customer-initiated
       `/v1/shop/` cart operations, `createShopOrder`, and `cancelShopOrder` store simulated
       orders only without real payment or real delivery, and always enforce the `customer` role
       and object-level ownership (SEC-17).
@@ -121,8 +126,8 @@ info:
     map unknown enum values to a safe default (CON-22). Every change of version 1.1.0 is
     compatible: new operations, a new response field, a narrower response length, and new enum
     values in responses. Every change of version 1.2.0 is compatible too: new operations, new
-    schemas, and four new problem types in responses. Version 1.6.0 mixes additive CON-19 changes
-    (ADR-0039, ADR-0040) with one coordinated CON-20 response relaxation under ADR-0041:
+    schemas, and four new problem types in responses. Version 1.7.0 mixes additive CON-19 changes
+    (ADR-0041, ADR-0042) with one coordinated CON-20 response relaxation under ADR-0043:
     `ShopTicketView.order_id` becomes optional so general support questions without an order share
     the unified `/v1/shop/tickets` feed with `frontend` in the same monorepo.
 servers:
@@ -138,7 +143,7 @@ tags:
     description: >-
       The catalog with local images, the customer's PostgreSQL-backed cart, simulated demo order
       placement and eligible processing cancellation, the customer's orders, and the customer's
-      order-attached or general support tickets (ADR-0038, ADR-0041). Callable by `customer` only.
+      order-attached or general support tickets (ADR-0040, ADR-0043). Callable by `customer` only.
   - name: console
     description: >-
       The review console: ticket queues, the ticket workspace, suggestions, reply proposals,
@@ -419,7 +424,7 @@ paths:
       summary: Read the caller's shopping cart
       description: >-
         Returns the signed-in customer's persistent shopping cart stored in PostgreSQL
-        (ADR-0038). Role: `customer`. Every cart line links to an active catalog product with its
+        (ADR-0040). Role: `customer`. Every cart line links to an active catalog product with its
         local `image_path`.
       security:
         - sessionCookie: []
@@ -455,7 +460,7 @@ paths:
       summary: Add or update one item in the caller's cart
       description: >-
         Sets the exact quantity of `product_id` in the signed-in customer's PostgreSQL cart
-        (ADR-0038). Role: `customer`. An unknown or inactive `product_id` returns `404`. A
+        (ADR-0040). Role: `customer`. An unknown or inactive `product_id` returns `404`. A
         quantity outside 1 to 99, or adding beyond 50 distinct products, returns `422`.
       security:
         - sessionCookie: []
@@ -498,7 +503,7 @@ paths:
         - shop
       summary: Remove one item from the caller's cart
       description: >-
-        Removes `product_id` from the signed-in customer's shopping cart (ADR-0038). Role:
+        Removes `product_id` from the signed-in customer's shopping cart (ADR-0040). Role:
         `customer`. Returns `404` when the item is not in the cart or the product does not exist.
       security:
         - sessionCookie: []
@@ -576,7 +581,7 @@ paths:
       summary: Place a simulated demo order from the caller's cart
       description: >-
         Converts all items in the signed-in customer's cart into a simulated order in status
-        `processing` (`can_cancel` true) with no real payment or delivery (ADR-0038), clears the
+        `processing` (`can_cancel` true) with no real payment or delivery (ADR-0040), clears the
         cart, and writes `order.placed` to the audit log in one transaction. Role: `customer`.
         An empty cart returns `422`. A retry with the same `Idempotency-Key` and body returns
         the original `201`.
@@ -662,7 +667,7 @@ paths:
       summary: Cancel one of the caller's eligible processing orders
       description: >-
         Cancels one of the signed-in customer's own orders when `order_status` is `processing`
-        and `can_cancel` is `true` (ADR-0038), setting `order_status` to `cancelled`, `can_cancel`
+        and `can_cancel` is `true` (ADR-0040), setting `order_status` to `cancelled`, `can_cancel`
         to `false`, and recording `order.cancelled` in the audit log. Role: `customer`. Unknown
         or another customer's orders return `404` (SEC-17). Non-cancellable orders return `409
         order-not-cancellable`.
@@ -707,7 +712,7 @@ paths:
       description: >-
         Returns one page of the signed-in customer's own tickets, optionally filtered to those
         about one order (`order_id`), and otherwise mixing order-attached and general questions
-        (ADR-0041). Role: `customer`. Tickets are ordered by `created_at`, newest first, and
+        (ADR-0043). Role: `customer`. Tickets are ordered by `created_at`, newest first, and
         tickets with the same `created_at` by `ticket_id`, ascending by Unicode code point. The
         shop lists only tickets created through `createShopTicket`; tickets imported for
         evaluation never appear here. An `order_id` that is not one of the caller's orders
@@ -765,7 +770,7 @@ paths:
       description: >-
         Creates a ticket holding the customer's message, either about one of their orders when
         `order_id` is present or as a general support question when `order_id` is omitted
-        (ADR-0041). Role: `customer`. The ticket starts `open` for staff, and the customer sees
+        (ADR-0043). Role: `customer`. The ticket starts `open` for staff, and the customer sees
         it as `received`. The customer never waits for AI: `backend` answers before any suggestion
         runs. When provided, an `order_id` that is not one of the caller's orders returns `404`
         and creates nothing. A retry with the same `Idempotency-Key` and the same body returns
@@ -1042,7 +1047,7 @@ paths:
         `intent_override` that staff chose. On a ticket that is not `open`, or whose handling mode
         is `manual`, the request returns `409 invalid-ticket-state`. The new suggestion supersedes
         the previous one; on completion of a valid `intent_override`, `backend` re-evaluates
-        `is_authority_required` per ADR-0040, while `retry`, `retry_draft`, and pending or failed
+        `is_authority_required` per ADR-0042, while `retry`, `retry_draft`, and pending or failed
         overrides never clear an active flag. A retry with the same `Idempotency-Key` and body
         returns the original `202` and starts no second suggestion.
       security:
@@ -1085,6 +1090,56 @@ paths:
           $ref: '#/components/responses/SuggestionConflict'
         '422':
           $ref: '#/components/responses/InvalidSuggestionRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/NotReady'
+  /v1/console/tickets/{ticket_id}/suggestions/{suggestion_id}/developer-details:
+    get:
+      operationId: getSuggestionDeveloperDetails
+      tags:
+        - console
+      summary: Read developer details for a suggestion
+      description: >-
+        Returns the pipeline trace and the runtime judge evaluation of one suggestion of the
+        ticket, for `staff` and `manager`. The console asks for it only in dev mode (UI-35);
+        dev mode is a display preference, not a permission, so the role alone decides access.
+        The details never hold the text of a draft: the shown draft is in `getConsoleTicket`,
+        and a rejected draft is never shown (ESC-05). `404` when the ticket or the suggestion
+        does not exist, or the suggestion is not one of the ticket.
+      security:
+        - sessionCookie: []
+      x-supportiq-roles:
+        - staff
+        - manager
+      parameters:
+        - $ref: '#/components/parameters/Traceparent'
+        - $ref: '#/components/parameters/ConsoleTicketId'
+        - name: suggestion_id
+          in: path
+          required: true
+          description: "The suggestion identifier. Data class: Internal."
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Developer observability payload for the suggestion.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuggestionDeveloperDetails'
+              examples:
+                ready:
+                  $ref: ./examples/getSuggestionDeveloperDetails/ready.json
+                regenerated:
+                  $ref: ./examples/getSuggestionDeveloperDetails/regenerated.json
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ForbiddenRole'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -2599,7 +2654,7 @@ components:
             Internal.
     ShopProductView:
       description: >-
-        A product of the shop catalog (ADR-0038). Data class: Public.
+        A product of the shop catalog (ADR-0040). Data class: Public.
       type: object
       required:
         - product_id
@@ -2657,7 +2712,7 @@ components:
         - failed_reconciling
     DemoPaymentMethod:
       description: >-
-        A simulated payment method label selectable when placing a demo order (`ADR-0038`).
+        A simulated payment method label selectable when placing a demo order (`ADR-0040`).
         No real payment processing or charge ever occurs. Data class: Confidential.
       type: string
       enum:
@@ -2759,7 +2814,7 @@ components:
     CreateShopOrderRequest:
       description: >-
         Confirmation to create a simulated demo order from the signed-in customer's cart
-        (ADR-0038). No real charge or fulfillment occurs. Data class: Confidential.
+        (ADR-0040). No real charge or fulfillment occurs. Data class: Confidential.
       type: object
       additionalProperties: false
       required:
@@ -3071,7 +3126,7 @@ components:
             the last page. Data class: Internal.
     CreateShopTicketRequest:
       description: >-
-        A customer's message to support, optionally tied to one of their orders (ADR-0041). Data
+        A customer's message to support, optionally tied to one of their orders (ADR-0043). Data
         class: Confidential.
       type: object
       additionalProperties: false
@@ -3081,7 +3136,7 @@ components:
         order_id:
           description: >-
             Optional order that the message is about, one of the caller's orders. Omitted for a
-            general support question (ADR-0041). Data class: Confidential.
+            general support question (ADR-0043). Data class: Confidential.
           type: string
           minLength: 1
         message:
@@ -3119,7 +3174,7 @@ components:
         order_id:
           description: >-
             The order that the ticket is about, present when attached to an order and omitted for a
-            general support question (ADR-0041). Data class: Confidential.
+            general support question (ADR-0043). Data class: Confidential.
           type: string
           minLength: 1
         message:
@@ -3521,7 +3576,7 @@ components:
           description: >-
             Whether only a manager may send the reply (FR-06). It becomes true when any suggestion
             carries `requires_authority`, and is re-evaluated on completion of an `intent_override`
-            suggestion (ADR-0040). Data class: Internal.
+            suggestion (ADR-0042). Data class: Internal.
           type: boolean
         handling_started_at:
           $ref: '#/components/schemas/Timestamp'
@@ -3799,7 +3854,7 @@ components:
           description: >-
             Whether only a manager may send the reply (FR-06). It becomes true when a suggestion
             carries `requires_authority`, and is re-evaluated on completion of an `intent_override`
-            suggestion (ADR-0040). Data class: Internal.
+            suggestion (ADR-0042). Data class: Internal.
           type: boolean
         created_at:
           $ref: '#/components/schemas/Timestamp'
@@ -4458,7 +4513,7 @@ components:
     OrderItemsSummary:
       description: >-
         A formatted summary string of the non-identifying order items sent in `OrderContext.items`
-        (ADR-0039). Data class: Confidential.
+        (ADR-0041). Data class: Confidential.
       type: string
       minLength: 1
       maxLength: 5000
@@ -5281,3 +5336,57 @@ components:
           description: >-
             The release and asset versions that `ai-service` serves. Present exactly when
             `ai_service_status` is `available`. Data class: Internal.
+    JudgeScores:
+      $ref: ./schemas/JudgeScores.yaml
+    JudgeVerdict:
+      $ref: ./schemas/JudgeVerdict.yaml
+    JudgeCriterion:
+      $ref: ./schemas/JudgeCriterion.yaml
+    TraceValue:
+      $ref: ./schemas/TraceValue.yaml
+    TraceStageStatus:
+      $ref: ./schemas/TraceStageStatus.yaml
+    RegenerationAttempt:
+      $ref: ./schemas/RegenerationAttempt.yaml
+    JudgeEvaluation:
+      $ref: ./schemas/JudgeEvaluation.yaml
+    TraceStage:
+      $ref: ./schemas/TraceStage.yaml
+    PipelineTrace:
+      $ref: ./schemas/PipelineTrace.yaml
+    SuggestionDeveloperDetails:
+      description: >-
+        The developer details of one suggestion: its pipeline trace and the evaluation of the
+        runtime judge, as `ai-service` returned them. Data class: Confidential.
+      type: object
+      required:
+        - suggestion_id
+        - trace_id
+        - ticket_id
+        - has_defect
+      properties:
+        suggestion_id:
+          type: string
+          format: uuid
+          description: "The suggestion identifier. Data class: Internal."
+        trace_id:
+          type: string
+          description: "The W3C trace ID of the suggestion run. Data class: Internal."
+        ticket_id:
+          type: string
+          description: "The associated customer ticket ID. Data class: Internal."
+        has_defect:
+          type: boolean
+          description: >-
+            True when the stored suggestion payload no longer matches the current contract. Data
+            class: Internal.
+        evaluation:
+          $ref: '#/components/schemas/JudgeEvaluation'
+          description: >-
+            The evaluation of the runtime judge. Absent when the judge did not run or its call
+            failed, and when `has_defect` is true. Data class: Confidential.
+        pipeline_trace:
+          $ref: '#/components/schemas/PipelineTrace'
+          description: >-
+            The pipeline trace of the drafting call. Absent when the draft part has no result
+            yet, and when `has_defect` is true. Data class: Internal.

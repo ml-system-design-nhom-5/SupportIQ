@@ -1,6 +1,6 @@
 {
   "summary": "An open ticket whose draft cites order items and offers retry_draft",
-  "description": "Demonstrates OrderContextField.order_items citation rendering and retry_draft in allowed_actions (ADR-0039).",
+  "description": "Demonstrates OrderContextField.order_items citation rendering and retry_draft in allowed_actions (ADR-0041).",
   "value": {
     "ticket_id": "TCK-1049",
     "status": "open",

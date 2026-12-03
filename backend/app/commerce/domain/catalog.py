@@ -1,4 +1,4 @@
-"""The simulated commerce data: catalog, cart, orders, shipments, and refunds (ADR-0038).
+"""The simulated commerce data: catalog, cart, orders, shipments, and refunds (ADR-0040).
 
 Products are Public. Carts, orders, shipments, and refunds are Confidential, so those classes
 suppress generated `repr` strings and never reach logs, traces, or error messages (LOG-29).

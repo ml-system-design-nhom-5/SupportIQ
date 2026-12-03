@@ -148,7 +148,7 @@ def _select_shop_tickets(customer_id: CustomerId) -> Select[_ShopTicketColumns]:
 def _to_shop_ticket(
     row: Row[_ShopTicketColumns], reply_by_ticket: Mapping[str, ShopReply]
 ) -> ShopTicket:
-    # ADR-0041 allows general shop tickets without an attached order.
+    # ADR-0043 allows general shop tickets without an attached order.
     return ShopTicket(
         TicketId(row.ticket_id),
         None if row.order_id is None else OrderId(row.order_id),

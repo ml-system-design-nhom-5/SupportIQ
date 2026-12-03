@@ -1,5 +1,5 @@
 /**
- * The modal dialog of "Ask a question" on Support (ADR-0041; general support questions design):
+ * The modal dialog of "Ask a question" on Support (ADR-0043; general support questions design):
  * one message field (`Your question`, 1 to 2,000 characters) without attaching an order or item.
  * Keeps its `Idempotency-Key` across failures until the text changes (TS-29, ERR-15).
  */

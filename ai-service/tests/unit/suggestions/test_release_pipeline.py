@@ -51,6 +51,7 @@ from app.suggestions.domain import (
     StepLatencies,
     SuggestionInput,
 )
+from app.suggestions.domain.trace import StageId, StageStatus
 from tests.unit.intent.fakes import distribution
 from tests.unit.platform.fakes import RecordedEvent, RecordingEventRecorder
 from tests.unit.release.fakes import EXAMPLE_RELEASE
@@ -638,6 +639,7 @@ OUTCOME_EVENTS = frozenset(
         EventName.ESCALATION_RECOMMENDED,
         EventName.LLM_CALL_FAILED,
         EventName.GROUNDING_CHECK_FAILED,
+        EventName.DRAFT_JUDGE_REJECTED,
     }
 )
 # The fake model: 0.3 s to analyze, 1.5 s for the LLM.
@@ -756,3 +758,74 @@ async def test_pipeline_drafts_without_order_context_for_general_questions() -> 
     assert isinstance(outcome, DraftReady)
     assert model.requests[0].order_facts == ()
     assert [segment.citation_ids for segment in outcome.draft.segments] == [("S1",)]
+
+
+@dataclass
+class _CapturingClassifier:
+    seen_messages: list[str] = field(default_factory=list[str])
+
+    def classify(self, message: str) -> IntentDistribution:
+        self.seen_messages.append(message)
+        return distribution(("track_order", 0.9), ("cancel_order", 0.1))
+
+
+@pytest.mark.anyio
+async def test_the_classifier_the_authority_check_and_the_writer_read_the_whole_message() -> None:
+    classifier = _CapturingClassifier()
+    model = FakeModel(reply=GROUNDED)
+    pipeline = ReleasePipeline(
+        PipelinePorts(
+            classifier=classifier,
+            search=model,
+            writer=model,
+            count_tokens=lambda text: len(text.split()),
+        ),
+        VALUES,
+        RecordingEventRecorder(),
+        model.monotonic,
+    )
+    message = "I already got my mug back. I will contact my lawyer. Where is [ORDER_ID_1]?"
+
+    outcome = await pipeline.draft(_request(message=message), EXAMPLE_RELEASE)
+
+    assert isinstance(outcome, DraftReady)
+    assert classifier.seen_messages == [message]
+    # A sensitive term anywhere in the message requires authority (FR-06, ESC-03).
+    assert ReasonCode("requires_authority") in outcome.details.reason_codes
+    assert [request.requires_authority for request in model.requests] == [True]
+    assert [request.message for request in model.requests] == [message]
+    trace = outcome.details.pipeline_trace
+    assert trace is not None
+    assert [stage.stage_id for stage in trace.stages] == list(StageId)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("reply", "details"),
+    [
+        (
+            dataclasses.replace(
+                GROUNDED, text="Your parcel is late [S2].", cited_source_ids=("S2",)
+            ),
+            ReasonCode("grounding_failed"),
+        ),
+        (
+            dataclasses.replace(
+                GROUNDED,
+                text="Your order [ORDER_ID_9] ships daily [S1].",
+                cited_source_ids=("S1",),
+            ),
+            ReasonCode("llm_invalid_output"),
+        ),
+    ],
+)
+async def test_the_trace_names_the_check_that_stopped_the_draft(
+    reply: WrittenDraft, details: ReasonCode
+) -> None:
+    outcome = await _pipeline(FakeModel(reply=reply)).draft(_request(), EXAMPLE_RELEASE)
+
+    trace = outcome.details.pipeline_trace
+    assert trace is not None
+    stages = {stage.stage_id: stage for stage in trace.stages}
+    assert stages[StageId.GROUNDING_VALIDATION].status is StageStatus.FAILED
+    assert stages[StageId.GROUNDING_VALIDATION].failure_reason_code == details

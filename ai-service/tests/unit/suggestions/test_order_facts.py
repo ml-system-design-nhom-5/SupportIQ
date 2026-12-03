@@ -1,4 +1,4 @@
-"""Order facts formatting, ISO 4217 currency scaling, and boundary item parsing (ADR-0039)."""
+"""Order facts formatting, ISO 4217 currency scaling, and boundary item parsing (ADR-0041)."""
 
 from datetime import UTC, datetime
 
@@ -98,3 +98,7 @@ def test_suggestion_input_maps_order_context_items() -> None:
             ),
         ),
     )
+
+
+def test_build_order_facts_without_order_returns_empty_tuple() -> None:
+    assert build_order_facts(None, first_source=1) == ()

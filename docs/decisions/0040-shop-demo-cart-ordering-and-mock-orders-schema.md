@@ -1,4 +1,4 @@
-# ADR-0038: Demo shop cart, simulated ordering, and commerce schema redesign
+# ADR-0040: Demo shop cart, simulated ordering, and commerce schema redesign
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
@@ -6,7 +6,7 @@
 - **Related:** [Requirements](../product/requirements.md) (FR-04, FR-06, FR-08, FR-09, FR-11, CST-03, CST-06), [ADR-0001](0001-system-architecture.md), [ADR-0002](0002-shop-demo-scope.md), [ADR-0009](0009-demo-accounts-and-cookie-sessions.md), [ADR-0010](0010-pseudonymization-and-egress-control.md), [ADR-0012](0012-roles-v1.md), [ADR-0013](0013-shop-demo-with-read-only-catalog.md), [ADR-0014](0014-citations-to-order-context.md), [ADR-0015](0015-account-creation-and-password-changes.md), [ADR-0029](0029-rule-based-detectors-and-a-pre-send-check.md), [shop cart and commerce redesign](../design/shop-cart-and-commerce-redesign.md), [UI-38](../rules/ui.md#shop), [SEC-39](../rules/security-and-privacy.md#audit-log), [TEST-26](../rules/testing.md#guardrail-tests)
 
 > [!NOTE]
-> Open PR #77 also uses the number `ADR-0038`. If PR #77 merges to `main` first, renumber this ADR to `ADR-0039` before accepting it.
+> Renumbered from `ADR-0038` to `ADR-0040` after `main` merged `ADR-0038` (fit3-v19) and `ADR-0039` (telemetry export).
 
 ## Context
 
@@ -71,8 +71,8 @@ flowchart LR
 ### Follow-ups
 
 - Review and approve the companion [shop cart and commerce redesign](../design/shop-cart-and-commerce-redesign.md) and resolve its [open questions](../design/shop-cart-and-commerce-redesign.md#open-questions).
-- Upon acceptance of this ADR: mark [ADR-0013](0013-shop-demo-with-read-only-catalog.md) as `Superseded by ADR-0038` (or `ADR-0039` if renumbered), update [docs/product/requirements.md](../product/requirements.md) (§2, FR-11, Appendix row 12), [docs/glossary.md](../glossary.md) (entry `Product`, plus `Cart`), [docs/design/contracts-v1.md](../design/contracts-v1.md), and [docs/rules/ui.md](../rules/ui.md) (`UI-38`).
-- Execute the contract-first PR (`contracts/backend.openapi.yaml` 1.5.0 and shared schemas), followed by the `backend` PR and the `frontend` PR.
+- Upon acceptance of this ADR: mark [ADR-0013](0013-shop-demo-with-read-only-catalog.md) as `Superseded by ADR-0040`, update [docs/product/requirements.md](../product/requirements.md) (§2, FR-11, Appendix row 12), [docs/glossary.md](../glossary.md) (entry `Product`, plus `Cart`), [docs/design/contracts-v1.md](../design/contracts-v1.md), and [docs/rules/ui.md](../rules/ui.md) (`UI-38`).
+- Execute the contract-first PR (`contracts/backend.openapi.yaml` 1.6.0 and shared schemas), followed by the `backend` PR and the `frontend` PR.
 
 ## Pros and cons of the options
 

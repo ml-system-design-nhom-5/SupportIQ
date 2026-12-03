@@ -38,7 +38,7 @@ from tests.unit.composition_root.fakes import (
     SHORT_DOCUMENT,
     load_fake_models,
 )
-from tests.unit.drafting.fakes import ScriptedNetwork, answer, gemini_response
+from tests.unit.drafting.fakes import ScriptedNetwork, answer, gemini_response, judge_pass_payload
 from tests.unit.platform.fakes import LLM_ENVIRONMENT, RecordingEgressClientFactory
 from tests.unit.release.fakes import EXAMPLE_VERSIONS
 from tests.unit.release.release_folder import (
@@ -369,7 +369,15 @@ async def test_the_events_of_a_draft_carry_codes_counts_and_times_and_no_text(
     manifest = write_release(tmp_path, assets=with_changes(KB_RELEASE_CHANGES))
     _set_settings(monkeypatch, str(manifest))
     draft_text = "Refunds go to the card"
-    network = ScriptedNetwork([gemini_response(answer(f"{draft_text} [S1].", ("S1",)))])
+    network = ScriptedNetwork(
+        [
+            gemini_response(answer(f"{draft_text} [S1].", ("S1",))),
+            gemini_response(
+                judge_pass_payload(),
+                usage={"promptTokenCount": 0, "candidatesTokenCount": 0},
+            ),
+        ]
+    )
 
     def create_client(allow_list: EgressAllowList) -> httpx.Client:
         return create_egress_client(allow_list, network)

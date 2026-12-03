@@ -29,6 +29,7 @@ from app.suggestions import (
     ReceivedAnalysis,
     ReceivedDraftOutcome,
     Suggestion,
+    SuggestionDeveloperDetails,
     SuggestionId,
     SuggestionPart,
     SuggestionProgress,
@@ -164,6 +165,21 @@ class FakeSuggestionStore:
             for suggestion_id, suggestion in self.data.suggestions.items()
             if suggestion_id in suggestion_ids
         }
+
+    async def load_developer_details(
+        self, ticket_id: SuggestionTicketId, suggestion_id: SuggestionId
+    ) -> SuggestionDeveloperDetails | None:
+        """Load developer details for one suggestion."""
+        self._fail_when_chosen()
+        suggestion = self.data.suggestions.get(suggestion_id)
+        if suggestion is None or suggestion.ticket_id != ticket_id:
+            return None
+        return SuggestionDeveloperDetails(
+            suggestion_id=suggestion_id,
+            trace_id=suggestion.trace_id,
+            ticket_id=ticket_id,
+            has_defect=False,
+        )
 
     def _fail_when_chosen(self) -> None:
         if self.failure is not None:

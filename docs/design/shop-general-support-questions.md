@@ -4,11 +4,11 @@
 - **Owner:** team
 - **Reviewers:** backend engineer, frontend engineer, contracts gatekeeper
 - **Last reviewed:** 2026-12-03
-- **Related:** [Requirements](../product/requirements.md) (FR-03, FR-04, FR-06, FR-08, FR-09, FR-11), [ADR-0041](../decisions/0041-shop-general-support-questions.md), [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md), [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md), [ADR-0014](../decisions/0014-citations-to-order-context.md), [ADR-0038](../decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md), [ADR-0039](../decisions/0039-product-order-context-and-money-grounding.md), [ADR-0040](../decisions/0040-authority-reevaluation-on-intent-override.md), [shop UI design](shop-ui.md), [backend foundation design](backend-foundation.md), [backend ticket workflow design](backend-ticket-workflow.md), [contracts v1 design](contracts-v1.md), [contract rules](../rules/contracts.md), [UI rules](../rules/ui.md), [security rules](../rules/security-and-privacy.md), [testing rules](../rules/testing.md)
+- **Related:** [Requirements](../product/requirements.md) (FR-03, FR-04, FR-06, FR-08, FR-09, FR-11), [ADR-0043](../decisions/0043-shop-general-support-questions.md), [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md), [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md), [ADR-0014](../decisions/0014-citations-to-order-context.md), [ADR-0040](../decisions/0040-shop-demo-cart-ordering-and-mock-orders-schema.md), [ADR-0041](../decisions/0041-product-order-context-and-money-grounding.md), [ADR-0042](../decisions/0042-authority-reevaluation-on-intent-override.md), [shop UI design](shop-ui.md), [backend foundation design](backend-foundation.md), [backend ticket workflow design](backend-ticket-workflow.md), [contracts v1 design](contracts-v1.md), [contract rules](../rules/contracts.md), [UI rules](../rules/ui.md), [security rules](../rules/security-and-privacy.md), [testing rules](../rules/testing.md)
 
 ## Summary
 
-This design implements [ADR-0041](../decisions/0041-shop-general-support-questions.md) (accepted 2026-12-03) so signed-in customers can submit general support questions directly from `/shop/support` via an **Ask a question** button without needing to attach an order or item, view general and order-attached tickets together in the chronological Support list, and open any general ticket thread (and read the staff reply) at `/shop/support/{ticket_id}`. Order-specific questions from `/shop/orders/{order_id}` continue working unchanged.
+This design implements [ADR-0043](../decisions/0043-shop-general-support-questions.md) (accepted 2026-12-03) so signed-in customers can submit general support questions directly from `/shop/support` via an **Ask a question** button without needing to attach an order or item, view general and order-attached tickets together in the chronological Support list, and open any general ticket thread (and read the staff reply) at `/shop/support/{ticket_id}`. Order-specific questions from `/shop/orders/{order_id}` continue working unchanged.
 
 ## Goals and non-goals
 
@@ -49,7 +49,7 @@ Only four boundaries currently forbid orderless shop tickets:
 
 | Component | Responsibilities in this design |
 |---|---|
-| `contracts/` | Make `order_id` optional in `CreateShopTicketRequest` and `ShopTicketView`, clarify `createShopTicket` / `listShopTickets` / `getShopTicket` descriptions, add general-question OpenAPI examples, bump `backend.openapi.yaml` (bundled into `1.6.0` if unreleased with Track 1, or `1.7.0` if published separately), and update `CHANGELOG.md`. |
+| `contracts/` | Make `order_id` optional in `CreateShopTicketRequest` and `ShopTicketView`, clarify `createShopTicket` / `listShopTickets` / `getShopTicket` descriptions, add general-question OpenAPI examples, bump `backend.openapi.yaml` to `1.7.0`, and update `CHANGELOG.md`. |
 | `backend` | Regenerate models (`datamodel-codegen`), add Alembic migration `0005` dropping `tickets_shop_tickets_have_an_order`, make `order_id` optional in shop ticket domain/store/API mappers, skip `is_order_of_customer` in `CreateShopTicket` when `order_id` is `None`, keep `order_id` in idempotency request hashing, and add unit, PostgreSQL, pseudonymization, contract, and `TEST-26` guardrail tests. |
 | `frontend` | Regenerate contract types, make `ShopTicket.orderId` optional (`string \| undefined`), add `useShopTicket(ticketId)`, add **Ask a question** in `SupportPage` `PageHeader` with `AskQuestionDialog` (`FormDialog`, `Idempotency-Key`, unknown-outcome banner), update `SupportTicketRow` to link orderless tickets to `/shop/support/{ticket_id}`, add `SupportTicketRoute` / `SupportTicketPage`, and add Storybook stories + axe + Vitest + 360 px + Playwright tests. |
 | `ai-service` | No endpoint or pipeline changes required; add/keep unit coverage confirming `order_context=None` produces KB-grounded drafts or clean abstentions (`ADR-0014`). |
@@ -198,7 +198,7 @@ sequenceDiagram
 
 ## Alternatives considered
 
-- **Separate endpoint `/v1/shop/general-tickets`:** rejected because `/shop/support` needs one cursor-paginated feed of all customer tickets, and `getShopTicket` + `createShopTicket` already model tickets uniformly (`ADR-0041`).
+- **Separate endpoint `/v1/shop/general-tickets`:** rejected because `/shop/support` needs one cursor-paginated feed of all customer tickets, and `getShopTicket` + `createShopTicket` already model tickets uniformly (`ADR-0043`).
 - **Inline accordion expansion inside `SupportPage` list rows instead of `/shop/support/{ticket_id}`:** not chosen because existing rows are `RowListItem` links with chevrons; mixing expandable buttons and page links inside the same list weakens visual uniformity, lacks deep links, and leaves `getShopTicket` unused.
 - **Require or show an order dropdown inside `AskQuestionDialog`:** not chosen as the default flow because users explicitly asked to ask general questions directly without needing to attach order or product details; order-scoped questions remain one click away on each order page, and an optional picker could still be added backward-compatibly later without contract changes.
 
@@ -229,7 +229,7 @@ sequenceDiagram
 
 ## Rollout
 
-1. Review `ADR-0041` (`Proposed`) and this design (`Draft`) and resolve [Open questions](#open-questions).
+1. Review `ADR-0043` and this design and resolve [Open questions](#open-questions).
 2. Update `contracts/backend.openapi.yaml` and examples -> verify `pnpm run check` and `check:mock`.
 3. Add migration `0005`, update `backend` shop ticket feature & tests, verify `ai-service` unit tests.
 4. Update `frontend` shop models/hooks/pages/routes/stories/tests and update living docs (`shop-ui.md`, `contracts-v1.md`, `README`s).

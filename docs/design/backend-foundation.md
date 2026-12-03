@@ -16,7 +16,7 @@ The ticket workflow that involves the AI (suggestion jobs, pseudonymization, the
 
 **Revision of 2026-11-17.** The implementation added the settings `database_tls` and `database_ca_file`, so that every connection to the hosted database checks the server certificate ([SEC-28](../rules/security-and-privacy.md#transport-and-runtime)). `database_tls` is `verify-full` by default, and `disable` serves only a database on the same host. A database URL now holds no query. This revision replaces no earlier decision.
 
-**Revision of 2026-12-03.** Migration `r0005` drops the `tickets_shop_tickets_have_an_order` constraint so `/shop` can store general support questions with `order_id = NULL` ([ADR-0041](../decisions/0041-shop-general-support-questions.md)), extends `suggestions.trigger` with `retry_draft` and `audit_log_entries.event_type` with `ticket.authority_changed`, and replaces the unconditional `reject_authority_flag_clearing()` trigger so `is_authority_required` can clear only on completed `intent_override` suggestions ([ADR-0040](../decisions/0040-authority-reevaluation-on-intent-override.md)).
+**Revision of 2026-12-03.** Migration `r0005` drops the `tickets_shop_tickets_have_an_order` constraint so `/shop` can store general support questions with `order_id = NULL` ([ADR-0043](../decisions/0043-shop-general-support-questions.md)), extends `suggestions.trigger` with `retry_draft` and `audit_log_entries.event_type` with `ticket.authority_changed`, and replaces the unconditional `reject_authority_flag_clearing()` trigger so `is_authority_required` can clear only on completed `intent_override` suggestions ([ADR-0042](../decisions/0042-authority-reevaluation-on-intent-override.md)).
 
 ## Goals and non-goals
 

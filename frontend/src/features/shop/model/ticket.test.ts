@@ -48,7 +48,7 @@ describe("toShopTicket", () => {
     });
   });
 
-  it("maps a general ticket without orderId (ADR-0041)", () => {
+  it("maps a general ticket without orderId (ADR-0043)", () => {
     const ticket = toShopTicket(readOperationExample("getShopTicket", 200, "general-received"));
 
     expect(ticket).toEqual({

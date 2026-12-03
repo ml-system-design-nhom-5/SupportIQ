@@ -1,5 +1,5 @@
 /**
- * The detail screen of a customer support ticket (`/shop/support/{ticket_id}`, ADR-0041;
+ * The detail screen of a customer support ticket (`/shop/support/{ticket_id}`, ADR-0043;
  * general support questions design): shows the question, status, and staff reply when replied,
  * reloading on window focus without polling. Order-attached tickets also offer a link to their
  * order.

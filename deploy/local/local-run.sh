@@ -99,7 +99,7 @@ readonly ARCHIVE_SIZE_PATTERN='^[1-9][0-9]{0,9}$'
 readonly HIGHEST_ARCHIVE_SIZE_BYTES=2147483647
 readonly RELEASE_MANIFEST=release-manifest.json
 # The form of a key of Google AI Studio. A key of another form only gets a warning.
-readonly GEMINI_KEY_PATTERN='^AIza[0-9A-Za-z_-]{35}$'
+readonly GEMINI_KEY_PATTERN='^(AIza[0-9A-Za-z_-]{35}|AQ\.[0-9A-Za-z_.-]{30,70})$'
 readonly GEMINI_KEY_ADDRESS=https://aistudio.google.com/apikey
 # The placeholder of ai-service/.env.example, and a common one. Each counts as no key.
 readonly GEMINI_KEY_PLACEHOLDERS="replace-with-a-gemini-api-key YOUR_GEMINI_API_KEY"
@@ -194,6 +194,7 @@ env_value() {
   value=$(sed -n "s/^$1=//p" "$2" | tail -n 1)
   case "$value" in
     "'"*"'") value=${value#"'"} && value=${value%"'"} ;;
+    '"'*'"') value=${value#'"'} && value=${value%'"'} ;;
   esac
   printf '%s' "$value"
 }
@@ -1341,6 +1342,10 @@ set_key() {
     fail "set-key needs a terminal, so that the key is typed hidden and never passes through a command line or a pipe; .local-run/gemini.env is unchanged"
   fi
   prompt_for_key "keep the saved key"
+  entered_key="${entered_key#\"}"
+  entered_key="${entered_key%\"}"
+  entered_key="${entered_key#\'}"
+  entered_key="${entered_key%\'}"
   if [ -z "$entered_key" ]; then
     say "Nothing changed."
     return 0
