@@ -89,6 +89,10 @@ def test_a_message_of_several_windows_is_pooled_from_its_windows(artifact: Model
     )
     for entry in expected.probabilities:
         assert pooled.probability_of(entry.label) == pytest.approx(entry.probability, abs=1e-6)
+    for entry in expected.window_peaks:
+        assert pooled.highest_probability_of(entry.label) == pytest.approx(
+            entry.probability, abs=1e-6
+        )
 
 
 def test_a_message_of_more_windows_than_one_batch_scores_every_intent(

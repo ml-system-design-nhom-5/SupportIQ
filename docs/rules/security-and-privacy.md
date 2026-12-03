@@ -1,6 +1,6 @@
 # Security and privacy rules
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-23
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-03
 
 Strict rules for protecting data and keys, especially when calling LLM providers (FR-08, FR-09). All data in this project is simulated, but it is handled exactly as real data would be, so the habits and the controls are right from the start.
 
@@ -43,7 +43,7 @@ Everything else is forbidden, including names, emails, phone numbers, addresses,
 
 **SEC-07.** The LLM provider and plan are chosen so that API data is not used for training and is retained as briefly as the provider allows. The LLM provider ADR records the terms that were checked. Every deployment, the demo deployment on Modal included, uses such a paid plan. The only exception is the local run of the [local run design](../design/local-run.md), on a developer's or a tester's own machine: it MAY use a key of a free plan whose terms let the provider use and read the requests, because it processes only simulated data (CST-03), and the text is still pseudonymized by `backend` and masked by `ai-service` before it leaves the machine (SEC-04, SEC-06). The exception changes no data class (SEC-02), and the [local-run guide](../guides/local-run.md) warns testers that the provider may use and read those requests and that no real data may be entered.
 
-**SEC-08.** Only `ai-service` calls LLM providers, over TLS, only to the hosts on the egress allow-list ([SEC-40](#transport-and-runtime)), with a key used for nothing else.
+**SEC-08.** Only `ai-service` calls LLM providers, over TLS, only to the LLM provider hosts on the egress allow-list ([SEC-40](#transport-and-runtime)), with a key used for nothing else.
 
 ## Pseudonymization
 
@@ -113,7 +113,7 @@ The mechanism, the placeholder syntax, and the detectors are defined in [ADR-001
 
 **SEC-40.** Each component makes outbound connections only to the hosts that [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md#egress-control) lists for it:
 
-- `ai-service`: only the LLM provider hosts on the egress allow-list;
+- `ai-service`: only the LLM provider hosts and the telemetry host on the egress allow-list, each through the client bound to its own list, and in the local run also the local Grafana stack ([ADR-0039](../decisions/0039-telemetry-export-from-ai-service.md#destination-and-egress));
 - `backend`: only its database, `ai-service`, and the telemetry destination in its settings. Its one-off commands connect only to its database.
 
 [ADR-0016](../decisions/0016-hosting-on-free-tiers.md#outbound-connections) decides how each list is enforced. The allow-list is a versioned file, and changing it needs the security review of SEC-35.

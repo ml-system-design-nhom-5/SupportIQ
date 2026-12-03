@@ -33,9 +33,13 @@ class IntentDistribution:
     Attributes:
         probabilities: One entry for each intent label, most likely first; equal probabilities
             keep the order of the model's outputs.
+        window_peaks: The highest probability of each intent in any window of the message;
+            empty when the distribution was not pooled from windows (Window Voting design,
+            Authority check).
     """
 
     probabilities: tuple[IntentProbability, ...]
+    window_peaks: tuple[IntentProbability, ...] = ()
 
     def probability_of(self, label: str) -> float:
         """Return the probability of one intent.
@@ -46,9 +50,27 @@ class IntentDistribution:
         Returns:
             Its probability, or 0 for a label that the distribution does not hold.
         """
-        return next(
-            (entry.probability for entry in self.probabilities if entry.label == label), 0.0
+        return _probability_in(self.probabilities, label)
+
+    def highest_probability_of(self, label: str) -> float:
+        """Return the higher of the probability of one intent and its peak in any window.
+
+        Pooling dilutes an unsure window, so the authority check reads this value: no number
+        of other sentences can hide a sensitive intent (FR-06).
+
+        Args:
+            label: The intent label.
+
+        Returns:
+            The higher of the two, or 0 for a label that the distribution does not hold.
+        """
+        return max(
+            _probability_in(self.probabilities, label), _probability_in(self.window_peaks, label)
         )
+
+
+def _probability_in(entries: tuple[IntentProbability, ...], label: str) -> float:
+    return next((entry.probability for entry in entries if entry.label == label), 0.0)
 
 
 class IntentModelError(AiServiceError):
