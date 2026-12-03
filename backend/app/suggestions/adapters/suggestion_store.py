@@ -55,6 +55,7 @@ from app.suggestions.domain import (
     SuggestionRequest,
     SuggestionTicketId,
     SuggestionTrigger,
+    SupersededSuggestion,
     UnavailablePart,
 )
 
@@ -74,24 +75,38 @@ class PostgresSuggestionStore:
 
     async def cancel_pending_suggestions(
         self, ticket_id: SuggestionTicketId, completed_at: datetime
-    ) -> tuple[SuggestionId, ...]:
+    ) -> tuple[SupersededSuggestion, ...]:
         """Cancel every pending part of the ticket's suggestions and end their jobs.
+
+        One `UPDATE ... FROM suggestions ... RETURNING` cancels the parts and returns the trigger
+        and the creation time of their suggestions, so no second read is needed.
 
         Args:
             ticket_id: The ticket, locked by the transaction.
             completed_at: When the parts were cancelled.
+
+        Returns:
+            Each suggestion that had a pending part, once, in the order of its ID.
+
+        Raises:
+            UnexpectedFailureError: A stored trigger is no value of its enum: a defect.
         """
-        of_ticket = select(SuggestionRow.suggestion_id).where(SuggestionRow.ticket_id == ticket_id)
-        cancelled = await self._session.scalars(
+        cancelled = await self._session.execute(
             update(SuggestionPartRow)
             .where(
-                SuggestionPartRow.suggestion_id.in_(of_ticket),
+                SuggestionPartRow.suggestion_id == SuggestionRow.suggestion_id,
+                SuggestionRow.ticket_id == ticket_id,
                 SuggestionPartRow.status == _PENDING,
             )
             .values(status=PartStatus.CANCELLED.value, completed_at=completed_at)
-            .returning(SuggestionPartRow.suggestion_id)
+            .returning(SuggestionRow.suggestion_id, SuggestionRow.trigger, SuggestionRow.created_at)
         )
-        cancelled_ids = sorted({str(suggestion_id) for suggestion_id in cancelled})
+        # A suggestion with both parts pending comes back twice; it is kept once.
+        row_by_id = {
+            str(suggestion_id): (trigger, created_at)
+            for suggestion_id, trigger, created_at in cancelled.tuples()
+        }
+        of_ticket = select(SuggestionRow.suggestion_id).where(SuggestionRow.ticket_id == ticket_id)
         await self._session.execute(
             update(SuggestionJobRow)
             .where(
@@ -100,7 +115,14 @@ class PostgresSuggestionStore:
             )
             .values(state=JobState.DONE.value, updated_at=completed_at)
         )
-        return tuple(SuggestionId(suggestion_id) for suggestion_id in cancelled_ids)
+        return tuple(
+            SupersededSuggestion(
+                SuggestionId(suggestion_id),
+                parse_stored_enum(SuggestionTrigger, trigger),
+                created_at,
+            )
+            for suggestion_id, (trigger, created_at) in sorted(row_by_id.items())
+        )
 
     async def insert_suggestion(self, suggestion: NewSuggestion) -> None:
         """Insert a suggestion, its two pending parts, and its queued job."""

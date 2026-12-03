@@ -1,9 +1,10 @@
-"""Guardrail: Confidential data and secrets never reach logs or traces (TEST-26, LOG-29).
+"""Guardrail: Confidential data and secrets never reach logs, traces, or metrics (TEST-26).
 
 The whole pipeline of a replica runs here: the logging setup and the redactor of the process,
-and the tracer provider with its redacting span processor. The requests carry every kind of
-value that the design names: message text, display names, order IDs in URLs and elsewhere,
-shipping addresses, passwords, and a raw cookie value.
+with its export of log records; the tracer provider with its redacting span processor; and the
+meter provider with its Views (LOG-29; telemetry export design, Errors and guardrails). The
+requests carry every kind of value that the design names: message text, display names, order
+IDs in URLs and elsewhere, shipping addresses, passwords, and a raw cookie value.
 """
 
 import io
@@ -11,18 +12,26 @@ from dataclasses import dataclass
 
 import httpx
 import pytest
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from app.accounts import PasswordHash
 from app.composition_root.process_logging import build_redactor
 from app.platform.adapters.logging_setup import (
+    JsonLogHandler,
     StandardLibraryEventRecorder,
     configure_logging,
 )
+from app.platform.adapters.metrics_export import HTTP_SERVER_DURATION
 from tests.integration.accounts.password_requests import sign_in
 from tests.integration.application import ORIGIN_HEADERS, build_settings, running_client
 from tests.integration.builders import AccountSpec, DatabaseBuilder
 from tests.integration.database import WorkerDatabase
+from tests.integration.guardrails.exported_logs_and_metrics import (
+    log_records_as_text,
+    metric_attributes,
+    start_log_export,
+)
 from tests.integration.guardrails.exported_spans import spans_as_text
 from tests.unit.accounts.fakes import KNOWN_PASSWORD
 from tests.unit.platform.fakes import FakeClock
@@ -172,22 +181,39 @@ async def send_every_kind_of_request(
 
 
 @pytest.mark.usefixtures("restored_root_logger")
-async def test_no_confidential_value_or_secret_reaches_a_log_or_a_span(
-    worker_database: WorkerDatabase, scenario: Scenario, exported_spans: InMemorySpanExporter
+async def test_no_confidential_value_or_secret_reaches_a_log_a_span_or_a_metric(
+    worker_database: WorkerDatabase,
+    scenario: Scenario,
+    exported_spans: InMemorySpanExporter,
+    exported_metrics: InMemoryMetricReader,
 ) -> None:
     log_stream = io.StringIO()
-    events = StandardLibraryEventRecorder(configure_logging(log_stream, build_redactor()))
+    handler = JsonLogHandler(log_stream, build_redactor())
+    events = StandardLibraryEventRecorder(configure_logging(handler))
+    log_export = start_log_export(handler)
 
     async with running_client(build_settings(worker_database), events, FakeClock()) as client:
         cookies = await send_every_kind_of_request(client, scenario)
+    handler.stop_export()
 
     logs = log_stream.getvalue()
+    exported_logs = log_records_as_text(log_export)
     spans = spans_as_text(exported_spans)
+    metrics = metric_attributes(exported_metrics)
     forbidden = forbidden_values(scenario, cookies)
     assert [value for value in forbidden if value in logs] == []
+    assert [value for value in forbidden if value in exported_logs] == []
     assert [value for value in forbidden if value in spans] == []
+    assert [value for value in forbidden if value in repr(metrics)] == []
     assert '"event":"ticket.created"' in logs
     assert '"http_route":"/v1/shop/orders/{order_id}"' in logs
+    assert "'event': 'ticket.created'" in exported_logs
     assert "/v1/shop/orders/{order_id}" in spans
     assert "'create_ticket'" in spans
     assert "'ticket_id': 'TCK-1001'" in spans
+    assert {"http.request.method", "http.route", "http.response.status_code"} == {
+        key for attributes in metrics[HTTP_SERVER_DURATION] for key in attributes
+    }
+    assert "/v1/shop/orders/{order_id}" in {
+        attributes["http.route"] for attributes in metrics[HTTP_SERVER_DURATION]
+    }

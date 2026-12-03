@@ -7,9 +7,11 @@ from app.audit import AuditLog
 from app.commerce import CustomerRecords
 from app.idempotency import IdempotencyGuard, IdempotencyStore
 from app.platform import (
+    AiServiceMetrics,
     Clock,
     EventRecorder,
     IdGenerator,
+    StaffMetrics,
     StepTracer,
     TraceContext,
 )
@@ -68,6 +70,8 @@ class ConsolePorts:
 
     Attributes:
         ids: Generates the IDs of new records.
+        staff_metrics: Where committed decisions and replies are recorded.
+        ai_service_metrics: Where a failed call to ai-service is counted.
         ai_service: The client of ai-service, for the KB version of a first view.
     """
 
@@ -77,6 +81,8 @@ class ConsolePorts:
     ids: IdGenerator
     traces: TraceContext
     events: EventRecorder
+    staff_metrics: StaffMetrics
+    ai_service_metrics: AiServiceMetrics
     steps: StepTracer
     starter: SuggestionStarter
     ai_service: AiService

@@ -10,6 +10,7 @@ import json
 import re
 from dataclasses import dataclass
 from enum import StrEnum
+from ipaddress import ip_address
 from pathlib import Path
 from typing import Annotated, LiteralString, Self
 
@@ -32,6 +33,10 @@ _ORIGIN_PATTERN = re.compile(r"^https?://([a-z0-9.-]+|\[[0-9a-f:]+\])(:[0-9]{1,5
 # `Basic%20<base64>` copied from a URL-encoded variable, would fail every export.
 _HEADER_VALUE_PATTERN = re.compile(r"^[!-~]+( [!-~]+)+$")
 _HTTPS_SCHEME = "https"
+_HTTP_SCHEME = "http"
+# The telemetry container of the local run, the only named destination of `otlp_local`
+# (local run design, Observability profile).
+LOCAL_TELEMETRY_HOST = "otel-lgtm"
 # The bounds of a password in `CreateSessionRequest` of the contract, so that a seeded
 # account can always sign in.
 _PASSWORD_MIN_LENGTH = 1
@@ -62,15 +67,18 @@ class DatabaseTls(StrEnum):
     VERIFY_FULL = "verify-full"
 
 
-class TraceExporter(StrEnum):
-    """Where finished trace spans go (ADR-0007).
+class TelemetryExporter(StrEnum):
+    """Where spans, metrics, and log records go (ADR-0007, telemetry export design).
 
-    `none` keeps spans in the process only, so every request still has a trace ID. `otlp`
-    exports them over OTLP/HTTP to `otlp_traces_endpoint`.
+    `none` keeps all three in the process, so every request still has a trace ID. `otlp`
+    exports them over OTLP/HTTP to `otlp_endpoint`, which must use `https`. `otlp_local`
+    exports them over plain HTTP to `otel-lgtm` or a loopback address, for the local run only
+    (SEC-28).
     """
 
     NONE = "none"
     OTLP = "otlp"
+    OTLP_LOCAL = "otlp_local"
 
 
 class Settings(BaseSettings):
@@ -120,12 +128,15 @@ class Settings(BaseSettings):
     suggestion_events_max_ms: PositiveInt = 600_000
     # uvicorn takes whole seconds; after this wait it cancels every open response (ADR-0023).
     graceful_shutdown_timeout_ms: Annotated[PositiveInt, Field(multiple_of=1_000)] = 15_000
-    trace_exporter: TraceExporter = TraceExporter.NONE
-    otlp_traces_endpoint: HttpUrl | None = None
+    telemetry_exporter: TelemetryExporter = TelemetryExporter.NONE
+    # The base URL of the destination. Each exporter adds the path of its signal, such as
+    # `/v1/traces`.
+    otlp_endpoint: HttpUrl | None = None
     # The whole value of the `Authorization` header of every export, such as `Basic <base64>`
     # for Grafana Cloud (ADR-0016, Telemetry on Grafana Cloud, statement 4).
     otlp_authorization_header: SecretStr | None = None
     otlp_export_timeout_ms: PositiveInt = 10_000
+    otlp_metric_export_interval_ms: PositiveInt = 60_000
 
     @field_validator("database_url_app", "database_url_owner")
     @classmethod
@@ -161,6 +172,21 @@ class Settings(BaseSettings):
             raise _ORIGIN_RULE.error()
         return origins
 
+    @field_validator("otlp_endpoint")
+    @classmethod
+    def _require_plain_base_url(cls, value: HttpUrl | None) -> HttpUrl | None:
+        # A credential in the URL would bypass the checks of the header and reach the logs of
+        # an HTTP library; a query or a fragment has no meaning in a base URL of OTLP.
+        has_extra_parts = value is not None and (
+            value.username is not None
+            or value.password is not None
+            or value.query is not None
+            or value.fragment is not None
+        )
+        if has_extra_parts:
+            raise _OTLP_ENDPOINT_PARTS_RULE.error()
+        return value
+
     @field_validator("otlp_authorization_header")
     @classmethod
     def _require_header_value(cls, value: SecretStr | None) -> SecretStr | None:
@@ -170,16 +196,9 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_related_settings(self) -> Self:
-        if self.trace_exporter is TraceExporter.OTLP and self.otlp_traces_endpoint is None:
-            raise _OTLP_ENDPOINT_RULE.error()
-        # The header is a credential, so it never crosses the network in clear text (SEC-28).
-        sends_credential_without_tls = (
-            self.otlp_authorization_header is not None
-            and self.otlp_traces_endpoint is not None
-            and self.otlp_traces_endpoint.scheme != _HTTPS_SCHEME
+        _check_telemetry_destination(
+            self.telemetry_exporter, self.otlp_endpoint, self.otlp_authorization_header
         )
-        if sends_credential_without_tls:
-            raise _OTLP_ENDPOINT_TLS_RULE.error()
         if self.session_touch_interval_ms >= self.session_idle_timeout_ms:
             raise _TOUCH_INTERVAL_RULE.error()
         # A lease shorter than the draft call would let a second worker claim a running job
@@ -214,14 +233,27 @@ _HEADER_VALUE_RULE = _SettingRule(
     "header_value_format",
     "The value must be a scheme and credentials: visible ASCII words separated by single spaces",
 )
+_OTLP_ENDPOINT_PARTS_RULE = _SettingRule(
+    "url_parts", "The base URL may hold no user, password, query, or fragment"
+)
 # Rules across settings name the setting in their context, because their error has no field.
 _OTLP_ENDPOINT_RULE = _SettingRule(
-    "setting_required", "Required when trace_exporter is otlp", "otlp_traces_endpoint"
+    "setting_required",
+    "Required when telemetry_exporter is otlp or otlp_local",
+    "otlp_endpoint",
 )
 _OTLP_ENDPOINT_TLS_RULE = _SettingRule(
-    "setting_requires_https",
-    "Must use https when otlp_authorization_header is set",
-    "otlp_traces_endpoint",
+    "setting_requires_https", "Must use https when telemetry_exporter is otlp", "otlp_endpoint"
+)
+_OTLP_LOCAL_ENDPOINT_RULE = _SettingRule(
+    "setting_requires_local_destination",
+    "Must use http to otel-lgtm or a loopback address when telemetry_exporter is otlp_local",
+    "otlp_endpoint",
+)
+_OTLP_HEADER_RULE = _SettingRule(
+    "setting_not_allowed",
+    "Allowed only when telemetry_exporter is otlp",
+    "otlp_authorization_header",
 )
 _TOUCH_INTERVAL_RULE = _SettingRule(
     "setting_too_large",
@@ -235,6 +267,34 @@ _LEASE_RULE = _SettingRule(
     "Must be longer than ai_service_draft_timeout_ms",
     "suggestion_job_lease_ms",
 )
+
+
+def _check_telemetry_destination(
+    exporter: TelemetryExporter, endpoint: HttpUrl | None, authorization: SecretStr | None
+) -> None:
+    # The header is a credential, so it goes only to the TLS destination of `otlp` (SEC-28).
+    if authorization is not None and exporter is not TelemetryExporter.OTLP:
+        raise _OTLP_HEADER_RULE.error()
+    if exporter is TelemetryExporter.NONE:
+        return
+    if endpoint is None:
+        raise _OTLP_ENDPOINT_RULE.error()
+    if exporter is TelemetryExporter.OTLP and endpoint.scheme != _HTTPS_SCHEME:
+        raise _OTLP_ENDPOINT_TLS_RULE.error()
+    if exporter is TelemetryExporter.OTLP_LOCAL and not _is_local_destination(endpoint):
+        raise _OTLP_LOCAL_ENDPOINT_RULE.error()
+
+
+def _is_local_destination(endpoint: HttpUrl) -> bool:
+    # Plain HTTP stays on this host or in the network of the local run (SEC-28).
+    if endpoint.scheme != _HTTP_SCHEME or endpoint.host is None:
+        return False
+    if endpoint.host == LOCAL_TELEMETRY_HOST:
+        return True
+    try:
+        return ip_address(endpoint.host.strip("[]")).is_loopback
+    except ValueError:
+        return False
 
 
 def _is_asyncpg_url(url: str) -> bool:

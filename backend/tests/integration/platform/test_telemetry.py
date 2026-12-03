@@ -5,6 +5,7 @@ from http import HTTPStatus
 import httpx
 import pytest
 from fastapi import FastAPI, Response
+from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -38,7 +39,7 @@ async def exported_spans(app_engine: AsyncEngine) -> tuple[ReadableSpan, ...]:
             await connection.execute(text("SELECT :order_id"), {"order_id": order_id})
         return Response(status_code=HTTPStatus.NO_CONTENT)
 
-    instrument_application(app, provider)
+    instrument_application(app, provider, MeterProvider())
     instrument_engine(app_engine, provider)
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://backend.test") as client:

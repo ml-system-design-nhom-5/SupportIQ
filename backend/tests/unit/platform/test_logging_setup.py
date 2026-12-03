@@ -5,6 +5,7 @@ import json
 import logging
 import re
 from collections.abc import Iterator
+from typing import override
 
 import pytest
 from opentelemetry.sdk.trace import TracerProvider
@@ -14,7 +15,7 @@ from app.platform.adapters.logging_setup import (
     BACKEND_LOGGER_NAME,
     GENERIC_REDACTION_PATTERNS,
     REDACTED,
-    JsonLogFormatter,
+    JsonLogHandler,
     Redactor,
     StandardLibraryEventRecorder,
     configure_logging,
@@ -33,6 +34,20 @@ LEVELS_OF_THE_CATALOG = [
     (EventName.PERMISSION_DENIED, "warning"),
     (EventName.REQUEST_FAILED, "error"),
 ]
+# What `logging.Handler.handleError` writes to standard error first.
+LOGGING_ERROR_HEADER = "--- Logging error ---"
+
+
+class StreamWriteError(Exception):
+    """The failure of a stream that cannot be written."""
+
+
+class UnwritableStream(io.StringIO):
+    """A stream whose every write fails, as a closed standard output would."""
+
+    @override
+    def write(self, s: str, /) -> int:
+        raise StreamWriteError
 
 
 class CapturedLog:
@@ -42,9 +57,7 @@ class CapturedLog:
         """Create the logger, its handler, and the event recorder on it."""
         self.stream = io.StringIO()
         self.logger = logging.Logger("app.test", level=logging.DEBUG)
-        handler = logging.StreamHandler(self.stream)
-        handler.setFormatter(JsonLogFormatter(REDACTOR))
-        self.logger.addHandler(handler)
+        self.logger.addHandler(JsonLogHandler(self.stream, REDACTOR))
         self.events = StandardLibraryEventRecorder(self.logger)
 
     def lines(self) -> list[dict[str, object]]:
@@ -235,11 +248,22 @@ def test_record_with_an_exception_keeps_only_the_error_type(captured: CapturedLo
     assert secret_text not in captured.text()
 
 
+def test_line_that_cannot_be_written_goes_to_the_logging_error_policy_without_raising(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    logger = logging.Logger("app.test")
+    logger.addHandler(JsonLogHandler(UnwritableStream(), REDACTOR))
+
+    StandardLibraryEventRecorder(logger).record(EventName.TICKET_CREATED)
+
+    assert LOGGING_ERROR_HEADER in capsys.readouterr().err
+
+
 @pytest.mark.usefixtures("restored_root_logger")
 def test_configure_logging_sends_records_to_the_stream_as_json() -> None:
     stream = io.StringIO()
 
-    backend_logger = configure_logging(stream, REDACTOR)
+    backend_logger = configure_logging(JsonLogHandler(stream, REDACTOR))
     StandardLibraryEventRecorder(backend_logger).record(EventName.STARTUP_COMPLETED)
 
     assert backend_logger.name == BACKEND_LOGGER_NAME
@@ -251,7 +275,7 @@ def test_configure_logging_sends_records_to_the_stream_as_json() -> None:
 def test_configure_logging_drops_library_records_below_warning() -> None:
     stream = io.StringIO()
 
-    configure_logging(stream, REDACTOR)
+    configure_logging(JsonLogHandler(stream, REDACTOR))
     logging.getLogger("uvicorn.error").info("Started server process")
 
     assert stream.getvalue() == ""

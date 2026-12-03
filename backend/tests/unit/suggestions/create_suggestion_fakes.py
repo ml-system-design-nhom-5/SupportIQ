@@ -24,6 +24,7 @@ from tests.unit.platform.fakes import (
     FakeTransactionRunner,
     FixedTraceContext,
     RecordingEventRecorder,
+    RecordingMetricRecorder,
     SequentialIdGenerator,
 )
 from tests.unit.suggestions.fakes import (
@@ -48,7 +49,9 @@ class CreateSuggestionHarness:
         queue: The notifications of the claim loop.
         progress: The wake-ups of the streams.
         events: The recorded events.
+        metrics: The recorded metrics.
         transactions: The transaction runner, which counts commits.
+        clock: The clock of the use case and its starter.
     """
 
     create: CreateSuggestion
@@ -57,7 +60,9 @@ class CreateSuggestionHarness:
     queue: RecordingSuggestionQueue
     progress: RecordingProgressNotifier
     events: RecordingEventRecorder
+    metrics: RecordingMetricRecorder
     transactions: FakeTransactionRunner[CreateSuggestionStores]
+    clock: FakeClock
 
 
 def render_suggestion_id(suggestion: Suggestion) -> StoredResponse:
@@ -85,6 +90,7 @@ def build_create_suggestion_harness(
         store.data.add(suggestion)
     audit = FakeAuditLog()
     events = RecordingEventRecorder()
+    metrics = RecordingMetricRecorder()
     queue = RecordingSuggestionQueue()
     progress = RecordingProgressNotifier()
     clock = FakeClock()
@@ -100,6 +106,7 @@ def build_create_suggestion_harness(
             ids=SequentialIdGenerator(start=FIRST_SUGGESTION_NUMBER),
             traces=FixedTraceContext(),
             events=events,
+            suggestion_metrics=metrics,
             queue=queue,
             progress=progress,
         )
@@ -114,4 +121,6 @@ def build_create_suggestion_harness(
         events=events,
     )
     create = CreateSuggestion(transactions, ports, render_suggestion_id)
-    return CreateSuggestionHarness(create, store, audit, queue, progress, events, transactions)
+    return CreateSuggestionHarness(
+        create, store, audit, queue, progress, events, metrics, transactions, clock
+    )
