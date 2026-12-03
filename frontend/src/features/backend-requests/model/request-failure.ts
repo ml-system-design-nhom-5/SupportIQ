@@ -15,6 +15,7 @@ const problemTypesOfRefusals: ReadonlySet<ProblemType> = new Set([
   "login_name_taken",
   "authority_required",
   "invalid_ticket_state",
+  "order_not_cancellable",
   "suggestion_pending",
   "suggestion_superseded",
 ]);
@@ -38,6 +39,7 @@ const problemTypeOfUrn: Readonly<Record<ProblemTypeUrnContract, Exclude<ProblemT
     "urn:supportiq:problem:internal-error": "internal_error",
     "urn:supportiq:problem:authority-required": "authority_required",
     "urn:supportiq:problem:invalid-ticket-state": "invalid_ticket_state",
+    "urn:supportiq:problem:order-not-cancellable": "order_not_cancellable",
     "urn:supportiq:problem:suggestion-pending": "suggestion_pending",
     "urn:supportiq:problem:suggestion-superseded": "suggestion_superseded",
   };
@@ -60,6 +62,7 @@ export type ProblemType =
   | "internal_error"
   | "authority_required"
   | "invalid_ticket_state"
+  | "order_not_cancellable"
   | "suggestion_pending"
   | "suggestion_superseded"
   | "unknown";

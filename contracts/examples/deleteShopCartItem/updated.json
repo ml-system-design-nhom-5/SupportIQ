@@ -1,0 +1,11 @@
+{
+  "summary": "The cart after removing an item",
+  "value": {
+    "items": [],
+    "item_count": 0,
+    "subtotal": {
+      "amount_minor": 0,
+      "currency": "VND"
+    }
+  }
+}

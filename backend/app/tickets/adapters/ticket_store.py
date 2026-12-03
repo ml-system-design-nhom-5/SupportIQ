@@ -148,10 +148,10 @@ def _select_shop_tickets(customer_id: CustomerId) -> Select[_ShopTicketColumns]:
 def _to_shop_ticket(
     row: Row[_ShopTicketColumns], reply_by_ticket: Mapping[str, ShopReply]
 ) -> ShopTicket:
-    # The constraint `tickets_shop_tickets_have_an_order` gives every shop ticket an order.
+    # ADR-0041 allows general shop tickets without an attached order.
     return ShopTicket(
         TicketId(row.ticket_id),
-        OrderId(row.order_id),
+        None if row.order_id is None else OrderId(row.order_id),
         row.body,
         row.created_at,
         reply_by_ticket.get(row.ticket_id),

@@ -20,7 +20,9 @@ from tests.contract.call_changes import (
     with_an_empty_period,
     with_invalid_body,
     with_invalid_limit,
+    with_key_reused_on_another_order,
     with_key_reused_on_another_ticket,
+    with_non_cancellable_order,
     with_other_without_a_note,
     with_own_account,
     with_placeholder_in_body,
@@ -28,6 +30,7 @@ from tests.contract.call_changes import (
     with_taken_login_name,
     with_unchanged_role,
     with_unchanged_status,
+    with_unknown_cancellable_order,
     with_unknown_order,
     with_unknown_order_filter,
     with_unknown_path_id,
@@ -38,6 +41,7 @@ from tests.contract.call_changes import (
     with_wrong_password,
     without_key,
     without_origin,
+    without_prior,
     without_session,
 )
 from tests.contract.calls import ESCALATION, NEW_ACCOUNT, NEW_PASSWORD, REPLY_WITHOUT_A_DRAFT
@@ -78,8 +82,13 @@ class Outcome:
 SHOP_OPERATIONS = (
     "listShopProducts",
     "getShopProduct",
+    "getShopCart",
+    "upsertShopCartItem",
+    "deleteShopCartItem",
     "listShopOrders",
+    "createShopOrder",
     "getShopOrder",
+    "cancelShopOrder",
     "listShopTickets",
     "createShopTicket",
     "getShopTicket",
@@ -122,8 +131,13 @@ OK_STATUSES = {
     "deleteCurrentSession": HTTPStatus.NO_CONTENT,
     "listShopProducts": HTTPStatus.OK,
     "getShopProduct": HTTPStatus.OK,
+    "getShopCart": HTTPStatus.OK,
+    "upsertShopCartItem": HTTPStatus.OK,
+    "deleteShopCartItem": HTTPStatus.OK,
     "listShopOrders": HTTPStatus.OK,
+    "createShopOrder": HTTPStatus.CREATED,
     "getShopOrder": HTTPStatus.OK,
+    "cancelShopOrder": HTTPStatus.CREATED,
     "listShopTickets": HTTPStatus.OK,
     "createShopTicket": HTTPStatus.CREATED,
     "getShopTicket": HTTPStatus.OK,
@@ -181,6 +195,10 @@ OUTCOMES: tuple[Outcome, ...] = (
             "createSession",
             "deleteCurrentSession",
             "changeOwnPassword",
+            "upsertShopCartItem",
+            "deleteShopCartItem",
+            "createShopOrder",
+            "cancelShopOrder",
             "createShopTicket",
             "recordTicketView",
             "createSuggestion",
@@ -197,12 +215,15 @@ OUTCOMES: tuple[Outcome, ...] = (
         Outcome(operation, HTTPStatus.NOT_FOUND, change=with_unknown_path_id)
         for operation in (
             "getShopProduct",
+            "upsertShopCartItem",
+            "deleteShopCartItem",
             "getShopOrder",
             "getShopTicket",
             "getConsoleTicket",
             "getConsoleKbDocumentVersion",
         )
     ),
+    Outcome("cancelShopOrder", HTTPStatus.NOT_FOUND, change=with_unknown_cancellable_order),
     *(
         Outcome(operation, HTTPStatus.NOT_FOUND, change=with_unknown_ticket)
         for operation in (
@@ -221,6 +242,23 @@ OUTCOMES: tuple[Outcome, ...] = (
     Outcome("changeAccountRole", HTTPStatus.NOT_FOUND, change=with_unknown_target),
     Outcome("changeAccountStatus", HTTPStatus.NOT_FOUND, change=with_unknown_target),
     Outcome("resetAccountPassword", HTTPStatus.NOT_FOUND, change=with_unknown_target),
+    Outcome(
+        "createShopOrder",
+        HTTPStatus.CONFLICT,
+        change=with_reused_key({"payment_method": "MoMo E-Wallet"}),
+    ),
+    Outcome(
+        "cancelShopOrder",
+        HTTPStatus.CONFLICT,
+        change=with_non_cancellable_order,
+        label="-state",
+    ),
+    Outcome(
+        "cancelShopOrder",
+        HTTPStatus.CONFLICT,
+        change=with_key_reused_on_another_order,
+        label="-key",
+    ),
     Outcome(
         "createShopTicket",
         HTTPStatus.CONFLICT,
@@ -287,11 +325,15 @@ OUTCOMES: tuple[Outcome, ...] = (
     ),
     Outcome("listConsoleTickets", UNPROCESSABLE, change=with_unknown_status),
     Outcome("recordTicketView", UNPROCESSABLE, change=without_key),
+    Outcome("createShopOrder", UNPROCESSABLE, change=without_prior, label="-empty-cart"),
+    Outcome("cancelShopOrder", UNPROCESSABLE, change=without_key),
     *(
         Outcome(operation, UNPROCESSABLE, change=with_invalid_body)
         for operation in (
             "createSession",
             "changeOwnPassword",
+            "upsertShopCartItem",
+            "createShopOrder",
             "createShopTicket",
             "createSuggestion",
             "createReplyProposal",

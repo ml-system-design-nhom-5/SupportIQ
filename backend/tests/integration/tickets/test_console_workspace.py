@@ -40,6 +40,7 @@ from tests.integration.tickets.console_requests import (
     order_total,
     ready_analysis,
     sign_in_as_support,
+    stored_part,
     stored_suggestion,
     ticket_path,
     without_fields,
@@ -89,9 +90,17 @@ async def test_workspace_holds_the_order_of_the_ticket_with_its_shipping_address
         "placed_at": ORDER_PLACED_TEXT,
         "order_total": order_total(),
         "shipping_cost": {"amount_minor": SHIPPING_COST_MINOR, "currency": CURRENCY},
-        "lines": [{"product_id": ticket.product_id, "product_name": PRODUCT_NAME, "quantity": 1}],
+        "lines": [
+            {
+                "product_id": ticket.product_id,
+                "product_name": PRODUCT_NAME,
+                "quantity": 1,
+                "image_path": f"/images/products/{ticket.product_id.lower()}.svg",
+            }
+        ],
         "shipment": {"shipment_status": "not_shipped"},
         "shipping_address": address,
+        "can_cancel": False,
     }
 
 
@@ -125,6 +134,7 @@ async def test_workspace_lists_the_other_orders_of_the_customer_without_addresse
                     "product_id": ticket.product_id,
                     "product_name": PRODUCT_NAME,
                     "quantity": OTHER_ORDER_QUANTITY,
+                    "image_path": f"/images/products/{ticket.product_id.lower()}.svg",
                 }
             ],
         }
@@ -178,9 +188,68 @@ async def test_ready_draft_allows_staff_to_correct_the_intent(
     assert response.json()["allowed_actions"] == [
         "correct_intent",
         "escalate",
+        "retry_draft",
         "send_reply",
         "submit_reply_proposal",
     ]
+
+
+async def test_workspace_formats_order_items_citation_summary(
+    backend: RunningBackend, builder: DatabaseBuilder
+) -> None:
+    headers = (await sign_in_as_support(builder)).headers
+    ticket = await open_ticket(builder)
+    draft_outcome: dict[str, object] = {
+        "status": "draft_ready",
+        "reason_codes": [],
+        "analysis": ready_analysis(),
+        "draft": {
+            "segments": draft_segments(),
+            "citations": [
+                {
+                    "source_type": "order_context",
+                    "citation_id": "c1",
+                    "field": "order_items",
+                },
+                kb_citation(),
+            ],
+        },
+        "versions": asset_versions(),
+        "step_latencies": draft_latencies(),
+        "mask_count_by_type": {"email": 0, "phone": 0, "card": 0},
+    }
+    sent_items_request: dict[str, object] = {
+        "message": MESSAGE,
+        "order_context": {
+            "items": [
+                {
+                    "product_name": PRODUCT_NAME,
+                    "category": "Home office",
+                    "quantity": 1,
+                    "unit_price": {"amount_minor": 210_000, "currency": "VND"},
+                }
+            ]
+        },
+        "as_of": TICKET_CREATED_TEXT,
+    }
+    await insert_suggestion(
+        builder,
+        ticket.ticket_id,
+        stored_suggestion(
+            analysis=stored_part("ready", ready_analysis()),
+            draft=stored_part("draft_ready", draft_outcome),
+            request=sent_items_request,
+        ),
+    )
+
+    response = await backend.client.get(ticket_path(ticket.ticket_id), headers=headers)
+
+    assert response.json()["suggestion"]["draft"]["citations"][0] == {
+        "source_type": "order_context",
+        "citation_id": "c1",
+        "field": "order_items",
+        "value": f"{PRODUCT_NAME} x 1 (210,000 VND)",
+    }
 
 
 async def test_pending_suggestion_shows_both_parts_pending_and_blocks_sending(

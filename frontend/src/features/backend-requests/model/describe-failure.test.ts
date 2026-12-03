@@ -22,6 +22,7 @@ describe("categorizeFailure", () => {
     ["internal-error", 500, "unexpected"],
     ["authority-required", 403, "authority_required"],
     ["invalid-ticket-state", 409, "invalid_state"],
+    ["order-not-cancellable", 409, "order_not_cancellable"],
     ["suggestion-pending", 409, "suggestion_pending"],
     ["suggestion-superseded", 409, "suggestion_superseded"],
   ])("puts the %s problem in %s", (example, status, category) => {

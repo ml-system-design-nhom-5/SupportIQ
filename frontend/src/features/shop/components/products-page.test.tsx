@@ -1,7 +1,12 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { getCurrentSessionRoute, listShopProductsRoute } from "@/test/backend-routes";
+import {
+  getCurrentSessionRoute,
+  getShopCartRoute,
+  listShopProductsRoute,
+  upsertShopCartItemRoute,
+} from "@/test/backend-routes";
 import {
   countExampleItems,
   MAX_PAGE_LIMIT,
@@ -20,6 +25,7 @@ import { renderApp } from "@/test/render-app";
 function openProducts(...answers: FakeAnswer[]) {
   const backend = createFakeBackend();
   backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+  backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
   backend.answer(listShopProductsRoute, ...answers);
   return renderApp({ path: "/shop", backend });
 }
@@ -44,7 +50,7 @@ describe("ProductsPage", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Products" })).toBeVisible();
   });
 
-  it("shows the products of the first page with links, categories, and prices", async () => {
+  it("shows the products of the first page with images, links, categories, and prices", async () => {
     openProducts(exampleAnswer(200, "listShopProducts", "first-page"));
 
     expect(await readProductNames()).toEqual(["Desk lamp", "Notebook set"]);
@@ -52,8 +58,31 @@ describe("ProductsPage", () => {
       "href",
       "/shop/products/PRD-1001",
     );
+    expect(screen.getByRole("img", { name: "Desk lamp" })).toHaveAttribute(
+      "src",
+      "/images/products/desktop-fan.svg",
+    );
     expect(screen.getByText("$24.50")).toBeVisible();
     expect(screen.getByText("Home office")).toBeVisible();
+  });
+
+  it("adds a product to the persistent cart from the catalog card", async () => {
+    const { backend, user } = openProducts(exampleAnswer(200, "listShopProducts", "first-page"));
+    backend.answer(
+      upsertShopCartItemRoute,
+      exampleAnswer(200, "upsertShopCartItem", "updated"),
+    );
+    await readProductNames();
+
+    await user.click(screen.getByRole("button", { name: "Add to cart: Desk lamp" }));
+
+    expect(await screen.findByRole("link", { name: "Cart (2)" })).toHaveAttribute(
+      "href",
+      "/shop/cart",
+    );
+    const [request] = backend.requestsTo(upsertShopCartItemRoute);
+    expect(request?.path).toBe("/v1/shop/cart/items/PRD-1001");
+    expect(request?.body).toEqual({ quantity: 1 });
   });
 
   it("loads the next page with next_cursor and stops at the last page (CON-14)", async () => {

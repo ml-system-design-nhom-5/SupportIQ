@@ -15,6 +15,7 @@ export type Product = {
   /** Plain text; never rendered as HTML (SEC-22). */
   readonly description: string;
   readonly category: string;
+  readonly imagePath: string;
   readonly price: Money;
 };
 
@@ -32,12 +33,20 @@ export type ProductPage = {
  * @returns The view model.
  */
 export function toProduct(product: ShopProductContract): Product {
-  requireMembers(product, ["product_id", "name", "description", "category", "price"]);
+  requireMembers(product, [
+    "product_id",
+    "name",
+    "description",
+    "category",
+    "image_path",
+    "price",
+  ]);
   return {
     productId: product.product_id,
     name: product.name,
     description: product.description,
     category: product.category,
+    imagePath: product.image_path,
     price: toMoney(product.price),
   };
 }

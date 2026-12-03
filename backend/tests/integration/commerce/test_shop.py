@@ -56,6 +56,7 @@ async def test_catalog_lists_products_with_their_price(
                 "name": "Desk lamp",
                 "description": "The description of Desk lamp.",
                 "category": "Home office",
+                "image_path": f"/images/products/{product_id.lower()}.svg",
                 "price": {"amount_minor": 2_450, "currency": "USD"},
             }
         ]
@@ -145,11 +146,18 @@ async def test_order_view_holds_lines_shipment_and_refund(
 
     assert body["order_status"] == "delivered"
     assert body["placed_at"] == "2026-11-05T09:00:00Z"
-    assert body["lines"] == [{"product_id": product_id, "product_name": "Mug", "quantity": 2}]
-    assert body["shipment"] == {
-        "shipment_status": "delivered",
-        "delivered_at": "2026-11-07T09:00:00Z",
-    }
+    assert body["can_cancel"] is False
+    assert body["lines"] == [
+        {
+            "product_id": product_id,
+            "product_name": "Mug",
+            "quantity": 2,
+            "image_path": f"/images/products/{product_id.lower()}.svg",
+        }
+    ]
+    assert body["shipment"]["shipment_status"] == "delivered"
+    assert body["shipment"]["delivered_at"] == "2026-11-07T09:00:00Z"
+    assert body["shipment"]["tracking_code"].startswith("TRK-")
     assert body["refund"]["refund_status"] == "under_review"
     assert body["refund"]["refund_amount"] == {"amount_minor": 1_000, "currency": "USD"}
 

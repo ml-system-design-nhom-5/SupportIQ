@@ -259,15 +259,23 @@ def build_known_values(
         KnownValue(PseudonymType.PHONE, contact.phone),
     ]
     if references is not None:
-        values.extend(
-            (
-                KnownValue(PseudonymType.ORDER_ID, references.order_id),
-                KnownValue(PseudonymType.TRANSACTION_ID, references.transaction_id),
-                KnownValue(PseudonymType.ADDRESS, references.shipping_address),
-            )
-        )
+        values.append(KnownValue(PseudonymType.ORDER_ID, references.order_id))
+        if references.transaction_id is not None:
+            values.append(KnownValue(PseudonymType.TRANSACTION_ID, references.transaction_id))
+        if references.shipping_address is not None:
+            values.append(KnownValue(PseudonymType.ADDRESS, references.shipping_address))
         if references.tracking_code is not None:
             values.append(KnownValue(PseudonymType.TRACKING_ID, references.tracking_code))
+        if references.recipient_name:
+            recipient_parts = tuple(
+                part
+                for part in references.recipient_name.split()
+                if len(part) >= NAME_PART_MIN_LENGTH
+            )
+            values.append(KnownValue(PseudonymType.NAME, references.recipient_name))
+            values.extend(KnownValue(PseudonymType.NAME, part) for part in recipient_parts)
+        if references.recipient_phone:
+            values.append(KnownValue(PseudonymType.PHONE, references.recipient_phone))
     return tuple(values)
 
 

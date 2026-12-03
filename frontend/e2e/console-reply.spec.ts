@@ -284,6 +284,42 @@ test("TEST-27: Try AI again brings a draft once ai-service is available again", 
   await expect(main.getByRole("region", { name: "Manual handling" })).toHaveCount(0);
 });
 
+test("Retry draft regenerates a ready draft with is_draft_retry (UI-22)", async ({ page }) => {
+  const chooseTicket = await openTicket(
+    page,
+    "/console/tickets/TCK-1049",
+    replyFlow("example=order-items", { suggestion: "example=retry-draft" }),
+  );
+  await changeTicketOnWrite(page, createSuggestionRequest, {
+    chooseTicket,
+    prefer: "example=draft-ready",
+  });
+  const main = page.getByRole("main");
+  const suggestions = recordWrites(page, "/suggestions");
+
+  await main.getByRole("button", { name: "Retry draft" }).click();
+
+  await expect(main.getByRole("region", { name: "AI draft" })).toContainText(DRAFT_SENTENCE);
+  expect(suggestions).toEqual([{ is_draft_retry: true }]);
+  await expectNoAccessibilityViolations(page);
+});
+
+test("staff can write and send a manual reply on a low-confidence ticket", async ({ page }) => {
+  await openTicket(page, DRAFT_READY_PATH, replyFlow("example=abstained-low-confidence", { reply: "example=without-ai-draft" }));
+  const main = page.getByRole("main");
+  await main.getByRole("textbox", { name: "Reply to the customer" }).fill(STAFF_TEXT);
+  await expectNoAccessibilityViolations(page);
+
+  const body = await sendAndConfirm(page);
+
+  expect(body).toEqual({
+    basis: "no_ai_draft",
+    body: STAFF_TEXT,
+    suggestion_id: DRAFT_READY_SUGGESTION_ID,
+  });
+  await expectReplySent(page);
+});
+
 test("TEST-27: a placeholder blocks Send reply until staff replace it (UI-43)", async ({
   page,
 }) => {

@@ -3,11 +3,14 @@
  * the path back to Products, and every state of the States table.
  */
 import { Search } from "lucide-react";
+import { useState } from "react";
 
 import {
   Breadcrumbs,
   ButtonLink,
+  Cluster,
   ProductDetails,
+  QuantityStepper,
   Skeleton,
   Stack,
   StateMessage,
@@ -20,6 +23,7 @@ import {
 } from "@/features/backend-requests";
 import { AreaLoadFailure } from "@/features/session";
 import { useProduct } from "@/features/shop/api/use-product";
+import { AddToCartControl } from "@/features/shop/components/add-to-cart-control";
 import { PRODUCTS_PATH } from "@/features/shop/model/catalog-paths";
 import { buildShopTitle } from "@/features/shop/model/shop-title";
 
@@ -71,8 +75,41 @@ export function ProductPage({ productId }: ProductPageProps) {
           category={product.category}
           price={product.price}
           description={product.description}
+          imagePath={product.imagePath}
+          actions={
+            <ProductCartActions
+              key={product.productId}
+              productId={product.productId}
+              productName={product.name}
+            />
+          }
         />
       )}
+    </Stack>
+  );
+}
+
+function ProductCartActions({
+  productId,
+  productName,
+}: {
+  readonly productId: string;
+  readonly productName: string;
+}) {
+  const [quantity, setQuantity] = useState(1);
+  return (
+    <Stack gap="3">
+      <Cluster>
+        <QuantityStepper itemName={productName} quantity={quantity} onChange={setQuantity} />
+        <AddToCartControl
+          productId={productId}
+          productName={productName}
+          quantityToAdd={quantity}
+          variant="primary"
+          size="lg"
+          shouldShowCartLink
+        />
+      </Cluster>
     </Stack>
   );
 }

@@ -1,0 +1,26 @@
+{
+  "summary": "The cart after adding or updating an item",
+  "value": {
+    "items": [
+      {
+        "product_id": "prod-silk-bed-sheet",
+        "name": "Premium Silk Cotton Bed Sheet Set",
+        "image_path": "/images/products/silk-bed-sheet.svg",
+        "unit_price": {
+          "amount_minor": 690000,
+          "currency": "VND"
+        },
+        "quantity": 2,
+        "line_total": {
+          "amount_minor": 1380000,
+          "currency": "VND"
+        }
+      }
+    ],
+    "item_count": 2,
+    "subtotal": {
+      "amount_minor": 1380000,
+      "currency": "VND"
+    }
+  }
+}

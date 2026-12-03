@@ -21,6 +21,7 @@ import {
   Minus,
   Package,
   PackageOpen,
+  RotateCcw,
   Shield,
   Sparkles,
   TriangleAlert,
@@ -48,6 +49,8 @@ export const presentationByOrderStatus: Readonly<Record<OrderStatusName, StatusP
   shipped: { tone: "info", icon: Package, label: "Shipped" },
   delivered: { tone: "success", icon: CircleCheck, label: "Delivered" },
   cancelled: { tone: "neutral", icon: CircleX, label: "Cancelled" },
+  returned: { tone: "warning", icon: RotateCcw, label: "Returned" },
+  payment_failed: { tone: "danger", icon: CircleX, label: "Payment failed" },
   unknown: unknownStatusPresentation,
 };
 
@@ -66,6 +69,7 @@ export const presentationByShipmentStatus: Readonly<
 /** Refund statuses: shop UI design, Status presentations. */
 export const presentationByRefundStatus: Readonly<Record<RefundStatusName, StatusPresentation>> = {
   requested: { tone: "info", icon: Clock, label: "Refund requested" },
+  processing: { tone: "info", icon: Clock, label: "Refund processing" },
   under_review: { tone: "info", icon: Clock, label: "Refund under review" },
   approved: { tone: "success", icon: CircleCheck, label: "Refund approved" },
   rejected: { tone: "danger", icon: CircleX, label: "Refund rejected" },
@@ -73,6 +77,16 @@ export const presentationByRefundStatus: Readonly<Record<RefundStatusName, Statu
   none: { tone: "neutral", icon: Minus, label: "No refund" },
   unknown: { tone: "neutral", icon: CircleHelp, label: "Refund status unknown" },
 };
+
+/** Simulated payment statuses (`PaymentStatus` of the contract). */
+export const presentationByPaymentStatus: Readonly<Record<PaymentStatusName, StatusPresentation>> =
+  {
+    captured: { tone: "success", icon: CircleCheck, label: "Paid (demo)" },
+    pending_cod: { tone: "neutral", icon: Clock, label: "Cash on delivery" },
+    refund_processing: { tone: "info", icon: Clock, label: "Refund processing" },
+    failed_reconciling: { tone: "danger", icon: TriangleAlert, label: "Payment reconciling" },
+    unknown: unknownStatusPresentation,
+  };
 
 /** Ticket statuses for customers: shop UI design, Status presentations. */
 export const presentationByShopTicketStatus: Readonly<
@@ -183,7 +197,14 @@ export type StatusPresentation = {
 
 /** Order statuses (`OrderStatus` of the contract). */
 export type OrderStatusName =
-  "placed" | "processing" | "shipped" | "delivered" | "cancelled" | "unknown";
+  | "placed"
+  | "processing"
+  | "shipped"
+  | "delivered"
+  | "cancelled"
+  | "returned"
+  | "payment_failed"
+  | "unknown";
 
 /** Shipment statuses (`ShipmentStatus` of the contract). */
 export type ShipmentStatusName =
@@ -191,7 +212,22 @@ export type ShipmentStatusName =
 
 /** Refund statuses (`RefundStatus` of the contract), and `none` for an order without a refund. */
 export type RefundStatusName =
-  "requested" | "under_review" | "approved" | "rejected" | "paid" | "none" | "unknown";
+  | "requested"
+  | "processing"
+  | "under_review"
+  | "approved"
+  | "rejected"
+  | "paid"
+  | "none"
+  | "unknown";
+
+/** Simulated payment statuses (`PaymentStatus` of the contract). */
+export type PaymentStatusName =
+  | "captured"
+  | "pending_cod"
+  | "refund_processing"
+  | "failed_reconciling"
+  | "unknown";
 
 /** Ticket statuses as the customer sees them (`ShopTicketStatus` of the contract). */
 export type ShopTicketStatusName = "received" | "replied";

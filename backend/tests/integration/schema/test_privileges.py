@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import Text, literal_column, select, table
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from tests.integration.builders import DatabaseBuilder
+from tests.integration.builders import DatabaseBuilder, LineSpec, OrderSpec
 from tests.integration.database import WorkerDatabase, create_raw_app_engine
 from tests.integration.schema.statements import (
     CHECK_VIOLATION,
@@ -28,9 +28,12 @@ EVERY_TABLE = (
     "idempotency_records",
     "customers",
     "products",
+    "product_source_aliases",
+    "cart_items",
     "orders",
     "order_lines",
     "shipments",
+    "shipment_events",
     "refunds",
     "tickets",
     "customer_messages",
@@ -53,18 +56,24 @@ WRITES_OF_COMMERCE_DATA = (
     "UPDATE products SET name = name",
     "DELETE FROM products",
     "TRUNCATE products",
-    "INSERT INTO orders DEFAULT VALUES",
-    "UPDATE orders SET order_status = order_status",
+    "INSERT INTO product_source_aliases DEFAULT VALUES",
+    "UPDATE product_source_aliases SET product_id = product_id",
+    "DELETE FROM product_source_aliases",
+    "TRUNCATE product_source_aliases",
+    "UPDATE orders SET customer_id = customer_id",
+    "UPDATE orders SET order_total_amount_minor = 0",
     "DELETE FROM orders",
     "TRUNCATE orders",
-    "INSERT INTO order_lines DEFAULT VALUES",
     "UPDATE order_lines SET quantity = quantity",
     "DELETE FROM order_lines",
     "TRUNCATE order_lines",
-    "INSERT INTO shipments DEFAULT VALUES",
     "UPDATE shipments SET shipment_status = shipment_status",
     "DELETE FROM shipments",
     "TRUNCATE shipments",
+    "INSERT INTO shipment_events DEFAULT VALUES",
+    "UPDATE shipment_events SET status_text = status_text",
+    "DELETE FROM shipment_events",
+    "TRUNCATE shipment_events",
     "INSERT INTO refunds DEFAULT VALUES",
     "UPDATE refunds SET refund_status = refund_status",
     "DELETE FROM refunds",
@@ -151,6 +160,9 @@ async def test_app_cannot_run_a_statement_outside_its_privileges(
         "DELETE FROM sign_in_failures WHERE false",
         "UPDATE idempotency_records SET response_status = response_status WHERE false",
         "DELETE FROM idempotency_records WHERE false",
+        "UPDATE cart_items SET quantity = quantity WHERE false",
+        "DELETE FROM cart_items WHERE false",
+        "UPDATE orders SET order_status = 'cancelled', can_cancel = false WHERE false",
         "SELECT nextval('ticket_number_seq')",
     ],
 )
@@ -212,3 +224,46 @@ async def test_app_can_insert_a_ticket_its_message_and_an_audit_entry(
 
     message_count = await builder.scalar("SELECT count(*) FROM customer_messages")
     assert message_count == 1
+
+
+@pytest.mark.parametrize(
+    ("initial_status", "initial_can_cancel", "new_status", "new_can_cancel", "outcome"),
+    [
+        ("processing", True, "cancelled", False, "accepted"),
+        ("processing", True, "delivered", False, CHECK_VIOLATION),
+        ("processing", False, "cancelled", False, CHECK_VIOLATION),
+        ("shipped", False, "cancelled", False, CHECK_VIOLATION),
+        ("cancelled", False, "cancelled", False, CHECK_VIOLATION),
+    ],
+)
+async def test_app_order_update_trigger_allows_only_eligible_cancellation(
+    app_engine_raw: AsyncEngine,
+    builder: DatabaseBuilder,
+    initial_status: str,
+    initial_can_cancel: bool,
+    new_status: str,
+    new_can_cancel: bool,
+    outcome: str,
+) -> None:
+    customer_id = await builder.customer()
+    product_id = await builder.product()
+
+    order_id = await builder.order(
+        customer_id,
+        OrderSpec(
+            lines=(LineSpec(product_id),),
+            order_status=initial_status,
+            can_cancel=initial_can_cancel,
+        ),
+    )
+
+    result = await sqlstate_of_refusal(
+        app_engine_raw,
+        "UPDATE orders SET order_status = :new_status, can_cancel = :new_can_cancel "
+        "WHERE order_id = :order_id",
+        order_id=order_id,
+        new_status=new_status,
+        new_can_cancel=new_can_cancel,
+    )
+
+    assert result == outcome

@@ -9,12 +9,13 @@ from datetime import datetime
 
 from pydantic import MISSING
 
-from app.generated import Money, OrderContext, SuggestionRequest
+from app.generated import Money, OrderContext, OrderContextItem, SuggestionRequest
 from app.platform.web import parse_timestamp
 from app.suggestions.domain import (
     IntentName,
     MoneyAmount,
     OrderFacts,
+    OrderItemSummary,
     SuggestionInput,
 )
 
@@ -69,6 +70,7 @@ def order_facts(context: OrderContext) -> OrderFacts:
         refund_status=None if context.refund_status is MISSING else context.refund_status.value,
         refund_amount=_money_of(context.refund_amount),
         refund_requested_at=_timestamp_of(context.refund_requested_at, "refund_requested_at"),
+        items=_items_of(context.items),
     )
 
 
@@ -82,3 +84,17 @@ def _money_of(value: Money | MISSING) -> MoneyAmount | None:
     if value is MISSING:
         return None
     return MoneyAmount(amount_minor=value.amount_minor, currency=value.currency)
+
+
+def _items_of(items: list[OrderContextItem] | MISSING) -> tuple[OrderItemSummary, ...]:
+    if items is MISSING:
+        return ()
+    return tuple(
+        OrderItemSummary(
+            product_name=entry.product_name,
+            quantity=entry.quantity,
+            category=None if entry.category is MISSING else entry.category,
+            unit_price=_money_of(entry.unit_price),
+        )
+        for entry in items
+    )

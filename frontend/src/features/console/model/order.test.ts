@@ -118,6 +118,114 @@ describe("buildTicketOrderFacts", () => {
       { term: "Ship to", value: "12 Sample Street, Sample City" },
     ]);
   });
+
+  it("includes payment, carrier, reconciliation, and policy facts when recorded", () => {
+    const base = readTicketOrder();
+    const enriched = toTicketOrder({
+      ...base,
+      payment_method: "MoMo E-Wallet",
+      payment_status: "failed_reconciling",
+      payment_transaction_id: "TXN-FAIL-901",
+      payment_reconciliation_note: "Auto-reconciliation completes in 24h",
+      can_cancel: false,
+      cancel_note: "Contact support after dispatch",
+      is_eligible_for_return: true,
+      return_deadline_note: "Returnable within 7 days of delivery",
+      is_warranty_active: true,
+      warranty_expiry_date: "2027-10-02",
+      shipment: {
+        shipment_status: "delivered",
+        delivered_at: "2026-10-06T12:05:00Z",
+        carrier: "GHN Express",
+        tracking_code: "GHN882910",
+        estimated_delivery_note: "Delivered early",
+      },
+      refund: {
+        refund_status: "processing",
+        refund_amount: { amount_minor: 8900, currency: "USD" },
+        refund_requested_at: "2026-10-14T09:20:00Z",
+        destination: "MoMo E-Wallet",
+        expected_refund_time_note: "1-2 business days",
+      },
+    });
+    const facts = buildTicketOrderFacts(enriched);
+
+    expect(facts).toContainEqual({ term: "Carrier", value: "GHN Express", detail: "GHN882910" });
+    expect(facts).toContainEqual({ term: "Delivery estimate", value: "Delivered early" });
+    expect(facts).toContainEqual({
+      term: "Refund payout",
+      value: "MoMo E-Wallet",
+      detail: "1-2 business days",
+    });
+    expect(facts).toContainEqual({
+      term: "Payment",
+      value: "MoMo E-Wallet",
+      detail: "Payment reconciling",
+    });
+    expect(facts).toContainEqual({
+      term: "Reconciliation",
+      value: "TXN-FAIL-901",
+      detail: "Auto-reconciliation completes in 24h",
+    });
+    expect(facts).toContainEqual({
+      term: "Cancellation",
+      value: "Not eligible",
+      detail: "Contact support after dispatch",
+    });
+    expect(facts).toContainEqual({
+      term: "Returns",
+      value: "Eligible",
+      detail: "Returnable within 7 days of delivery",
+    });
+    expect(facts).toContainEqual({
+      term: "Warranty",
+      value: "Active",
+      detail: "Until 2027-10-02",
+    });
+  });
+
+  it("handles fallback labels when optional carrier, payment method, and expiry are omitted", () => {
+    const base = readTicketOrder();
+    const partial = toTicketOrder({
+      ...withoutMembers(base, ["payment_transaction_id"]),
+      payment_status: "captured",
+      payment_reconciliation_note: "Settled manually",
+      can_cancel: true,
+      is_eligible_for_return: false,
+      is_warranty_active: false,
+      shipment: {
+        shipment_status: "in_transit",
+        tracking_code: "TRK-ONLY-1",
+      },
+      refund: {
+        refund_status: "requested",
+        refund_amount: { amount_minor: 8900, currency: "USD" },
+        refund_requested_at: "2026-10-14T09:20:00Z",
+        expected_refund_time_note: "Within 3 business days",
+      },
+    });
+    const facts = buildTicketOrderFacts(partial);
+
+    expect(facts).toContainEqual({
+      term: "Carrier",
+      value: "Carrier assigned",
+      detail: "TRK-ONLY-1",
+    });
+    expect(facts).toContainEqual({
+      term: "Refund payout",
+      value: "Original payment source",
+      detail: "Within 3 business days",
+    });
+    expect(facts).toContainEqual({ term: "Payment", value: "Paid (demo)" });
+    expect(facts).toContainEqual({
+      term: "Reconciliation",
+      value: "Payment reconciling",
+      detail: "Settled manually",
+    });
+    expect(facts).toContainEqual({ term: "Cancellation", value: "Eligible" });
+    expect(facts).toContainEqual({ term: "Returns", value: "Not eligible" });
+    expect(facts).toContainEqual({ term: "Warranty", value: "Inactive" });
+  });
 });
 
 describe("buildOrderFacts", () => {

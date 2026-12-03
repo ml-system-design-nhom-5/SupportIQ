@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { openAccountMenu } from "@/test/account-menu";
 import { openAccounts } from "@/test/accounts-screen";
-import { getCurrentSessionRoute, listShopOrdersRoute } from "@/test/backend-routes";
+import { getCurrentSessionRoute, getShopCartRoute, listShopOrdersRoute } from "@/test/backend-routes";
 import { createFakeBackend, exampleAnswer } from "@/test/fake-backend";
 import { createMemoryStorage } from "@/test/memory-storage";
 import { renderApp, testSettings } from "@/test/render-app";
@@ -18,6 +18,7 @@ describe("the dev mode switch in the account menu of each area (UI-35)", () => {
   it("is never offered to a customer in the shop, even where dev mode is available", async () => {
     const backend = createFakeBackend();
     backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+    backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
     backend.answer(listShopOrdersRoute, exampleAnswer(200, "listShopOrders", "last-page"));
     const { user } = renderApp({
       path: "/shop/orders",

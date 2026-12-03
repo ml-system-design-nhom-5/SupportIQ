@@ -55,16 +55,22 @@ const problemTypesOfOldScreens: ReadonlySet<ProblemType> = new Set([
 const actionByRequestKind: Readonly<Record<SuggestionRequestKind, TicketAction>> = {
   correction: "correct_intent",
   retry: "retry_suggestion",
+  retry_draft: "retry_draft",
 };
 
-/** One staff action: a correction with the intent that staff chose, or a retry without one. */
+/**
+ * One staff action: a correction with the intent that staff chose, Try AI again after a failure,
+ * or Retry draft for a ready draft.
+ */
 type SuggestionRequest = {
   readonly idempotencyKey: string;
   /** The current suggestion of the workspace when staff acted; undefined when it had none. */
   readonly suggestionId: string | undefined;
-  /** The intent that staff chose; absent for a retry. */
+  /** The intent that staff chose; absent for a retry or a draft retry. */
   readonly intentOverride?: ChoosableIntentLabel;
-  /** The ready draft that a correction makes outdated; absent when there was none. */
+  /** True when regenerating a ready draft without changing its intent. */
+  readonly isDraftRetry?: boolean;
+  /** The ready draft that a correction or Retry draft makes outdated; absent when there was none. */
   readonly outdatedDraft?: ReadyDraft;
 };
 
@@ -83,16 +89,23 @@ export type SuggestionRequests = {
   readonly correctIntent: (intentLabel: ChoosableIntentLabel) => void;
   /** Retry the AI (UI-26). Does nothing without `retry_suggestion`, or while a request is sending. */
   readonly retry: () => void;
-  /** True while a correction or a retry is sending, with its automatic retries. */
+  /**
+   * Regenerate the ready draft while keeping the current intent. Does nothing without `retry_draft`,
+   * or while a request is sending.
+   */
+  readonly retryDraft: () => void;
+  /** True while a correction, a retry, or Retry draft is sending, with its automatic retries. */
   readonly isSending: boolean;
   /** The failure of the last correction; absent once another request starts. */
   readonly correctionFailure?: RequestFailure;
   /** The failure of the last retry; absent once another request starts. */
   readonly retryFailure?: RequestFailure;
+  /** The failure of the last Retry draft; absent once another request starts. */
+  readonly retryDraftFailure?: RequestFailure;
   /**
-   * The draft that was ready when the last correction succeeded, which the reply area marks as
-   * outdated while the new draft generates (UI-22). Present only while the suggestion that the
-   * correction started is the ticket's current one.
+   * The draft that was ready when the last correction or Retry draft succeeded, which the reply
+   * area marks as outdated while the new draft generates (UI-22). Present only while the
+   * suggestion that the request started is the ticket's current one.
    */
   readonly outdatedDraft?: ReadyDraft;
 };
@@ -136,6 +149,9 @@ export function useCreateSuggestion(
     retry: () => {
       send("retry", {});
     },
+    retryDraft: () => {
+      send("retry_draft", { isDraftRetry: true, ...getReadyDraft(workspace) });
+    },
     isSending: mutation.isPending,
     ...describeOutcome(mutation, workspace),
   };
@@ -147,8 +163,8 @@ export function useCreateSuggestion(
  *
  * @param mutation - The mutation, with the variables of the last request.
  * @param request - The new request, without its key.
- * @returns True after a failed request with the same intent, or a failed retry, whose suggestion
- *   is still the current one. A reload that shows another suggestion makes the action a new one.
+ * @returns True after a failed request with the same action whose suggestion is still the current
+ *   one. A reload that shows another suggestion makes the action a new one.
  */
 function isRepeatOfFailedRequest(
   mutation: SuggestionMutation,
@@ -157,6 +173,7 @@ function isRepeatOfFailedRequest(
   return (
     mutation.isError &&
     mutation.variables.intentOverride === request.intentOverride &&
+    mutation.variables.isDraftRetry === request.isDraftRetry &&
     mutation.variables.suggestionId === request.suggestionId
   );
 }
@@ -211,7 +228,10 @@ function createSuggestion(
           path: { ticket_id: ticketId },
           header: { "Idempotency-Key": request.idempotencyKey },
         },
-        body: optionalField("intent_override", request.intentOverride),
+        body: {
+          ...optionalField("intent_override", request.intentOverride),
+          ...(request.isDraftRetry === true ? { is_draft_retry: true } : {}),
+        },
       }),
     toSuggestion,
   );
@@ -263,13 +283,16 @@ function getReadyDraft(workspace: TicketWorkspace): { readonly outdatedDraft?: R
  *
  * @param mutation - The mutation.
  * @param workspace - The ticket, whose current suggestion scopes the outdated draft.
- * @returns The failure of the correction or of the retry, or the outdated draft of a correction
- *   whose suggestion is still current.
+ * @returns The failure of the correction, Retry draft, or retry, or the outdated draft of a
+ *   request whose suggestion is still current.
  */
 function describeOutcome(
   mutation: SuggestionMutation,
   workspace: TicketWorkspace,
-): Pick<SuggestionRequests, "correctionFailure" | "retryFailure" | "outdatedDraft"> {
+): Pick<
+  SuggestionRequests,
+  "correctionFailure" | "retryFailure" | "retryDraftFailure" | "outdatedDraft"
+> {
   if (mutation.isSuccess) {
     const isCurrent = mutation.data.suggestionId === workspace.suggestion?.suggestionId;
     const { outdatedDraft } = mutation.variables;
@@ -279,7 +302,24 @@ function describeOutcome(
   if (!mutation.isError || failure === undefined) {
     return {};
   }
-  return mutation.variables.intentOverride === undefined
+  return pickFailureByRequest(mutation.variables, failure);
+}
+
+/**
+ * Attribute a `createSuggestion` failure to the action that started it.
+ *
+ * @param request - The request that failed.
+ * @param failure - The parsed failure.
+ * @returns The matching failure slot.
+ */
+function pickFailureByRequest(
+  request: SuggestionRequest,
+  failure: RequestFailure,
+): Pick<SuggestionRequests, "correctionFailure" | "retryFailure" | "retryDraftFailure"> {
+  if (request.isDraftRetry === true) {
+    return { retryDraftFailure: failure };
+  }
+  return request.intentOverride === undefined
     ? { retryFailure: failure }
     : { correctionFailure: failure };
 }

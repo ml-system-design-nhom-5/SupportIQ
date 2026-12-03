@@ -65,7 +65,7 @@ export function AppBar({
       {navigation === undefined ? null : (
         <nav
           aria-label="Main"
-          className="order-last flex w-full justify-between gap-1 sm:order-none sm:w-auto sm:justify-start"
+          className="order-last flex w-full flex-wrap justify-between gap-1 sm:order-none sm:w-auto sm:flex-nowrap sm:justify-start"
         >
           {navigation}
         </nav>

@@ -7,7 +7,9 @@ import {
   openConsole,
   TICKET_PATH,
   workspaceExample,
+  workspaceWithSuggestion,
 } from "@/test/console-screen";
+import { readOperationExample } from "@/test/contract-examples";
 import { exampleAnswer, type FakeBackend } from "@/test/fake-backend";
 
 /** A UUID in lowercase, as the contract requires of an `Idempotency-Key`. */
@@ -152,5 +154,59 @@ describe("The Idempotency-Key of Try AI again (TS-29)", () => {
     const [firstKey, secondKey] = await readSuggestionKeys(backend, 2);
     expect(secondKey).toMatch(idempotencyKeyPattern);
     expect(secondKey).not.toBe(firstKey);
+  });
+});
+
+describe("Retry draft (UI-40)", () => {
+  it("is absent when backend does not allow retry_draft", async () => {
+    const { main } = await openAfterAiFailure({ workspace: [workspaceExample("draft-ready")] });
+
+    expect(within(main).queryByRole("button", { name: "Retry draft" })).toBeNull();
+  });
+
+  it("sends { is_draft_retry: true }, keeps the outdated draft, and focuses AI draft", async () => {
+    const nextSuggestion = readOperationExample("createSuggestion", 202, "retry-draft");
+    const { user, backend, main } = await openAfterAiFailure({
+      workspace: [
+        workspaceExample("order-items"),
+        workspaceWithSuggestion("order-items", nextSuggestion),
+      ],
+      suggestion: [exampleAnswer(202, "createSuggestion", "retry-draft")],
+    });
+
+    await user.click(within(main).getByRole("button", { name: "Retry draft" }));
+
+    const [key] = await readSuggestionKeys(backend, 1);
+    expect(backend.requestsTo(createSuggestionRoute)[0]?.body).toEqual({ is_draft_retry: true });
+    expect(key).toMatch(idempotencyKeyPattern);
+    const outdated = await within(main).findByRole("region", { name: "Outdated draft" });
+    expect(outdated).toHaveTextContent("Your order contains Mini Rechargeable Desktop Fan.");
+    const heading = within(main).getByRole("heading", { name: "AI draft" });
+    await waitFor(() => {
+      expect(heading).toHaveFocus();
+    });
+  });
+
+  it("shows why Retry draft failed on 422, reloads, and reuses key on network error", async () => {
+    const { user, backend, main } = await openAfterAiFailure({
+      workspace: [workspaceExample("order-items")],
+      suggestion: [
+        { kind: "network_error" },
+        exampleAnswer(422, "problems", "nothing-to-retry"),
+      ],
+    });
+
+    await user.click(within(main).getByRole("button", { name: "Retry draft" }));
+    expect(await within(main).findByRole("alert")).toHaveTextContent(
+      "A new draft may have been started. The server could not be reached.",
+    );
+    await waitForWorkspaceLoads(backend, 2);
+
+    await user.click(within(main).getByRole("button", { name: "Retry draft" }));
+    const [firstKey, secondKey] = await readSuggestionKeys(backend, 2);
+    expect(secondKey).toBe(firstKey);
+    expect(await within(main).findByRole("alert")).toHaveTextContent(
+      "A new draft was not started. This ticket changed in the meantime.",
+    );
   });
 });

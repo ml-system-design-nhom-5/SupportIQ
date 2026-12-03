@@ -10,18 +10,14 @@ import { useState } from "react";
 import { MessageBox, Panel, PanelHeader, PanelSection, Stack, StatusBanner } from "@/design-system";
 import {
   countContractCharacters,
-  describeFailure,
-  FailureBanner,
   getRequestFailure,
-  isWriteOutcomeUnknown,
   MESSAGE_MAX_LENGTH,
-  optionalField,
-  type RequestFailure,
   useCreateIdempotencyKey,
 } from "@/features/backend-requests";
 import { useCreateShopTicket } from "@/features/shop/api/use-create-shop-ticket";
 import { useOrderTickets } from "@/features/shop/api/use-ticket-lists";
 import { OrderTickets } from "@/features/shop/components/order-tickets";
+import { ShopSendFailureBanner } from "@/features/shop/components/shop-send-failure-banner";
 
 /** Props of {@link OrderSupportSection}. */
 type OrderSupportSectionProps = {
@@ -81,39 +77,12 @@ export function OrderSupportSection({ orderId, messageBoxId }: OrderSupportSecti
             isSending={createTicket.isPending}
             onSend={handleSend}
           >
-            {sendFailure === undefined ? null : <SendFailureBanner failure={sendFailure} />}
+            {sendFailure === undefined ? null : (
+              <ShopSendFailureBanner failure={sendFailure} notFoundMessage="This order was not found." />
+            )}
           </MessageBox>
         </PanelSection>
       </Panel>
     </Stack>
-  );
-}
-
-/**
- * Say what happened to a message that failed. After a timeout, a lost connection, `502`, or `504`
- * nobody knows whether it arrived, and sending the same text again reuses its key.
- *
- * @param props - The failure of the send.
- * @returns The banner, announced as an alert.
- */
-function SendFailureBanner({ failure }: { readonly failure: RequestFailure }) {
-  if (!isWriteOutcomeUnknown(failure)) {
-    return (
-      <FailureBanner
-        lead="Your message was not sent."
-        failure={failure}
-        notFoundMessage="This order was not found."
-      />
-    );
-  }
-  const { traceId } = describeFailure(failure);
-  return (
-    <StatusBanner
-      tone="danger"
-      lead="Your message may have arrived."
-      {...optionalField("traceId", traceId)}
-    >
-      We could not confirm it. Sending the same text again is safe: support gets it once.
-    </StatusBanner>
   );
 }

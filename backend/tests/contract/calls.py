@@ -8,13 +8,21 @@ import httpx
 
 from app.accounts import PasswordHash
 from tests.integration.application import ALLOWED_ORIGIN
-from tests.integration.builders import FAILED_SUGGESTION, AccountSpec, DatabaseBuilder, TicketSpec
+from tests.integration.builders import (
+    FAILED_SUGGESTION,
+    AccountSpec,
+    DatabaseBuilder,
+    LineSpec,
+    OrderSpec,
+    TicketSpec,
+)
 from tests.unit.accounts.fakes import KNOWN_PASSWORD
 
 SESSIONS = "/v1/sessions"
 CURRENT_SESSION = "/v1/sessions/current"
 OWN_PASSWORD_CHANGES = "/v1/sessions/current/password-changes"
 PRODUCTS = "/v1/shop/products"
+CART = "/v1/shop/cart"
 ORDERS = "/v1/shop/orders"
 TICKETS = "/v1/shop/tickets"
 CONSOLE_TICKETS = "/v1/console/tickets"
@@ -58,6 +66,7 @@ class World:
     tokens: Mapping[str, str]
     product_id: str
     order_id: str
+    cancellable_order_id: str
     ticket_id: str
     other_ticket_id: str
     authority_ticket_id: str
@@ -106,6 +115,11 @@ async def build_world(builder: DatabaseBuilder, password_hash: PasswordHash) -> 
     """
     customer_account, customer_id = await builder.customer_account()
     order_id = await builder.order_of_one_product(customer_id)
+    product_id = await builder.product(name="Mug")
+    cancellable_order_id = await builder.order(
+        customer_id,
+        OrderSpec(lines=(LineSpec(product_id),), order_status="processing", can_cancel=True),
+    )
     staff = await builder.account(AccountSpec("staff", password_hash=password_hash))
     manager = await builder.account(AccountSpec("manager"))
     await builder.account(AccountSpec("manager"))
@@ -118,8 +132,9 @@ async def build_world(builder: DatabaseBuilder, password_hash: PasswordHash) -> 
             "manager": await builder.session(manager, "manager"),
             "admin": await builder.session(admin, "admin"),
         },
-        product_id=await builder.product(name="Mug"),
+        product_id=product_id,
         order_id=order_id,
+        cancellable_order_id=cancellable_order_id,
         ticket_id=await ticket_with_failed_suggestion(builder, customer_id, order_id),
         other_ticket_id=await builder.ticket(customer_id, order_id),
         authority_ticket_id=await builder.ticket(
@@ -193,8 +208,33 @@ def _shop_calls(world: World) -> Mapping[str, Call]:
     return {
         "listShopProducts": Call("GET", PRODUCTS, role="customer"),
         "getShopProduct": Call("GET", f"{PRODUCTS}/{world.product_id}", role="customer"),
+        "getShopCart": Call("GET", CART, role="customer"),
+        "upsertShopCartItem": Call(
+            "PUT", f"{CART}/items/{world.product_id}", role="customer", body={"quantity": 2}
+        ),
+        "deleteShopCartItem": Call(
+            "DELETE",
+            f"{CART}/items/{world.product_id}",
+            role="customer",
+            prior=Call(
+                "PUT", f"{CART}/items/{world.product_id}", role="customer", body={"quantity": 1}
+            ),
+        ),
         "listShopOrders": Call("GET", ORDERS, role="customer"),
+        "createShopOrder": Call(
+            "POST",
+            ORDERS,
+            role="customer",
+            key=KEY,
+            body={"payment_method": "COD (Cash on Delivery)"},
+            prior=Call(
+                "PUT", f"{CART}/items/{world.product_id}", role="customer", body={"quantity": 1}
+            ),
+        ),
         "getShopOrder": Call("GET", f"{ORDERS}/{world.order_id}", role="customer"),
+        "cancelShopOrder": Call(
+            "POST", f"{ORDERS}/{world.cancellable_order_id}/cancellations", role="customer", key=KEY
+        ),
         "listShopTickets": Call("GET", TICKETS, role="customer"),
         "createShopTicket": Call(
             "POST",

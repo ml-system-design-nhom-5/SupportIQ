@@ -7,7 +7,8 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 
-const STARTUP_TIMEOUT_MS = 30_000;
+// Allow time for Prism to parse large OpenAPI contracts on slower mounts (e.g. WSL2).
+const STARTUP_TIMEOUT_MS = 150_000;
 const POLL_INTERVAL_MS = 250;
 const ALLOWED_ORIGIN = "http://localhost:5173";
 const CUSTOMER_CREDENTIALS = { login_name: "customer-1", password: "not-a-real-password" };
@@ -56,6 +57,24 @@ const BACKEND_CHECKS: readonly Check[] = [
         headers: { Cookie: await signIn(baseUrl), Prefer: "example=refund-under-review" },
       });
       await expectExample(response, 200, "getShopOrder/refund-under-review.json");
+    },
+  },
+  {
+    name: "Prefer: example=with-items serves examples/getShopCart/with-items.json",
+    run: async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/v1/shop/cart`, {
+        headers: { Cookie: await signIn(baseUrl), Prefer: "example=with-items" },
+      });
+      await expectExample(response, 200, "getShopCart/with-items.json");
+    },
+  },
+  {
+    name: "Prefer: example=mixed-page serves examples/listShopTickets/mixed-page.json",
+    run: async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/v1/shop/tickets`, {
+        headers: { Cookie: await signIn(baseUrl), Prefer: "example=mixed-page" },
+      });
+      await expectExample(response, 200, "listShopTickets/mixed-page.json");
     },
   },
   {
@@ -139,14 +158,35 @@ async function checkMock(mock: Mock): Promise<number> {
     ["mock", "--host", "127.0.0.1", "--port", mock.port, mock.contract],
     {
       cwd: new URL("..", import.meta.url),
-      stdio: "ignore",
+      stdio: ["ignore", "ignore", "pipe"],
     },
   );
+  const stderrChunks: string[] = [];
+  prism.stderr.setEncoding("utf8");
+  prism.stderr.on("data", (chunk: unknown) => {
+    if (typeof chunk === "string") {
+      stderrChunks.push(chunk);
+    }
+  });
+  const earlyExit = new Promise<never>((_, reject) => {
+    prism.once("error", (error: Error) => {
+      reject(error);
+    });
+    prism.once("exit", (code, signal) => {
+      const details = stderrChunks.join("").trim();
+      const reason = `code=${String(code)} signal=${String(signal)}`;
+      reject(new Error(`Prism exited early (${reason})${details === "" ? "" : `: ${details}`}`));
+    });
+  });
+  const controller = new AbortController();
   const baseUrl = `http://127.0.0.1:${mock.port}`;
   try {
-    await waitUntilServing(baseUrl);
+    await Promise.race([waitUntilServing(baseUrl, controller.signal), earlyExit]);
     return await runChecks(mock, baseUrl);
   } finally {
+    controller.abort();
+    prism.removeAllListeners("exit");
+    prism.removeAllListeners("error");
     prism.kill();
   }
 }
@@ -218,9 +258,9 @@ async function exampleValue(path: string): Promise<unknown> {
   return typeof file === "object" && file !== null && "value" in file ? file.value : undefined;
 }
 
-async function waitUntilServing(baseUrl: string): Promise<void> {
+async function waitUntilServing(baseUrl: string, signal: AbortSignal): Promise<void> {
   const deadline = Date.now() + STARTUP_TIMEOUT_MS;
-  while (Date.now() < deadline) {
+  while (!signal.aborted && Date.now() < deadline) {
     const serving = await fetch(`${baseUrl}/health/live`).then(
       (response) => response.status === 204,
       () => false,

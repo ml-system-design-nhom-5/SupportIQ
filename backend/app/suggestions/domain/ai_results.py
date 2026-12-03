@@ -30,6 +30,19 @@ class NoDraftStatus(StrEnum):
 
 
 @dataclass(frozen=True, slots=True, repr=False)
+class OrderContextItem:
+    """One purchased item of a ticket's order, without IDs or image paths (ADR-0039).
+
+    Confidential because `quantity` and `unit_price` belong to the order's items.
+    """
+
+    product_name: str
+    quantity: int
+    category: str | None = None
+    unit_price: Money | None = None
+
+
+@dataclass(frozen=True, slots=True, repr=False)
 class OrderContext:
     """The allow-listed facts of a ticket's order, without identifiers or an address.
 
@@ -40,6 +53,7 @@ class OrderContext:
         placed_at: When it was placed.
         delivered_at: When it was delivered.
         refund_requested_at: When the refund was requested.
+        items: Purchased product lines of the order, without product IDs.
     """
 
     order_status: OrderStatus | None = None
@@ -52,6 +66,7 @@ class OrderContext:
     refund_status: RefundStatus | None = None
     refund_amount: Money | None = None
     refund_requested_at: datetime | None = None
+    items: tuple[OrderContextItem, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, repr=False)

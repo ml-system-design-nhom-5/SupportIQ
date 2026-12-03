@@ -108,6 +108,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shop/cart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the caller's shopping cart
+         * @description Returns the signed-in customer's persistent shopping cart stored in PostgreSQL (ADR-0038). Role: `customer`. Every cart line links to an active catalog product with its local `image_path`.
+         */
+        get: operations["getShopCart"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/shop/cart/items/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add or update one item in the caller's cart
+         * @description Sets the exact quantity of `product_id` in the signed-in customer's PostgreSQL cart (ADR-0038). Role: `customer`. An unknown or inactive `product_id` returns `404`. A quantity outside 1 to 99, or adding beyond 50 distinct products, returns `422`.
+         */
+        put: operations["upsertShopCartItem"];
+        post?: never;
+        /**
+         * Remove one item from the caller's cart
+         * @description Removes `product_id` from the signed-in customer's shopping cart (ADR-0038). Role: `customer`. Returns `404` when the item is not in the cart or the product does not exist.
+         */
+        delete: operations["deleteShopCartItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/shop/orders": {
         parameters: {
             query?: never;
@@ -121,7 +165,11 @@ export interface paths {
          */
         get: operations["listShopOrders"];
         put?: never;
-        post?: never;
+        /**
+         * Place a simulated demo order from the caller's cart
+         * @description Converts all items in the signed-in customer's cart into a simulated order in status `processing` (`can_cancel` true) with no real payment or delivery (ADR-0038), clears the cart, and writes `order.placed` to the audit log in one transaction. Role: `customer`. An empty cart returns `422`. A retry with the same `Idempotency-Key` and body returns the original `201`.
+         */
+        post: operations["createShopOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -148,6 +196,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shop/orders/{order_id}/cancellations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel one of the caller's eligible processing orders
+         * @description Cancels one of the signed-in customer's own orders when `order_status` is `processing` and `can_cancel` is `true` (ADR-0038), setting `order_status` to `cancelled`, `can_cancel` to `false`, and recording `order.cancelled` in the audit log. Role: `customer`. Unknown or another customer's orders return `404` (SEC-17). Non-cancellable orders return `409 order-not-cancellable`.
+         */
+        post: operations["cancelShopOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/shop/tickets": {
         parameters: {
             query?: never;
@@ -157,13 +225,13 @@ export interface paths {
         };
         /**
          * List the caller's tickets
-         * @description Returns one page of the signed-in customer's own tickets, optionally only those about one order. Role: `customer`. Tickets are ordered by `created_at`, newest first, and tickets with the same `created_at` by `ticket_id`, ascending by Unicode code point. The shop lists only tickets created through `createShopTicket`; tickets imported for evaluation never appear here. An `order_id` that is not one of the caller's orders returns `404`.
+         * @description Returns one page of the signed-in customer's own tickets, optionally filtered to those about one order (`order_id`), and otherwise mixing order-attached and general questions (ADR-0041). Role: `customer`. Tickets are ordered by `created_at`, newest first, and tickets with the same `created_at` by `ticket_id`, ascending by Unicode code point. The shop lists only tickets created through `createShopTicket`; tickets imported for evaluation never appear here. An `order_id` that is not one of the caller's orders returns `404`.
          */
         get: operations["listShopTickets"];
         put?: never;
         /**
-         * Write to support about one of the caller's orders
-         * @description Creates a ticket that holds the customer's message about one of their orders (ADR-0013). Role: `customer`. The ticket starts `open` for staff, and the customer sees it as `received`. The customer never waits for AI: `backend` answers before any suggestion runs. An `order_id` that is not one of the caller's orders returns `404` and creates nothing. A retry with the same `Idempotency-Key` and the same body returns the original `201` and creates no second ticket.
+         * Write to support (general question or about an order)
+         * @description Creates a ticket holding the customer's message, either about one of their orders when `order_id` is present or as a general support question when `order_id` is omitted (ADR-0041). Role: `customer`. The ticket starts `open` for staff, and the customer sees it as `received`. The customer never waits for AI: `backend` answers before any suggestion runs. When provided, an `order_id` that is not one of the caller's orders returns `404` and creates nothing. A retry with the same `Idempotency-Key` and the same body returns the original `201` and creates no second ticket.
          */
         post: operations["createShopTicket"];
         delete?: never;
@@ -262,8 +330,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Correct the intent or retry the AI
-         * @description Starts a new suggestion for an `open` ticket in `assisted` mode and answers at once with it, `pending`; the console then follows it with `getSuggestionEvents`. Roles: `staff` and `manager`. With `intent_override`, the request confirms or corrects the intent (ESC-01), also while a draft is generating, which cancels that draft; it needs a known intent: the analysis of the current suggestion is `ready`, or the current suggestion already carries an override. When no intent is known, it returns `409 suggestion-pending` while a part is `pending`, and `422` otherwise. Without `intent_override`, the request is a retry, valid only when `allowed_actions` contains `retry_suggestion`; otherwise it returns `422`. A retry repeats the input of the failed suggestion, including the intent that staff chose, so a failure after an intent correction keeps that intent. On a ticket that is not `open`, or whose handling mode is `manual`, the request returns `409 invalid-ticket-state`. The new suggestion supersedes the previous one, and the authority flag stays as it is (contracts v1 design, authority rule). A retry with the same `Idempotency-Key` and body returns the original `202` and starts no second suggestion.
+         * Correct the intent, retry a failed suggestion, or regenerate a draft
+         * @description Starts a new suggestion for an `open` ticket in `assisted` mode and answers at once with it, `pending`; the console then follows it with `getSuggestionEvents`. Roles: `staff` and `manager`. With `intent_override`, the request confirms or corrects the intent (ESC-01), also while a draft is generating, which cancels that draft; it needs a known intent: the analysis of the current suggestion is `ready`, or the current suggestion already carries an override. When no intent is known, it returns `409 suggestion-pending` while a part is `pending`, and `422` otherwise. With `is_draft_retry: true` (and `intent_override` absent), the request regenerates a fresh draft (`trigger: retry_draft`), valid only when `allowed_actions` contains `retry_draft` (a `draft_ready` outcome exists and nothing is `pending`); otherwise it returns `409 suggestion-pending` while `pending`, or `422`. Passing both `intent_override` and `is_draft_retry: true` returns `422`. Without either field, the request is a failure-recovery retry, valid only when `allowed_actions` contains `retry_suggestion`; otherwise it returns `422`. Both `retry` and `retry_draft` repeat the input of the replaced suggestion, including any `intent_override` that staff chose. On a ticket that is not `open`, or whose handling mode is `manual`, the request returns `409 invalid-ticket-state`. The new suggestion supersedes the previous one; on completion of a valid `intent_override`, `backend` re-evaluates `is_authority_required` per ADR-0040, while `retry`, `retry_draft`, and pending or failed overrides never clear an active flag. A retry with the same `Idempotency-Key` and body returns the original `202` and starts no second suggestion.
          */
         post: operations["createSuggestion"];
         delete?: never;
@@ -561,10 +629,10 @@ export interface components {
         /** @description The body of every error response, as RFC 9457 defines Problem Details, with the `trace_id` extension member (CON-12, LOG-04). It never contains a stack trace, an internal name, or Confidential data. Data class: Internal. */
         ProblemDetails: {
             /**
-             * @description The problem type, from the registry in the contracts v1 design (`urn:supportiq:problem:` and a kebab-case name). Each value has one meaning: `invalid-request`: the request is malformed or breaks a documented rule; `unauthenticated`: there is no valid session, or the credentials were not accepted; `forbidden`: the caller's role may not perform the operation, or the `Origin` check failed; `not-found`: the resource does not exist, or the caller may not know about it; `idempotency-key-reused`: the `Idempotency-Key` was used before with a different body or different path parameters; `login-name-taken`: the login name that the request composes is already an account's login name; `not-ready`: the provider cannot serve the request now, for example because its database is unavailable or a timeout fired; `internal-error`: an unexpected failure in the provider; `authority-required`: staff tried to send the reply of a ticket that requires authority, which only a manager may send (FR-06); `invalid-ticket-state`: the operation is not allowed in the ticket's current state; `suggestion-pending`: a part of the ticket's current suggestion is still pending; `suggestion-superseded`: the request names a suggestion that is no longer the ticket's current suggestion. Consumers map an unknown value to a generic technical failure (CON-22). Data class: Internal.
+             * @description The problem type, from the registry in the contracts v1 design (`urn:supportiq:problem:` and a kebab-case name). Each value has one meaning: `invalid-request`: the request is malformed or breaks a documented rule; `unauthenticated`: there is no valid session, or the credentials were not accepted; `forbidden`: the caller's role may not perform the operation, or the `Origin` check failed; `not-found`: the resource does not exist, or the caller may not know about it; `idempotency-key-reused`: the `Idempotency-Key` was used before with a different body or different path parameters; `login-name-taken`: the login name that the request composes is already an account's login name; `not-ready`: the provider cannot serve the request now, for example because its database is unavailable or a timeout fired; `internal-error`: an unexpected failure in the provider; `authority-required`: staff tried to send the reply of a ticket that requires authority, which only a manager may send (FR-06); `invalid-ticket-state`: the operation is not allowed in the ticket's current state; `suggestion-pending`: a part of the ticket's current suggestion is still pending; `suggestion-superseded`: the request names a suggestion that is no longer the ticket's current suggestion; `order-not-cancellable`: the order cannot be cancelled in its current state. Consumers map an unknown value to a generic technical failure (CON-22). Data class: Internal.
              * @enum {string}
              */
-            type: "urn:supportiq:problem:invalid-request" | "urn:supportiq:problem:unauthenticated" | "urn:supportiq:problem:forbidden" | "urn:supportiq:problem:not-found" | "urn:supportiq:problem:idempotency-key-reused" | "urn:supportiq:problem:login-name-taken" | "urn:supportiq:problem:not-ready" | "urn:supportiq:problem:internal-error" | "urn:supportiq:problem:authority-required" | "urn:supportiq:problem:invalid-ticket-state" | "urn:supportiq:problem:suggestion-pending" | "urn:supportiq:problem:suggestion-superseded";
+            type: "urn:supportiq:problem:invalid-request" | "urn:supportiq:problem:unauthenticated" | "urn:supportiq:problem:forbidden" | "urn:supportiq:problem:not-found" | "urn:supportiq:problem:idempotency-key-reused" | "urn:supportiq:problem:login-name-taken" | "urn:supportiq:problem:not-ready" | "urn:supportiq:problem:internal-error" | "urn:supportiq:problem:authority-required" | "urn:supportiq:problem:invalid-ticket-state" | "urn:supportiq:problem:suggestion-pending" | "urn:supportiq:problem:suggestion-superseded" | "urn:supportiq:problem:order-not-cancellable";
             /** @description A short English summary of the problem type. It is the same for every occurrence of a type. Consumers never parse it. Data class: Internal. */
             title: string;
             /** @description The HTTP status code of the response, repeated in the body as RFC 9457 defines. Data class: Internal. */
@@ -575,20 +643,20 @@ export interface components {
             trace_id: string;
         };
         /**
-         * @description The status of a simulated order. `placed`: the order was placed and nobody has started preparing it. `processing`: the order is being prepared and has not left the warehouse. `shipped`: the order was handed to the carrier. `delivered`: the order reached the customer. `cancelled`: the order was cancelled and nothing more is shipped. Consumers map an unknown value to a neutral presentation (CON-22). Data class: that of the property holding this value.
+         * @description The status of a simulated order. `placed`: the order was placed and nobody has started preparing it. `processing`: the order is being prepared and has not left the warehouse. `shipped`: the order was handed to the carrier. `delivered`: the order reached the customer. `cancelled`: the order was cancelled and nothing more is shipped. `returned`: the customer returned the delivered order. `payment_failed`: payment failed and automatic reconciliation is running. Consumers map an unknown value to a neutral presentation (CON-22). Data class: that of the property holding this value.
          * @enum {string}
          */
-        OrderStatus: "placed" | "processing" | "shipped" | "delivered" | "cancelled";
+        OrderStatus: "placed" | "processing" | "shipped" | "delivered" | "cancelled" | "returned" | "payment_failed";
         /**
          * @description The status of the shipment of a simulated order. `not_shipped`: the parcel has not been handed to the carrier. `in_transit`: the carrier has the parcel and it is on its way. `delivered`: the carrier delivered the parcel. `delayed`: the carrier reported a delay and the parcel has not arrived. `lost`: the carrier reported the parcel lost. Consumers map an unknown value to a neutral presentation (CON-22). Data class: that of the property holding this value.
          * @enum {string}
          */
         ShipmentStatus: "not_shipped" | "in_transit" | "delivered" | "delayed" | "lost";
         /**
-         * @description The status of the refund of a simulated order. `requested`: the customer asked for a refund and nobody has reviewed it. `under_review`: the request is being reviewed. `approved`: the refund was approved and is not paid yet. `rejected`: the refund was refused. `paid`: the refund amount was paid to the customer. Consumers map an unknown value to a neutral presentation (CON-22). Data class: that of the property holding this value.
+         * @description The status of the refund of a simulated order. `requested`: the customer asked for a refund and nobody has reviewed it. `processing`: the refund is currently being processed back to the refund destination. `under_review`: the request is being reviewed. `approved`: the refund was approved and is not paid yet. `rejected`: the refund was refused. `paid`: the refund amount was paid to the customer. Consumers map an unknown value to a neutral presentation (CON-22). Data class: that of the property holding this value.
          * @enum {string}
          */
-        RefundStatus: "requested" | "under_review" | "approved" | "rejected" | "paid";
+        RefundStatus: "requested" | "processing" | "under_review" | "approved" | "rejected" | "paid";
         /**
          * @description One of the 46 Bitext intent labels: what the customer wants. The 12 in-scope intents are `track_order`, `cancel_order`, `delivery_time`, `delivery_issue`, `shipping_costs`, `return_policy`, `return_product`, `refund_policy`, `request_refund`, `refund_status`, `payment_issue`, and `human_agent` (requirements §3.2); every other label is out of scope (ESC-02). Consumers map an unknown value to an unspecified intent (CON-22). Data class: Internal.
          * @enum {string}
@@ -768,7 +836,7 @@ export interface components {
             /** @description The role of the account, which decides the area that `frontend` opens. Data class: Internal. */
             role: components["schemas"]["AccountRole"];
         };
-        /** @description A product of the read-only catalog (ADR-0013). Data class: Public. */
+        /** @description A product of the shop catalog (ADR-0038). Data class: Public. */
         ShopProductView: {
             /** @description The identifier of the product (CON-15). Data class: Public. */
             product_id: string;
@@ -778,8 +846,61 @@ export interface components {
             description: string;
             /** @description The name of the product's category, as plain text. Data class: Public. */
             category: string;
+            /** @description The relative same-origin path of the local static product illustration under `frontend/public/`. Data class: Public. */
+            image_path: string;
             /** @description The price of one unit of the product. Data class: Public. */
             price: components["schemas"]["Money"];
+        };
+        /**
+         * @description The payment state recorded on a simulated order (`mock_orders.json` and demo checkout). `captured`: simulated payment was captured. `pending_cod`: payment is collected on delivery. `refund_processing`: refund to the original payment source is being processed. `failed_reconciling`: payment failed and automatic reconciliation is running. Consumers map an unknown value to a neutral presentation (CON-22). Data class: Confidential.
+         * @enum {string}
+         */
+        PaymentStatus: "captured" | "pending_cod" | "refund_processing" | "failed_reconciling";
+        /**
+         * @description A simulated payment method label selectable when placing a demo order (`ADR-0038`). No real payment processing or charge ever occurs. Data class: Confidential.
+         * @enum {string}
+         */
+        DemoPaymentMethod: "COD (Cash on Delivery)" | "MoMo E-Wallet" | "ZaloPay E-Wallet" | "VNPay-QR Gateway" | "Napas ATM Card" | "Visa Credit Card (*8892)" | "Mastercard Credit Card (*1244)" | "Tiki Coins" | "Kredivo Buy Now Pay Later";
+        /** @description Quantity to set for one catalog product in the signed-in customer's cart. Data class: Confidential. */
+        UpsertShopCartItemRequest: {
+            /** @description The desired quantity of this product in the cart, from 1 to 99. Data class: Confidential. */
+            quantity: number;
+        };
+        /** @description One line inside a customer's persistent shopping cart. Data class: Confidential. */
+        ShopCartItemView: {
+            /** @description The catalog product identifier (CON-15). Data class: Confidential. */
+            product_id: string;
+            /** @description The product name. Data class: Confidential. */
+            name: string;
+            /** @description The relative same-origin path of the local static product illustration. Data class: Public. */
+            image_path: string;
+            /** @description The unit price of the product. Data class: Confidential. */
+            unit_price: components["schemas"]["Money"];
+            /** @description The number of units in the cart. Data class: Confidential. */
+            quantity: number;
+            /** @description `unit_price` multiplied by `quantity`, in the same currency. Data class: Confidential. */
+            line_total: components["schemas"]["Money"];
+        };
+        /** @description The signed-in customer's shopping cart persisted in PostgreSQL. Data class: Confidential. */
+        ShopCartView: {
+            /** @description The products currently in the cart, ordered by insertion time ascending, at most 50 distinct products. Data class: Confidential. */
+            items: components["schemas"]["ShopCartItemView"][];
+            /** @description The sum of `quantity` across every line in the cart. Data class: Confidential. */
+            item_count: number;
+            /** @description The sum of `line_total` across every item in the cart. Data class: Confidential. */
+            subtotal: components["schemas"]["Money"];
+        };
+        /** @description Confirmation to create a simulated demo order from the signed-in customer's cart (ADR-0038). No real charge or fulfillment occurs. Data class: Confidential. */
+        CreateShopOrderRequest: {
+            /** @description The simulated payment method label to record on the demo order. Data class: Confidential. */
+            payment_method: components["schemas"]["DemoPaymentMethod"];
+        };
+        /** @description One historical tracking step in a shipment timeline (`mock_orders.json`). Data class: Confidential. */
+        ShipmentTimelineEvent: {
+            /** @description When the carrier recorded this tracking update, in UTC. Data class: Confidential. */
+            occurred_at: components["schemas"]["Timestamp"];
+            /** @description The carrier tracking description shown for this step. Data class: Confidential. */
+            status_text: string;
         };
         /** @description One page of catalog products (CON-14). Data class: Public. */
         ShopProductPage: {
@@ -788,7 +909,7 @@ export interface components {
             /** @description The cursor of the next page, present when at least one more item follows. Absent on the last page. Data class: Internal. */
             next_cursor?: components["schemas"]["Cursor"];
         };
-        /** @description One of the customer's simulated orders (`synthetic-dev-only` commerce data). It has no shipping address and no transaction ID. Data class: Confidential. */
+        /** @description One of the customer's simulated orders (`mock_orders.json` and demo shop). It has no shipping address. Data class: Confidential. */
         ShopOrderView: {
             /** @description The identifier of the order (CON-15). It identifies a person's purchase. Data class: Confidential. */
             order_id: string;
@@ -796,7 +917,7 @@ export interface components {
             order_status: components["schemas"]["OrderStatus"];
             /** @description When the customer placed the order. Data class: Confidential. */
             placed_at: components["schemas"]["Timestamp"];
-            /** @description The total the customer paid for the order, including `shipping_cost`. Data class: Confidential. */
+            /** @description The total for the order, including `shipping_cost`. Data class: Confidential. */
             order_total: components["schemas"]["Money"];
             /** @description The shipping cost of the order, in the same currency as `order_total`. Data class: Confidential. */
             shipping_cost: components["schemas"]["Money"];
@@ -806,6 +927,26 @@ export interface components {
             shipment: components["schemas"]["ShopShipmentView"];
             /** @description The refund of the order. Absent when no refund was requested for the order. Data class: Confidential. */
             refund?: components["schemas"]["ShopRefundView"];
+            /** @description The payment method label recorded for this simulated order. Absent on legacy synthetic fixtures. Data class: Confidential. */
+            payment_method?: string;
+            /** @description The simulated payment status of the order. Absent on legacy synthetic fixtures. Data class: Confidential. */
+            payment_status?: components["schemas"]["PaymentStatus"];
+            /** @description The gateway reconciliation reference when payment failed (`Payment_Failed` orders). Absent unless recorded. Data class: Confidential. */
+            payment_transaction_id?: string;
+            /** @description Reconciliation timeline guidance shown when payment failed. Absent unless recorded. Data class: Confidential. */
+            payment_reconciliation_note?: string;
+            /** @description Whether the customer may cancel this simulated order directly in `/shop`. Present on updated orders and `mock_orders.json` records. Data class: Confidential. */
+            can_cancel?: boolean;
+            /** @description Guidance explaining whether or how the order can be cancelled. Absent unless recorded. Data class: Confidential. */
+            cancel_note?: string;
+            /** @description Whether a delivered order is eligible for return. Absent unless recorded. Data class: Confidential. */
+            is_eligible_for_return?: boolean;
+            /** @description Human-readable return window note on delivered orders. Absent unless recorded. Data class: Confidential. */
+            return_deadline_note?: string;
+            /** @description Whether warranty coverage is active on a delivered order. Absent unless recorded. Data class: Confidential. */
+            is_warranty_active?: boolean;
+            /** @description Calendar date (`YYYY-MM-DD`) when warranty expires. Absent unless recorded. Data class: Confidential. */
+            warranty_expiry_date?: string;
         };
         /** @description One line of an order. Data class: Confidential. */
         ShopOrderLine: {
@@ -815,6 +956,10 @@ export interface components {
             product_name: string;
             /** @description The number of units of the product in the line. Data class: Confidential. */
             quantity: number;
+            /** @description The relative same-origin path of the local static product illustration. Optional for backward compatibility. Data class: Public. */
+            image_path?: string;
+            /** @description The unit price snapshotted on the order line. Absent when omitted by legacy fixtures. Data class: Confidential. */
+            unit_price?: components["schemas"]["Money"];
         };
         /** @description The shipment of an order. Data class: Confidential. */
         ShopShipmentView: {
@@ -824,6 +969,14 @@ export interface components {
             estimated_delivery_at?: components["schemas"]["Timestamp"];
             /** @description When the carrier delivered the parcel. Present exactly when `shipment_status` is `delivered`. Data class: Confidential. */
             delivered_at?: components["schemas"]["Timestamp"];
+            /** @description The carrier name recorded on the shipment (`GHN Express`, `Ninja Van`, etc.). Absent when unassigned. Data class: Confidential. */
+            carrier?: string;
+            /** @description The carrier tracking code, shown to the customer on their own order. Absent when not assigned yet. Data class: Confidential. */
+            tracking_code?: string;
+            /** @description Human-readable delivery estimate or delay note. Absent unless recorded. Data class: Confidential. */
+            estimated_delivery_note?: string;
+            /** @description Ordered tracking updates from `mock_orders.json`. Absent when empty or unrecorded. Data class: Confidential. */
+            timeline_events?: components["schemas"]["ShipmentTimelineEvent"][];
         };
         /** @description The refund of an order. Data class: Confidential. */
         ShopRefundView: {
@@ -833,6 +986,10 @@ export interface components {
             refund_amount: components["schemas"]["Money"];
             /** @description When the refund was requested. Data class: Confidential. */
             refund_requested_at: components["schemas"]["Timestamp"];
+            /** @description Where the refund is being returned (`MoMo E-Wallet`, `Visa Credit Card (*8892)`, etc.). Absent unless recorded. Data class: Confidential. */
+            destination?: string;
+            /** @description Expected settlement timeframe shown for the refund. Absent unless recorded. Data class: Confidential. */
+            expected_refund_time_note?: string;
         };
         /** @description One page of the customer's orders (CON-14). Data class: Confidential. */
         ShopOrderPage: {
@@ -841,10 +998,10 @@ export interface components {
             /** @description The cursor of the next page, present when at least one more item follows. Absent on the last page. Data class: Internal. */
             next_cursor?: components["schemas"]["Cursor"];
         };
-        /** @description A customer's message about one of their orders. Data class: Confidential. */
+        /** @description A customer's message to support, optionally tied to one of their orders (ADR-0041). Data class: Confidential. */
         CreateShopTicketRequest: {
-            /** @description The order that the message is about, one of the caller's orders (ADR-0013). Data class: Confidential. */
-            order_id: string;
+            /** @description Optional order that the message is about, one of the caller's orders. Omitted for a general support question (ADR-0041). Data class: Confidential. */
+            order_id?: string;
             /** @description The customer's message, exactly as written. Data class: Confidential. */
             message: components["schemas"]["MessageText"];
         };
@@ -857,8 +1014,8 @@ export interface components {
         ShopTicketView: {
             /** @description The identifier of the ticket, which the customer can quote to support (CON-15). Data class: Internal. */
             ticket_id: string;
-            /** @description The order that the ticket is about. Data class: Confidential. */
-            order_id: string;
+            /** @description The order that the ticket is about, present when attached to an order and omitted for a general support question (ADR-0041). Data class: Confidential. */
+            order_id?: string;
             /** @description The customer's message, exactly as written. Data class: Confidential. */
             message: components["schemas"]["MessageText"];
             /** @description When the customer sent the message. Data class: Internal. */
@@ -955,15 +1112,15 @@ export interface components {
          */
         StaffReasonCode: "wrong_intent" | "wrong_source" | "unsupported_claim" | "kb_gap" | "missing_case_info" | "tone_or_clarity" | "case_exception" | "other";
         /**
-         * @description An action that the caller may take on the ticket now, computed by `backend` with the same rules that the operations check, so the console offers no action that would be refused. `send_reply`: `sendReply`. `submit_reply_proposal`: `createReplyProposal`. `escalate`: `createEscalation`. `correct_intent`: `createSuggestion` with `intent_override`; offered only when an intent is known. `retry_suggestion`: `createSuggestion` without `intent_override`, after an AI failure that a retry can fix. Consumers ignore an unknown value (CON-22). Data class: Internal.
+         * @description An action that the caller may take on the ticket now, computed by `backend` with the same rules that the operations check, so the console offers no action that would be refused. `send_reply`: `sendReply`. `submit_reply_proposal`: `createReplyProposal`. `escalate`: `createEscalation`. `correct_intent`: `createSuggestion` with `intent_override`; offered only when an intent is known. `retry_suggestion`: `createSuggestion` without `intent_override` or `is_draft_retry`, after an AI failure that a retry can fix. `retry_draft`: `createSuggestion` with `is_draft_retry: true`, when a ready draft exists and no part is pending. Consumers ignore an unknown value (CON-22). Data class: Internal.
          * @enum {string}
          */
-        TicketAction: "send_reply" | "submit_reply_proposal" | "escalate" | "correct_intent" | "retry_suggestion";
+        TicketAction: "send_reply" | "submit_reply_proposal" | "escalate" | "correct_intent" | "retry_suggestion" | "retry_draft";
         /**
-         * @description Why `backend` started the suggestion (contracts v1 design, suggestion lifecycle). `ticket_created`: the ticket was created in `assisted` mode. `intent_override`: staff or a manager confirmed the predicted intent or chose another. `kb_version_changed`: on the first view of an `open` ticket in `assisted` mode, the previous suggestion used another KB version than the one `ai-service` serves. `retry`: staff opened the ticket after an AI failure, or asked for a retry. A `kb_version_changed` or `retry` suggestion repeats the input of the suggestion it replaces, including an intent that staff chose. Consumers show an unknown value as an unspecified trigger (CON-22). Data class: Internal.
+         * @description Why `backend` started the suggestion (contracts v1 design, suggestion lifecycle). `ticket_created`: the ticket was created in `assisted` mode. `intent_override`: staff or a manager confirmed the predicted intent or chose another. `kb_version_changed`: on the first view of an `open` ticket in `assisted` mode, the previous suggestion used another KB version than the one `ai-service` serves. `retry`: staff opened the ticket after an AI failure, or asked for a retry. `retry_draft`: staff or a manager requested a regenerated draft from a ready suggestion. A `kb_version_changed`, `retry`, or `retry_draft` suggestion repeats the input of the suggestion it replaces, including an intent that staff chose. Consumers show an unknown value as an unspecified trigger (CON-22). Data class: Internal.
          * @enum {string}
          */
-        SuggestionTrigger: "ticket_created" | "intent_override" | "kb_version_changed" | "retry";
+        SuggestionTrigger: "ticket_created" | "intent_override" | "kb_version_changed" | "retry" | "retry_draft";
         /** @description The staff member or manager who did something on a ticket. Data class: Confidential. */
         StaffMemberView: {
             /** @description The identifier of the account (CON-15). Data class: Internal. */
@@ -990,7 +1147,7 @@ export interface components {
             status: components["schemas"]["ConsoleTicketStatus"];
             /** @description Whether the ticket is handled with AI suggestions. Data class: Internal. */
             handling_mode: components["schemas"]["HandlingMode"];
-            /** @description Whether only a manager may send the reply (FR-06). It never goes back to false. Data class: Internal. */
+            /** @description Whether only a manager may send the reply (FR-06). It becomes true when any suggestion carries `requires_authority`, and is re-evaluated on completion of an `intent_override` suggestion (ADR-0040). Data class: Internal. */
             is_authority_required: boolean;
             /** @description When a person first opened the ticket. Absent until then, so the queue shows which tickets nobody opened yet. Data class: Internal. */
             handling_started_at?: components["schemas"]["Timestamp"];
@@ -1044,6 +1201,26 @@ export interface components {
             refund?: components["schemas"]["ShopRefundView"];
             /** @description The shipping address of the simulated order, as one text of 1 to 300 characters. Data class: Confidential. */
             shipping_address: string;
+            /** @description The payment method label recorded for this simulated order. Data class: Confidential. */
+            payment_method?: string;
+            /** @description The simulated payment status of the order. Data class: Confidential. */
+            payment_status?: components["schemas"]["PaymentStatus"];
+            /** @description The gateway reconciliation reference when payment failed. Data class: Confidential. */
+            payment_transaction_id?: string;
+            /** @description Reconciliation timeline guidance shown when payment failed. Data class: Confidential. */
+            payment_reconciliation_note?: string;
+            /** @description Whether the customer may cancel this order directly in `/shop`. Data class: Confidential. */
+            can_cancel?: boolean;
+            /** @description Guidance explaining whether or how the order can be cancelled. Data class: Confidential. */
+            cancel_note?: string;
+            /** @description Whether a delivered order is eligible for return. Data class: Confidential. */
+            is_eligible_for_return?: boolean;
+            /** @description Return deadline guidance shown on delivered orders. Data class: Confidential. */
+            return_deadline_note?: string;
+            /** @description Whether warranty coverage is active on a delivered order. Data class: Confidential. */
+            is_warranty_active?: boolean;
+            /** @description Calendar date (`YYYY-MM-DD`) when warranty expires. Data class: Confidential. */
+            warranty_expiry_date?: string;
         };
         /** @description Another order of the same customer, read-only context for staff. It has no shipping address, and `backend` never sends it to `ai-service`. Data class: Confidential. */
         ConsoleOtherOrderView: {
@@ -1070,7 +1247,7 @@ export interface components {
             status: components["schemas"]["ConsoleTicketStatus"];
             /** @description Whether the ticket is handled with AI suggestions. Data class: Internal. */
             handling_mode: components["schemas"]["HandlingMode"];
-            /** @description Whether only a manager may send the reply (FR-06). It becomes true once any suggestion of the ticket carries `requires_authority`, and never goes back to false. Data class: Internal. */
+            /** @description Whether only a manager may send the reply (FR-06). It becomes true when a suggestion carries `requires_authority`, and is re-evaluated on completion of an `intent_override` suggestion (ADR-0040). Data class: Internal. */
             is_authority_required: boolean;
             /** @description When the ticket was created. Data class: Internal. */
             created_at: components["schemas"]["Timestamp"];
@@ -1115,7 +1292,7 @@ export interface components {
             suggestion_id: string;
             /** @description Why `backend` started it. Data class: Internal. */
             trigger: components["schemas"]["SuggestionTrigger"];
-            /** @description The intent that staff confirmed or chose. Present when `trigger` is `intent_override`, and on a `kb_version_changed` or `retry` suggestion that repeats a suggestion with an intent that staff chose. Data class: Internal. */
+            /** @description The intent that staff confirmed or chose. Present when `trigger` is `intent_override`, and on a `kb_version_changed`, `retry`, or `retry_draft` suggestion that repeats a suggestion with an intent that staff chose. Data class: Internal. */
             intent_override?: components["schemas"]["IntentLabel"];
             /** @description When `backend` started it. Data class: Internal. */
             created_at: components["schemas"]["Timestamp"];
@@ -1302,8 +1479,10 @@ export interface components {
              */
             source_type: "order_context";
         };
-        /** @description The value of one order field: a status, a time, or an amount, as the field's type in `OrderContext` is. Data class: Confidential. */
-        OrderFactValue: components["schemas"]["OrderStatus"] | components["schemas"]["ShipmentStatus"] | components["schemas"]["RefundStatus"] | components["schemas"]["Timestamp"] | components["schemas"]["Money"];
+        /** @description The value of one order field: a status, a time, an amount, or a summary of ordered items, as the field's type in `OrderContext` is. Data class: Confidential. */
+        OrderFactValue: components["schemas"]["OrderStatus"] | components["schemas"]["ShipmentStatus"] | components["schemas"]["RefundStatus"] | components["schemas"]["Timestamp"] | components["schemas"]["Money"] | components["schemas"]["OrderItemsSummary"];
+        /** @description A formatted summary string of the non-identifying order items sent in `OrderContext.items` (ADR-0039). Data class: Confidential. */
+        OrderItemsSummary: string;
         /**
          * @description What a reply is based on (contracts v1 design, reply bases). `ai_draft`: the draft of the current suggestion, as is or edited. `rejected_ai_draft`: staff rejected the draft and wrote their own reply. `no_ai_draft`: there was no ready draft, or the ticket is in `manual` mode. `reply_proposal`: a manager sent the proposal of the ticket, as is or edited. Consumers show an unknown value as an unspecified basis (CON-22). Data class: Internal.
          * @enum {string}
@@ -1369,10 +1548,12 @@ export interface components {
             /** @description When it was sent. Data class: Internal. */
             sent_at: components["schemas"]["Timestamp"];
         };
-        /** @description An intent correction, or a retry when `intent_override` is absent. Data class: Internal. */
+        /** @description An intent correction (`intent_override`), a draft regeneration (`is_draft_retry: true`), or a failure-recovery retry when both are absent or false. `intent_override` and `is_draft_retry: true` are mutually exclusive. Data class: Internal. */
         CreateSuggestionRequest: {
-            /** @description The intent that staff confirm or choose (ESC-01). Absent means a retry, which repeats the input of the failed suggestion, including the intent that staff chose for it when there was one. Data class: Internal. */
+            /** @description The intent that staff confirm or choose (ESC-01). Absent when requesting a failure retry or a draft retry. Data class: Internal. */
             intent_override?: components["schemas"]["IntentLabel"];
+            /** @description `true` asks `backend` to start a regenerated draft (`trigger: retry_draft`) from a current ready draft, keeping any existing `intent_override`. Absent or `false` runs a normal intent correction or failure retry. Data class: Internal. */
+            is_draft_retry?: boolean;
         };
         /** @description The reply to send, discriminated by `basis`, so each basis carries exactly the fields it needs (contracts v1 design, reply bases). Data class: Confidential. */
         SendReplyRequest: components["schemas"]["AiDraftReplyRequest"] | components["schemas"]["RejectedAiDraftReplyRequest"] | components["schemas"]["NoAiDraftReplyRequest"] | components["schemas"]["ReplyProposalReplyRequest"];
@@ -1595,7 +1776,7 @@ export interface components {
          * @description The name of one field of `OrderContext`: the closed list of order facts that a draft may cite (ADR-0014, statement 1). It names a field and never carries its value. Consumers ignore a citation with an unknown value (CON-22). Data class: Internal.
          * @enum {string}
          */
-        OrderContextField: "order_status" | "placed_at" | "order_total" | "shipping_cost" | "shipment_status" | "estimated_delivery_at" | "delivered_at" | "refund_status" | "refund_amount" | "refund_requested_at";
+        OrderContextField: "order_status" | "placed_at" | "order_total" | "shipping_cost" | "shipment_status" | "estimated_delivery_at" | "delivered_at" | "refund_status" | "refund_amount" | "refund_requested_at" | "order_items";
     };
     responses: {
         /** @description `unauthenticated`: no valid session. The `supportiq_session` cookie is missing or unknown, the session expired or was idle too long, or the session was deleted, for example by a sign-out, by a role or status change of its account (ADR-0012, admin limit 6), or by a password change or reset of its account (ADR-0015). `frontend` goes to sign-in. */
@@ -1778,7 +1959,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["ProblemDetails"];
             };
         };
-        /** @description `invalid-request`: the request fails validation against this contract, as for `InvalidRequest`; or it is a retry while `allowed_actions` has no `retry_suggestion`, for example after `pseudonymization_failed`, which a retry cannot fix; or it corrects the intent while no intent is known and no part is `pending`. Nothing changed. */
+        /** @description `invalid-request`: the request fails validation against this contract, as for `InvalidRequest`; or both `intent_override` and `is_draft_retry: true` were supplied; or it is a failure retry while `allowed_actions` has no `retry_suggestion`, for example after `pseudonymization_failed`; or `is_draft_retry: true` when no ready draft exists; or it corrects the intent while no intent is known and no part is `pending`. Nothing changed. */
         InvalidSuggestionRequest: {
             headers: {
                 [name: string]: unknown;
@@ -1825,6 +2006,24 @@ export interface components {
         };
         /** @description `not-ready`: `backend` cannot serve the request now, as for `NotReady`, or `ai-service` did not answer within `ai_service_read_timeout_ms` or answered with `5xx` (ERR-09). A client may retry the read, as ERR-12 and TS-29 allow. */
         NotReadyOrAiServiceNotReady: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+        /** @description `invalid-request`: the request fails validation against this contract, or the customer's cart is empty. Nothing changed. */
+        InvalidOrderCreation: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+        /** @description `idempotency-key-reused`: the `Idempotency-Key` was used before with different path parameters (ERR-15). Or `order-not-cancellable`: only a `processing` order with `can_cancel` set to `true` can be cancelled. Nothing changed. */
+        OrderCancellationConflict: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2058,6 +2257,100 @@ export interface operations {
             503: components["responses"]["NotReady"];
         };
     };
+    getShopCart: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The W3C Trace Context header (ADR-0004, decision 6; LOG-05). Absent means that `backend` starts a new trace, which is the normal case because `frontend` exports no telemetry in v1 (LOG-04). `backend` also ignores a value that is not a valid `traceparent` and starts a new trace, as the W3C specification requires, so this header never causes `422`. Data class: Internal. */
+                traceparent?: components["parameters"]["Traceparent"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The customer's current shopping cart. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopCartView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["ForbiddenRole"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["NotReady"];
+        };
+    };
+    upsertShopCartItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The W3C Trace Context header (ADR-0004, decision 6; LOG-05). Absent means that `backend` starts a new trace, which is the normal case because `frontend` exports no telemetry in v1 (LOG-04). `backend` also ignores a value that is not a valid `traceparent` and starts a new trace, as the W3C specification requires, so this header never causes `422`. Data class: Internal. */
+                traceparent?: components["parameters"]["Traceparent"];
+            };
+            path: {
+                /** @description The identifier of a catalog product (CON-15). Data class: Public. */
+                product_id: components["parameters"]["ProductId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertShopCartItemRequest"];
+            };
+        };
+        responses: {
+            /** @description The updated shopping cart. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopCartView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["ForbiddenRoleOrOrigin"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["InvalidRequest"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["NotReady"];
+        };
+    };
+    deleteShopCartItem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The W3C Trace Context header (ADR-0004, decision 6; LOG-05). Absent means that `backend` starts a new trace, which is the normal case because `frontend` exports no telemetry in v1 (LOG-04). `backend` also ignores a value that is not a valid `traceparent` and starts a new trace, as the W3C specification requires, so this header never causes `422`. Data class: Internal. */
+                traceparent?: components["parameters"]["Traceparent"];
+            };
+            path: {
+                /** @description The identifier of a catalog product (CON-15). Data class: Public. */
+                product_id: components["parameters"]["ProductId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The updated shopping cart after removing the item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopCartView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["ForbiddenRoleOrOrigin"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["NotReady"];
+        };
+    };
     listShopOrders: {
         parameters: {
             query?: {
@@ -2091,6 +2384,41 @@ export interface operations {
             503: components["responses"]["NotReady"];
         };
     };
+    createShopOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The W3C Trace Context header (ADR-0004, decision 6; LOG-05). Absent means that `backend` starts a new trace, which is the normal case because `frontend` exports no telemetry in v1 (LOG-04). `backend` also ignores a value that is not a valid `traceparent` and starts a new trace, as the W3C specification requires, so this header never causes `422`. Data class: Internal. */
+                traceparent?: components["parameters"]["Traceparent"];
+                /** @description A key that the client creates once per user action, as a UUID in lowercase hexadecimal with hyphens. A retry of the same action reuses it (TS-29). The same key with the same body and path parameters returns the original result without repeating the effect, and the same key with a different body or different path parameters returns `409 idempotency-key-reused` (ERR-15). Password fields are not compared, because no password is ever stored: on `changeOwnPassword`, `createAdminAccount`, and `resetAccountPassword`, the same key with the same other fields and a different password returns the original result. A key belongs to the signed-in account and the operation, and `backend` remembers it for at least 24 hours. Only a success is remembered: after an error response, the same key runs as a new request. A request that arrives while the first one with its key is still running waits for it, and gets `503 not-ready` if the wait exceeds the lock timeout of `backend`. A missing or malformed key returns `422`. Data class: Internal. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateShopOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description The simulated demo order was placed, or this is the original retry result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopOrderView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["ForbiddenRoleOrOrigin"];
+            409: components["responses"]["IdempotencyKeyReused"];
+            422: components["responses"]["InvalidOrderCreation"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["NotReady"];
+        };
+    };
     getShopOrder: {
         parameters: {
             query?: never;
@@ -2118,6 +2446,41 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["ForbiddenRole"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["NotReady"];
+        };
+    };
+    cancelShopOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The W3C Trace Context header (ADR-0004, decision 6; LOG-05). Absent means that `backend` starts a new trace, which is the normal case because `frontend` exports no telemetry in v1 (LOG-04). `backend` also ignores a value that is not a valid `traceparent` and starts a new trace, as the W3C specification requires, so this header never causes `422`. Data class: Internal. */
+                traceparent?: components["parameters"]["Traceparent"];
+                /** @description A key that the client creates once per user action, as a UUID in lowercase hexadecimal with hyphens. A retry of the same action reuses it (TS-29). The same key with the same body and path parameters returns the original result without repeating the effect, and the same key with a different body or different path parameters returns `409 idempotency-key-reused` (ERR-15). Password fields are not compared, because no password is ever stored: on `changeOwnPassword`, `createAdminAccount`, and `resetAccountPassword`, the same key with the same other fields and a different password returns the original result. A key belongs to the signed-in account and the operation, and `backend` remembers it for at least 24 hours. Only a success is remembered: after an error response, the same key runs as a new request. A request that arrives while the first one with its key is still running waits for it, and gets `503 not-ready` if the wait exceeds the lock timeout of `backend`. A missing or malformed key returns `422`. Data class: Internal. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The identifier of one of the caller's orders (CON-15). It identifies a person's purchase. Data class: Confidential. */
+                order_id: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The order was cancelled, or this is the original result of a retry. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopOrderView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["ForbiddenRoleOrOrigin"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["OrderCancellationConflict"];
+            422: components["responses"]["InvalidRequest"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["NotReady"];
         };

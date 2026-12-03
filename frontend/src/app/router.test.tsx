@@ -9,6 +9,7 @@ import { appRoutes } from "@/app/router";
 import { RequestFailureError } from "@/features/backend-requests";
 import {
   getCurrentSessionRoute,
+  getShopCartRoute,
   getShopOrderRoute,
   listShopTicketsRoute,
 } from "@/test/backend-routes";
@@ -89,6 +90,7 @@ describe("a defect in a write", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const backend = createFakeBackend();
     backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+    backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
     backend.answer(getShopOrderRoute, exampleAnswer(200, "getShopOrder", "refund-under-review"));
     backend.answer(listShopTicketsRoute, exampleAnswer(200, "listShopTickets", "empty"));
     const dependencies = createAppDependencies({

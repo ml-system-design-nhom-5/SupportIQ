@@ -1,0 +1,249 @@
+{
+  "label": "synthetic-dev-only",
+  "version": "v2",
+  "accounts": [
+    {
+      "account_id": "20000000-0000-4000-8000-000000000001",
+      "login_name": "customer-1",
+      "display_name": "Lan Tran",
+      "role": "customer",
+      "is_active": true,
+      "customer_id": "10000000-0000-4000-8000-000000000001",
+      "created_at": "2026-08-01T08:00:00Z"
+    },
+    {
+      "account_id": "20000000-0000-4000-8000-000000000002",
+      "login_name": "customer-2",
+      "display_name": "Minh Le",
+      "role": "customer",
+      "is_active": true,
+      "customer_id": "10000000-0000-4000-8000-000000000002",
+      "created_at": "2026-08-01T08:00:00Z"
+    },
+    {
+      "account_id": "20000000-0000-4000-8000-000000000003",
+      "login_name": "customer-3",
+      "display_name": "Thu Hoang",
+      "role": "customer",
+      "is_active": true,
+      "customer_id": "10000000-0000-4000-8000-000000000003",
+      "created_at": "2026-08-01T08:00:00Z"
+    },
+    {
+      "account_id": "20000000-0000-4000-8000-000000000011",
+      "login_name": "staff-1",
+      "display_name": "Mai Nguyen",
+      "role": "staff",
+      "is_active": true,
+      "customer_id": null,
+      "created_at": "2026-08-01T08:00:00Z"
+    },
+    {
+      "account_id": "20000000-0000-4000-8000-000000000012",
+      "login_name": "staff-2",
+      "display_name": "Tuan Vo",
+      "role": "staff",
+      "is_active": true,
+      "customer_id": null,
+      "created_at": "2026-08-01T08:00:00Z"
+    },
+    {
+      "account_id": "20000000-0000-4000-8000-000000000021",
+      "login_name": "manager-1",
+      "display_name": "Hoa Pham",
+      "role": "manager",
+      "is_active": true,
+      "customer_id": null,
+      "created_at": "2026-08-01T08:00:00Z"
+    },
+    {
+      "account_id": "20000000-0000-4000-8000-000000000022",
+      "login_name": "manager-2",
+      "display_name": "Quang Do",
+      "role": "manager",
+      "is_active": true,
+      "customer_id": null,
+      "created_at": "2026-08-01T08:00:00Z"
+    },
+    {
+      "account_id": "20000000-0000-4000-8000-000000000031",
+      "login_name": "admin-1",
+      "display_name": "Linh Dang",
+      "role": "admin",
+      "is_active": true,
+      "customer_id": null,
+      "created_at": "2026-08-01T08:00:00Z"
+    },
+    {
+      "account_id": "20000000-0000-4000-8000-000000000032",
+      "login_name": "admin-2",
+      "display_name": "Khoa Bui",
+      "role": "admin",
+      "is_active": true,
+      "customer_id": null,
+      "created_at": "2026-08-01T08:00:00Z"
+    }
+  ],
+  "commerce": {
+    "customers": [
+      {
+        "customer_id": "10000000-0000-4000-8000-000000000001",
+        "external_customer_code": "demo-customer",
+        "display_name": "Lan Tran",
+        "email": "lan.tran@example.test",
+        "phone": "+84 90 111 0001"
+      },
+      {
+        "customer_id": "10000000-0000-4000-8000-000000000002",
+        "external_customer_code": null,
+        "display_name": "Minh Le",
+        "email": "minh.le@example.test",
+        "phone": "+84 90 111 0002"
+      },
+      {
+        "customer_id": "10000000-0000-4000-8000-000000000003",
+        "external_customer_code": null,
+        "display_name": "Thu Hoang",
+        "email": "thu.hoang@example.test",
+        "phone": "+84 90 111 0003"
+      }
+    ],
+    "products": [
+      {
+        "product_id": "prod-silk-bed-sheet",
+        "slug": "silk-bed-sheet",
+        "name": "Premium Silk Cotton Bed Sheet Set",
+        "category": "Home & Bedding",
+        "description": "Breathable silk-cotton four-piece bedding set with soft matte weave and deep fitted corners.",
+        "image_path": "/images/products/silk-bed-sheet.svg",
+        "price": { "amount_minor": 690000, "currency": "VND" }
+      },
+      {
+        "product_id": "prod-ionic-hair-dryer",
+        "slug": "ionic-hair-dryer",
+        "name": "Panasonic Negative Ionic Hair Dryer",
+        "category": "Personal Care",
+        "description": "Compact ionic hair dryer with three heat modes and cool-shot airflow for fast daily styling.",
+        "image_path": "/images/products/ionic-hair-dryer.svg",
+        "price": { "amount_minor": 680000, "currency": "VND" }
+      },
+      {
+        "product_id": "prod-hunter-running-shoes",
+        "slug": "hunter-running-shoes",
+        "name": "Biti's Hunter Breathable Running Shoes",
+        "category": "Footwear",
+        "description": "Lightweight cushioned street-running sneakers with breathable mesh upper and high-grip sole.",
+        "image_path": "/images/products/hunter-running-shoes.svg",
+        "price": { "amount_minor": 890000, "currency": "VND" }
+      },
+      {
+        "product_id": "prod-robot-vacuum",
+        "slug": "robot-vacuum",
+        "name": "Ecovacs Smart Robot Vacuum and Mop",
+        "category": "Smart Home",
+        "description": "Automated floor vacuum and mopping cleaner with laser navigation, quiet brushless motor, and dock return.",
+        "image_path": "/images/products/robot-vacuum.svg",
+        "price": { "amount_minor": 7890000, "currency": "VND" }
+      },
+      {
+        "product_id": "prod-vacuum-tumbler",
+        "slug": "vacuum-tumbler",
+        "name": "Lock&Lock 304 Stainless Steel Vacuum Tumbler 800ml",
+        "category": "Kitchen & Drinkware",
+        "description": "Double-wall 304 stainless steel insulated tumbler with leak-resistant flip lid for cold and hot drinks.",
+        "image_path": "/images/products/vacuum-tumbler.svg",
+        "price": { "amount_minor": 320000, "currency": "VND" }
+      },
+      {
+        "product_id": "prod-digital-air-fryer",
+        "slug": "digital-air-fryer",
+        "name": "Philips Digital Air Fryer 6.5L",
+        "category": "Kitchen Appliances",
+        "description": "Family-sized 6.5L rapid-air countertop fryer with touch presets and dishwasher-safe nonstick basket.",
+        "image_path": "/images/products/digital-air-fryer.svg",
+        "price": { "amount_minor": 1850000, "currency": "VND" }
+      },
+      {
+        "product_id": "prod-desktop-fan",
+        "slug": "desktop-fan",
+        "name": "Mini Rechargeable Desktop Fan",
+        "category": "Small Appliances",
+        "description": "Quiet USB-rechargeable desk fan with tilting head and three speed settings for home or study desks.",
+        "image_path": "/images/products/desktop-fan.svg",
+        "price": { "amount_minor": 210000, "currency": "VND" }
+      },
+      {
+        "product_id": "prod-power-bank",
+        "slug": "power-bank",
+        "name": "Anker 20000mAh 65W Power Bank",
+        "category": "Mobile Accessories",
+        "description": "High-capacity 20000mAh portable USB-C Power Delivery battery pack built for laptops and phones.",
+        "image_path": "/images/products/power-bank.svg",
+        "price": { "amount_minor": 890000, "currency": "VND" }
+      },
+      {
+        "product_id": "prod-mx-master-mouse",
+        "slug": "mx-master-mouse",
+        "name": "Logitech MX Master 3S Wireless Mouse",
+        "category": "Computer Accessories",
+        "description": "Ergonomic multi-device wireless productivity mouse with MagSpeed scroll wheel and quiet clicks.",
+        "image_path": "/images/products/mx-master-mouse.svg",
+        "price": { "amount_minor": 1950000, "currency": "VND" }
+      },
+      {
+        "product_id": "prod-mx-mechanical-keyboard",
+        "slug": "mx-mechanical-keyboard",
+        "name": "Logitech MX Mechanical Wireless Keyboard",
+        "category": "Computer Accessories",
+        "description": "Low-profile illuminated mechanical keyboard with dual Bluetooth/Logi Bolt pairing across three devices.",
+        "image_path": "/images/products/mx-mechanical-keyboard.svg",
+        "price": { "amount_minor": 2780000, "currency": "VND" }
+      },
+      {
+        "product_id": "prod-apple-watch-se",
+        "slug": "apple-watch-se",
+        "name": "Apple Watch SE 2023 Smartwatch",
+        "category": "Wearables",
+        "description": "Everyday fitness and notification smartwatch with Retina display, heart-rate alerts, and swimproof case.",
+        "image_path": "/images/products/apple-watch-se.svg",
+        "price": { "amount_minor": 5990000, "currency": "VND" }
+      },
+      {
+        "product_id": "prod-nut-milk-carton",
+        "slug": "nut-milk-carton",
+        "name": "Vinamilk Nut Milk 24-Pack Carton",
+        "category": "Groceries",
+        "description": "Case of 24 ready-to-drink blended almond and walnut plant milk cartons for daily breakfast and snacks.",
+        "image_path": "/images/products/nut-milk-carton.svg",
+        "price": { "amount_minor": 310000, "currency": "VND" }
+      },
+      {
+        "product_id": "prod-laptop-backpack",
+        "slug": "laptop-backpack",
+        "name": "Premium Waterproof Laptop Backpack",
+        "category": "Bags & Travel",
+        "description": "Structured water-resistant commuter backpack featuring a padded 15-inch laptop sleeve and organizer pocket.",
+        "image_path": "/images/products/laptop-backpack.svg",
+        "price": { "amount_minor": 520000, "currency": "VND" }
+      },
+      {
+        "product_id": "prod-sony-earbuds",
+        "slug": "sony-earbuds",
+        "name": "Sony WF-1000XM5 Noise-Canceling Bluetooth Earbuds",
+        "category": "Audio",
+        "description": "True wireless active noise-canceling earbuds with pocket charging case and multipoint Bluetooth connection.",
+        "image_path": "/images/products/sony-earbuds.svg",
+        "price": { "amount_minor": 4650000, "currency": "VND" }
+      },
+      {
+        "product_id": "prod-mens-polo-shirt",
+        "slug": "mens-polo-shirt",
+        "name": "Tiki Trading Premium Men's Polo Shirt",
+        "category": "Apparel",
+        "description": "Tailored breathable pique-knit cotton polo shirt with structured collar and clean three-button placket.",
+        "image_path": "/images/products/mens-polo-shirt.svg",
+        "price": { "amount_minor": 250000, "currency": "VND" }
+      }
+    ]
+  }
+}

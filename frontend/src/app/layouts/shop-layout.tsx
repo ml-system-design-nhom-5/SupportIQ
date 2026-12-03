@@ -9,7 +9,13 @@ import { Outlet } from "react-router";
 
 import { AppBar, NavItem, PageColumn } from "@/design-system";
 import { RequireSession, type Session, SessionAccountMenu } from "@/features/session";
-import { ORDERS_PATH, PRODUCTS_PATH, SHOP_NAME, SUPPORT_PATH } from "@/features/shop";
+import {
+  ORDERS_PATH,
+  PRODUCTS_PATH,
+  SHOP_NAME,
+  ShopCartNavItem,
+  SUPPORT_PATH,
+} from "@/features/shop";
 
 /**
  * Render the shop shell around the current shop screen.
@@ -52,6 +58,7 @@ function renderCustomerBar(session: Session) {
           <NavItem to={PRODUCTS_PATH} icon={LayoutGrid} current={{ by: "exact-path" }}>
             Products
           </NavItem>
+          <ShopCartNavItem />
           <NavItem to={ORDERS_PATH} icon={Package}>
             My orders
           </NavItem>

@@ -104,6 +104,34 @@ describe("A new suggestion replaces the one that staff worked on (UI-18, ADR-000
       "Edited reply.",
     );
   });
+
+  it("keeps an edit under the new draft after Retry draft", async () => {
+    const { user, main, backend } = await openReplyArea({
+      workspace: [
+        workspaceExample("order-items"),
+        workspaceWithSuggestion("order-items", { suggestion_id: NEW_SUGGESTION_ID }),
+      ],
+      suggestion: [exampleAnswer(202, "createSuggestion", "retry-draft")],
+    });
+    await user.click(within(main).getByRole("button", { name: "Edit draft" }));
+    const editor = within(main).getByRole("textbox", { name: "Reply to the customer" });
+    await user.clear(editor);
+    await user.type(editor, "Edited before retry.");
+
+    await user.click(within(main).getByRole("button", { name: "Retry draft" }));
+
+    await waitFor(() => {
+      expect(backend.requestsTo(createSuggestionRoute)[0]?.body).toEqual({ is_draft_retry: true });
+    });
+    await waitFor(() => {
+      expect(within(main).queryByText("Outdated")).not.toBeInTheDocument();
+    });
+    const edit = await within(main).findByRole("region", { name: "Edit draft" });
+    expect(edit).toHaveTextContent("The AI made a new draft.");
+    expect(within(edit).getByRole("textbox", { name: "Reply to the customer" })).toHaveValue(
+      "Edited before retry.",
+    );
+  });
 });
 
 describe("The confirmation of Send reply (UI-17, FR-04)", () => {

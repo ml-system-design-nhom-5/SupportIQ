@@ -28,7 +28,6 @@ describe("findReplyBlock of the ticket", () => {
   it.each([
     ["closed", "This ticket is closed. A reply was already sent."],
     ["suggestion-pending", "The AI is still working on this ticket."],
-    ["abstained-low-confidence", "Choose an intent to get a draft."],
     ["read-only-for-staff", "This ticket is read-only for you. A manager sends the reply."],
   ])("disables Send reply on the %s example", (name, reason) => {
     expect(findReplyBlock(readComposerTicket(name), acknowledged)).toBe(reason);
@@ -285,6 +284,27 @@ describe("findReplyBlock of the other states", () => {
     expect(findActionNote(ticket)).toBe(
       "Reject draft and Escalate ticket are not available while the ticket awaits approval.",
     );
+  });
+
+  it("lets staff write and send a manual reply when the AI asks to choose an intent", () => {
+    const ticket = readComposerTicket("abstained-low-confidence");
+    const state = createComposerState(ticket.suggestionId);
+
+    expect(findReplyBlock(ticket, state)).toBe("Write a reply to send it.");
+    expect(
+      findReplyBlock(ticket, { ...state, body: "We checked your refund status." }),
+    ).toBeUndefined();
+  });
+
+  it("lets staff submit for approval from low confidence when authority is required", () => {
+    const ticket = { ...readComposerTicket("abstained-low-confidence"), isAuthorityRequired: true };
+    const state = createComposerState(ticket.suggestionId);
+
+    expect(getPrimaryAction(ticket)).toBe("submit_reply_proposal");
+    expect(findReplyBlock(ticket, state)).toBe("Write a reply to submit it for approval.");
+    expect(
+      findReplyBlock(ticket, { ...state, body: "Please approve this reply." }),
+    ).toBeUndefined();
   });
 });
 

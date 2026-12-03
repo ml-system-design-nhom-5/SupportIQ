@@ -4,12 +4,19 @@
  * popover lists. Order data comes from the order records, not from the AI. All of it is
  * Confidential: shown, never logged.
  */
-import type { Money, OrderStatusName, RefundStatusName, ShipmentStatusName } from "@/design-system";
+import type {
+  Money,
+  OrderStatusName,
+  PaymentStatusName,
+  RefundStatusName,
+  ShipmentStatusName,
+} from "@/design-system";
 import {
   formatCount,
   formatDate,
   formatMoney,
   presentationByOrderStatus,
+  presentationByPaymentStatus,
   presentationByRefundStatus,
   presentationByShipmentStatus,
 } from "@/design-system";
@@ -18,6 +25,7 @@ import {
   requireMembers,
   toMoney,
   toOrderStatus,
+  toPaymentStatus,
   toRefundStatus,
   toShipmentStatus,
 } from "@/features/backend-requests";
@@ -56,6 +64,21 @@ export type Order = {
 export type TicketOrder = Order & {
   readonly shippingCost: Money;
   readonly shippingAddress: string;
+  readonly carrier?: string;
+  readonly trackingCode?: string;
+  readonly estimatedDeliveryNote?: string;
+  readonly paymentMethod?: string;
+  readonly paymentStatus?: PaymentStatusName;
+  readonly paymentTransactionId?: string;
+  readonly paymentReconciliationNote?: string;
+  readonly canCancel?: boolean;
+  readonly cancelNote?: string;
+  readonly isEligibleForReturn?: boolean;
+  readonly returnDeadlineNote?: string;
+  readonly isWarrantyActive?: boolean;
+  readonly warrantyExpiryDate?: string;
+  readonly refundDestination?: string;
+  readonly expectedRefundTimeNote?: string;
 };
 
 /** One fact of the order popover, such as "Order: Delivered · Placed 2 Oct 2026". */
@@ -83,9 +106,49 @@ export function toTicketOrder(order: ConsoleOrderContract): TicketOrder {
     }),
     shippingCost: toMoney(order.shipping_cost),
     shippingAddress: order.shipping_address,
-    ...optionalField("estimatedDeliveryAt", shipment?.estimated_delivery_at),
-    ...optionalField("deliveredAt", shipment?.delivered_at),
-    ...(refund === undefined ? {} : { refundRequestedAt: refund.refund_requested_at }),
+    ...mapShipmentDetails(shipment),
+    ...mapRefundDetails(refund),
+    ...optionalField("paymentMethod", order.payment_method),
+    ...mapOptionalPaymentStatus(order.payment_status),
+    ...optionalField("paymentTransactionId", order.payment_transaction_id),
+    ...optionalField("paymentReconciliationNote", order.payment_reconciliation_note),
+    ...optionalField("canCancel", order.can_cancel),
+    ...optionalField("cancelNote", order.cancel_note),
+    ...optionalField("isEligibleForReturn", order.is_eligible_for_return),
+    ...optionalField("returnDeadlineNote", order.return_deadline_note),
+    ...optionalField("isWarrantyActive", order.is_warranty_active),
+    ...optionalField("warrantyExpiryDate", order.warranty_expiry_date),
+  };
+}
+
+function mapShipmentDetails(
+  shipment: ConsoleOrderContract["shipment"],
+): Pick<
+  TicketOrder,
+  "estimatedDeliveryAt" | "deliveredAt" | "carrier" | "trackingCode" | "estimatedDeliveryNote"
+> {
+  if (shipment === undefined) {
+    return {};
+  }
+  return {
+    ...optionalField("estimatedDeliveryAt", shipment.estimated_delivery_at),
+    ...optionalField("deliveredAt", shipment.delivered_at),
+    ...optionalField("carrier", shipment.carrier),
+    ...optionalField("trackingCode", shipment.tracking_code),
+    ...optionalField("estimatedDeliveryNote", shipment.estimated_delivery_note),
+  };
+}
+
+function mapRefundDetails(
+  refund: ConsoleOrderContract["refund"],
+): Pick<TicketOrder, "refundRequestedAt" | "refundDestination" | "expectedRefundTimeNote"> {
+  if (refund === undefined) {
+    return {};
+  }
+  return {
+    refundRequestedAt: refund.refund_requested_at,
+    ...optionalField("refundDestination", refund.destination),
+    ...optionalField("expectedRefundTimeNote", refund.expected_refund_time_note),
   };
 }
 
@@ -168,7 +231,94 @@ export function buildTicketOrderFacts(order: TicketOrder): readonly OrderFact[] 
     ...buildOrderFacts(order),
     { term: "Shipping", value: formatMoney(order.shippingCost) },
     { term: "Ship to", value: order.shippingAddress },
+    ...buildLogisticsFacts(order),
+    ...buildPaymentFacts(order),
+    ...buildPolicyFacts(order),
   ];
+}
+
+function mapOptionalPaymentStatus(
+  status: string | undefined,
+): { readonly paymentStatus?: PaymentStatusName } {
+  return status === undefined ? {} : { paymentStatus: toPaymentStatus(status) };
+}
+
+function buildLogisticsFacts(order: TicketOrder): readonly OrderFact[] {
+  const facts: OrderFact[] = [];
+  if (order.carrier !== undefined || order.trackingCode !== undefined) {
+    facts.push({
+      term: "Carrier",
+      value: order.carrier ?? "Carrier assigned",
+      ...optionalField("detail", order.trackingCode),
+    });
+  }
+  if (order.estimatedDeliveryNote !== undefined) {
+    facts.push({ term: "Delivery estimate", value: order.estimatedDeliveryNote });
+  }
+  if (order.refundDestination !== undefined || order.expectedRefundTimeNote !== undefined) {
+    facts.push({
+      term: "Refund payout",
+      value: order.refundDestination ?? "Original payment source",
+      ...optionalField("detail", order.expectedRefundTimeNote),
+    });
+  }
+  return facts;
+}
+
+function buildPaymentFacts(order: TicketOrder): readonly OrderFact[] {
+  const facts: OrderFact[] = [];
+  if (order.paymentMethod !== undefined || order.paymentStatus !== undefined) {
+    facts.push(formatPaymentMethodFact(order.paymentMethod, order.paymentStatus));
+  }
+  if (order.paymentTransactionId !== undefined || order.paymentReconciliationNote !== undefined) {
+    facts.push({
+      term: "Reconciliation",
+      value: order.paymentTransactionId ?? "Payment reconciling",
+      ...optionalField("detail", order.paymentReconciliationNote),
+    });
+  }
+  return facts;
+}
+
+function formatPaymentMethodFact(
+  paymentMethod: string | undefined,
+  paymentStatus: PaymentStatusName | undefined,
+): OrderFact {
+  const statusLabel =
+    paymentStatus === undefined ? undefined : presentationByPaymentStatus[paymentStatus].label;
+  return {
+    term: "Payment",
+    value: paymentMethod ?? statusLabel ?? "Simulated payment",
+    ...optionalField("detail", paymentMethod === undefined ? undefined : statusLabel),
+  };
+}
+
+function buildPolicyFacts(order: TicketOrder): readonly OrderFact[] {
+  const facts: OrderFact[] = [];
+  if (order.canCancel !== undefined || order.cancelNote !== undefined) {
+    facts.push({
+      term: "Cancellation",
+      value: order.canCancel === true ? "Eligible" : "Not eligible",
+      ...optionalField("detail", order.cancelNote),
+    });
+  }
+  if (order.isEligibleForReturn !== undefined) {
+    facts.push({
+      term: "Returns",
+      value: order.isEligibleForReturn ? "Eligible" : "Not eligible",
+      ...optionalField("detail", order.returnDeadlineNote),
+    });
+  }
+  if (order.isWarrantyActive !== undefined) {
+    const expiry =
+      order.warrantyExpiryDate === undefined ? undefined : `Until ${order.warrantyExpiryDate}`;
+    facts.push({
+      term: "Warranty",
+      value: order.isWarrantyActive ? "Active" : "Inactive",
+      ...optionalField("detail", expiry),
+    });
+  }
+  return facts;
 }
 
 /**

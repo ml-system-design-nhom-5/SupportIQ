@@ -2,7 +2,9 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  cancelShopOrderRoute,
   getCurrentSessionRoute,
+  getShopCartRoute,
   getShopOrderRoute,
   listShopTicketsRoute,
 } from "@/test/backend-routes";
@@ -19,6 +21,7 @@ import { renderApp } from "@/test/render-app";
 function openOrder(...orderAnswers: FakeAnswer[]) {
   const backend = createFakeBackend();
   backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+  backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
   backend.answer(getShopOrderRoute, ...orderAnswers);
   backend.answer(listShopTicketsRoute, exampleAnswer(200, "listShopTickets", "last-page"));
   return renderApp({ path: "/shop/orders/ORD-20931", backend });
@@ -137,6 +140,7 @@ describe("OrderPage, reloading on focus (shop UI design, Alternatives considered
   it("loads the tickets again when the window regains focus, so a reply appears", async () => {
     const backend = createFakeBackend();
     backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+    backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
     backend.answer(getShopOrderRoute, exampleAnswer(200, "getShopOrder", "refund-under-review"));
     backend.answer(
       listShopTicketsRoute,
@@ -234,5 +238,68 @@ describe("OrderPage, failures", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "This order could not be loaded" }),
     ).toBeVisible();
+  });
+});
+
+describe("OrderPage, enriched details and cancellation", () => {
+  it("shows payment method, carrier, timeline events, and cancels a processing order via dialog", async () => {
+    const processingOrder = readExampleWith("createShopOrder", "created", {
+      order_id: "ORD-20931",
+      shipment: {
+        shipment_status: "not_shipped",
+        carrier: "GHN Express",
+        tracking_code: "GHN-112233",
+        estimated_delivery_note: "Estimated dispatch within 1-2 business days",
+        timeline_events: [
+          { occurred_at: "2026-12-02T14:30:00Z", status_text: "Order created in demo shop" },
+        ],
+      },
+    });
+    const { backend, user } = openOrder({ kind: "body", status: 200, body: processingOrder });
+    backend.answer(cancelShopOrderRoute, {
+      kind: "body",
+      status: 201,
+      body: readExampleWith("cancelShopOrder", "cancelled", { order_id: "ORD-20931" }),
+    });
+
+    const details = await screen.findByRole("region", { name: "Order details" });
+    expect(details).toHaveTextContent("COD (Cash on Delivery)");
+    expect(details).toHaveTextContent("GHN Express");
+    expect(details).toHaveTextContent("GHN-112233");
+    expect(details).toHaveTextContent("Order created in demo shop");
+
+    await user.click(screen.getByRole("button", { name: "Cancel demo order" }));
+    const dialog = await screen.findByRole("alertdialog", { name: /Cancel order ORD-20931\?/ });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel order" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("region", { name: "Order details" })).toHaveTextContent("Cancelled");
+    });
+    expect(screen.queryByRole("button", { name: "Cancel demo order" })).not.toBeInTheDocument();
+    const [request] = backend.requestsTo(cancelShopOrderRoute);
+    expect(request?.path).toBe("/v1/shop/orders/ORD-20931/cancellations");
+    expect(request?.headers.get("Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("shows a failure banner when backend refuses cancellation with order-not-cancellable", async () => {
+    const processingOrder = readExampleWith("createShopOrder", "created", {
+      order_id: "ORD-20931",
+    });
+    const { backend, user } = openOrder({ kind: "body", status: 200, body: processingOrder });
+    backend.answer(
+      cancelShopOrderRoute,
+      exampleAnswer(409, "problems", "order-not-cancellable"),
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Cancel demo order" }));
+    const dialog = await screen.findByRole("alertdialog", { name: /Cancel order ORD-20931\?/ });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel order" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This order could not be cancelled.",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This order can no longer be cancelled. Reload to see its current status.",
+    );
   });
 });

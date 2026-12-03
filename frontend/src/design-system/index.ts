@@ -15,6 +15,8 @@ export {
 } from "@/design-system/components/ai-presentations";
 export { AppBar } from "@/design-system/components/app-bar";
 export { Breadcrumbs } from "@/design-system/components/breadcrumbs";
+export { CartCheckoutPanel } from "@/design-system/components/cart-checkout-panel";
+export { CartItemList, CartItemRow } from "@/design-system/components/cart-item-row";
 export { CenteredContent } from "@/design-system/components/centered-content";
 export { CenteredPanel } from "@/design-system/components/centered-panel";
 export { Chip } from "@/design-system/components/chip";
@@ -57,7 +59,7 @@ export { OrderRecord } from "@/design-system/components/order-record";
 export { OrderRecordHeader } from "@/design-system/components/order-record-header";
 export type { OrderRowStatus } from "@/design-system/components/order-row";
 export { OrderRow } from "@/design-system/components/order-row";
-export type { OrderSummaryStatus } from "@/design-system/components/order-summary";
+export type { OrderSummaryStatus, OrderTimelineEvent } from "@/design-system/components/order-summary";
 export { OrderSummary } from "@/design-system/components/order-summary";
 export type { IntentCorrection, IntentUse } from "@/design-system/components/other-intent-menu";
 export { PageHeader } from "@/design-system/components/page-header";
@@ -66,6 +68,7 @@ export { ProductCardSkeleton } from "@/design-system/components/product-card-ske
 export { ProductDetails } from "@/design-system/components/product-details";
 export { ProductImage } from "@/design-system/components/product-image";
 export { ProposalComparison } from "@/design-system/components/proposal-comparison";
+export { QuantityStepper } from "@/design-system/components/quantity-stepper";
 export { RelativeTime } from "@/design-system/components/relative-time";
 export { RelativeTimeText } from "@/design-system/components/relative-time-text";
 export type { ReplyEditorProps } from "@/design-system/components/reply-editor";
@@ -88,6 +91,7 @@ export type {
   HandlingModeName,
   InternalRoleName,
   OrderStatusName,
+  PaymentStatusName,
   RefundStatusName,
   ShipmentStatusName,
   ShopTicketStatusName,
@@ -105,6 +109,7 @@ export {
   presentationByHandlingMode,
   presentationByInternalRole,
   presentationByOrderStatus,
+  presentationByPaymentStatus,
   presentationByRefundStatus,
   presentationByShipmentStatus,
   presentationByShopTicketStatus,

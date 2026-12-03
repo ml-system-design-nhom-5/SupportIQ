@@ -45,12 +45,10 @@ export type ComposerTicket = {
   readonly allowedActions: ReadonlySet<TicketAction>;
   readonly isAuthorityRequired: boolean;
   /**
-   * True while a part of the current suggestion is `pending`, or while an intent correction or Try
-   * AI again is sending, which starts a new suggestion.
+   * True while a part of the current suggestion is `pending`, or while an intent correction or
+   * retry is sending, which starts a new suggestion.
    */
   readonly isSuggestionRunning: boolean;
-  /** True when the AI abstained for low confidence: staff choose an intent first (ESC-01). */
-  readonly isIntentChoiceNeeded: boolean;
   /** The current suggestion; absent in `manual` mode. */
   readonly suggestionId?: string;
   /** The ready text that staff start from; absent when there is none. */
@@ -104,7 +102,6 @@ export function toComposerTicket(
     allowedActions: workspace.allowedActions,
     isAuthorityRequired: workspace.isAuthorityRequired,
     isSuggestionRunning: isSuggestionRequested || hasPendingPart(workspace),
-    isIntentChoiceNeeded: reply.kind === "choose_intent",
     ...optionalField("suggestionId", suggestionId),
     ...toComposerDraft(reply, suggestionId),
     ...optionalField("situation", situation),

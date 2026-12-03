@@ -737,3 +737,22 @@ async def test_each_draft_records_one_outcome_event_with_codes_counts_and_times(
     recorded = [recorded for recorded in events.events if recorded.name in OUTCOME_EVENTS]
     assert recorded == [RecordedEvent(event, attributes)]
     assert events.of(EventName.ANALYSIS_COMPLETED)
+
+
+@pytest.mark.anyio
+async def test_pipeline_drafts_without_order_context_for_general_questions() -> None:
+    model = FakeModel(
+        reply=WrittenDraft(
+            text="Parcels ship daily [S1].",
+            cited_source_ids=("S1",),
+            is_clarification=False,
+            usage=USAGE,
+        )
+    )
+    events = RecordingEventRecorder()
+
+    outcome = await _pipeline(model, events).draft(_request(order_facts=None), EXAMPLE_RELEASE)
+
+    assert isinstance(outcome, DraftReady)
+    assert model.requests[0].order_facts == ()
+    assert [segment.citation_ids for segment in outcome.draft.segments] == [("S1",)]

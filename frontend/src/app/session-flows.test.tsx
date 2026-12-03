@@ -6,6 +6,7 @@ import {
   createSessionRoute,
   deleteCurrentSessionRoute,
   getCurrentSessionRoute,
+  getShopCartRoute,
   listAdminAccountsRoute,
   listShopOrdersRoute,
 } from "@/test/backend-routes";
@@ -30,6 +31,7 @@ describe("a session that ends in the middle of a task", () => {
   it("opens sign-in once and returns to the same page afterwards", async () => {
     const backend = createFakeBackend();
     backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+    backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
     backend.answer(
       listShopOrdersRoute,
       exampleAnswer(401, "problems", "unauthenticated"),
@@ -55,6 +57,7 @@ describe("switching accounts", () => {
   it("removes the customer's data on sign-out, so the next account never sees it", async () => {
     const backend = createFakeBackend();
     backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+    backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
     backend.answer(listShopOrdersRoute, exampleAnswer(200, "listShopOrders", "last-page"));
     backend.answer(deleteCurrentSessionRoute, noContentAnswer);
     // createSession answers a SessionView, the schema of this getCurrentSession example.

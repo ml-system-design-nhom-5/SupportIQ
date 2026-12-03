@@ -38,6 +38,9 @@ PROBLEM_DESCRIPTIONS: Mapping[ErrorCode, ProblemDescription] = MappingProxyType(
             HTTPStatus.FORBIDDEN, "Authority required"
         ),
         ErrorCode.NOT_FOUND: ProblemDescription(HTTPStatus.NOT_FOUND, "Not found"),
+        ErrorCode.ORDER_NOT_CANCELLABLE: ProblemDescription(
+            HTTPStatus.CONFLICT, "Order not cancellable"
+        ),
         ErrorCode.INVALID_TICKET_STATE: ProblemDescription(
             HTTPStatus.CONFLICT, "Invalid ticket state"
         ),

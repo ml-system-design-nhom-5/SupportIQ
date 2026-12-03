@@ -1,6 +1,6 @@
 # Requirements
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-17
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-02
 
 The scope, functional and quality requirements, assumptions, and constraints of SupportIQ. Read it before designing any feature. Reviewers check designs, contracts, and evaluation results against it.
 
@@ -48,13 +48,13 @@ System roles are defined in [ADR-0012](../decisions/0012-roles-v1.md).
 - Look up policies, FAQ, and simulated business data, and draft replies with source references.
 - Help staff approve, edit, reject, or escalate.
 - Record feedback, an audit trail, and data for evaluation and monitoring.
-- A demo shop without AI, where simulated customers browse a read-only catalog, see their orders, and submit requests ([ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md)).
+- A demo shop without AI, where simulated customers browse a product catalog with local images, manage a persistent cart, place simulated orders without real payment or delivery, cancel eligible processing orders, see their orders, and submit support requests ([ADR-0038](../decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md)).
 
 ### Out of scope
 
 - A chatbot that replies to customers without staff.
 - Automatic approval of refunds, order changes, or any transaction.
-- A complete sales, payment, or delivery system. The demo shop has no cart, checkout, or payment ([ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md)).
+- A complete sales, payment, or delivery system (no real checkout payment gateway, card capture, billing ledger, or real carrier integration; [ADR-0038](../decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md)).
 - Integration with a real e-commerce system.
 - Real personal or transaction data.
 
@@ -124,7 +124,7 @@ Priorities use MoSCoW (Must, Should, Could, Won't). The **Brief** column names t
 | FR-08 | **Authentication and authorization.** Sign-in and role-based access for `customer`, `staff`, `manager`, and `admin`. Each role reaches only the functions and data it is allowed. `backend` enforces every check. | Must | FR-08 (access control) |
 | FR-09 | **Data protection with external services.** Detect personal data (name, address, phone number, email, order ID) and replace it with pseudonyms before any text is sent to the LLM or another external service, and before it is logged. API keys are managed centrally. Outbound calls go only through an egress allow-list. | Must | FR-08 (data protection) |
 | FR-10 | **Reports and monitoring.** Give managers: the share of drafts approved, edited, and rejected; escalations by reason; latency p50 and p95; error rate; and average cost per request. | Should | FR-07; latency and cost |
-| FR-11 | **Demo shop and support channel.** A simple e-commerce website without AI, on simulated data, where customers submit support requests. Replies appear only after staff send them. Its scope is fixed in [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md). | Should | Supports the test scenarios |
+| FR-11 | **Demo shop and support channel.** A simple e-commerce website without AI, on simulated data, where customers browse products, manage a cart, place simulated orders without payment or real delivery, view order statuses, and submit support requests. Replies appear only after staff send them. Its scope is fixed in [ADR-0038](../decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md). | Should | Supports the test scenarios |
 
 The brief's "basic error handling" (its FR-08) is covered by FR-05 and NFR-07.
 
@@ -134,13 +134,13 @@ These rules detail FR-05. The **Reason category** column holds the labels of the
 
 | ID | Trigger | System behavior | Reason category |
 |---|---|---|---|
-| ESC-01 | The top-1 probability is below τ, or the gap between the top-1 and top-2 probabilities is below δ | Flag low confidence and create no draft. Staff confirm or correct the intent, and only then is a draft created | `LOW_CONFIDENCE` |
+| ESC-01 | The top-1 probability is below τ, or the gap between the top-1 and top-2 probabilities is below δ | Flag low confidence and create no draft. Staff confirm or correct the intent to generate a draft, or write and send a manual reply directly ([ADR-0040](../decisions/0040-authority-reevaluation-on-intent-override.md)) | `LOW_CONFIDENCE` |
 | ESC-02 | The intent is outside the 12 in-scope intents | No detailed draft; manual handling | `OUT_OF_SCOPE` |
 | ESC-03 | A sensitive request: (a) a refund decision or exception, a transaction dispute, a policy exception, a legal claim, or suspected fraud; (b) the intent `human_agent` | (a) Retrieval still runs. Any draft contains supporting information only. Authority is required, so a manager decides and sends the reply. (b) No draft. The AI recommends escalation, and staff decide whether to escalate to a manager. A `human_agent` case counts as handled correctly (NFR-05) when escalation is recommended with its reason | `SENSITIVE` |
 | ESC-04 | No valid document; documents are expired or conflicting | Abstain, or draft a reply that states the missing information. Show a warning | `NO_EVIDENCE`, `STALE`, `CONFLICT` |
 | ESC-05 | The ML, retrieval, or LLM component fails, or the LLM time budget (NFR-07) runs out | Manual handling. The console keeps ticket viewing and manual replies working. The suggestion runs again when staff open the ticket or ask for a retry | `COMPONENT_FAILURE` |
 
-τ (the minimum top-1 probability) and δ (the minimum gap between the top two probabilities) are tuned on validation data, never on test data ([DATA-25](../rules/data-and-ml.md#leakage)). They are recorded in the release manifest with the model version ([DATA-56](../rules/data-and-ml.md#models-and-artifacts)). Refund decisions and transaction disputes are detected from the intent distribution: a sensitive intent, such as `request_refund`, with a significant probability counts even when it is not first ([ADR-0005](../decisions/0005-intent-independent-retrieval.md), statement 5). A message that only asks about a refund policy or a refund status needs no authority. No Bitext intent covers legal claims or suspected fraud, so they are detected with a versioned sensitive-term list. The same list also holds terms for transaction disputes and policy exceptions, each with its category ([ADR-0025](../decisions/0025-routing-configuration-of-the-first-release.md)). Both lists are in the routing configuration ([DATA-58](../rules/data-and-ml.md#models-and-artifacts)). A policy exception or a dispute that neither list catches is covered by staff judgment, and staff can always route a ticket to a manager. Each signal can only add the authority requirement, never remove it. The `ai-service` pipeline design decides from measurements whether the LLM adds a third signal.
+τ (the minimum top-1 probability) and δ (the minimum gap between the top two probabilities) are tuned on validation data, never on test data ([DATA-25](../rules/data-and-ml.md#leakage)). They are recorded in the release manifest with the model version ([DATA-56](../rules/data-and-ml.md#models-and-artifacts)). Refund decisions and transaction disputes are detected from the intent distribution: a sensitive intent, such as `request_refund`, with a significant probability counts even when it is not first ([ADR-0005](../decisions/0005-intent-independent-retrieval.md), statement 5). A message that only asks about a refund policy or a refund status needs no authority. No Bitext intent covers legal claims or suspected fraud, so they are detected with a versioned sensitive-term list. The same list also holds terms for transaction disputes and policy exceptions, each with its category ([ADR-0025](../decisions/0025-routing-configuration-of-the-first-release.md)). Both lists are in the routing configuration ([DATA-58](../rules/data-and-ml.md#models-and-artifacts)). A policy exception or a dispute that neither list catches is covered by staff judgment, and staff can always route a ticket to a manager. On initial analysis, automatic retries, KB changes, and draft retries, authority can only be added; when staff explicitly confirm or correct an intent (`intent_override`) and it completes with a non-sensitive evaluation and no sensitive terms, `backend` re-evaluates `is_authority_required` ([ADR-0040](../decisions/0040-authority-reevaluation-on-intent-override.md)). The `ai-service` pipeline design decides from measurements whether the LLM adds a third signal.
 
 ## 5. Quality requirements
 
@@ -228,7 +228,7 @@ Each row is a point where this file deliberately differs from the specification 
 | 9 | NFR-09: reconstruct a request from logs | Reconstructed from the audit log and suggestion records | Telemetry is disposable and never the source of evaluation data ([LOG-33](../rules/logging-and-observability.md#alerts-and-retention)) |
 | 10 | NFR-06: access tests with a warm and a cold cache | No permission cache exists in v1; access tests run against database-backed sessions | [ADR-0011](../decisions/0011-deployment-and-runtime-topology.md) defers caching |
 | 11 | Section 1.2: the administrator manages configuration and model and KB versions | The administrator views versions. Versions change only through the release process | Changing a version from a screen would bypass the offline evaluation gate ([ADR-0012](../decisions/0012-roles-v1.md)) |
-| 12 | FR-11: demo payment and delivery | A read-only catalog; no cart, checkout, or payment | No operation creates or changes orders, which keeps transactions out of scope ([ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md)) |
+| 12 | FR-11: demo payment and delivery | Initially a read-only catalog without a cart ([ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md)); later extended to include a PostgreSQL cart and customer-only simulated ordering without real payment or delivery ([ADR-0038](../decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md)) | Customer-initiated demo ordering lets testers exercise the full support workflow while AI and real transactions stay out of scope |
 | 13 | Sections 5 and 6: API gateway, Redis, WebSocket, separate AI services, message queue | Mapped onto three components, with each deviation recorded | [ADR-0011](../decisions/0011-deployment-and-runtime-topology.md) |
 | 14 | ASM-02: the team adds missing KB metadata | The missing metadata is requested from the policy owner | Values missing from the source are never invented ([DATA-13](../rules/data-and-ml.md#validation-at-every-boundary)) |
 | 15 | NFR-08: "end-to-end latency" is not defined | From ticket creation until the draft part of the suggestion is no longer pending | A target needs a measurable definition |

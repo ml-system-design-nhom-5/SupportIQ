@@ -13,8 +13,13 @@ class OperationId(StrEnum):
 
     LIST_SHOP_PRODUCTS = "listShopProducts"
     GET_SHOP_PRODUCT = "getShopProduct"
+    GET_SHOP_CART = "getShopCart"
+    UPSERT_SHOP_CART_ITEM = "upsertShopCartItem"
+    DELETE_SHOP_CART_ITEM = "deleteShopCartItem"
     LIST_SHOP_ORDERS = "listShopOrders"
+    CREATE_SHOP_ORDER = "createShopOrder"
     GET_SHOP_ORDER = "getShopOrder"
+    CANCEL_SHOP_ORDER = "cancelShopOrder"
     CREATE_SHOP_TICKET = "createShopTicket"
     LIST_SHOP_TICKETS = "listShopTickets"
     GET_SHOP_TICKET = "getShopTicket"

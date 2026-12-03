@@ -3,23 +3,42 @@
  * statuses are mapped by the shared mappings of backend-requests, so a value that this version does
  * not know becomes `unknown`, which has a neutral presentation (CON-22, TS-15).
  */
-import type { Money, OrderStatusName, RefundStatusName, ShipmentStatusName } from "@/design-system";
+import type {
+  Money,
+  OrderStatusName,
+  PaymentStatusName,
+  RefundStatusName,
+  ShipmentStatusName,
+} from "@/design-system";
 import { formatCount } from "@/design-system";
 import {
   optionalField,
   requireMembers,
   toMoney,
   toOrderStatus,
+  toPaymentStatus,
   toRefundStatus,
   toShipmentStatus,
 } from "@/features/backend-requests";
-import type { ShopOrderContract, ShopOrderPageContract } from "@/features/shop/api/contract-types";
+import type {
+  ShipmentTimelineEventContract,
+  ShopOrderContract,
+  ShopOrderPageContract,
+} from "@/features/shop/api/contract-types";
 
 /** One line of an order. */
 export type OrderLine = {
   readonly productId: string;
   readonly productName: string;
   readonly quantity: number;
+  readonly imagePath?: string;
+  readonly unitPrice?: Money;
+};
+
+/** One historical carrier tracking step of a shipment. */
+export type ShipmentTimelineStep = {
+  readonly occurredAt: string;
+  readonly statusText: string;
 };
 
 /** The shipment of an order. */
@@ -29,12 +48,18 @@ export type Shipment = {
   readonly estimatedDeliveryAt?: string;
   /** When the carrier delivered; present when the parcel was delivered. */
   readonly deliveredAt?: string;
+  readonly carrier?: string;
+  readonly trackingCode?: string;
+  readonly estimatedDeliveryNote?: string;
+  readonly timelineEvents?: readonly ShipmentTimelineStep[];
 };
 
 /** The refund of an order. */
 export type Refund = {
   readonly status: Exclude<RefundStatusName, "none">;
   readonly requestedAt: string;
+  readonly destination?: string;
+  readonly expectedRefundTimeNote?: string;
 };
 
 /** One of the customer's orders. All of it is Confidential and is never logged. */
@@ -47,6 +72,16 @@ export type Order = {
   readonly shipment: Shipment;
   /** Absent when no refund was requested for the order. */
   readonly refund?: Refund;
+  readonly paymentMethod?: string;
+  readonly paymentStatus?: PaymentStatusName;
+  readonly paymentTransactionId?: string;
+  readonly paymentReconciliationNote?: string;
+  readonly canCancel?: boolean;
+  readonly cancelNote?: string;
+  readonly isEligibleForReturn?: boolean;
+  readonly returnDeadlineNote?: string;
+  readonly isWarrantyActive?: boolean;
+  readonly warrantyExpiryDate?: string;
 };
 
 /** One page of the customer's orders (CON-14). */
@@ -70,24 +105,15 @@ export function toOrder(order: ShopOrderContract): Order {
     "lines",
     "shipment",
   ]);
-  const mapped: Order = {
+  return {
     orderId: order.order_id,
     status: toOrderStatus(order.order_status),
     placedAt: order.placed_at,
     total: toMoney(order.order_total),
     lines: order.lines.map(toOrderLine),
     shipment: toShipment(order.shipment),
-  };
-  if (order.refund === undefined) {
-    return mapped;
-  }
-  requireMembers(order.refund, ["refund_status", "refund_requested_at"]);
-  return {
-    ...mapped,
-    refund: {
-      status: toRefundStatus(order.refund.refund_status),
-      requestedAt: order.refund.refund_requested_at,
-    },
+    ...toOptionalRefund(order.refund),
+    ...toOrderPaymentAndPolicy(order),
   };
 }
 
@@ -124,10 +150,15 @@ export function summarizeOrderLines(lines: readonly OrderLine[]): string {
  */
 function toShipment(shipment: ShopOrderContract["shipment"]): Shipment {
   requireMembers(shipment, ["shipment_status"]);
+  const events = toOptionalTimelineEvents(shipment.timeline_events);
   return {
     status: toShipmentStatus(shipment.shipment_status),
     ...optionalField("estimatedDeliveryAt", shipment.estimated_delivery_at),
     ...optionalField("deliveredAt", shipment.delivered_at),
+    ...optionalField("carrier", shipment.carrier),
+    ...optionalField("trackingCode", shipment.tracking_code),
+    ...optionalField("estimatedDeliveryNote", shipment.estimated_delivery_note),
+    ...(events === undefined ? {} : { timelineEvents: events }),
   };
 }
 
@@ -143,5 +174,65 @@ function toOrderLine(line: ShopOrderContract["lines"][number]): OrderLine {
     productId: line.product_id,
     productName: line.product_name,
     quantity: line.quantity,
+    ...optionalField("imagePath", line.image_path),
+    ...(line.unit_price === undefined ? {} : { unitPrice: toMoney(line.unit_price) }),
+  };
+}
+
+function toOptionalRefund(refund: ShopOrderContract["refund"]): { readonly refund?: Refund } {
+  if (refund === undefined) {
+    return {};
+  }
+  requireMembers(refund, ["refund_status", "refund_requested_at"]);
+  return {
+    refund: {
+      status: toRefundStatus(refund.refund_status),
+      requestedAt: refund.refund_requested_at,
+      ...optionalField("destination", refund.destination),
+      ...optionalField("expectedRefundTimeNote", refund.expected_refund_time_note),
+    },
+  };
+}
+
+function toOptionalTimelineEvents(
+  events: readonly ShipmentTimelineEventContract[] | undefined,
+): readonly ShipmentTimelineStep[] | undefined {
+  if (events === undefined || events.length === 0) {
+    return undefined;
+  }
+  return events.map((event) => {
+    requireMembers(event, ["occurred_at", "status_text"]);
+    return { occurredAt: event.occurred_at, statusText: event.status_text };
+  });
+}
+
+function toOrderPaymentAndPolicy(
+  order: ShopOrderContract,
+): Pick<
+  Order,
+  | "paymentMethod"
+  | "paymentStatus"
+  | "paymentTransactionId"
+  | "paymentReconciliationNote"
+  | "canCancel"
+  | "cancelNote"
+  | "isEligibleForReturn"
+  | "returnDeadlineNote"
+  | "isWarrantyActive"
+  | "warrantyExpiryDate"
+> {
+  return {
+    ...optionalField("paymentMethod", order.payment_method),
+    ...(order.payment_status === undefined
+      ? {}
+      : { paymentStatus: toPaymentStatus(order.payment_status) }),
+    ...optionalField("paymentTransactionId", order.payment_transaction_id),
+    ...optionalField("paymentReconciliationNote", order.payment_reconciliation_note),
+    ...optionalField("canCancel", order.can_cancel),
+    ...optionalField("cancelNote", order.cancel_note),
+    ...optionalField("isEligibleForReturn", order.is_eligible_for_return),
+    ...optionalField("returnDeadlineNote", order.return_deadline_note),
+    ...optionalField("isWarrantyActive", order.is_warranty_active),
+    ...optionalField("warrantyExpiryDate", order.warranty_expiry_date),
   };
 }

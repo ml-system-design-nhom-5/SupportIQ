@@ -14,6 +14,7 @@ import { assertNever, type RequestFailure } from "@/features/backend-requests";
 import type { SuggestionRequests } from "@/features/console/api/use-create-suggestion";
 import { DraftModeActions } from "@/features/console/components/draft-mode-actions";
 import {
+  type DraftAiRequests,
   type DraftContext,
   DraftReplyPanel,
 } from "@/features/console/components/draft-reply-panel";
@@ -32,14 +33,12 @@ import { describeAiUnavailable } from "@/features/console/model/manual-handling"
 import { describeSuggestionFailure } from "@/features/console/model/suggestion-failure";
 import type { ReplyAreaState } from "@/features/console/model/workspace-state";
 
-/** What the reply area needs of the requests to the AI: Try AI again and the outdated draft. */
-type AiRequests = Pick<
-  SuggestionRequests,
-  "retry" | "isSending" | "retryFailure" | "outdatedDraft"
-> & {
-  /** True when `backend` allows Try AI again (`retry_suggestion`). */
-  readonly canRetry: boolean;
-};
+/** What the reply area needs of the requests to the AI: retries and the outdated draft. */
+type AiRequests = DraftAiRequests &
+  Pick<SuggestionRequests, "retry" | "retryFailure" | "outdatedDraft"> & {
+    /** True when `backend` allows Try AI again (`retry_suggestion`). */
+    readonly canRetry: boolean;
+  };
 
 /** Props of {@link ReplyArea}. */
 type ReplyAreaProps = {
@@ -152,11 +151,22 @@ function SuggestionReplyArea({
         </PendingDraftPanel>
       );
     case "draft":
-      return <DraftReplyPanel composer={composer} draft={state.draft} context={draftContext} />;
+      return (
+        <DraftReplyPanel
+          composer={composer}
+          draft={state.draft}
+          context={draftContext}
+          aiRequests={aiRequests}
+        />
+      );
     case "choose_intent":
       return (
         <NoDraftPanel outcome={state}>
-          <ReplyActionBar composer={composer} actions={<UnavailableDraftActions />} />
+          {composer.canWrite ? (
+            <WritingTools composer={composer} />
+          ) : (
+            <ReplyActionBar composer={composer} actions={<UnavailableDraftActions />} />
+          )}
         </NoDraftPanel>
       );
     case "no_draft":

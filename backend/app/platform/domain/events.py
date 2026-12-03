@@ -36,6 +36,9 @@ class EventName(StrEnum):
     SIGN_IN_FAILED = "sign_in.failed"
     SIGN_IN_THROTTLED = "sign_in.throttled"
     PERMISSION_DENIED = "permission.denied"
+    SHOP_CART_UPDATED = "shop_cart.updated"
+    ORDER_PLACED = "order.placed"
+    ORDER_CANCELLED = "order.cancelled"
     TICKET_CREATED = "ticket.created"
     SUGGESTION_REQUESTED = "suggestion.requested"
     SUGGESTION_SUPERSEDED = "suggestion.superseded"
@@ -58,6 +61,7 @@ class EventName(StrEnum):
     DECISION_RECORDED = "decision.recorded"
     REPLY_SENT = "reply.sent"
     TICKET_ESCALATED = "ticket.escalated"
+    TICKET_AUTHORITY_CHANGED = "ticket.authority_changed"
     REPORT_BUILT = "report.built"
     DECISIONS_EXPORTED = "decisions.exported"
     ACCOUNT_ROLE_CHANGED = "account.role_changed"
@@ -139,6 +143,11 @@ EVENT_DESCRIPTIONS: Mapping[EventName, EventDescription] = MappingProxyType(
         EventName.PERMISSION_DENIED: EventDescription(
             EventLevel.WARNING, "Request refused because the role may not call the operation"
         ),
+        EventName.SHOP_CART_UPDATED: EventDescription(EventLevel.INFO, "Shop cart updated"),
+        EventName.ORDER_PLACED: EventDescription(EventLevel.INFO, "Simulated demo order placed"),
+        EventName.ORDER_CANCELLED: EventDescription(
+            EventLevel.INFO, "Simulated demo order cancelled"
+        ),
         EventName.TICKET_CREATED: EventDescription(EventLevel.INFO, "Ticket created"),
         EventName.SUGGESTION_REQUESTED: EventDescription(
             EventLevel.INFO, "Suggestion created and its job queued"
@@ -199,6 +208,9 @@ EVENT_DESCRIPTIONS: Mapping[EventName, EventDescription] = MappingProxyType(
         EventName.REPLY_SENT: EventDescription(EventLevel.INFO, "Reply sent to the customer"),
         EventName.TICKET_ESCALATED: EventDescription(
             EventLevel.INFO, "Ticket escalated to the manager queue"
+        ),
+        EventName.TICKET_AUTHORITY_CHANGED: EventDescription(
+            EventLevel.INFO, "Ticket authority requirement changed"
         ),
         EventName.REPORT_BUILT: EventDescription(
             EventLevel.INFO, "Report of a period built for a manager"

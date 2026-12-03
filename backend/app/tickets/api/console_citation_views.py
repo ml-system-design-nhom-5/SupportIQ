@@ -31,10 +31,34 @@ from app.suggestions import (
     OrderContext,
     OrderContextCitation,
     OrderContextField,
+    OrderContextItem,
     OrderFact,
     read_order_fact,
 )
 from app.tickets.api.order_views import OrderViewMappers
+
+_MAX_ORDER_ITEMS_SUMMARY_LENGTH = 1000
+_ZERO_DECIMAL_CURRENCIES = frozenset(
+    {
+        "BIF",
+        "CLP",
+        "DJF",
+        "GNF",
+        "ISK",
+        "JPY",
+        "KMF",
+        "KRW",
+        "PYG",
+        "RWF",
+        "UGX",
+        "VND",
+        "VUV",
+        "XAF",
+        "XOF",
+        "XPF",
+    }
+)
+_THREE_DECIMAL_CURRENCIES = frozenset({"BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"})
 
 
 def to_citation_view(
@@ -99,6 +123,31 @@ def _to_fact_value(fact: OrderFact, order_views: OrderViewMappers) -> OrderFactV
             value = ContractShipmentStatus(fact.value)
         case RefundStatus():
             value = ContractRefundStatus(fact.value)
+        case tuple():
+            value = _format_order_items(fact)
         case _:
             assert_never(fact)
     return OrderFactValue(value)
+
+
+def _format_money_amount(money: Money) -> str:
+    if money.currency in _ZERO_DECIMAL_CURRENCIES:
+        return f"{money.amount_minor:,} {money.currency}"
+    exponent = 3 if money.currency in _THREE_DECIMAL_CURRENCIES else 2
+    scale = 10**exponent
+    major, minor = divmod(money.amount_minor, scale)
+    return f"{major:,}.{minor:0{exponent}d} {money.currency}"
+
+
+def _format_order_items(items: tuple[OrderContextItem, ...]) -> str:
+    parts: list[str] = []
+    for item in items:
+        if item.unit_price is None:
+            parts.append(f"{item.product_name} x {item.quantity}")
+        else:
+            price_text = _format_money_amount(item.unit_price)
+            parts.append(f"{item.product_name} x {item.quantity} ({price_text})")
+    summary = ", ".join(parts)
+    if len(summary) <= _MAX_ORDER_ITEMS_SUMMARY_LENGTH:
+        return summary
+    return summary[: _MAX_ORDER_ITEMS_SUMMARY_LENGTH - 3] + "..."

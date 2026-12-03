@@ -118,3 +118,4 @@ class OrderContextField(StrEnum):
     REFUND_STATUS = "refund_status"
     REFUND_AMOUNT = "refund_amount"
     REFUND_REQUESTED_AT = "refund_requested_at"
+    ORDER_ITEMS = "order_items"

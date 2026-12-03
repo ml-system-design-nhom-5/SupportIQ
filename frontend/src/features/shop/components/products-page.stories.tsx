@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 
 import { ProductsPage } from "@/features/shop/components/products-page";
-import { listShopProductsRoute } from "@/test/backend-routes";
+import { getShopCartRoute, listShopProductsRoute } from "@/test/backend-routes";
 import { exampleAnswer } from "@/test/fake-backend";
 import { withFakeBackend } from "@/test/story-backend";
 
@@ -18,6 +18,7 @@ type Story = StoryObj<typeof meta>;
 export const FirstPage: Story = {
   decorators: [
     withFakeBackend((backend) => {
+      backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
       backend.answer(listShopProductsRoute, exampleAnswer(200, "listShopProducts", "first-page"));
     }),
   ],
@@ -26,6 +27,7 @@ export const FirstPage: Story = {
 export const LastPage: Story = {
   decorators: [
     withFakeBackend((backend) => {
+      backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "with-items"));
       backend.answer(listShopProductsRoute, exampleAnswer(200, "listShopProducts", "last-page"));
     }),
   ],
@@ -66,6 +68,7 @@ export const LoadError: Story = {
 export const LoadingMore: Story = {
   decorators: [
     withFakeBackend((backend) => {
+      backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
       backend.answer(listShopProductsRoute, exampleAnswer(200, "listShopProducts", "first-page"), {
         kind: "no_answer",
       });
@@ -84,6 +87,7 @@ export const LoadingMore: Story = {
 export const LoadingMoreFailed: Story = {
   decorators: [
     withFakeBackend((backend) => {
+      backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
       backend.answer(listShopProductsRoute, exampleAnswer(200, "listShopProducts", "first-page"), {
         kind: "network_error",
       });

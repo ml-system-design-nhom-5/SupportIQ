@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-labelledby="title-mens-polo-shirt">
+  <title id="title-mens-polo-shirt">Men's Pima Cotton Polo Shirt</title>
+  <defs>
+    <linearGradient id="bg-polo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f1f5f9" />
+      <stop offset="100%" stop-color="#dbe4ee" />
+    </linearGradient>
+  </defs>
+  <rect width="320" height="240" fill="url(#bg-polo)" />
+  <path d="M126 58 L194 58 L244 88 L226 120 L206 108 L206 186 L114 186 L114 108 L94 120 L76 88 Z" fill="#1e3a8a" />
+  <polygon points="136,58 160,82 184,58 172,50 148,50" fill="#172554" />
+  <polygon points="136,58 152,78 160,64" fill="#3b82f6" />
+  <polygon points="184,58 168,78 160,64" fill="#3b82f6" />
+  <rect x="156" y="76" width="8" height="28" rx="3" fill="#172554" />
+  <circle cx="160" cy="84" r="2" fill="#e2e8f0" />
+  <circle cx="160" cy="94" r="2" fill="#e2e8f0" />
+</svg>

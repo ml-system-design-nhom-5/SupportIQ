@@ -1,6 +1,6 @@
 # ai-service
 
-`ai-service` is the SupportIQ component that runs the AI pipeline for `backend`: intent classification, retrieval of KB document versions, the routing recommendation, and LLM drafting with citations ([ADR-0001](../docs/decisions/0001-system-architecture.md), [ADR-0005](../docs/decisions/0005-intent-independent-retrieval.md)). It serves [`contracts/ai-service.openapi.yaml`](../contracts/ai-service.openapi.yaml) 1.0.0. It is stateless: it has no database and owns no tickets, sessions, accounts, orders, or per-ticket state. `backend` is its only caller and sends it pseudonymized text and order context without identifiers ([ADR-0010](../docs/decisions/0010-pseudonymization-and-egress-control.md)). The AI only suggests: `ai-service` never sends a reply and never performs a transaction (FR-04, FR-06). It runs on Modal through [`modal_app.py`](modal_app.py) ([ADR-0018](../docs/decisions/0018-hosting-of-ai-service-on-modal.md), [ADR-0030](../docs/decisions/0030-release-archives-and-the-modal-function-of-ai-service.md#the-modal-function); [deploy README, Modal](../deploy/README.md#modal)). The join with the AI and ML code of `main` builds it from that code ([ADR-0021, Where the code of `main` goes](../docs/decisions/0021-repository-layout-and-ai-ml-migration.md#where-the-code-of-main-goes)). This README fixes its layout ([ARCH-16](../docs/rules/architecture.md)); the features of the pipeline wait for its design ([Open questions](#open-questions)).
+`ai-service` is the SupportIQ component that runs the AI pipeline for `backend`: intent classification, retrieval of KB document versions, the routing recommendation, and LLM drafting with citations ([ADR-0001](../docs/decisions/0001-system-architecture.md), [ADR-0005](../docs/decisions/0005-intent-independent-retrieval.md)). It serves [`contracts/ai-service.openapi.yaml`](../contracts/ai-service.openapi.yaml) 1.1.0. It is stateless: it has no database and owns no tickets, sessions, accounts, orders, or per-ticket state. `backend` is its only caller and sends it pseudonymized text and order context without identifiers ([ADR-0010](../docs/decisions/0010-pseudonymization-and-egress-control.md)). The AI only suggests: `ai-service` never sends a reply and never performs a transaction (FR-04, FR-06). It runs on Modal through [`modal_app.py`](modal_app.py) ([ADR-0018](../docs/decisions/0018-hosting-of-ai-service-on-modal.md), [ADR-0030](../docs/decisions/0030-release-archives-and-the-modal-function-of-ai-service.md#the-modal-function); [deploy README, Modal](../deploy/README.md#modal)). The join with the AI and ML code of `main` builds it from that code ([ADR-0021, Where the code of `main` goes](../docs/decisions/0021-repository-layout-and-ai-ml-migration.md#where-the-code-of-main-goes)). This README fixes its layout ([ARCH-16](../docs/rules/architecture.md)); the features of the pipeline wait for its design ([Open questions](#open-questions)).
 
 ## Run and test
 
@@ -11,10 +11,10 @@ uv run --env-file .env ai-service serve --host 127.0.0.1 --port 8001
 ```
 
 ```bash
-uv run pytest
+uv run pytest -n 4
 ```
 
-The tests need no network, no `.env`, and no model weights. Without torch, the tests that need it are skipped, and without the `deploy` group, `test_modal_app.py` ([Tests](#tests)).
+`-n 4` limits `pytest-xdist` to 4 workers instead of spawning one worker per CPU thread via `--numprocesses=auto`. The tests need no network, no `.env`, and no model weights. Without torch, the tests that need it are skipped, and without the `deploy` group, `test_modal_app.py` ([Tests](#tests)).
 
 ## Set up
 
@@ -64,10 +64,10 @@ CI builds the [`Dockerfile`](Dockerfile), which installs the `torch` group. To r
 | Lint | `uv run ruff check .` |
 | Types | `uv run --locked --group deploy pyright`, because pyright reads `modal_app.py`, as the hook `ai-service-types` and CI run it |
 | Layer and feature boundaries | `uv run lint-imports` |
-| Unit tests only | `uv run pytest tests/unit` |
-| Tests of the tiny models, on Linux with the `torch` group | `uv run --locked --group torch pytest -m torch` |
-| Tests with the real weights, on Linux with the release assets | `uv run --group torch pytest -m real_model` |
-| Coverage | `uv run pytest --cov --cov-report=`, then the two reports below |
+| Unit tests only | `uv run pytest -n 4 tests/unit` |
+| Tests of the tiny models, on Linux with the `torch` group | `uv run --locked --group torch pytest -n 4 -m torch` |
+| Tests with the real weights, on Linux with the release assets | `uv run --group torch pytest -n 4 -m real_model` |
+| Coverage | `uv run pytest -n 4 --cov --cov-report=`, then the two reports below |
 
 ```bash
 uv run coverage report --fail-under=80
@@ -289,7 +289,7 @@ Every request continues the trace of a valid `traceparent` or starts a new one, 
 - The index configuration of the first release, `bge-small-en-v1.5-main-untuned-v1-kb-v2`, and the one for KB v2.1, `bge-small-en-v1.5-main-untuned-v1-kb-v2.1`, hold the values of `main`: the minimum similarity of 0.55 was never tuned on validation data, which is an exception to [ADR-0005](../docs/decisions/0005-intent-independent-retrieval.md#decision), statement 5, and the issue that tunes it, [#38](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/38), ends it ([ADR-0027](../docs/decisions/0027-retrieval-index-configuration-of-the-first-release.md)). The first release serves no KB document, so no index value changes an outcome yet. No release with KB v2.1 is published yet.
 - Placeholders are not mapped to their type before the classifier and the encoder, because the model of `main` was trained without that step; the project lead deferred [DATA-59](../docs/rules/data-and-ml.md#models-and-artifacts) to the next training on 2026-11-15.
 - `ai-service` never returns `source_review_overdue`, because the KB has no freshness rules yet.
-- The prompt holds the statuses and the dates of the order context, but not its amounts (`order_total`, `shipping_cost`, `refund_amount`): their minor units depend on the currency (contract `Money`), and no table of currencies is part of a release yet. A draft therefore cannot cite an amount of the order.
+- The prompt formats ISO 4217 `Money` amounts (`order_total`, `shipping_cost`, `refund_amount`, and item `unit_price`) and includes non-identifying `OrderContext.items` (`product_name`, optional `category`, `quantity`) when an order is attached; if `order_context` is `None` (general support questions) or an optional field is absent, drafts cannot cite those facts ([product context, retry draft, and staff recovery design](../docs/design/product-context-retry-draft-and-staff-recovery.md)).
 - Each paragraph of a draft is one segment, and the grounding check reads a segment as a whole, as `main` did. A sentence without a citation passes when its paragraph cites a source, such as "Your order is in transit [S1]. You will get a refund in 5 days." A check sentence by sentence follows the merge, with its own issue ([#24](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/24)), because the limit of 40 characters applies to a whole paragraph.
 - The grounding check refuses a segment that cites only order fields and words a policy, such as `eligible`, `policy`, `fee`, or `within 5 days`, because an order field never supports a policy ([ADR-0014](../docs/decisions/0014-citations-to-order-context.md), statement 2). The word list is a heuristic: a policy in other words can pass, and staff check every claim (FR-04).
 - `signal_disagreement` is a warning and lowers the band to `medium` at most; it never lowers the probability below τ, because no factor for that is tuned yet ([contracts v1 design, Reason codes](../docs/design/contracts-v1.md#reason-codes)). The `ai-service` pipeline design decides it.

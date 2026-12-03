@@ -206,6 +206,16 @@ def _to_order(addressed: AddressedOrder, order_views: OrderViewMappers) -> Conso
         shipment=shop_view.shipment,
         refund=shop_view.refund,
         shipping_address=addressed.shipping_address,
+        payment_method=shop_view.payment_method,
+        payment_status=shop_view.payment_status,
+        payment_transaction_id=shop_view.payment_transaction_id,
+        payment_reconciliation_note=shop_view.payment_reconciliation_note,
+        can_cancel=shop_view.can_cancel,
+        cancel_note=shop_view.cancel_note,
+        is_eligible_for_return=shop_view.is_eligible_for_return,
+        return_deadline_note=shop_view.return_deadline_note,
+        is_warranty_active=shop_view.is_warranty_active,
+        warranty_expiry_date=shop_view.warranty_expiry_date,
     )
 
 

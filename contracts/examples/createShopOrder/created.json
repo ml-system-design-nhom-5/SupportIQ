@@ -1,0 +1,38 @@
+{
+  "summary": "A newly placed simulated demo order",
+  "description": "The same body is returned to a retry with the same Idempotency-Key.",
+  "value": {
+    "order_id": "ORD-1101",
+    "order_status": "processing",
+    "placed_at": "2026-12-02T14:30:00Z",
+    "order_total": {
+      "amount_minor": 1402000,
+      "currency": "VND"
+    },
+    "shipping_cost": {
+      "amount_minor": 22000,
+      "currency": "VND"
+    },
+    "payment_method": "COD (Cash on Delivery)",
+    "payment_status": "pending_cod",
+    "can_cancel": true,
+    "cancel_note": "Can cancel directly on the Demo Shop",
+    "lines": [
+      {
+        "product_id": "prod-silk-bed-sheet",
+        "product_name": "Premium Silk Cotton Bed Sheet Set",
+        "image_path": "/images/products/silk-bed-sheet.svg",
+        "unit_price": {
+          "amount_minor": 690000,
+          "currency": "VND"
+        },
+        "quantity": 2
+      }
+    ],
+    "shipment": {
+      "shipment_status": "not_shipped",
+      "carrier": "GHN Express",
+      "estimated_delivery_note": "Estimated dispatch within 1-2 business days"
+    }
+  }
+}

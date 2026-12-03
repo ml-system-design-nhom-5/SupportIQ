@@ -34,7 +34,7 @@ export function readContractSchema(name: string): string {
   if (typeof file !== "string") {
     throw new Error(`No schema in contracts/schemas/${name}.yaml.`);
   }
-  return file;
+  return file.replaceAll("\r\n", "\n");
 }
 
 /**
@@ -49,7 +49,7 @@ export function readBackendSchema(name: string): string {
   if (typeof backendContract !== "string") {
     throw new Error("No contract in contracts/backend.openapi.yaml.");
   }
-  const lines = backendContract.split("\n");
+  const lines = backendContract.replaceAll("\r\n", "\n").split("\n");
   const start = lines.indexOf(`${SCHEMA_NAME_INDENT}${name}:`);
   if (start === -1) {
     throw new Error(`No schema ${name} in contracts/backend.openapi.yaml.`);

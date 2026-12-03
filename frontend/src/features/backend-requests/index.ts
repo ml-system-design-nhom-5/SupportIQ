@@ -36,6 +36,7 @@ export {
 export { optionalField } from "@/features/backend-requests/model/optional-field";
 export {
   toOrderStatus,
+  toPaymentStatus,
   toRefundStatus,
   toShipmentStatus,
 } from "@/features/backend-requests/model/order-statuses";

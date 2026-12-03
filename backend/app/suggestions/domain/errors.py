@@ -71,6 +71,20 @@ class NothingToRetryError(InvalidRequestError):
         super().__init__("The current suggestion has no part that a retry can fix.")
 
 
+class NoReadyDraftError(InvalidRequestError):
+    """A draft retry came while the current suggestion has no ready draft (422)."""
+
+    def __init__(self) -> None:
+        super().__init__("The current suggestion does not have a ready draft to retry.")
+
+
+class ConflictingSuggestionRequestError(InvalidRequestError):
+    """Both `intent_override` and `is_draft_retry` were sent in one request (422)."""
+
+    def __init__(self) -> None:
+        super().__init__("Cannot combine intent_override with is_draft_retry.")
+
+
 class KbDocumentVersionNotFoundError(ResourceNotFoundError):
     """The loaded KB has no such document version, or a path parameter names none (404)."""
 

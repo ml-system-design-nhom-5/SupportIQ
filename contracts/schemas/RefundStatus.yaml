@@ -1,6 +1,7 @@
 description: >-
   The status of the refund of a simulated order.
   `requested`: the customer asked for a refund and nobody has reviewed it.
+  `processing`: the refund is currently being processed back to the refund destination.
   `under_review`: the request is being reviewed.
   `approved`: the refund was approved and is not paid yet.
   `rejected`: the refund was refused.
@@ -10,6 +11,7 @@ description: >-
 type: string
 enum:
   - requested
+  - processing
   - under_review
   - approved
   - rejected

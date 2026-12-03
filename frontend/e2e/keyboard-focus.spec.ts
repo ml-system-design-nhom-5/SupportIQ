@@ -117,6 +117,10 @@ test("Show more on the last page leaves the place at the end of the list", async
   await expect(lastProduct).toBeVisible();
   await expect(page.getByRole("button", { name: "Loading…" })).toBeHidden();
   await page.keyboard.press("Shift+Tab");
+  await expect(
+    page.getByRole("button", { name: "Add to cart: Wireless headphones" }),
+  ).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
   await expect(lastProduct).toBeFocused();
 });
 

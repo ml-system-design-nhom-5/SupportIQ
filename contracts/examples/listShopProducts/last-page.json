@@ -8,6 +8,7 @@
         "name": "Running shoes",
         "description": "Light running shoes with a cushioned sole.",
         "category": "Sports",
+        "image_path": "/images/products/hunter-running-shoes.svg",
         "price": {
           "amount_minor": 5600,
           "currency": "USD"
@@ -18,6 +19,7 @@
         "name": "Wireless headphones",
         "description": "Over-ear headphones with a 30-hour battery.",
         "category": "Audio",
+        "image_path": "/images/products/sony-earbuds.svg",
         "price": {
           "amount_minor": 8900,
           "currency": "USD"

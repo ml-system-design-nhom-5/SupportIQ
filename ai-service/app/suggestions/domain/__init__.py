@@ -30,6 +30,7 @@ from app.suggestions.domain.draft import (
     OrderFieldName,
     OutcomeDetails,
 )
+from app.suggestions.domain.order_facts import build_order_facts, format_money_amount
 from app.suggestions.domain.pipeline import (
     SuggestionPipeline,
     UnknownKbVersionError,
@@ -38,6 +39,7 @@ from app.suggestions.domain.request import (
     IntentName,
     MoneyAmount,
     OrderFacts,
+    OrderItemSummary,
     SuggestionInput,
 )
 from app.suggestions.domain.routing import (
@@ -70,6 +72,7 @@ __all__ = [
     "OrderContextCitation",
     "OrderFacts",
     "OrderFieldName",
+    "OrderItemSummary",
     "OutcomeDetails",
     "RankedDocument",
     "ReasonCode",
@@ -82,4 +85,6 @@ __all__ = [
     "SuggestionInput",
     "SuggestionPipeline",
     "UnknownKbVersionError",
+    "build_order_facts",
+    "format_money_amount",
 ]

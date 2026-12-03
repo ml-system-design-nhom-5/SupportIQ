@@ -1,0 +1,31 @@
+description: >-
+  One non-identifying product line of the ticket's order sent to `ai-service` (ADR-0039). Never
+  carries `product_id` or `image_path` (SEC-04). Data class: Confidential.
+type: object
+additionalProperties: false
+required:
+  - product_name
+  - quantity
+properties:
+  product_name:
+    description: >-
+      The product name from the order line. Data class: Confidential.
+    type: string
+    minLength: 1
+    maxLength: 200
+  category:
+    description: >-
+      The catalog product category, when available. Data class: Public.
+    type: string
+    minLength: 1
+    maxLength: 100
+  quantity:
+    description: >-
+      The ordered quantity of this product, from 1 to 99. Data class: Confidential.
+    type: integer
+    minimum: 1
+    maximum: 99
+  unit_price:
+    $ref: './Money.yaml'
+    description: >-
+      The unit price of one item, when recorded on the order line. Data class: Confidential.

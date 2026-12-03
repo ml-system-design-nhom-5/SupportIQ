@@ -17,11 +17,19 @@ from app.suggestions.domain.ai_results import (
     DraftReady,
     OrderContext,
     OrderContextCitation,
+    OrderContextItem,
 )
 from app.suggestions.domain.errors import AiServiceContractError
 from app.suggestions.domain.labels import OrderContextField
 
-type OrderFact = OrderStatus | ShipmentStatus | RefundStatus | Money | datetime
+type OrderFact = (
+    OrderStatus | ShipmentStatus | RefundStatus | Money | datetime | tuple[OrderContextItem, ...]
+)
+
+
+def _read_order_items(context: OrderContext) -> tuple[OrderContextItem, ...] | None:
+    return context.items if context.items else None
+
 
 _FACT_READERS: Mapping[OrderContextField, Callable[[OrderContext], OrderFact | None]] = (
     MappingProxyType(
@@ -36,6 +44,7 @@ _FACT_READERS: Mapping[OrderContextField, Callable[[OrderContext], OrderFact | N
             OrderContextField.REFUND_STATUS: lambda context: context.refund_status,
             OrderContextField.REFUND_AMOUNT: lambda context: context.refund_amount,
             OrderContextField.REFUND_REQUESTED_AT: lambda context: context.refund_requested_at,
+            OrderContextField.ORDER_ITEMS: _read_order_items,
         }
     )
 )

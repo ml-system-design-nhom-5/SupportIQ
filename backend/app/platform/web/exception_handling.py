@@ -150,6 +150,7 @@ class _ProblemHandler:
                 | ErrorCode.FORBIDDEN
                 | ErrorCode.AUTHORITY_REQUIRED
                 | ErrorCode.NOT_FOUND
+                | ErrorCode.ORDER_NOT_CANCELLABLE
                 | ErrorCode.INVALID_TICKET_STATE
                 | ErrorCode.SUGGESTION_PENDING
                 | ErrorCode.SUGGESTION_SUPERSEDED

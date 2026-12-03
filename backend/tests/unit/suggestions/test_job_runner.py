@@ -9,7 +9,7 @@ from dataclasses import dataclass, field, replace
 import pytest
 
 from app.audit import AuditEventType
-from app.commerce import OrderId
+from app.commerce import Money, Order, OrderId, OrderLine, ProductId
 from app.platform import EventName
 from app.pseudonymization import (
     DetectorError,
@@ -39,6 +39,7 @@ from app.suggestions import (
     SuggestionJobRunner,
     SuggestionPart,
     SuggestionRequest,
+    SuggestionTrigger,
     TicketForSuggestion,
     TicketMessage,
 )
@@ -136,8 +137,10 @@ def build_harness(
     pseudonymizer: MessagePseudonymizer | None = None,
     attempt_number: int = 1,
     intent_override: IntentLabel | None = None,
+    trigger: SuggestionTrigger | None = None,
+    orders: tuple[Order, ...] | None = None,
 ) -> Harness:
-    data = seed_running_job(attempt_number, intent_override)
+    data = seed_running_job(attempt_number, intent_override, trigger)
     links = FakeTicketLinks(
         tickets={TICKET_ID: TicketForSuggestion(SUGGESTION_ID, True, True, "open")},
         messages={
@@ -156,7 +159,7 @@ def build_harness(
     events = RecordingEventRecorder()
     progress = RecordingProgressNotifier()
     runner = SuggestionJobRunner(
-        FakeTransactionRunner(build_job_stores(data, links, audit)),
+        FakeTransactionRunner(build_job_stores(data, links, audit, orders)),
         JobRunnerPorts(
             pseudonymizer=pseudonymizer or FakePseudonymizer({"Lan Tran": "[NAME_1]"}),
             ai_service=service,
@@ -173,10 +176,15 @@ def build_harness(
 
 
 def seed_running_job(
-    attempt_number: int, intent_override: IntentLabel | None
+    attempt_number: int,
+    intent_override: IntentLabel | None,
+    trigger: SuggestionTrigger | None = None,
 ) -> FakeSuggestionData:
     data = FakeSuggestionData()
-    data.add(build_suggestion(intent_override=intent_override), state=JobState.RUNNING)
+    suggestion = build_suggestion(intent_override=intent_override)
+    if trigger is not None:
+        suggestion = replace(suggestion, trigger=trigger)
+    data.add(suggestion, state=JobState.RUNNING)
     data.jobs[SUGGESTION_ID].attempt_number = attempt_number
     data.state_by_body.update(
         {
@@ -189,14 +197,18 @@ def seed_running_job(
 
 
 def build_job_stores(
-    data: FakeSuggestionData, links: FakeTicketLinks, audit: FakeAuditLog
+    data: FakeSuggestionData,
+    links: FakeTicketLinks,
+    audit: FakeAuditLog,
+    orders: tuple[Order, ...] | None = None,
 ) -> JobStores:
+    stored_orders = orders if orders is not None else (build_order(REFERENCES.order_id),)
     return JobStores(
         jobs=FakeSuggestionJobStore(data),
         suggestions=FakeSuggestionStore(data),
         tickets=links,
         authority=links,
-        orders=FakeCommerceGateway(orders={CUSTOMER_ID: (build_order(REFERENCES.order_id),)}),
+        orders=FakeCommerceGateway(orders={CUSTOMER_ID: stored_orders}),
         audit=audit,
     )
 
@@ -444,3 +456,124 @@ async def test_the_analysis_part_is_stored_once_even_when_the_draft_repeats_it()
 
     parts = [completion.part for completion in harness.data.completions]
     assert parts.count(SuggestionPart.ANALYSIS) == 1
+
+
+@pytest.mark.anyio
+async def test_orderless_general_ticket_drafts_without_order_context() -> None:
+    harness = build_harness()
+    harness.links.messages[TICKET_ID] = TicketMessage(
+        TICKET_ID, "What warranty period applies to desk fans?", FAKE_CLOCK_START, CUSTOMER_ID, None
+    )
+
+    await harness.runner.run(JOB)
+
+    assert statuses(harness) == {
+        SuggestionPart.ANALYSIS: (PartStatus.READY, ()),
+        SuggestionPart.DRAFT: (PartStatus.DRAFT_READY, ()),
+    }
+    assert harness.ai_service.draft_requests[0].order_context is None
+
+
+@pytest.mark.anyio
+async def test_order_items_payload_carries_non_identifying_product_details_only() -> None:
+    base_order = build_order(REFERENCES.order_id)
+    detailed = replace(
+        base_order,
+        lines=(
+            OrderLine(
+                product_id=ProductId("PRD-9991"),
+                product_name="Ceramic Mug",
+                quantity=2,
+                image_path="/images/products/prd-9991.svg",
+                unit_price=Money(120_000, "VND"),
+                category="Drinkware",
+            ),
+        ),
+    )
+    harness = build_harness(orders=(detailed,))
+
+    await harness.runner.run(JOB)
+
+    payload = to_request_body(harness.ai_service.draft_requests[0])
+    assert "Ceramic Mug" in payload
+    assert "Drinkware" in payload
+    assert "120000" in payload
+    assert "PRD-9991" not in payload
+    assert "/images/products/" not in payload
+
+
+@pytest.mark.anyio
+async def test_non_authority_intent_override_clears_authority_flag_and_audits() -> None:
+    harness = build_harness(intent_override=PREDICTED_INTENT)
+    harness.links.authority_required.add(TICKET_ID)
+
+    await harness.runner.run(JOB)
+
+    assert TICKET_ID not in harness.links.authority_required
+    assert harness.audit.entries[-1].event_type is AuditEventType.TICKET_AUTHORITY_CHANGED
+    assert harness.audit.entries[-1].data["previous_is_authority_required"] is True
+    assert harness.audit.entries[-1].data["new_is_authority_required"] is False
+    assert EventName.TICKET_AUTHORITY_CHANGED in harness.events.names()
+
+
+@pytest.mark.anyio
+async def test_sensitive_or_unavailable_intent_override_keeps_authority_flag() -> None:
+    authority = build_draft_ready(reason_codes=(AiReasonCode.REQUIRES_AUTHORITY,))
+    sensitive_harness = build_harness(
+        intent_override=PREDICTED_INTENT,
+        ai_service=FakeAiService(draft_result=received_draft(authority)),
+    )
+    sensitive_harness.links.authority_required.add(TICKET_ID)
+    unavailable_harness = build_harness(
+        intent_override=PREDICTED_INTENT, ai_service=FakeAiService()
+    )
+    unavailable_harness.links.authority_required.add(TICKET_ID)
+
+    await sensitive_harness.runner.run(JOB)
+    await unavailable_harness.runner.run(JOB)
+
+    assert TICKET_ID in sensitive_harness.links.authority_required
+    assert TICKET_ID in unavailable_harness.links.authority_required
+    assert EventName.TICKET_AUTHORITY_CHANGED not in sensitive_harness.events.names()
+    assert EventName.TICKET_AUTHORITY_CHANGED not in unavailable_harness.events.names()
+
+
+@pytest.mark.parametrize(
+    "trigger",
+    [
+        SuggestionTrigger.TICKET_CREATED,
+        SuggestionTrigger.KB_VERSION_CHANGED,
+        SuggestionTrigger.RETRY,
+        SuggestionTrigger.RETRY_DRAFT,
+    ],
+)
+@pytest.mark.anyio
+async def test_non_override_triggers_never_clear_authority_flag(
+    trigger: SuggestionTrigger,
+) -> None:
+    harness = build_harness(
+        intent_override=PREDICTED_INTENT if trigger is SuggestionTrigger.RETRY_DRAFT else None,
+        trigger=trigger,
+    )
+    harness.links.authority_required.add(TICKET_ID)
+
+    await harness.runner.run(JOB)
+
+    assert TICKET_ID in harness.links.authority_required
+    assert EventName.TICKET_AUTHORITY_CHANGED not in harness.events.names()
+
+
+@pytest.mark.anyio
+async def test_retry_draft_calls_draft_only_with_override_and_both_without() -> None:
+    with_override = build_harness(
+        intent_override=PREDICTED_INTENT, trigger=SuggestionTrigger.RETRY_DRAFT
+    )
+    without_override = build_harness(trigger=SuggestionTrigger.RETRY_DRAFT)
+
+    await with_override.runner.run(JOB)
+    await without_override.runner.run(JOB)
+
+    assert len(with_override.ai_service.analysis_requests) == 0
+    assert len(with_override.ai_service.draft_requests) == 1
+    assert len(without_override.ai_service.analysis_requests) == 1
+    assert len(without_override.ai_service.draft_requests) == 1

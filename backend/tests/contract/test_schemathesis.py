@@ -31,7 +31,7 @@ from tests.integration.builders import FAILED_SUGGESTION, DatabaseBuilder
 from tests.integration.database import WorkerDatabase, create_owner_engine
 from tests.unit.platform.fakes import FakeClock, RecordingEventRecorder
 
-SEED_PATH = Path(__file__).parents[2] / "seed" / "synthetic-dev-only-v1.json"
+SEED_PATH = Path(__file__).parents[2] / "seed" / "demo-accounts-v2.json"
 SEED_PASSWORD = "contract-test-password"
 EXAMPLES_PER_OPERATION = 25
 SESSION_COOKIE = "supportiq_session"
@@ -47,8 +47,13 @@ ROLE_OF_OPERATION = {
     "deleteCurrentSession": "customer",
     "listShopProducts": "customer",
     "getShopProduct": "customer",
+    "getShopCart": "customer",
+    "upsertShopCartItem": "customer",
+    "deleteShopCartItem": "customer",
     "listShopOrders": "customer",
+    "createShopOrder": "customer",
     "getShopOrder": "customer",
+    "cancelShopOrder": "customer",
     "listShopTickets": "customer",
     "createShopTicket": "customer",
     "getShopTicket": "customer",
@@ -85,7 +90,9 @@ TRACEPARENT_REFERENCE = {"$ref": "#/components/parameters/Traceparent"}
 # the strict default of the check.
 OPERATIONS_WITH_A_DOCUMENTED_422_FOR_VALID_DATA = [
     "listShopProducts",
+    "upsertShopCartItem",
     "listShopOrders",
+    "createShopOrder",
     "listShopTickets",
     "listConsoleTickets",
     "createSuggestion",

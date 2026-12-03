@@ -16,6 +16,7 @@ from tests.integration.tickets.console_requests import (
     NOW_TEXT,
     UNKNOWN_TICKET_ID,
     analysis_ready_draft_pending,
+    draft_ready,
     insert_suggestion,
     key_headers,
     open_ticket,
@@ -138,3 +139,42 @@ async def test_correction_without_a_session_returns_401(backend: RunningBackend)
     )
 
     assert response.status_code == HTTPStatus.UNAUTHORIZED
+
+
+async def test_draft_retry_returns_202_with_retry_draft_trigger(
+    backend: RunningBackend, builder: DatabaseBuilder
+) -> None:
+    headers = (await sign_in_as_support(builder)).headers
+    ticket = await open_ticket(builder)
+    await insert_suggestion(builder, ticket.ticket_id, draft_ready())
+
+    response = await backend.client.post(
+        ticket_path(ticket.ticket_id, SUGGESTIONS),
+        json={"is_draft_retry": True},
+        headers=key_headers(headers),
+    )
+
+    assert response.status_code == HTTPStatus.ACCEPTED
+    assert without_fields(response, "suggestion_id", "trace_id") == {
+        "trigger": "retry_draft",
+        "created_at": NOW_TEXT,
+        "analysis": {"analysis_status": "pending"},
+        "draft": {"draft_status": "pending"},
+    }
+
+
+async def test_combining_intent_override_and_is_draft_retry_returns_422(
+    backend: RunningBackend, builder: DatabaseBuilder
+) -> None:
+    headers = (await sign_in_as_support(builder)).headers
+    ticket = await open_ticket(builder)
+    await insert_suggestion(builder, ticket.ticket_id, draft_ready())
+
+    response = await backend.client.post(
+        ticket_path(ticket.ticket_id, SUGGESTIONS),
+        json={"intent_override": CORRECTED_INTENT, "is_draft_retry": True},
+        headers=key_headers(headers),
+    )
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
+    assert response.json()["type"] == "urn:supportiq:problem:invalid-request"

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { formatMoney } from "@/design-system";
 import { getConsoleKbDocumentVersionRoute } from "@/test/backend-routes";
 import { openConsole, TICKET_PATH, workspaceExample } from "@/test/console-screen";
 import { exampleAnswer, type FakeAnswer } from "@/test/fake-backend";
@@ -191,6 +192,29 @@ describe("The order chip (console UI design, Order chip)", () => {
 
     await waitFor(() => {
       expect(getOrderMarker(main)).toHaveFocus();
+    });
+  });
+
+  it("shows order_items and formatted shipping_cost in order-items citation hints (ADR-0039)", async () => {
+    const { user, main } = await openWorkspace({ workspace: workspaceExample("order-items") });
+    const [firstMarker, secondMarker] = within(main).getAllByRole("button", {
+      name: "Order facts, from order records, not AI",
+    });
+    if (firstMarker === undefined || secondMarker === undefined) {
+      throw new Error("Expected two order citation markers.");
+    }
+
+    await user.hover(firstMarker);
+    const firstTooltip = await screen.findByRole("tooltip");
+    expect(firstTooltip).toHaveTextContent("Order items");
+    expect(firstTooltip).toHaveTextContent("Mini Rechargeable Desktop Fan x 1 (210,000 VND)");
+
+    await user.unhover(firstMarker);
+    await user.hover(secondMarker);
+    await waitFor(() => {
+      const tip = screen.getByRole("tooltip");
+      expect(tip).toHaveTextContent("Shipping cost");
+      expect(tip).toHaveTextContent(formatMoney({ amountMinor: 22000, currency: "VND" }));
     });
   });
 });

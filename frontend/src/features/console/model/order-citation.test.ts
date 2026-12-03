@@ -15,6 +15,7 @@ const fieldCases = [
   ["refund_status", "under_review", "Refund status", "Refund under review"],
   ["refund_amount", { amount_minor: 8900, currency: "USD" }, "Refund amount", "$89.00"],
   ["refund_requested_at", "2026-10-14T09:20:00Z", "Refund requested", "14 Oct 2026"],
+  ["order_items", "Wireless Mouse × 2, USB-C Hub × 1", "Order items", "Wireless Mouse × 2, USB-C Hub × 1"],
 ] as const;
 
 describe("toOrderCitationFact", () => {

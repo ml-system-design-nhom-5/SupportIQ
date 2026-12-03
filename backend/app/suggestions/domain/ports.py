@@ -136,10 +136,18 @@ class SuggestionTickets(Protocol):
 
 
 class TicketAuthority(Protocol):
-    """Set the authority flag in the transaction that stores a result (FR-06)."""
+    """Set or clear the authority flag in the transaction that stores a result (FR-06, ADR-0040)."""
 
-    async def set_authority_required(self, ticket_id: SuggestionTicketId) -> None:
-        """Set `is_authority_required`; it is never cleared.
+    async def set_authority_required(self, ticket_id: SuggestionTicketId) -> bool:
+        """Set `is_authority_required` if unset; return True when it changed.
+
+        Args:
+            ticket_id: The ticket, locked by the transaction.
+        """
+        ...
+
+    async def clear_authority_required(self, ticket_id: SuggestionTicketId) -> bool:
+        """Clear `is_authority_required` if set; return True when it changed.
 
         Args:
             ticket_id: The ticket, locked by the transaction.

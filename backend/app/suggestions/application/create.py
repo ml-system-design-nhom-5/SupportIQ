@@ -8,6 +8,7 @@ authority flag stays as it is.
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import assert_never
 
 from app.accounts import Authorizer, Principal, SupportPrincipal
 from app.audit import (
@@ -47,9 +48,12 @@ from app.suggestions.application.start import (
 )
 from app.suggestions.domain import (
     MANUAL_MODE_STATE,
-    IntentLabel,
     InvalidTicketStateError,
     NewSuggestion,
+    RequestedDraftRetry,
+    RequestedFailedRetry,
+    RequestedIntentOverride,
+    RequestedSuggestion,
     Suggestion,
     SuggestionStore,
     SuggestionTicketId,
@@ -61,6 +65,7 @@ from app.suggestions.domain import (
 
 TICKET_ID_FIELD = "ticket_id"
 INTENT_OVERRIDE_FIELD = "intent_override"
+REQUEST_MODE_FIELD = "request_mode"
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,7 +132,7 @@ class CreateSuggestion:
         self,
         support: SupportPrincipal,
         ticket_id: SuggestionTicketId,
-        intent_override: IntentLabel | None,
+        requested: RequestedSuggestion,
         key: IdempotencyKey,
     ) -> StoredResponse:
         """Start the suggestion, or return the response of the first request with this key.
@@ -135,7 +140,7 @@ class CreateSuggestion:
         Args:
             support: The caller.
             ticket_id: The ticket.
-            intent_override: The intent that staff chose, or None for a retry.
+            requested: Intent override, failed-suggestion retry, or ready-draft retry.
             key: The `Idempotency-Key`.
 
         Returns:
@@ -145,12 +150,13 @@ class CreateSuggestion:
             ResourceNotFoundError: The ticket is unknown.
             IdempotencyKeyReusedError: The key was used with a different request.
             InvalidTicketStateError: The ticket is not `open`, or in manual mode.
-            SuggestionPendingError: An intent correction while no intent is known yet.
+            SuggestionPendingError: An action requires the pending part to finish.
             NoIntentKnownError: An intent correction while no intent is known.
-            NothingToRetryError: A retry while nothing can be retried.
+            NothingToRetryError: A failed-suggestion retry while nothing can be retried.
+            NoReadyDraftError: A draft retry while the current draft is not ready.
             DatabaseUnavailableError: The database is not available or a timeout fired.
         """
-        request = _build_request(support, ticket_id, intent_override, key)
+        request = _build_request(support, ticket_id, requested, key)
         async with self._transactions.begin() as transaction:
             stores = transaction.stores
             ticket = await stores.links.lock_ticket(ticket_id)
@@ -159,9 +165,7 @@ class CreateSuggestion:
             claim = await self._ports.guard.claim(stores.idempotency, request)
             if isinstance(claim, RepeatedRequest):
                 return claim.response
-            started, response = await self._start(
-                stores, support, ticket_id, ticket, intent_override
-            )
+            started, response = await self._start(stores, support, ticket_id, ticket, requested)
             await stores.idempotency.save_response(request, response)
             await transaction.commit()
         self._ports.starter.announce(started)
@@ -179,7 +183,7 @@ class CreateSuggestion:
         support: SupportPrincipal,
         ticket_id: SuggestionTicketId,
         ticket: TicketForSuggestion,
-        intent_override: IntentLabel | None,
+        requested: RequestedSuggestion,
     ) -> tuple[StartedSuggestion, StoredResponse]:
         _check_ticket_state(ticket)
         current = (
@@ -187,7 +191,7 @@ class CreateSuggestion:
             if ticket.current_suggestion_id is None
             else await stores.suggestions.load_suggestion(ticket.current_suggestion_id)
         )
-        trigger, override = plan_requested_suggestion(current, intent_override)
+        trigger, override = plan_requested_suggestion(current, requested)
         started = await self._ports.starter.start(
             stores.suggestions,
             stores.links,
@@ -225,16 +229,29 @@ class CreateSuggestion:
 def _build_request(
     support: SupportPrincipal,
     ticket_id: SuggestionTicketId,
-    intent_override: IntentLabel | None,
+    requested: RequestedSuggestion,
     key: IdempotencyKey,
 ) -> IdempotentRequest:
+    match requested:
+        case RequestedIntentOverride():
+            mode = SuggestionTrigger.INTENT_OVERRIDE.value
+            override = requested.intent_override.value
+        case RequestedFailedRetry():
+            mode = SuggestionTrigger.RETRY.value
+            override = ""
+        case RequestedDraftRetry():
+            mode = SuggestionTrigger.RETRY_DRAFT.value
+            override = ""
+        case _:
+            assert_never(requested)
     return build_idempotent_request(
         RequesterId(support.account_id),
         OperationId.CREATE_SUGGESTION,
         key,
         {
             TICKET_ID_FIELD: ticket_id,
-            INTENT_OVERRIDE_FIELD: "" if intent_override is None else intent_override.value,
+            INTENT_OVERRIDE_FIELD: override,
+            REQUEST_MODE_FIELD: mode,
         },
     )
 

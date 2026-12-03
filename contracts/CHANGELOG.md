@@ -4,6 +4,40 @@ All notable changes to the contracts in this folder. The format follows [Keep a 
 
 ## `backend.openapi.yaml`
 
+### [1.6.0] - 2026-12-03
+
+Implements [ADR-0039](../docs/decisions/0039-product-order-context-and-money-grounding.md), [ADR-0040](../docs/decisions/0040-authority-reevaluation-on-intent-override.md), [ADR-0041](../docs/decisions/0041-shop-general-support-questions.md), the [product order context, `Retry draft`, and staff recovery design](../docs/design/product-context-retry-draft-and-staff-recovery.md), and the [general support questions design](../docs/design/shop-general-support-questions.md). Combines additive changes (CON-19) with one coordinated response relaxation under CON-20 (`ShopTicketView.order_id` optional for general tickets, consumed alongside `frontend` in the same monorepo).
+
+#### Added
+
+- `OrderContextField.order_items`, `OrderItemsSummary` in `OrderFactValue`, and example `getConsoleTicket/order-items.json` for product-line `order_context` citations (ADR-0039).
+- `TicketAction.retry_draft`, `SuggestionTrigger.retry_draft`, `CreateSuggestionRequest.is_draft_retry`, `TicketWorkspace.allowed_actions` (`maxItems: 6`), and example `createSuggestion/retry-draft.json` to regenerate a ready draft without altering `intent_override`.
+- General-question examples `createShopTicket/general-created.json`, `getShopTicket/general-received.json`, and `listShopTickets/mixed-page.json` (ADR-0041).
+
+#### Changed
+
+- `CreateShopTicketRequest.order_id` and `ShopTicketView.order_id` are now optional so `/shop/support` can create and display general support questions without requiring an order (ADR-0041); `createShopTicket`, `listShopTickets`, and `shop` tag descriptions updated accordingly.
+- `createSuggestion`, `InvalidSuggestionRequest`, `TicketSummary.is_authority_required`, and `TicketWorkspace.is_authority_required` descriptions updated for `is_draft_retry` and completed `intent_override` authority re-evaluation (ADR-0040).
+- `info.version` bumped to `1.6.0`.
+
+### [1.5.0] - 2026-12-02
+
+Implements [ADR-0038](../docs/decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md) and the [shop cart and commerce redesign](../docs/design/shop-cart-and-commerce-redesign.md): adds local `image_path` on catalog products, a PostgreSQL-backed customer cart, customer-only simulated order creation and eligible `processing` order cancellation, and optional mock-order fields on orders, lines, shipments, and refunds. All changes are additive and compatible (CON-19). `ai-service`, `/v1/console/`, and `/v1/admin/` remain read-only on commerce data (FR-04, FR-06).
+
+#### Added
+
+- `getShopCart` (`GET /v1/shop/cart`), `upsertShopCartItem` (`PUT /v1/shop/cart/items/{product_id}`), and `deleteShopCartItem` (`DELETE /v1/shop/cart/items/{product_id}`), for `customer`: persistent PostgreSQL cart management.
+- `createShopOrder` (`POST /v1/shop/orders`), for `customer` with `Idempotency-Key` and `Origin` checks: creates a simulated `processing` order from the cart with no real payment or delivery and clears the cart.
+- `cancelShopOrder` (`POST /v1/shop/orders/{order_id}/cancellations`), for `customer` with `Idempotency-Key` and `Origin` checks: cancels an own `processing` order where `can_cancel` is true.
+- Required `image_path` on `ShopProductView` (relative static asset path in `frontend/public/images/products/`), plus `ShopCartView`, `ShopCartItemView`, `UpsertShopCartItemRequest`, `CreateShopOrderRequest`, `DemoPaymentMethod`, `PaymentStatus`, and `ShipmentTimelineEvent`.
+- Optional structured fields on `ShopOrderView` / `ConsoleOrderView` (`payment_method`, `payment_status`, `payment_transaction_id`, `payment_reconciliation_note`, `can_cancel`, `cancel_note`, `is_eligible_for_return`, `return_deadline_note`, `is_warranty_active`, `warranty_expiry_date`), `ShopOrderLine` (`image_path`, `unit_price`), `ShopShipmentView` (`carrier`, `tracking_code`, `estimated_delivery_note`, `timeline_events`), and `ShopRefundView` (`destination`, `expected_refund_time_note`).
+- `returned` and `payment_failed` in `schemas/OrderStatus.yaml`, `processing` in `schemas/RefundStatus.yaml`, and `urn:supportiq:problem:order-not-cancellable` in `schemas/ProblemDetails.yaml` with shared responses `InvalidOrderCreation` and `OrderCancellationConflict`.
+- Example files for all new operations and problem responses, and `image_path` in the product examples.
+
+#### Changed
+
+- `info.version` bumped to `1.5.0`, and `info.description` and `shop` tag updated for ADR-0038.
+
 ### [1.4.0] - 2026-11-29
 
 Adds `HEAD` on the readiness check of [ADR-0034](../docs/decisions/0034-head-requests-on-the-readiness-check.md), because the keep-alive monitor of the demo sends only `HEAD` and got `405`, so it never ran the database check. The change is compatible (CON-19): one new operation. `/health/live` stays `GET` only.
@@ -113,6 +147,19 @@ Contract PR 2. The first version of the `frontend` ↔ `backend` contract, for t
 - An example file for every outcome of every operation, in `examples/<operationId>/` and, for the shared error responses, in `examples/problems/`.
 
 ## `ai-service.openapi.yaml`
+
+### [1.1.0] - 2026-12-03
+
+Implements [ADR-0039](../docs/decisions/0039-product-order-context-and-money-grounding.md). Compatible additive extension (CON-19): zero customer PII or internal identifiers leave `backend`.
+
+#### Added
+
+- `schemas/OrderContextItem.yaml` and optional `OrderContext.items` (`maxItems: 50`), carrying `product_name`, `quantity`, and optional `category` and `unit_price` without `product_id` or `image_path` (SEC-04).
+- `order_items` in `schemas/OrderContextField.yaml`.
+
+#### Changed
+
+- `info.version` bumped to `1.1.0`, and `info.description` and `SuggestionRequest.order_context` descriptions updated for ADR-0039.
 
 ### [1.0.0] - 2026-11-12
 

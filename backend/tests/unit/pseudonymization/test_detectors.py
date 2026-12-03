@@ -371,9 +371,24 @@ def test_card_pattern_ignores_numbers_outside_the_format(message: str) -> None:
     [
         ("order ORD-20999", (PseudonymType.ORDER_ID, "ORD-20999")),
         ("(ORD-20901)", (PseudonymType.ORDER_ID, "ORD-20901")),
+        ("order ORD-1001", (PseudonymType.ORDER_ID, "ORD-1001")),
+        ("refund ORD-1100", (PseudonymType.ORDER_ID, "ORD-1100")),
+        ("demo ORD-DEMO-12AB34CD placed", (PseudonymType.ORDER_ID, "ORD-DEMO-12AB34CD")),
         ("tracking TRK-0000020902", (PseudonymType.TRACKING_ID, "TRK-0000020902")),
+        ("carrier GIAO89254563", (PseudonymType.TRACKING_ID, "GIAO89254563")),
+        ("carrier TIKI79008866", (PseudonymType.TRACKING_ID, "TIKI79008866")),
+        ("carrier NINJ22660194", (PseudonymType.TRACKING_ID, "NINJ22660194")),
+        ("carrier VIET12345678", (PseudonymType.TRACKING_ID, "VIET12345678")),
         ("payment TXN-00020901", (PseudonymType.TRANSACTION_ID, "TXN-00020901")),
         ("TXN-00020901.", (PseudonymType.TRANSACTION_ID, "TXN-00020901")),
+        ("ref TIKI-TXN-4010529", (PseudonymType.TRANSACTION_ID, "TIKI-TXN-4010529")),
+        ("(TIKI-TXN-7296605)", (PseudonymType.TRANSACTION_ID, "TIKI-TXN-7296605")),
+        ("tx TIKI-TXN-0000001.", (PseudonymType.TRANSACTION_ID, "TIKI-TXN-0000001")),
+        ("phone 0938.242.854", (PseudonymType.PHONE, "0938.242.854")),
+        ("call 0974.716.127 now", (PseudonymType.PHONE, "0974.716.127")),
+        ("mobile 0945.146.155", (PseudonymType.PHONE, "0945.146.155")),
+        ("reach 0925.683.352", (PseudonymType.PHONE, "0925.683.352")),
+        ("number 0998.708.581.", (PseudonymType.PHONE, "0998.708.581")),
     ],
 )
 def test_commerce_patterns_find_the_identifiers_of_the_seed(
@@ -384,7 +399,23 @@ def test_commerce_patterns_find_the_identifiers_of_the_seed(
 
 @pytest.mark.parametrize(
     "message",
-    ["ORD-2090", "TRK-123", "TXN-1234567", "XORD-20901", "ORD-209012"],
+    [
+        "ORD-209",
+        "ORD-209012",
+        "XORD-20901",
+        "ORD-DEMO-123",
+        "TRK-123",
+        "GIAO1234567",
+        "TIKI123456789",
+        "XGIAO89254563",
+        "DHL12345678",
+        "TXN-1234567",
+        "TIKI-TXN-123456",
+        "TIKI-TXN-12345678",
+        "XTIKI-TXN-1234567",
+        "0938.242.8",
+        "total 1.402.000 VND",
+    ],
 )
 def test_commerce_patterns_ignore_other_formats(message: str) -> None:
     assert pattern_detections(message) == []

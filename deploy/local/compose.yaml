@@ -73,6 +73,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    volumes:
+      - ../../data/knowledge:/srv/data/knowledge:ro
     networks:
       - database
 

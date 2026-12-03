@@ -150,9 +150,6 @@ function findSuggestionBlock(ticket: ComposerTicket, action: ReplyAction): strin
   if (ticket.isSuggestionRunning) {
     return "The AI is still working on this ticket.";
   }
-  if (ticket.isIntentChoiceNeeded) {
-    return "Choose an intent to get a draft.";
-  }
   return ticket.allowedActions.has(action) ? undefined : describeNotAllowed(ticket, action);
 }
 

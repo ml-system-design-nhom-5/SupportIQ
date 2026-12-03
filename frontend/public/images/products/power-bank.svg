@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-labelledby="title-power-bank">
+  <title id="title-power-bank">20000mAh Fast Charging Power Bank</title>
+  <defs>
+    <linearGradient id="bg-power" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f4f4f6" />
+      <stop offset="100%" stop-color="#e4e4e9" />
+    </linearGradient>
+  </defs>
+  <rect width="320" height="240" fill="url(#bg-power)" />
+  <rect x="112" y="52" width="96" height="136" rx="14" fill="#18181b" stroke="#52525b" stroke-width="2" />
+  <rect x="128" y="72" width="64" height="30" rx="6" fill="#27272a" />
+  <circle cx="142" cy="87" r="3" fill="#22c55e" />
+  <circle cx="154" cy="87" r="3" fill="#22c55e" />
+  <circle cx="166" cy="87" r="3" fill="#22c55e" />
+  <circle cx="178" cy="87" r="3" fill="#22c55e" />
+  <path d="M164 120 L150 144 L160 144 L156 164 L172 138 L161 138 Z" fill="#facc15" />
+</svg>

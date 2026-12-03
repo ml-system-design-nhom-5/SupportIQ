@@ -6,6 +6,7 @@ from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -192,6 +193,14 @@ def test_committed_retrieval_v1_dataset_integrity_and_zero_overlap() -> None:
 
 def test_manifest_freeze_and_checksum_mismatch_rejected(tmp_path: Path) -> None:
     _copy_retrieval_fixture_tree(_REPO_ROOT, tmp_path)
+    manifest_path = tmp_path / "data" / "benchmarks" / "retrieval" / "v1" / "manifest.json"
+    raw_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert isinstance(raw_manifest, dict)
+    manifest = dict(cast("dict[str, object]", raw_manifest))
+    manifest["checksum_status"] = "unfrozen"
+    manifest["files"] = {}
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
     with pytest.raises(BenchmarkIntegrityError):
         load_retrieval_v1_suite(tmp_path, verify_manifest=True, verify_no_intent_overlap=False)
 

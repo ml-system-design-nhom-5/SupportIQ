@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import {
   createSessionRoute,
   getCurrentSessionRoute,
+  getShopCartRoute,
   listShopOrdersRoute,
+  listShopProductsRoute,
 } from "@/test/backend-routes";
 import { createFakeBackend, exampleAnswer } from "@/test/fake-backend";
 import { renderApp, testSettings } from "@/test/render-app";
@@ -39,6 +41,8 @@ describe("SignInPage", () => {
     const backend = createFakeBackend();
     backend.answer(createSessionRoute, exampleAnswer(201, "createSession", "created"));
     backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+    backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
+    backend.answer(listShopProductsRoute, exampleAnswer(200, "listShopProducts", "first-page"));
     const { user, router } = renderApp({ path: "/sign-in", backend });
 
     await submitCredentials(user);
@@ -69,6 +73,7 @@ describe("SignInPage", () => {
     const backend = createFakeBackend();
     backend.answer(createSessionRoute, exampleAnswer(201, "createSession", "created"));
     backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+    backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
     const { user, router } = renderApp({
       path: "/sign-in?returnTo=%2Fshop%2Forders%2FORD-20931",
       backend,
@@ -107,6 +112,8 @@ describe("SignInPage, starting a session", () => {
       exampleAnswer(201, "createSession", "created"),
     );
     backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+    backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
+    backend.answer(listShopProductsRoute, exampleAnswer(200, "listShopProducts", "first-page"));
     const { dependencies, router, user } = renderApp({ path: "/sign-in", backend });
 
     await submitCredentials(user);
@@ -122,7 +129,9 @@ describe("SignInPage, starting a session", () => {
   it("removes the data of the account that was signed in before", async () => {
     const backend = createFakeBackend();
     backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+    backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
     backend.answer(listShopOrdersRoute, exampleAnswer(200, "listShopOrders", "first-page"));
+    backend.answer(listShopProductsRoute, exampleAnswer(200, "listShopProducts", "first-page"));
     backend.answer(createSessionRoute, exampleAnswer(201, "createSession", "created"));
     const { dependencies, router, user } = renderApp({ path: "/shop/orders", backend });
     await screen.findByRole("heading", { level: 1, name: "My orders" });

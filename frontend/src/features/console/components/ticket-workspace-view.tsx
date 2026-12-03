@@ -81,7 +81,7 @@ export function TicketWorkspaceView({
   const role = useSignedInRole();
   const sidebarColumn = useResizableColumn("aiDetails");
   const suggestionRequests = useCreateSuggestion(ticketId, workspace, (request) => {
-    requestFocus(request === "retry" ? PENDING_DRAFT_HEADING_ID : OTHER_INTENT_ID);
+    requestFocus(request === "correction" ? OTHER_INTENT_ID : PENDING_DRAFT_HEADING_ID);
   });
   const composer = useReplyComposer(
     ticketId,
@@ -153,6 +153,7 @@ export function TicketWorkspaceView({
               aiRequests={{
                 ...suggestionRequests,
                 canRetry: workspace.allowedActions.has("retry_suggestion"),
+                canRetryDraft: workspace.allowedActions.has("retry_draft"),
               }}
               draftContext={{
                 warnings: regions.warnings,

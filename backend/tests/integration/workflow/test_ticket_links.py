@@ -1,8 +1,8 @@
 """Adapter tests of `PostgresTicketLinks` against PostgreSQL 17 (TEST-01).
 
 `suggestions` reads and links ticket rows through these ports: it locks a ticket, makes a
-suggestion current, reads the message of a job, and sets the authority flag, which is never
-cleared (backend ticket workflow design, Authority).
+suggestion current, reads the message of a job, sets the authority flag, and clears it only
+when a completed `intent_override` finishes without `requires_authority` (ADR-0040).
 """
 
 from collections.abc import AsyncIterator
@@ -10,28 +10,36 @@ from collections.abc import AsyncIterator
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.accounts import CustomerId
+from app.accounts import AccountId, CustomerId
 from app.commerce import OrderId
 from app.platform.adapters.database import create_session_factory
 from app.suggestions import (
+    IntentLabel,
+    SuggestionStart,
     SuggestionTicketId,
+    SuggestionTrigger,
     TicketForSuggestion,
     TicketMessage,
+    build_draft_completion,
+    build_embedded_analysis_completion,
 )
 from app.tickets import TicketId
 from app.tickets.adapters.console_store import (
     PostgresConsoleTicketStore,
     PostgresTicketLinks,
 )
-from tests.integration.builders import DatabaseBuilder, TicketSpec
+from tests.integration.builders import AccountSpec, DatabaseBuilder, TicketSpec
 from tests.integration.database import WorkerDatabase, create_owner_engine
 from tests.integration.workflow.workflow_rows import (
     build_new_suggestion,
+    complete_parts,
     insert_suggestion,
     insert_ticket,
     load_authority_flag,
+    received_draft_example,
     set_handling_mode,
     set_ticket_status,
+    start_suggestion,
 )
 from tests.unit.platform.fakes import FAKE_CLOCK_START
 
@@ -189,6 +197,39 @@ async def test_set_authority_required_on_a_flagged_ticket_keeps_the_flag(
 ) -> None:
     ticket_id = await insert_ticket(builder, TicketSpec(is_authority_required=True))
 
-    await set_authority_required(app_engine, ticket_id)
+    async with create_session_factory(app_engine)() as session:
+        changed = await PostgresTicketLinks(session).set_authority_required(ticket_id)
+        await session.commit()
 
+    assert changed is False
     assert await load_authority_flag(builder, ticket_id) is True
+
+
+async def test_clear_authority_required_clears_after_completed_intent_override(
+    app_engine: AsyncEngine, builder: DatabaseBuilder
+) -> None:
+    ticket_id = await insert_ticket(builder, TicketSpec(is_authority_required=True))
+    staff_id = AccountId(str(await builder.account(AccountSpec("staff"))))
+    suggestion_id = await start_suggestion(
+        app_engine,
+        builder,
+        SuggestionStart(
+            ticket_id, SuggestionTrigger.INTENT_OVERRIDE, IntentLabel.TRACK_ORDER, staff_id
+        ),
+    )
+    outcome = received_draft_example("draft-ready")
+    await complete_parts(
+        app_engine,
+        suggestion_id,
+        build_embedded_analysis_completion(outcome, FAKE_CLOCK_START),
+        build_draft_completion(outcome, FAKE_CLOCK_START),
+    )
+
+    async with create_session_factory(app_engine)() as session:
+        cleared = await PostgresTicketLinks(session).clear_authority_required(ticket_id)
+        unchanged = await PostgresTicketLinks(session).clear_authority_required(ticket_id)
+        await session.commit()
+
+    assert cleared is True
+    assert unchanged is False
+    assert await load_authority_flag(builder, ticket_id) is False

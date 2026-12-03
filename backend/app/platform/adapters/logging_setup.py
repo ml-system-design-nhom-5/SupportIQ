@@ -57,6 +57,8 @@ ALLOWED_ATTRIBUTES = frozenset(
         "new_role",
         "old_is_active",
         "new_is_active",
+        "previous_is_authority_required",
+        "new_is_authority_required",
         "is_signed_out_elsewhere",
         "is_signed_out_everywhere",
         "operation_id",
@@ -66,6 +68,7 @@ ALLOWED_ATTRIBUTES = frozenset(
         "setting_names",
         "logger_name",
         "revision",
+        "item_count",
     }
 )
 # Patterns that no component defines: email addresses, and long random tokens such as a raw

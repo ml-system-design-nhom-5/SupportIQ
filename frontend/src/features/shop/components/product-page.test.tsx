@@ -1,7 +1,12 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { getCurrentSessionRoute, getShopProductRoute } from "@/test/backend-routes";
+import {
+  getCurrentSessionRoute,
+  getShopCartRoute,
+  getShopProductRoute,
+  upsertShopCartItemRoute,
+} from "@/test/backend-routes";
 import { createFakeBackend, exampleAnswer, type FakeAnswer } from "@/test/fake-backend";
 import { renderApp } from "@/test/render-app";
 
@@ -14,17 +19,22 @@ import { renderApp } from "@/test/render-app";
 function openProduct(answer: FakeAnswer) {
   const backend = createFakeBackend();
   backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+  backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
   backend.answer(getShopProductRoute, answer);
   return renderApp({ path: "/shop/products/PRD-1002", backend });
 }
 
 describe("ProductPage", () => {
-  it("shows the product's details under the path back to Products", async () => {
+  it("shows the product's image and details under the path back to Products", async () => {
     const { backend } = openProduct(exampleAnswer(200, "getShopProduct", "found"));
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "Wireless headphones" }),
     ).toBeVisible();
+    expect(screen.getByRole("img", { name: "Wireless headphones" })).toHaveAttribute(
+      "src",
+      "/images/products/sony-earbuds.svg",
+    );
     expect(screen.getByText("Audio")).toBeVisible();
     expect(screen.getByText("$89.00")).toBeVisible();
     const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
@@ -33,6 +43,25 @@ describe("ProductPage", () => {
       "/shop",
     );
     expect(backend.requestsTo(getShopProductRoute)[0]?.path).toBe("/v1/shop/products/PRD-1002");
+  });
+
+  it("lets the customer choose a quantity and add the product to the cart", async () => {
+    const { backend, user } = openProduct(exampleAnswer(200, "getShopProduct", "found"));
+    backend.answer(
+      upsertShopCartItemRoute,
+      exampleAnswer(200, "upsertShopCartItem", "updated"),
+    );
+    await screen.findByRole("heading", { level: 1, name: "Wireless headphones" });
+
+    await user.click(
+      screen.getByRole("button", { name: "Increase quantity of Wireless headphones" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Add to cart" }));
+
+    expect(await screen.findByRole("link", { name: "Cart (2)" })).toBeVisible();
+    const [request] = backend.requestsTo(upsertShopCartItemRoute);
+    expect(request?.path).toBe("/v1/shop/cart/items/PRD-1002");
+    expect(request?.body).toEqual({ quantity: 2 });
   });
 
   it("shows skeletons while the product loads", async () => {

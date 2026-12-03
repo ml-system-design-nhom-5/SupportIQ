@@ -1,7 +1,7 @@
 """The request of a suggestion, built from the pseudonymized message and the order facts."""
 
 from app.commerce import Order
-from app.suggestions.domain.ai_results import OrderContext, SuggestionRequest
+from app.suggestions.domain.ai_results import OrderContext, OrderContextItem, SuggestionRequest
 from app.suggestions.domain.ports import TicketMessage
 from app.suggestions.domain.suggestions import Suggestion
 
@@ -9,7 +9,8 @@ from app.suggestions.domain.suggestions import Suggestion
 def build_order_context(order: Order) -> OrderContext:
     """Keep only the allow-listed facts of an order (contracts v1 design, `OrderContext`).
 
-    No identifier, no address, and no line leaves backend (SEC-04).
+    No identifier, no address, no image path, and no product description leaves backend (SEC-04,
+    ADR-0039).
 
     Args:
         order: The ticket's order.
@@ -29,6 +30,15 @@ def build_order_context(order: Order) -> OrderContext:
         refund_status=None if refund is None else refund.status,
         refund_amount=None if refund is None else refund.amount,
         refund_requested_at=None if refund is None else refund.requested_at,
+        items=tuple(
+            OrderContextItem(
+                product_name=line.product_name,
+                quantity=line.quantity,
+                category=line.category,
+                unit_price=line.unit_price,
+            )
+            for line in order.lines
+        ),
     )
 
 

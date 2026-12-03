@@ -20,10 +20,28 @@ export const getShopProductRoute: FakeRoute = {
   method: "GET",
   path: /^\/v1\/shop\/products\/[^/]+$/,
 };
+export const getShopCartRoute: FakeRoute = { method: "GET", path: "/v1/shop/cart" };
+export const upsertShopCartItemRoute: FakeRoute = {
+  method: "PUT",
+  path: /^\/v1\/shop\/cart\/items\/[^/]+$/,
+};
+export const deleteShopCartItemRoute: FakeRoute = {
+  method: "DELETE",
+  path: /^\/v1\/shop\/cart\/items\/[^/]+$/,
+};
 export const listShopOrdersRoute: FakeRoute = { method: "GET", path: "/v1/shop/orders" };
+export const createShopOrderRoute: FakeRoute = { method: "POST", path: "/v1/shop/orders" };
 export const getShopOrderRoute: FakeRoute = { method: "GET", path: /^\/v1\/shop\/orders\/[^/]+$/ };
+export const cancelShopOrderRoute: FakeRoute = {
+  method: "POST",
+  path: /^\/v1\/shop\/orders\/[^/]+\/cancellations$/,
+};
 export const listShopTicketsRoute: FakeRoute = { method: "GET", path: "/v1/shop/tickets" };
 export const createShopTicketRoute: FakeRoute = { method: "POST", path: "/v1/shop/tickets" };
+export const getShopTicketRoute: FakeRoute = {
+  method: "GET",
+  path: /^\/v1\/shop\/tickets\/[^/]+$/,
+};
 export const listAdminAccountsRoute: FakeRoute = { method: "GET", path: "/v1/admin/accounts" };
 export const createAdminAccountRoute: FakeRoute = { method: "POST", path: "/v1/admin/accounts" };
 export const changeAccountRoleRoute: FakeRoute = {

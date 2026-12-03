@@ -11,6 +11,7 @@ const meta = {
     category: "Audio",
     price: { amountMinor: 8900, currency: "USD" },
     description: "Over-ear headphones with a 30-hour battery.",
+    imagePath: "/images/products/sony-earbuds.svg",
   },
 } satisfies Meta<typeof ProductDetails>;
 

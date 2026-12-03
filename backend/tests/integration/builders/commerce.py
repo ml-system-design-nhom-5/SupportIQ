@@ -1,5 +1,6 @@
 """Builders of customers, catalog products, and orders, with shipments and refunds (TEST-05)."""
 
+import re
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -77,6 +78,10 @@ class OrderSpec:
     placed_at: datetime | None = None
     shipment: ShipmentSpec | None = None
     refund: RefundSpec | None = None
+    can_cancel: bool = False
+    payment_method: str | None = None
+    payment_status: str | None = None
+    source_kind: str = "seeded_mock"
 
 
 class CommerceRows:
@@ -107,14 +112,18 @@ class CommerceRows:
     async def product(self, name: str, product_id: str | None, price_minor: int) -> str:
         """Insert a catalog product and return its ID, numbered when `product_id` is None."""
         identifier = product_id or f"PRD-{self._writer.next_number():04d}"
+        slug = re.sub(r"[^a-z0-9]+", "-", identifier.lower()).strip("-") or "prd"
         await self._writer.execute(
             insert(ProductRow).values(
                 product_id=identifier,
+                slug=slug,
                 name=name,
                 description=f"The description of {name}.",
                 category="Home office",
+                image_path=f"/images/products/{slug}.svg",
                 price_amount_minor=price_minor,
                 price_currency=CURRENCY,
+                is_active=True,
             )
         )
         return identifier
@@ -135,6 +144,19 @@ class CommerceRows:
                 shipping_cost_currency=CURRENCY,
                 shipping_address=f"{number} Example Street, Hanoi",
                 transaction_id=f"TXN-{number:08d}",
+                payment_method=spec.payment_method,
+                payment_status=spec.payment_status,
+                payment_reconciliation_note=None,
+                can_cancel=spec.can_cancel,
+                cancel_note=None,
+                is_eligible_for_return=None,
+                return_deadline_note=None,
+                is_warranty_active=None,
+                warranty_expiry_date=None,
+                source_customer_code=None,
+                recipient_name=None,
+                recipient_phone=None,
+                source_kind=spec.source_kind,
             ),
             *(
                 insert(OrderLineRow).values(

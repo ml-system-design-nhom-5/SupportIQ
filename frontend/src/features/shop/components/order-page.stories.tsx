@@ -39,6 +39,15 @@ export const InTransitWithoutTickets: Story = {
   ],
 };
 
+export const ProcessingCancellable: Story = {
+  decorators: [
+    withFakeBackend((backend) => {
+      backend.answer(getShopOrderRoute, exampleAnswer(201, "createShopOrder", "created"));
+      backend.answer(listShopTicketsRoute, exampleAnswer(200, "listShopTickets", "empty"));
+    }),
+  ],
+};
+
 export const Loading: Story = {
   decorators: [
     withFakeBackend((backend) => {

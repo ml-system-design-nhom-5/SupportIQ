@@ -1,6 +1,7 @@
 /**
- * One ticket on the Support screen: an excerpt of the message, the ticket ID, the order ID, the
- * time, and the status. The row opens the order page at that ticket (shop UI design, Screens).
+ * One ticket on the Support screen: an excerpt of the message, the ticket ID, the order ID or
+ * "General question", the time, and the status. Order-attached rows open their order page at that
+ * ticket; general questions open `/shop/support/{ticket_id}` (ADR-0041).
  */
 import {
   Identifier,
@@ -11,6 +12,7 @@ import {
   Text,
 } from "@/design-system";
 import { buildOrderPath } from "@/features/shop/model/order-paths";
+import { buildSupportTicketPath } from "@/features/shop/model/support-paths";
 import { buildTicketAnchorId, type ShopTicket } from "@/features/shop/model/ticket";
 
 /** Props of {@link SupportTicketRow}. */
@@ -25,9 +27,13 @@ type SupportTicketRowProps = {
  * @returns The list item.
  */
 export function SupportTicketRow({ ticket }: SupportTicketRowProps) {
+  const destination =
+    ticket.orderId === undefined
+      ? buildSupportTicketPath(ticket.ticketId)
+      : buildOrderPath(ticket.orderId, buildTicketAnchorId(ticket.ticketId));
   return (
     <RowListItem
-      to={buildOrderPath(ticket.orderId, buildTicketAnchorId(ticket.ticketId))}
+      to={destination}
       trailing={<StatusBadge presentation={presentationByShopTicketStatus[ticket.status]} />}
       trailingOnPhone="below"
     >
@@ -35,9 +41,15 @@ export function SupportTicketRow({ ticket }: SupportTicketRowProps) {
         {ticket.message}
       </Text>
       <Text tone="muted">
-        <Identifier size="xs">{ticket.ticketId}</Identifier> · Order{" "}
-        <Identifier size="xs">{ticket.orderId}</Identifier> ·{" "}
-        <RelativeTimeText timestamp={ticket.createdAt} />
+        <Identifier size="xs">{ticket.ticketId}</Identifier> ·{" "}
+        {ticket.orderId === undefined ? (
+          "General question"
+        ) : (
+          <>
+            Order <Identifier size="xs">{ticket.orderId}</Identifier>
+          </>
+        )}{" "}
+        · <RelativeTimeText timestamp={ticket.createdAt} />
       </Text>
     </RowListItem>
   );

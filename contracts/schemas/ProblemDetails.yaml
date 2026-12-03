@@ -36,7 +36,8 @@ properties:
       `suggestion-pending`: a part of the ticket's current suggestion is still
       pending;
       `suggestion-superseded`: the request names a suggestion that is no longer
-      the ticket's current suggestion.
+      the ticket's current suggestion;
+      `order-not-cancellable`: the order cannot be cancelled in its current state.
       Consumers map an unknown value to a generic technical failure (CON-22).
       Data class: Internal.
     type: string
@@ -53,6 +54,7 @@ properties:
       - urn:supportiq:problem:invalid-ticket-state
       - urn:supportiq:problem:suggestion-pending
       - urn:supportiq:problem:suggestion-superseded
+      - urn:supportiq:problem:order-not-cancellable
   title:
     description: >-
       A short English summary of the problem type. It is the same for every

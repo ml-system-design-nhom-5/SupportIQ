@@ -47,6 +47,18 @@ describe("toShopTicket", () => {
       sentAt: "2026-10-14T09:25:00Z",
     });
   });
+
+  it("maps a general ticket without orderId (ADR-0041)", () => {
+    const ticket = toShopTicket(readOperationExample("getShopTicket", 200, "general-received"));
+
+    expect(ticket).toEqual({
+      ticketId: "TCK-1045",
+      message: "What is your return window for unopened electronics?",
+      createdAt: "2026-12-03T09:10:00Z",
+      status: "received",
+    });
+    expect(ticket).not.toHaveProperty("orderId");
+  });
 });
 
 describe("toShopTicketStatus", () => {
@@ -75,6 +87,15 @@ describe("toShopTicketPage", () => {
     expect(toShopTicketPage(readOperationExample("listShopTickets", 200, "empty"))).toEqual({
       tickets: [],
     });
+  });
+
+  it("maps a page mixing general questions and order-attached tickets", () => {
+    const page = toShopTicketPage(readOperationExample("listShopTickets", 200, "mixed-page"));
+
+    expect(page.tickets.map((ticket) => [ticket.ticketId, ticket.orderId])).toEqual([
+      ["TCK-1045", undefined],
+      ["TCK-1042", "ORD-20931"],
+    ]);
   });
 });
 

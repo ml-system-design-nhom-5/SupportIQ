@@ -56,7 +56,7 @@ _LUHN_MODULUS = 10
 # The commerce identifiers of the seed, as whole words (backend foundation design, Tables).
 _COMMERCE_PATTERNS: Mapping[PseudonymType, re.Pattern[str]] = MappingProxyType(
     {
-        pseudonym_type: re.compile(rf"(?<!\w){pattern.pattern}(?!\w)")
+        pseudonym_type: re.compile(rf"(?<![\w-]){pattern.pattern}(?![\w-])")
         for pseudonym_type, pattern in (
             (PseudonymType.ORDER_ID, ORDER_ID_PATTERN),
             (PseudonymType.TRACKING_ID, TRACKING_CODE_PATTERN),

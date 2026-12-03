@@ -4,7 +4,7 @@
  * (ADR-0013).
  */
 import type { ShopTicketStatusName } from "@/design-system";
-import { requireMembers } from "@/features/backend-requests";
+import { optionalField, requireMembers } from "@/features/backend-requests";
 import type {
   ShopTicketContract,
   ShopTicketPageContract,
@@ -19,7 +19,8 @@ type ShopReply = {
 /** A ticket as the customer sees it. */
 export type ShopTicket = {
   readonly ticketId: string;
-  readonly orderId: string;
+  /** The order that the ticket is about; absent for general support questions. */
+  readonly orderId?: string;
   /** The customer's message, exactly as written. Confidential: shown, never logged. */
   readonly message: string;
   readonly createdAt: string;
@@ -52,10 +53,10 @@ export function toShopTicketStatus(value: string): ShopTicketStatusName {
  * @returns The view model.
  */
 export function toShopTicket(ticket: ShopTicketContract): ShopTicket {
-  requireMembers(ticket, ["ticket_id", "order_id", "message", "created_at", "customer_status"]);
+  requireMembers(ticket, ["ticket_id", "message", "created_at", "customer_status"]);
   const mapped: ShopTicket = {
     ticketId: ticket.ticket_id,
-    orderId: ticket.order_id,
+    ...optionalField("orderId", ticket.order_id),
     message: ticket.message,
     createdAt: ticket.created_at,
     status: toShopTicketStatus(ticket.customer_status),

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-labelledby="title-silk-bed-sheet">
+  <title id="title-silk-bed-sheet">Premium Silk Cotton Bed Sheet Set</title>
+  <defs>
+    <linearGradient id="bg-silk" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f5f3ef" />
+      <stop offset="100%" stop-color="#e8e2d8" />
+    </linearGradient>
+    <linearGradient id="sheet-fold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#dce4ec" />
+    </linearGradient>
+  </defs>
+  <rect width="320" height="240" fill="url(#bg-silk)" />
+  <rect x="52" y="132" width="216" height="44" rx="8" fill="#cbd5e1" />
+  <rect x="52" y="96" width="216" height="58" rx="10" fill="url(#sheet-fold)" stroke="#94a3b8" stroke-width="2" />
+  <path d="M52 122 C110 106, 210 134, 268 116 L268 150 C268 154, 264 158, 260 158 L60 158 C56 158, 52 154, 52 150 Z" fill="#b8c9d9" />
+  <rect x="70" y="68" width="84" height="36" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2" />
+  <rect x="166" y="68" width="84" height="36" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2" />
+  <rect x="80" y="75" width="64" height="22" rx="6" fill="none" stroke="#e2e8f0" stroke-width="1.5" />
+  <rect x="176" y="75" width="64" height="22" rx="6" fill="none" stroke="#e2e8f0" stroke-width="1.5" />
+  <rect x="64" y="176" width="12" height="14" rx="3" fill="#64748b" />
+  <rect x="244" y="176" width="12" height="14" rx="3" fill="#64748b" />
+</svg>

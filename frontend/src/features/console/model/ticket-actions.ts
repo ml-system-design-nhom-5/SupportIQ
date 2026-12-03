@@ -13,6 +13,7 @@ const knownTicketActions = [
   "escalate",
   "correct_intent",
   "retry_suggestion",
+  "retry_draft",
 ] as const satisfies readonly TicketActionContract[];
 
 const ticketActions: ReadonlySet<string> = new Set(knownTicketActions);
@@ -24,6 +25,7 @@ const ticketActions: ReadonlySet<string> = new Set(knownTicketActions);
  * `escalate`: `createEscalation`.
  * `correct_intent`: `createSuggestion` with `intent_override`.
  * `retry_suggestion`: `createSuggestion` without `intent_override`.
+ * `retry_draft`: `createSuggestion` with `is_draft_retry: true`.
  */
 export type TicketAction = (typeof knownTicketActions)[number];
 

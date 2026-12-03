@@ -1,6 +1,7 @@
 """Tests of the shop's ticket use cases with fake ports (ADR-0013, ERR-15, SEC-17)."""
 
 import json
+from http import HTTPStatus
 from uuid import UUID
 
 import pytest
@@ -438,3 +439,52 @@ async def test_a_manual_ticket_gets_no_suggestion_and_wakes_no_claim_loop() -> N
 
     assert suggestions.data.suggestions == {}
     assert queue.notifications == []
+
+
+def test_build_new_shop_ticket_allows_absent_order_id_for_general_question() -> None:
+    ticket = build_new_shop_ticket(None, MESSAGE)
+
+    assert ticket.order_id is None
+    assert ticket.message == MESSAGE
+    assert MESSAGE not in repr(ticket)
+
+
+async def test_general_question_creates_orderless_ticket_and_starts_suggestion() -> None:
+    tickets = FakeTicketStore()
+    suggestions = FakeSuggestionStore()
+    stores = ShopTicketStores(
+        tickets=tickets,
+        orders=FakeCommerceGateway(failure=DatabaseUnavailableError()),
+        idempotency=FakeIdempotencyStore(),
+        suggestions=suggestions,
+        links=FakeTicketLinks(),
+    )
+
+    response = await build_create(
+        FakeTransactionRunner(stores), handling_mode=HandlingMode.ASSISTED
+    ).execute(CUSTOMER, NewShopTicket(None, MESSAGE), KEY)
+
+    assert response.status_code == HTTPStatus.CREATED
+    assert tickets.inserted[0].ticket.order_id is None
+    assert len(suggestions.data.suggestions) == 1
+
+
+async def test_same_key_between_general_question_and_order_ticket_is_refused() -> None:
+    use_case = build_create(FakeTransactionRunner(build_stores()))
+    await use_case.execute(CUSTOMER, NewShopTicket(None, MESSAGE), KEY)
+
+    with pytest.raises(IdempotencyKeyReusedError):
+        await use_case.execute(CUSTOMER, NewShopTicket(OrderId(ORDER_ID), MESSAGE), KEY)
+
+
+async def test_list_and_get_support_general_questions_and_order_filter_excludes_them() -> None:
+    general = ShopTicket(FIRST_TICKET_ID, None, "General question?", FAKE_CLOCK_START)
+    tickets = FakeTicketStore(tickets={CUSTOMER_ID: (general, SECOND_TICKET)})
+
+    all_page = await build_list(tickets).execute(CUSTOMER, None, None, 20)
+    order_page = await build_list(tickets).execute(CUSTOMER, OTHER_ORDER_ID, None, 20)
+    fetched = await build_get(tickets).execute(CUSTOMER, FIRST_TICKET_ID)
+
+    assert all_page.items == (general, SECOND_TICKET)
+    assert order_page.items == (SECOND_TICKET,)
+    assert fetched == general

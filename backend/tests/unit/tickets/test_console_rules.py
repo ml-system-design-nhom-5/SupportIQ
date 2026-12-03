@@ -85,9 +85,18 @@ def ai_draft_reply(body: str = DRAFT_TEXT, **changes: object) -> AiDraftReply:
                 TicketAction.SUBMIT_REPLY_PROPOSAL,
                 TicketAction.ESCALATE,
                 TicketAction.CORRECT_INTENT,
+                TicketAction.RETRY_DRAFT,
             },
         ),
-        (TicketStatus.OPEN, MANAGER, {TicketAction.SEND_REPLY, TicketAction.CORRECT_INTENT}),
+        (
+            TicketStatus.OPEN,
+            MANAGER,
+            {
+                TicketAction.SEND_REPLY,
+                TicketAction.CORRECT_INTENT,
+                TicketAction.RETRY_DRAFT,
+            },
+        ),
         (TicketStatus.AWAITING_APPROVAL, STAFF, NO_ACTION),
         (TicketStatus.AWAITING_APPROVAL, MANAGER, {TicketAction.SEND_REPLY}),
         (TicketStatus.ESCALATED, MANAGER, {TicketAction.SEND_REPLY}),
@@ -124,7 +133,18 @@ def test_a_failed_suggestion_offers_a_retry_and_no_intent_correction() -> None:
     actions = compute_allowed_actions(build_ticket(), suggestion, STAFF)
 
     assert TicketAction.RETRY_SUGGESTION in actions
+    assert TicketAction.RETRY_DRAFT not in actions
     assert TicketAction.CORRECT_INTENT not in actions
+
+
+def test_abstained_suggestion_allows_manual_reply_without_retry_draft() -> None:
+    suggestion = build_ready_suggestion(build_no_draft(NoDraftStatus.ABSTAINED))
+
+    actions = compute_allowed_actions(build_ticket(), suggestion, STAFF)
+    validate_reply_body(build_ticket(), suggestion, NoAiDraftReply("Manual reply.", SUGGESTION_ID))
+
+    assert TicketAction.RETRY_DRAFT not in actions
+    assert TicketAction.SEND_REPLY in actions
 
 
 def test_a_failed_pseudonymization_offers_no_retry() -> None:

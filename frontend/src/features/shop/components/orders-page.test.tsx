@@ -1,7 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { getCurrentSessionRoute, listShopOrdersRoute } from "@/test/backend-routes";
+import {
+  getCurrentSessionRoute,
+  getShopCartRoute,
+  listShopOrdersRoute,
+} from "@/test/backend-routes";
 import {
   countExampleItems,
   MAX_PAGE_LIMIT,
@@ -20,6 +24,7 @@ import { renderApp } from "@/test/render-app";
 function openOrders(...answers: FakeAnswer[]) {
   const backend = createFakeBackend();
   backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+  backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
   backend.answer(listShopOrdersRoute, ...answers);
   return renderApp({ path: "/shop/orders", backend });
 }

@@ -76,6 +76,7 @@ def ai_draft_reply(body: str = RESTORED_DRAFT_TEXT) -> AiDraftReply:
 
 
 def addressed(order_id: str) -> AddressedOrder:
+    assert REFERENCES.shipping_address is not None
     return AddressedOrder(build_order(order_id), REFERENCES.shipping_address)
 
 

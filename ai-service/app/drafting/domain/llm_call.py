@@ -34,17 +34,20 @@ class PolicySource:
 
 @dataclass(frozen=True, slots=True)
 class OrderFact:
-    """One field of the order context that the LLM may cite (ADR-0014).
+    """One field of the order context that the LLM may cite (ADR-0014, ADR-0039).
 
     Attributes:
         source_id: The identifier that the LLM writes to cite it.
         field: The name of the field in the contract's `OrderContext`.
-        value: The value of the field, in the one text form that a segment must repeat.
+        value: The formatted value sent to the LLM prompt.
+        grounding_values: Accepted verbatim substrings for deterministic grounding; defaults to
+            checking `value` alone when empty.
     """
 
     source_id: str
     field: str
     value: str
+    grounding_values: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

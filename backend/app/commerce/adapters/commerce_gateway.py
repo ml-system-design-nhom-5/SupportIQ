@@ -45,7 +45,9 @@ class PostgresCommerceGateway:
         """
         name = collate(ProductRow.name, BYTE_ORDER_COLLATION)
         product_id = collate(ProductRow.product_id, BYTE_ORDER_COLLATION)
-        statement = select(ProductRow).order_by(name, product_id).limit(limit)
+        statement = (
+            select(ProductRow).where(ProductRow.is_active.is_(True)).order_by(name, product_id)
+        ).limit(limit)
         if after is not None:
             statement = statement.where(
                 or_(
@@ -68,7 +70,9 @@ class PostgresCommerceGateway:
         if not is_storable_text(product_id):
             return None
         row = await self._session.scalar(
-            select(ProductRow).where(ProductRow.product_id == product_id)
+            select(ProductRow).where(
+                ProductRow.product_id == product_id, ProductRow.is_active.is_(True)
+            )
         )
         return None if row is None else _to_product(row)
 
@@ -150,4 +154,5 @@ def _to_product(row: ProductRow) -> Product:
         description=row.description,
         category=row.category,
         price=Money(row.price_amount_minor, row.price_currency),
+        image_path=row.image_path,
     )

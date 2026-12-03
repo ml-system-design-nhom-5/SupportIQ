@@ -29,11 +29,14 @@ class AuditEventType(StrEnum):
     REPLY_SENT = "reply.sent"
     DECISION_RECORDED = "decision.recorded"
     TICKET_ESCALATED = "ticket.escalated"
+    TICKET_AUTHORITY_CHANGED = "ticket.authority_changed"
     ACCOUNT_ROLE_CHANGED = "account.role_changed"
     ACCOUNT_STATUS_CHANGED = "account.status_changed"
     ACCOUNT_CREATED = "account.created"
     ACCOUNT_PASSWORD_CHANGED = "account.password_changed"  # noqa: S105  # an event type
     ACCOUNT_PASSWORD_RESET = "account.password_reset"  # noqa: S105  # an event type
+    ORDER_PLACED = "order.placed"
+    ORDER_CANCELLED = "order.cancelled"
 
 
 @dataclass(frozen=True, slots=True)

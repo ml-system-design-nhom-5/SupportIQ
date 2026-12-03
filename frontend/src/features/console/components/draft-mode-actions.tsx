@@ -1,10 +1,10 @@
 /**
  * The actions of a draft on the left of the action bar (console UI design, Actions): Edit draft or
- * Discard edits, and Reject draft. They need no request. A rejected draft has none. While no draft
- * is ready, the AI still works, staff choose an intent first, or the ticket is closed, and both stay
- * disabled.
+ * Discard edits, Reject draft, and Retry draft when `backend` allows it (UI-40). A rejected draft
+ * has none. While no draft is ready, the AI still works or the ticket is closed, and Edit draft and
+ * Reject draft stay disabled.
  */
-import { Pencil, X } from "lucide-react";
+import { Pencil, RotateCcw, X } from "lucide-react";
 
 import { Button } from "@/design-system";
 import type { DraftMode } from "@/features/console/model/reply-composer";
@@ -16,6 +16,12 @@ type DraftModeHandlers = {
   readonly onReject: () => void;
 };
 
+/** Regenerating a ready draft (`retry_draft`) when `backend` allows it. */
+export type DraftRetryAction = {
+  readonly isPending: boolean;
+  readonly onRetry: () => void;
+};
+
 /** Props of {@link DraftModeActions}. */
 type DraftModeActionsProps = {
   /** What staff do with the draft. */
@@ -24,6 +30,8 @@ type DraftModeActionsProps = {
   readonly canChange: boolean;
   /** Absent while no draft is ready. */
   readonly handlers?: DraftModeHandlers;
+  /** Present when `backend` allows Retry draft (`retry_draft`). */
+  readonly retryDraft?: DraftRetryAction;
 };
 
 /** The first action of each mode with actions: Edit draft, or Discard edits for text in the editor. */
@@ -39,7 +47,7 @@ const firstActionByMode: Readonly<Record<Exclude<DraftMode, "rejecting">, "edit"
  * @param props - The mode, whether the draft can change, and the handlers.
  * @returns The buttons, or nothing after a rejection.
  */
-export function DraftModeActions({ mode, canChange, handlers }: DraftModeActionsProps) {
+export function DraftModeActions({ mode, canChange, handlers, retryDraft }: DraftModeActionsProps) {
   if (mode === "rejecting") {
     return null;
   }
@@ -58,6 +66,11 @@ export function DraftModeActions({ mode, canChange, handlers }: DraftModeActions
       <Button leadingIcon={X} disabled={!isEnabled} onClick={handlers?.onReject}>
         Reject draft
       </Button>
+      {retryDraft === undefined ? null : (
+        <Button leadingIcon={RotateCcw} isPending={retryDraft.isPending} onClick={retryDraft.onRetry}>
+          Retry draft
+        </Button>
+      )}
     </>
   );
 }

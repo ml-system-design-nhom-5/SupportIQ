@@ -17,6 +17,7 @@ import {
 import { collectPageItems, FailureBanner, getRequestFailure } from "@/features/backend-requests";
 import { AreaLoadFailure } from "@/features/session";
 import { useProducts } from "@/features/shop/api/use-products";
+import { AddToCartControl } from "@/features/shop/components/add-to-cart-control";
 import { buildProductPath } from "@/features/shop/model/catalog-paths";
 import type { Product } from "@/features/shop/model/product";
 import { buildShopTitle } from "@/features/shop/model/shop-title";
@@ -56,7 +57,7 @@ export function ProductsPage() {
     return (
       <Stack gap="6">
         <title>{buildShopTitle("Products")}</title>
-        <PageHeader title="Products" meta="A read-only catalog for the demo" />
+        <PageHeader title="Products" meta="Browse products and add items to your demo cart" />
         <ProductsLoading />
       </Stack>
     );
@@ -70,7 +71,7 @@ export function ProductsPage() {
   return (
     <Stack gap="6">
       <title>{buildShopTitle("Products")}</title>
-      <PageHeader title="Products" meta="A read-only catalog for the demo" />
+      <PageHeader title="Products" meta="Browse products and add items to your demo cart" />
       {products.length === 0 ? (
         <StateMessage icon={Inbox} headingLevel={2} title="No products to show." />
       ) : (
@@ -81,7 +82,11 @@ export function ProductsPage() {
               name={product.name}
               category={product.category}
               price={product.price}
+              imagePath={product.imagePath}
               href={buildProductPath(product.productId)}
+              footer={
+                <AddToCartControl productId={product.productId} productName={product.name} />
+              }
             />
           ))}
         </Grid>

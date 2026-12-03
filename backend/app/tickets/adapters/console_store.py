@@ -237,17 +237,33 @@ class PostgresTicketLinks:
             order_id=None if row.order_id is None else OrderId(row.order_id),
         )
 
-    async def set_authority_required(self, ticket_id: SuggestionTicketId) -> None:
-        """Set `is_authority_required`; a trigger keeps it from going back to false.
+    async def set_authority_required(self, ticket_id: SuggestionTicketId) -> bool:
+        """Set `is_authority_required` if unset; return True when it changed.
 
         Args:
             ticket_id: The ticket, locked by the transaction.
         """
-        await self._session.execute(
+        changed = await self._session.scalar(
             update(TicketRow)
             .where(TicketRow.ticket_id == ticket_id, TicketRow.is_authority_required.is_(False))
             .values(is_authority_required=True)
+            .returning(TicketRow.ticket_id)
         )
+        return changed is not None
+
+    async def clear_authority_required(self, ticket_id: SuggestionTicketId) -> bool:
+        """Clear `is_authority_required` after an intent override; return True when changed.
+
+        Args:
+            ticket_id: The ticket, locked by the transaction.
+        """
+        changed = await self._session.scalar(
+            update(TicketRow)
+            .where(TicketRow.ticket_id == ticket_id, TicketRow.is_authority_required.is_(True))
+            .values(is_authority_required=False)
+            .returning(TicketRow.ticket_id)
+        )
+        return changed is not None
 
 
 def _select_console_tickets() -> Select[_ConsoleColumns]:

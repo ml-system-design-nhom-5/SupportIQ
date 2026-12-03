@@ -9,7 +9,7 @@ KB document version is the one that its path named.
 """
 
 import json
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from typing import assert_never
 
@@ -47,6 +47,7 @@ from app.suggestions.domain import (
     OrderContext,
     OrderContextCitation,
     OrderContextField,
+    OrderContextItem,
     RankedDocument,
     ReceivedAnalysis,
     ReceivedDraftOutcome,
@@ -386,24 +387,77 @@ def _to_order_context(model: contract.OrderContext) -> OrderContext:
         refund_status=_optional(model.refund_status, lambda value: RefundStatus(value.value)),
         refund_amount=_optional(model.refund_amount, _to_money),
         refund_requested_at=_optional(model.refund_requested_at, _to_time),
+        items=(
+            ()
+            if model.items is MISSING
+            else tuple(_to_order_context_item(item) for item in model.items)
+        ),
     )
 
 
 def _to_contract_order_context(context: OrderContext) -> contract.OrderContext:
-    fields: Mapping[str, object] = {
-        "order_status": _optional_value(context.order_status, contract.OrderStatus),
-        "placed_at": _optional_value(context.placed_at, format_timestamp),
-        "order_total": _optional_value(context.order_total, _to_contract_money),
-        "shipping_cost": _optional_value(context.shipping_cost, _to_contract_money),
-        "shipment_status": _optional_value(context.shipment_status, contract.ShipmentStatus),
-        "estimated_delivery_at": _optional_value(context.estimated_delivery_at, format_timestamp),
-        "delivered_at": _optional_value(context.delivered_at, format_timestamp),
-        "refund_status": _optional_value(context.refund_status, contract.RefundStatus),
-        "refund_amount": _optional_value(context.refund_amount, _to_contract_money),
-        "refund_requested_at": _optional_value(context.refund_requested_at, format_timestamp),
-    }
-    return contract.OrderContext.model_validate(
-        {name: value for name, value in fields.items() if value is not None}
+    return contract.OrderContext(
+        order_status=(
+            MISSING
+            if context.order_status is None
+            else contract.OrderStatus(context.order_status.value)
+        ),
+        placed_at=MISSING if context.placed_at is None else format_timestamp(context.placed_at),
+        order_total=(
+            MISSING if context.order_total is None else _to_contract_money(context.order_total)
+        ),
+        shipping_cost=(
+            MISSING if context.shipping_cost is None else _to_contract_money(context.shipping_cost)
+        ),
+        shipment_status=(
+            MISSING
+            if context.shipment_status is None
+            else contract.ShipmentStatus(context.shipment_status.value)
+        ),
+        estimated_delivery_at=(
+            MISSING
+            if context.estimated_delivery_at is None
+            else format_timestamp(context.estimated_delivery_at)
+        ),
+        delivered_at=(
+            MISSING if context.delivered_at is None else format_timestamp(context.delivered_at)
+        ),
+        refund_status=(
+            MISSING
+            if context.refund_status is None
+            else contract.RefundStatus(context.refund_status.value)
+        ),
+        refund_amount=(
+            MISSING if context.refund_amount is None else _to_contract_money(context.refund_amount)
+        ),
+        refund_requested_at=(
+            MISSING
+            if context.refund_requested_at is None
+            else format_timestamp(context.refund_requested_at)
+        ),
+        items=(
+            MISSING
+            if not context.items
+            else [_to_contract_order_context_item(item) for item in context.items]
+        ),
+    )
+
+
+def _to_order_context_item(model: contract.OrderContextItem) -> OrderContextItem:
+    return OrderContextItem(
+        product_name=model.product_name,
+        quantity=model.quantity,
+        category=None if model.category is MISSING else model.category,
+        unit_price=_optional(model.unit_price, _to_money),
+    )
+
+
+def _to_contract_order_context_item(item: OrderContextItem) -> contract.OrderContextItem:
+    return contract.OrderContextItem(
+        product_name=item.product_name,
+        category=MISSING if item.category is None else item.category,
+        quantity=item.quantity,
+        unit_price=MISSING if item.unit_price is None else _to_contract_money(item.unit_price),
     )
 
 
@@ -419,9 +473,3 @@ def _optional[SourceT, TargetT](
     value: SourceT | MISSING, convert: Callable[[SourceT], TargetT]
 ) -> TargetT | None:
     return None if value is MISSING else convert(value)
-
-
-def _optional_value[SourceT, TargetT](
-    value: SourceT | None, convert: Callable[[SourceT], TargetT]
-) -> TargetT | None:
-    return None if value is None else convert(value)

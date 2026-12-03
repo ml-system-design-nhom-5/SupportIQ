@@ -5,6 +5,7 @@ import {
   checkLivenessRoute,
   createSessionRoute,
   getCurrentSessionRoute,
+  getShopCartRoute,
   listShopProductsRoute,
 } from "@/test/backend-routes";
 import {
@@ -65,6 +66,7 @@ describe("The wake request after a failure (backend wake-up design, rule 4)", ()
     const backend = createFakeBackend();
     backend.answer(checkLivenessRoute, noContentAnswer);
     backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+    backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
     backend.answer(listShopProductsRoute, { kind: "ingress", status: 502 });
 
     renderApp({ path: "/shop", backend, settings: wakeSettings });

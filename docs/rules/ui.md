@@ -1,8 +1,8 @@
 # UI rules
 
-> **Status:** Active · **Owner:** frontend · **Last reviewed:** 2026-11-29
+> **Status:** Active · **Owner:** frontend · **Last reviewed:** 2026-12-03
 
-A strict design system and interaction rules, so every screen looks and behaves the same, staff can work quickly and safely, and developers can build and review UI with confidence. The console exists to help staff check the AI, not to make them trust it blindly. Design-system structure: [ADR-0008](../decisions/0008-ui-design-system.md). Shop scope: [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md). Roles: [ADR-0012](../decisions/0012-roles-v1.md).
+A strict design system and interaction rules, so every screen looks and behaves the same, staff can work quickly and safely, and developers can build and review UI with confidence. The console exists to help staff check the AI, not to make them trust it blindly. Design-system structure: [ADR-0008](../decisions/0008-ui-design-system.md). Shop scope: [ADR-0038](../decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md). Roles: [ADR-0012](../decisions/0012-roles-v1.md).
 
 ## Principles
 
@@ -71,7 +71,7 @@ flowchart TB
 
 **UI-15.** The console uses one fixed workspace layout, defined in the console design doc. Panels and actions never move between tickets. Staff may resize and collapse the inbox and the AI sidebar; the widths and the collapsed state are a display preference of each account and stay the same for every ticket.
 
-**UI-16.** The main actions are always visible, in the same place: Edit, Reject draft, Escalate, and Send reply. When authority is required, staff see Submit for approval instead of Send reply; otherwise it sits in a secondary menu, and in the manual-handling state it is a visible button. Actions that `backend` does not list in `allowed_actions` are disabled, with the reason shown. There is no automatic send.
+**UI-16.** The main actions are always visible, in the same place: Edit, Reject draft, Retry draft (when `retry_draft` is allowed on a ready draft), Escalate, and Send reply. When authority is required, staff see Submit for approval instead of Send reply; otherwise it sits in a secondary menu, and in the manual-handling state it is a visible button. Actions that `backend` does not list in `allowed_actions` are disabled or omitted (`Retry draft`, `Try AI again`), with the reason shown. There is no automatic send.
 
 **UI-17.** Irreversible actions (Send reply, Submit for approval, Reject draft, Escalate) never have single-key shortcuts. Their shortcuts use a modifier (`Ctrl` or `Cmd` with `Enter`), and Send reply shows a confirmation step.
 
@@ -87,7 +87,7 @@ flowchart TB
 
 **UI-41.** Editing and sending a draft, or rejecting it and sending a reply, takes at most three deliberate actions (NFR-11). Typing text is not an action. Steps that guardrails require are not counted: acknowledging warnings (UI-18) and confirming Send reply (UI-17). The console design doc states the action count of each flow, and an end-to-end test checks it.
 
-**UI-42.** When a draft abstained for low confidence (ESC-01), the console shows the top three candidate intents with their confidence, each with a "Use this intent" action, and says that no draft is created until staff choose. The draft area shows no draft and no filler text.
+**UI-42.** When a draft abstained for low confidence (ESC-01), the console shows the top three candidate intents with their confidence, each with a "Use this intent" action, and says that no AI draft is created until staff choose, while keeping the manual reply editor unlocked so staff or managers can also send or submit a reply without choosing an intent first ([ADR-0040](../decisions/0040-authority-reevaluation-on-intent-override.md)). The draft area shows no AI draft and no filler text.
 
 **UI-43.** AI text is shown exactly as `backend` returns it. Every text that matches the placeholder syntax ([ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md#placeholder-syntax)), whether a mask, a pseudonym that `backend` could not restore, or customer text that only looks like a placeholder (a restored `LITERAL`), is highlighted with one label: "Personal data or reserved text: replace before sending" ([ADR-0019](../decisions/0019-one-label-for-text-in-the-placeholder-syntax.md)). Send reply and Submit for approval stay disabled while the reply editor contains text in the placeholder syntax. The UI never tries to restore or remove placeholders itself.
 
@@ -138,7 +138,7 @@ Customers never get dev mode. It never changes permissions, never shows data tha
 
 ## Shop
 
-**UI-38.** The shop uses the same design system and adds no components outside it. Its scope is fixed by [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md) and [ADR-0015](../decisions/0015-account-creation-and-password-changes.md): a read-only catalog, "My orders", the support form, sent replies, and the own password change. Every product shows the same neutral product image from the design system.
+**UI-38.** The shop uses the same design system and adds no components outside it. Its scope is fixed by [ADR-0038](../decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md), [ADR-0041](../decisions/0041-shop-general-support-questions.md), and [ADR-0015](../decisions/0015-account-creation-and-password-changes.md): the catalog with local product images in `frontend/public/images/products/` (rendered through `ProductImage` with the neutral icon fallback), "My orders", `/shop/cart`, simulated demo order placement and cancellation of eligible `processing` orders (without real payment or delivery), order-attached support requests, general support questions via **Ask a question** on `/shop/support` (`/shop/support/{ticket_id}`), sent replies, and the own password change.
 
 ## Reports
 

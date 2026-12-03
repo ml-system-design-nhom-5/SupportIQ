@@ -37,6 +37,70 @@ describe("toOrder", () => {
 
     expect(page.orders[1]?.shipment).toEqual({ status: "not_shipped" });
   });
+
+  it("maps enriched simulated payment, carrier, and cancellation fields", () => {
+    const created = toOrder(readOperationExample("createShopOrder", 201, "created"));
+    expect(created).toMatchObject({
+      orderId: "ORD-1101",
+      status: "processing",
+      paymentMethod: "COD (Cash on Delivery)",
+      paymentStatus: "pending_cod",
+      canCancel: true,
+      cancelNote: "Can cancel directly on the Demo Shop",
+      shipment: {
+        status: "not_shipped",
+        carrier: "GHN Express",
+        estimatedDeliveryNote: "Estimated dispatch within 1-2 business days",
+      },
+    });
+    expect(created.lines[0]).toEqual({
+      productId: "prod-silk-bed-sheet",
+      productName: "Premium Silk Cotton Bed Sheet Set",
+      quantity: 2,
+      imagePath: "/images/products/silk-bed-sheet.svg",
+      unitPrice: { amountMinor: 690000, currency: "VND" },
+    });
+
+    const cancelled = toOrder(readOperationExample("cancelShopOrder", 201, "cancelled"));
+    expect(cancelled.status).toBe("cancelled");
+    expect(cancelled.canCancel).toBe(false);
+  });
+
+  it("maps timeline events, refund payout details, and omits empty timelines", () => {
+    const base = readOperationExample("createShopOrder", 201, "created");
+    const withTimeline = toOrder({
+      ...base,
+      shipment: {
+        ...base.shipment,
+        tracking_code: "GHN-7788",
+        timeline_events: [
+          { occurred_at: "2026-12-02T14:35:00Z", status_text: "Order picked up" },
+        ],
+      },
+      refund: {
+        refund_status: "processing",
+        refund_amount: { amount_minor: 690000, currency: "VND" },
+        refund_requested_at: "2026-12-02T15:00:00Z",
+        destination: "MoMo E-Wallet",
+        expected_refund_time_note: "1-2 business days",
+      },
+    });
+    expect(withTimeline.shipment.timelineEvents).toEqual([
+      { occurredAt: "2026-12-02T14:35:00Z", statusText: "Order picked up" },
+    ]);
+    expect(withTimeline.refund).toEqual({
+      status: "processing",
+      requestedAt: "2026-12-02T15:00:00Z",
+      destination: "MoMo E-Wallet",
+      expectedRefundTimeNote: "1-2 business days",
+    });
+
+    const emptyTimeline = toOrder({
+      ...base,
+      shipment: { ...base.shipment, timeline_events: [] },
+    });
+    expect(emptyTimeline.shipment.timelineEvents).toBeUndefined();
+  });
 });
 
 describe("toOrderPage", () => {

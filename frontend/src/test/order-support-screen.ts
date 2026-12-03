@@ -6,6 +6,7 @@ import { screen } from "@testing-library/react";
 import {
   createShopTicketRoute,
   getCurrentSessionRoute,
+  getShopCartRoute,
   getShopOrderRoute,
   listShopTicketsRoute,
 } from "@/test/backend-routes";
@@ -30,6 +31,7 @@ export type SupportAnswers = {
 export function openOrderSupport(answers: SupportAnswers = {}) {
   const backend = createFakeBackend();
   backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+  backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
   backend.answer(getShopOrderRoute, exampleAnswer(200, "getShopOrder", "refund-under-review"));
   backend.answer(
     listShopTicketsRoute,

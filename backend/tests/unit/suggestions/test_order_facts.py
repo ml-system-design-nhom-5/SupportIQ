@@ -6,7 +6,17 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.commerce import Money, OrderStatus, RefundStatus, ShipmentStatus
+from app.commerce import (
+    Money,
+    Order,
+    OrderId,
+    OrderLine,
+    OrderStatus,
+    ProductId,
+    RefundStatus,
+    Shipment,
+    ShipmentStatus,
+)
 from app.suggestions import (
     AiServiceContractError,
     Draft,
@@ -16,7 +26,9 @@ from app.suggestions import (
     OrderContext,
     OrderContextCitation,
     OrderContextField,
+    OrderContextItem,
     OrderFact,
+    build_order_context,
     read_cited_facts,
     read_order_fact,
 )
@@ -35,6 +47,7 @@ REFUND_REQUESTED_AT = datetime(2026, 11, 7, 9, 5, tzinfo=UTC)
 ORDER_TOTAL = Money(4_250, "USD")
 SHIPPING_COST = Money(500, "USD")
 REFUND_AMOUNT = Money(3_750, "USD")
+ITEMS = (OrderContextItem("Desk lamp", 2, "Home office", Money(1_875, "USD")),)
 FULL_CONTEXT = OrderContext(
     order_status=OrderStatus.SHIPPED,
     placed_at=PLACED_AT,
@@ -46,6 +59,7 @@ FULL_CONTEXT = OrderContext(
     refund_status=RefundStatus.REQUESTED,
     refund_amount=REFUND_AMOUNT,
     refund_requested_at=REFUND_REQUESTED_AT,
+    items=ITEMS,
 )
 FACTS_OF_FULL_CONTEXT: Mapping[OrderContextField, OrderFact] = {
     OrderContextField.ORDER_STATUS: OrderStatus.SHIPPED,
@@ -58,6 +72,7 @@ FACTS_OF_FULL_CONTEXT: Mapping[OrderContextField, OrderFact] = {
     OrderContextField.REFUND_STATUS: RefundStatus.REQUESTED,
     OrderContextField.REFUND_AMOUNT: REFUND_AMOUNT,
     OrderContextField.REFUND_REQUESTED_AT: REFUND_REQUESTED_AT,
+    OrderContextField.ORDER_ITEMS: ITEMS,
 }
 CONTEXT_WITHOUT_REFUND = replace(
     FULL_CONTEXT, refund_status=None, refund_amount=None, refund_requested_at=None
@@ -106,3 +121,44 @@ def test_a_draft_that_cites_only_documents_has_no_cited_facts() -> None:
 
 def test_an_outcome_without_a_draft_cites_no_facts() -> None:
     assert read_cited_facts(build_no_draft(NoDraftStatus.ABSTAINED), None) == ()
+
+
+def test_empty_order_items_has_no_fact_and_refuses_citation() -> None:
+    empty_items = replace(FULL_CONTEXT, items=())
+
+    assert read_order_fact(empty_items, OrderContextField.ORDER_ITEMS) is None
+    with pytest.raises(AiServiceContractError):
+        read_cited_facts(citing(OrderContextField.ORDER_ITEMS), empty_items)
+
+
+def test_build_order_context_carries_items_without_product_ids_or_image_paths() -> None:
+    order = Order(
+        order_id=OrderId("ORD-20901"),
+        status=OrderStatus.PLACED,
+        placed_at=PLACED_AT,
+        order_total=ORDER_TOTAL,
+        shipping_cost=SHIPPING_COST,
+        lines=(
+            OrderLine(
+                product_id=ProductId("PRD-999"),
+                product_name="Mini Rechargeable Desktop Fan",
+                quantity=1,
+                image_path="/images/products/prd-999.svg",
+                unit_price=Money(210_000, "VND"),
+                category="Home & Living",
+            ),
+        ),
+        shipment=Shipment(ShipmentStatus.NOT_SHIPPED),
+        refund=None,
+    )
+
+    context = build_order_context(order)
+
+    assert context.items == (
+        OrderContextItem(
+            product_name="Mini Rechargeable Desktop Fan",
+            quantity=1,
+            category="Home & Living",
+            unit_price=Money(210_000, "VND"),
+        ),
+    )

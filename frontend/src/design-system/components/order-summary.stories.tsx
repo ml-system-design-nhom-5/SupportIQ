@@ -43,6 +43,8 @@ const meta = {
         productName: "Wireless headphones",
         quantity: 1,
         href: "/shop/products/PRD-1002",
+        imagePath: "/images/products/sony-earbuds.svg",
+        unitPrice: { amountMinor: 8900, currency: "USD" },
       },
     ],
     total: { amountMinor: 8900, currency: "USD" },

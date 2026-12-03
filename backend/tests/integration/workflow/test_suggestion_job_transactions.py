@@ -10,7 +10,8 @@ never sleeps (TEST-14).
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from uuid import UUID
 
@@ -20,12 +21,15 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from app.accounts import AccountId
 from app.composition_root.suggestions_wiring import build_job_stores
 from app.platform.adapters.database import (
+    DatabaseTimeouts,
     SqlAlchemyTransactionRunner,
+    create_database_engine,
     create_session_factory,
 )
 from app.suggestions import (
     AiService,
     ClaimedJob,
+    IntentLabel,
     JobRunnerPorts,
     ReceivedDraftOutcome,
     SuggestionId,
@@ -37,9 +41,9 @@ from app.suggestions import (
 )
 from app.suggestions.adapters.suggestion_store import PostgresSuggestionJobStore
 from app.tickets.adapters.console_store import PostgresTicketLinks
-from tests.integration.builders import AccountSpec, DatabaseBuilder
-from tests.integration.database import WorkerDatabase, create_owner_engine
-from tests.integration.schema.statements import sqlstate_of_refusal
+from tests.integration.builders import AccountSpec, DatabaseBuilder, TicketSpec
+from tests.integration.database import DESIGN_TIMEOUTS, WorkerDatabase, create_owner_engine
+from tests.integration.schema.statements import run_statement, sqlstate_of_refusal
 from tests.integration.workflow.workflow_rows import (
     LEASE,
     QUEUE_SETTINGS,
@@ -245,18 +249,46 @@ async def test_a_job_without_attempts_left_ends_unavailable_without_a_call(
     assert ai_service.requests == ()
 
 
+@asynccontextmanager
+async def lock_wait_engine(worker_database: WorkerDatabase) -> AsyncGenerator[AsyncEngine]:
+    """Connect as `supportiq_app` with a wider lock timeout for lock-order probes under load."""
+    # Concurrency probes run NOWAIT owner queries while holding a lock; widen lock/statement bounds
+    # beyond `DESIGN_TIMEOUTS` so 4-worker load never triggers `lock_timeout` mid-probe (TEST-14).
+    engine = create_database_engine(
+        worker_database.app_url,
+        DatabaseTimeouts(
+            connect_ms=DESIGN_TIMEOUTS.connect_ms,
+            statement_ms=15_000,
+            lock_ms=10_000,
+            pool_ms=DESIGN_TIMEOUTS.pool_ms,
+        ),
+        ca_file=None,
+    )
+    try:
+        yield engine
+    finally:
+        await engine.dispose()
+
+
 async def test_storing_a_result_waits_for_the_ticket_before_it_locks_the_job_or_the_parts(
-    app_engine: AsyncEngine, owner_engine: AsyncEngine, builder: DatabaseBuilder
+    worker_database: WorkerDatabase,
+    app_engine: AsyncEngine,
+    owner_engine: AsyncEngine,
+    builder: DatabaseBuilder,
 ) -> None:
     claimed = await claim_new_ticket(app_engine, builder)
     suggestion_key = UUID(claimed.suggestion_id)
+    await run_statement(owner_engine, "SELECT 1")
 
-    async with create_session_factory(app_engine)() as holder:
+    async with (
+        lock_wait_engine(worker_database) as waiting_engine,
+        create_session_factory(app_engine)() as holder,
+    ):
         ai_service = InterleavedAiService(
             draft_result=received_draft_example("draft-ready"),
             meanwhile=lambda: PostgresTicketLinks(holder).lock_ticket(claimed.ticket_id),
         )
-        run = asyncio.create_task(build_job_runner(app_engine, ai_service).run(claimed.job))
+        run = asyncio.create_task(build_job_runner(waiting_engine, ai_service).run(claimed.job))
         await wait_until_row_lock_waits(builder, 1, run)
         job_lock = await sqlstate_of_refusal(
             owner_engine, LOCK_JOB_NOWAIT, suggestion_id=suggestion_key
@@ -265,23 +297,30 @@ async def test_storing_a_result_waits_for_the_ticket_before_it_locks_the_job_or_
             owner_engine, LOCK_PARTS_NOWAIT, suggestion_id=suggestion_key
         )
         await holder.commit()
-    await run
+        await run
 
     assert job_lock == part_lock == ACCEPTED
     assert await load_part_statuses(builder, claimed.suggestion_id) == STORED_PARTS
 
 
 async def test_storing_a_result_holds_the_ticket_and_no_part_while_it_waits_for_the_job(
-    app_engine: AsyncEngine, owner_engine: AsyncEngine, builder: DatabaseBuilder
+    worker_database: WorkerDatabase,
+    app_engine: AsyncEngine,
+    owner_engine: AsyncEngine,
+    builder: DatabaseBuilder,
 ) -> None:
     claimed = await claim_new_ticket(app_engine, builder)
+    await run_statement(owner_engine, "SELECT 1")
 
-    async with create_session_factory(app_engine)() as holder:
+    async with (
+        lock_wait_engine(worker_database) as waiting_engine,
+        create_session_factory(app_engine)() as holder,
+    ):
         ai_service = InterleavedAiService(
             draft_result=received_draft_example("draft-ready"),
             meanwhile=lambda: PostgresSuggestionJobStore(holder).lock_job(claimed.suggestion_id),
         )
-        run = asyncio.create_task(build_job_runner(app_engine, ai_service).run(claimed.job))
+        run = asyncio.create_task(build_job_runner(waiting_engine, ai_service).run(claimed.job))
         await wait_until_row_lock_waits(builder, 1, run)
         ticket_lock = await sqlstate_of_refusal(
             owner_engine, LOCK_TICKET_NOWAIT, ticket_id=claimed.ticket_id
@@ -290,8 +329,37 @@ async def test_storing_a_result_holds_the_ticket_and_no_part_while_it_waits_for_
             owner_engine, LOCK_PARTS_NOWAIT, suggestion_id=UUID(claimed.suggestion_id)
         )
         await holder.commit()
-    await run
+        await run
 
     assert ticket_lock == LOCK_NOT_AVAILABLE
     assert part_lock == ACCEPTED
     assert await load_part_statuses(builder, claimed.suggestion_id) == STORED_PARTS
+
+
+async def test_completed_non_authority_intent_override_clears_authority_in_postgres(
+    app_engine: AsyncEngine, builder: DatabaseBuilder
+) -> None:
+    ticket_id = await insert_ticket(builder, TicketSpec(is_authority_required=True))
+    staff_id = AccountId(str(await builder.account(AccountSpec("staff"))))
+    suggestion_id = await start_suggestion(
+        app_engine,
+        builder,
+        SuggestionStart(
+            ticket_id, SuggestionTrigger.INTENT_OVERRIDE, IntentLabel.TRACK_ORDER, staff_id
+        ),
+    )
+    job = await claim_job(app_engine, NOW)
+    ai_service = FakeAiService(draft_result=received_draft_example("draft-ready"))
+
+    await build_job_runner(app_engine, ai_service).run(job)
+
+    assert await load_authority_flag(builder, ticket_id) is False
+    assert await load_part_statuses(builder, suggestion_id) == STORED_PARTS
+    assert (
+        await builder.scalar(
+            "SELECT count(*) FROM audit_log_entries"
+            " WHERE ticket_id = :ticket_id AND event_type = 'ticket.authority_changed'",
+            ticket_id=ticket_id,
+        )
+        == 1
+    )

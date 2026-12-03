@@ -5,6 +5,8 @@ description: >-
   `shipped`: the order was handed to the carrier.
   `delivered`: the order reached the customer.
   `cancelled`: the order was cancelled and nothing more is shipped.
+  `returned`: the customer returned the delivered order.
+  `payment_failed`: payment failed and automatic reconciliation is running.
   Consumers map an unknown value to a neutral presentation (CON-22).
   Data class: that of the property holding this value.
 type: string
@@ -14,3 +16,5 @@ enum:
   - shipped
   - delivered
   - cancelled
+  - returned
+  - payment_failed

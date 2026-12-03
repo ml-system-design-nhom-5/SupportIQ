@@ -2,8 +2,14 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 
 import { TicketWorkspacePage } from "@/features/console/components/ticket-workspace-page";
-import { answerConsole, type ConsoleAnswers, workspaceExample } from "@/test/console-screen";
+import {
+  answerConsole,
+  type ConsoleAnswers,
+  workspaceExample,
+  workspaceWithSuggestion,
+} from "@/test/console-screen";
 import { ConsoleStoryFrame } from "@/test/console-story-frame";
+import { readOperationExample } from "@/test/contract-examples";
 import { exampleAnswer } from "@/test/fake-backend";
 import { withFakeBackend } from "@/test/story-backend";
 
@@ -78,5 +84,37 @@ export const WithoutRetry: Story = {
     await canvas.findByRole("heading", { level: 1, name: /^Ticket / });
 
     await expect(canvas.queryByRole("button", { name: "Try AI again" })).toBeNull();
+  },
+};
+export const RetryDraftRegenerating: Story = {
+  decorators: withAnswers({
+    workspace: [
+      workspaceExample("order-items"),
+      workspaceWithSuggestion(
+        "order-items",
+        readOperationExample("createSuggestion", 202, "retry-draft"),
+      ),
+    ],
+    suggestion: [exampleAnswer(202, "createSuggestion", "retry-draft")],
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Retry draft" }));
+
+    await expect(await canvas.findByRole("region", { name: "Outdated draft" })).toBeVisible();
+  },
+};
+export const RetryDraftRefused: Story = {
+  decorators: withAnswers({
+    workspace: [workspaceExample("order-items")],
+    suggestion: [exampleAnswer(422, "problems", "nothing-to-retry")],
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Retry draft" }));
+
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      "A new draft was not started. This ticket changed in the meantime.",
+    );
   },
 };

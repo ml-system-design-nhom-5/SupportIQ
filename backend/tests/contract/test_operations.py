@@ -29,6 +29,10 @@ EVERY_WRITE_OF_THE_CONTRACT = {
     ("POST", "/v1/sessions"),
     ("DELETE", "/v1/sessions/current"),
     ("POST", "/v1/sessions/current/password-changes"),
+    ("PUT", "/v1/shop/cart/items/{product_id}"),
+    ("DELETE", "/v1/shop/cart/items/{product_id}"),
+    ("POST", "/v1/shop/orders"),
+    ("POST", "/v1/shop/orders/{order_id}/cancellations"),
     ("POST", "/v1/shop/tickets"),
     ("POST", "/v1/console/tickets/{ticket_id}/views"),
     ("POST", "/v1/console/tickets/{ticket_id}/suggestions"),
@@ -47,6 +51,7 @@ EVERY_READ_OF_THE_CONTRACT = {
     ("GET", "/v1/sessions/current"),
     ("GET", "/v1/shop/products"),
     ("GET", "/v1/shop/products/{product_id}"),
+    ("GET", "/v1/shop/cart"),
     ("GET", "/v1/shop/orders"),
     ("GET", "/v1/shop/orders/{order_id}"),
     ("GET", "/v1/shop/tickets"),
@@ -63,7 +68,7 @@ EVERY_OPERATION = sorted(EVERY_READ_OF_THE_CONTRACT | EVERY_WRITE_OF_THE_CONTRAC
 # A response to `HEAD` has no body (RFC 9110, section 9.3.2), so its problem cannot be read.
 OPERATIONS_WITH_A_BODY = [operation for operation in EVERY_OPERATION if operation[0] != HEAD_METHOD]
 HEAD_OPERATIONS = [operation for operation in EVERY_OPERATION if operation[0] == HEAD_METHOD]
-COMMERCE_PATHS = ("/v1/shop/products", "/v1/shop/orders")
+CATALOG_PATH = "/v1/shop/products"
 REPLY_ROUTE = ("POST", "/v1/console/tickets/{ticket_id}/replies")
 SOURCE_ROOT = Path(__file__).parents[2] / "app"
 PATH_PARAMETER = re.compile(r"\{[^}]+\}")
@@ -108,14 +113,14 @@ def test_the_contract_lists_no_write_beyond_sessions_tickets_and_internal_accoun
     assert writes == EVERY_WRITE_OF_THE_CONTRACT
 
 
-def test_no_write_reaches_a_commerce_resource(contract: BaseSchema) -> None:
-    commerce_writes = {
+def test_no_write_reaches_the_product_catalog(contract: BaseSchema) -> None:
+    catalog_writes = {
         path
         for method, path in documented_operations(contract)
-        if method not in READ_METHODS and path.startswith(COMMERCE_PATHS)
+        if method not in READ_METHODS and path.startswith(CATALOG_PATH)
     }
 
-    assert commerce_writes == set()
+    assert catalog_writes == set()
 
 
 def test_only_send_reply_sends_a_reply(worker_database: WorkerDatabase) -> None:

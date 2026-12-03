@@ -8,16 +8,30 @@ nowhere. The tickets have no suggestion, so ai-service is never called.
 
 from dataclasses import dataclass
 from http import HTTPStatus
+from uuid import UUID
 
 import pytest
 
+from app.platform.adapters.database import create_session_factory
+from app.suggestions import SuggestionTicketId
+from app.tickets.adapters.console_store import PostgresTicketLinks
 from tests.integration.application import RunningBackend, session_headers
-from tests.integration.builders import AccountSpec, DatabaseBuilder, TicketSpec
+from tests.integration.builders import (
+    AccountSpec,
+    DatabaseBuilder,
+    SuggestionPartSpec,
+    SuggestionSpec,
+    TicketSpec,
+)
+from tests.integration.database import WorkerDatabase, create_raw_app_engine
 from tests.integration.tickets.console_requests import (
     AUTHORITY_REQUIRED,
     FORBIDDEN,
     INVALID_REQUEST,
+    draft_ready_outcome,
+    ready_analysis,
 )
+from tests.unit.platform.fakes import FAKE_CLOCK_START
 
 pytestmark = pytest.mark.anyio
 
@@ -172,3 +186,60 @@ async def test_a_proposal_with_a_placeholder_is_refused_and_stored_nowhere(
         )
         == "open"
     )
+
+
+async def test_staff_blocked_while_intent_override_pending_or_unavailable_until_cleared(
+    backend: RunningBackend, builder: DatabaseBuilder, worker_database: WorkerDatabase
+) -> None:
+    desk = await build_desk(builder, is_authority_required=True)
+    staff_id = UUID(
+        str(await builder.scalar("SELECT account_id FROM accounts WHERE role = 'staff' LIMIT 1"))
+    )
+    await builder.suggestion(
+        desk.ticket_id,
+        SuggestionSpec(
+            trigger="intent_override",
+            intent_override="track_order",
+            requested_by_account_id=staff_id,
+        ),
+    )
+
+    assert await send_as_staff(backend, desk) == (HTTPStatus.FORBIDDEN, AUTHORITY_REQUIRED)
+
+    await builder.suggestion(
+        desk.ticket_id,
+        SuggestionSpec(
+            part_status="unavailable",
+            reason_code="ai_service_unavailable",
+            job_state="done",
+            trigger="intent_override",
+            intent_override="track_order",
+            requested_by_account_id=staff_id,
+        ),
+    )
+    assert await send_as_staff(backend, desk) == (HTTPStatus.FORBIDDEN, AUTHORITY_REQUIRED)
+
+    await builder.suggestion(
+        desk.ticket_id,
+        SuggestionSpec(
+            job_state="done",
+            trigger="intent_override",
+            intent_override="track_order",
+            requested_by_account_id=staff_id,
+            analysis=SuggestionPartSpec("ready", FAKE_CLOCK_START, result=ready_analysis()),
+            draft=SuggestionPartSpec("draft_ready", FAKE_CLOCK_START, result=draft_ready_outcome()),
+        ),
+    )
+    engine = create_raw_app_engine(worker_database)
+    try:
+        async with create_session_factory(engine)() as session:
+            cleared = await PostgresTicketLinks(session).clear_authority_required(
+                SuggestionTicketId(desk.ticket_id)
+            )
+            await session.commit()
+    finally:
+        await engine.dispose()
+
+    assert cleared is True
+    assert await send_as_staff(backend, desk) == (HTTPStatus.CREATED, None)
+    assert REPLY_TEXT in await shop_view(backend, desk)

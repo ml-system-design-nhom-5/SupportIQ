@@ -4,6 +4,7 @@ The order mappings are the real functions of commerce, which the composition roo
 """
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
@@ -12,7 +13,12 @@ from app.commerce import Money, OrderStatus, RefundStatus, ShipmentStatus
 from app.commerce.api.shop import to_money, to_order_view
 from app.platform import RequestContractError, UnexpectedFailureError
 from app.platform.web import render_json
-from app.suggestions import OrderContext, OrderContextCitation, OrderContextField
+from app.suggestions import (
+    OrderContext,
+    OrderContextCitation,
+    OrderContextField,
+    OrderContextItem,
+)
 from app.tickets.api.console_citation_views import to_citation_view
 from app.tickets.api.console_request_fields import parse_unique_items
 from app.tickets.api.console_suggestion_views import to_pending_suggestion_view
@@ -21,7 +27,12 @@ from tests.unit.suggestions.builders import build_analysis, build_suggestion
 
 ORDER_VIEWS = OrderViewMappers(to_order_view=to_order_view, to_money=to_money)
 CITATION_ID = "c1"
+CONTRACT_CITATION_VALUE_MAX_CHARS = 1_000
 LOCATION = "body.staff_reason_codes"
+SENT_ITEMS = (
+    OrderContextItem("Mini Rechargeable Desktop Fan", 1, "Home & Living", Money(210_000, "VND")),
+    OrderContextItem("Desk Lamp", 2, unit_price=Money(4_250, "USD")),
+)
 SENT_CONTEXT = OrderContext(
     order_status=OrderStatus.DELIVERED,
     placed_at=datetime(2026, 11, 1, 8, 0, tzinfo=UTC),
@@ -33,6 +44,7 @@ SENT_CONTEXT = OrderContext(
     refund_status=RefundStatus.UNDER_REVIEW,
     refund_amount=Money(1_000, "USD"),
     refund_requested_at=datetime(2026, 11, 4, 10, 0, tzinfo=UTC),
+    items=SENT_ITEMS,
 )
 
 
@@ -49,6 +61,10 @@ SENT_CONTEXT = OrderContext(
         (OrderContextField.REFUND_STATUS, "under_review"),
         (OrderContextField.REFUND_AMOUNT, {"amount_minor": 1_000, "currency": "USD"}),
         (OrderContextField.REFUND_REQUESTED_AT, "2026-11-04T10:00:00Z"),
+        (
+            OrderContextField.ORDER_ITEMS,
+            "Mini Rechargeable Desktop Fan x 1 (210,000 VND), Desk Lamp x 2 (42.50 USD)",
+        ),
     ],
 )
 def test_order_citation_carries_the_value_of_its_field_as_it_was_sent(
@@ -104,3 +120,17 @@ def test_repeated_item_is_refused_at_the_location_of_its_array() -> None:
         parse_unique_items(("kb_gap", "other", "kb_gap"), LOCATION)
 
     assert raised.value.locations == (LOCATION,)
+
+
+def test_order_items_citation_truncates_at_contract_limit() -> None:
+    long_items = tuple(
+        OrderContextItem(f"Long Product Name {index}", 1, unit_price=Money(100_000, "VND"))
+        for index in range(50)
+    )
+    context = replace(SENT_CONTEXT, items=long_items)
+    citation = OrderContextCitation(CITATION_ID, OrderContextField.ORDER_ITEMS)
+
+    rendered = json.loads(render_json(to_citation_view(citation, context, ORDER_VIEWS)))
+
+    assert len(rendered["value"]) == CONTRACT_CITATION_VALUE_MAX_CHARS
+    assert rendered["value"].endswith("...")

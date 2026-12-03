@@ -151,3 +151,21 @@ def with_reused_key(new_body: object) -> ChangeCall:
         return replace(call, body=new_body, prior=call)
 
     return change
+
+
+def without_prior(call: Call, _world: World) -> Call:
+    return replace(call, prior=None)
+
+
+def with_unknown_cancellable_order(call: Call, world: World) -> Call:
+    return replace(call, path=call.path.replace(world.cancellable_order_id, "ORD-99999"))
+
+
+def with_non_cancellable_order(call: Call, world: World) -> Call:
+    return replace(call, path=call.path.replace(world.cancellable_order_id, world.order_id))
+
+
+def with_key_reused_on_another_order(call: Call, world: World) -> Call:
+    return replace(
+        call, path=call.path.replace(world.cancellable_order_id, world.order_id), prior=call
+    )

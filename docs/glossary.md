@@ -1,6 +1,6 @@
 # Glossary
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-29
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-02
 
 The canonical meaning of every domain term. Code, contracts, docs, and UI use these terms exactly. Add a term here in the same PR that introduces it.
 
@@ -15,6 +15,7 @@ The canonical meaning of every domain term. Code, contracts, docs, and UI use th
 | Audit log | The insert-only record in `backend` of every pseudonymization outcome, suggestion outcome, staff decision, reply, proposal, escalation, admin change, account creation, password change, and password reset, with who, what, and when. The source for reports and for reconstructing a suggestion (NFR-09). | audit store, logs (telemetry is separate) |
 | Authority flag | The field `is_authority_required`, which holds the ticket property Authority required. | — |
 | Authority required | A ticket property that becomes true once any suggestion for the ticket carries the reason code `requires_authority` (refund decisions, transaction disputes, policy exceptions, legal claims, suspected fraud; FR-06, ESC-03). It is never cleared, and only a manager can send the reply. Defined in the [contracts v1 design](design/contracts-v1.md#authority-rule-fr-06). | — |
+| Cart | A signed-in customer's persistent list of simulated catalog products stored in PostgreSQL before placing a simulated demo order ([ADR-0038](decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md)). | basket |
 | Citation | A link from a draft segment to its source: one KB document version with the supporting snippet, or one field of the order context, called an order citation ([ADR-0014](decisions/0014-citations-to-order-context.md)). | reference, source link |
 | Component | One of `frontend`, `backend`, or `ai-service` ([ADR-0001](decisions/0001-system-architecture.md)). | — |
 | Contract | The versioned API or data agreement between components, stored in `contracts/`. | — |
@@ -45,7 +46,7 @@ The canonical meaning of every domain term. Code, contracts, docs, and UI use th
 | Pinned file | `eval/releases/pinned-release.txt`: the release ID of the release that the local run and the Modal deploy take by default, and the size of its release archive. Only `pack-release --pin` writes it, and it is committed only after the archive is on GitHub ([ADR-0030](decisions/0030-release-archives-and-the-modal-function-of-ai-service.md#release-archives)). The newest release is the one that it names, never GitHub's latest release. | latest release |
 | Placeholder | Text that stands in for a personal-data value: a pseudonym or a mask. Every placeholder matches one regular expression defined in [ADR-0010](decisions/0010-pseudonymization-and-egress-control.md#placeholder-syntax). The word keeps its ordinary meaning only for dummy values in settings files such as `.env.example`; anywhere else, use it only in this sense. | token |
 | Pre-send check | The last step of pseudonymization in `backend`: it reads the pseudonymized text and fails closed when a value of the pseudonym map or a known value is left outside a placeholder, or a residue of a value is left beside one. Defined in [ADR-0029](decisions/0029-rule-based-detectors-and-a-pre-send-check.md) and the [personal-data leak fixes design](design/personal-data-leak-fixes.md#layer-2-the-pre-send-check). | egress check (egress control is the allow-list of hosts) |
-| Product | A simulated item in the read-only shop catalog ([ADR-0013](decisions/0013-shop-demo-with-read-only-catalog.md)). | item |
+| Product | A simulated item in the shop catalog with local product artwork ([ADR-0038](decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md)). | item |
 | Provenance | Everything needed to reconstruct a suggestion: inputs, release and asset versions, and outputs. | — |
 | Pseudonym | A numbered placeholder, such as `[ORDER_ID_1]`, that `backend` writes over a personal-data value. Only `backend` can restore it ([ADR-0010](decisions/0010-pseudonymization-and-egress-control.md)). | token |
 | Pseudonym map | The per-ticket mapping from each pseudonym to its original value, stored only in `backend` and read only by its pseudonymization module. | token vault |

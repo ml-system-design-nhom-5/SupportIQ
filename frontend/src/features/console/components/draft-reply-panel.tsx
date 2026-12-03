@@ -17,12 +17,14 @@ import {
   WarningList,
 } from "@/design-system";
 import { assertNever } from "@/features/backend-requests";
+import type { SuggestionRequests } from "@/features/console/api/use-create-suggestion";
 import { type CitationContext, CitedDraft } from "@/features/console/components/cited-draft";
 import { DraftModeActions } from "@/features/console/components/draft-mode-actions";
 import {
   DraftPanelHeader,
   getDraftPanelTitle,
 } from "@/features/console/components/draft-panel-header";
+import { FailureViewBanner } from "@/features/console/components/failure-view-banner";
 import { RejectionReasons } from "@/features/console/components/rejection-reasons";
 import { ReplyActionBar } from "@/features/console/components/reply-action-bar";
 import { ReplyEditorSection } from "@/features/console/components/reply-editor-section";
@@ -37,6 +39,16 @@ import {
   startEditing,
   toggleReasonCode,
 } from "@/features/console/model/reply-composer";
+import { describeSuggestionFailure } from "@/features/console/model/suggestion-failure";
+
+/** What the ready draft panel needs for Retry draft. */
+export type DraftAiRequests = Pick<
+  SuggestionRequests,
+  "retryDraft" | "isSending" | "retryDraftFailure"
+> & {
+  /** True when `backend` allows Retry draft (`retry_draft`). */
+  readonly canRetryDraft: boolean;
+};
 
 /** What a draft needs: its warnings, its time, and its citations. */
 export type DraftContext = {
@@ -51,17 +63,27 @@ type DraftReplyPanelProps = {
   readonly composer: ReplyComposer;
   readonly draft: ReadyDraft;
   readonly context: DraftContext;
+  readonly aiRequests?: DraftAiRequests;
 };
 
 /**
  * Render the reply area of a ready draft.
  *
- * @param props - The composer, the draft, and what the draft needs.
+ * @param props - The composer, the draft, what the draft needs, and Retry draft requests.
  * @returns The panel with its action bar.
  */
-export function DraftReplyPanel({ composer, draft, context }: DraftReplyPanelProps) {
+export function DraftReplyPanel({ composer, draft, context, aiRequests }: DraftReplyPanelProps) {
   const { state, change } = composer;
   const isRejected = state.draftMode === "rejecting";
+  const retryDraftAction =
+    aiRequests?.canRetryDraft === true
+      ? {
+          retryDraft: {
+            isPending: aiRequests.isSending,
+            onRetry: aiRequests.retryDraft,
+          },
+        }
+      : {};
   return (
     <Panel
       density="compact"
@@ -75,6 +97,13 @@ export function DraftReplyPanel({ composer, draft, context }: DraftReplyPanelPro
         <DraftWarnings composer={composer} warnings={context.warnings} />
       )}
       <DraftBody composer={composer} draft={draft} context={context} />
+      {aiRequests?.retryDraftFailure === undefined ? null : (
+        <PanelSection>
+          <FailureViewBanner
+            failure={describeSuggestionFailure(aiRequests.retryDraftFailure, "retry_draft")}
+          />
+        </PanelSection>
+      )}
       <ReplyActionBar
         composer={composer}
         actions={
@@ -92,6 +121,7 @@ export function DraftReplyPanel({ composer, draft, context }: DraftReplyPanelPro
                 change(rejectDraft);
               },
             }}
+            {...retryDraftAction}
           />
         }
       />

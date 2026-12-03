@@ -48,11 +48,11 @@ class NewShopTicket:
     """What a customer sends to create a ticket.
 
     Attributes:
-        order_id: The order that the message is about, as the request sent it.
+        order_id: The order that the message is about, or None for a general question.
         message: The message, exactly as written.
     """
 
-    order_id: OrderId
+    order_id: OrderId | None
     message: str
 
 
@@ -90,14 +90,14 @@ class ShopTicket:
     """A customer's ticket, as the shop shows it. It holds no AI output (ADR-0013).
 
     Attributes:
-        order_id: The order that the ticket is about.
+        order_id: The order that the ticket is about, or None for a general question.
         message: The customer's message, exactly as written.
         created_at: When the customer sent the message.
         reply: The reply, once staff sent it.
     """
 
     ticket_id: TicketId
-    order_id: OrderId
+    order_id: OrderId | None
     message: str
     created_at: datetime
     reply: ShopReply | None = None
@@ -127,14 +127,15 @@ class TicketPage:
     next_position: TicketPosition | None
 
 
-def build_new_shop_ticket(order_id: str, message: str) -> NewShopTicket:
+def build_new_shop_ticket(order_id: str | None, message: str) -> NewShopTicket:
     """Check what a customer sent, without changing it.
 
     An `order_id` that cannot be stored names no order, so the use case answers it like any
-    unknown order. A message that cannot be stored would be lost, so it is an invalid request.
+    unknown order. Absence of `order_id` records a general support question (ADR-0041). A
+    message that cannot be stored would be lost, so it is an invalid request.
 
     Args:
-        order_id: The order, as the request sent it.
+        order_id: The order, or None for a general question.
         message: The message, as the request sent it.
 
     Raises:
@@ -142,4 +143,4 @@ def build_new_shop_ticket(order_id: str, message: str) -> NewShopTicket:
     """
     if not is_storable_text(message):
         raise RequestContractError((_MESSAGE_LOCATION,))
-    return NewShopTicket(OrderId(order_id), message)
+    return NewShopTicket(None if order_id is None else OrderId(order_id), message)

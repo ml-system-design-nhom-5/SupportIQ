@@ -1,0 +1,10 @@
+{
+  "summary": "The shopping cart is empty",
+  "value": {
+    "type": "urn:supportiq:problem:invalid-request",
+    "title": "Invalid request",
+    "status": 422,
+    "detail": "Add at least one item to your cart before placing a demo order.",
+    "trace_id": "19f8e7d6c5b4a39281706f5e4d3c2b1a"
+  }
+}

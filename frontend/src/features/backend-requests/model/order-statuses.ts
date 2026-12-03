@@ -4,7 +4,12 @@
  * mapped once, here; a value that this version does not know becomes `unknown`, which has a
  * neutral presentation (CON-22, TS-15).
  */
-import type { OrderStatusName, RefundStatusName, ShipmentStatusName } from "@/design-system";
+import type {
+  OrderStatusName,
+  PaymentStatusName,
+  RefundStatusName,
+  ShipmentStatusName,
+} from "@/design-system";
 
 const orderStatuses: ReadonlySet<string> = new Set([
   "placed",
@@ -12,6 +17,8 @@ const orderStatuses: ReadonlySet<string> = new Set([
   "shipped",
   "delivered",
   "cancelled",
+  "returned",
+  "payment_failed",
 ]);
 
 const shipmentStatuses: ReadonlySet<string> = new Set([
@@ -24,10 +31,18 @@ const shipmentStatuses: ReadonlySet<string> = new Set([
 
 const refundStatuses: ReadonlySet<string> = new Set([
   "requested",
+  "processing",
   "under_review",
   "approved",
   "rejected",
   "paid",
+]);
+
+const paymentStatuses: ReadonlySet<string> = new Set([
+  "captured",
+  "pending_cod",
+  "refund_processing",
+  "failed_reconciling",
 ]);
 
 /**
@@ -61,6 +76,16 @@ export function toRefundStatus(value: string): Exclude<RefundStatusName, "none">
 }
 
 /**
+ * Map a simulated payment status.
+ *
+ * @param value - The `payment_status` from `backend`.
+ * @returns The status, or `unknown` for a value this version does not know (CON-22).
+ */
+export function toPaymentStatus(value: string): PaymentStatusName {
+  return isPaymentStatus(value) ? value : "unknown";
+}
+
+/**
  * Tell whether a value is a known order status.
  *
  * @param value - The `order_status` from `backend`.
@@ -88,4 +113,14 @@ function isShipmentStatus(value: string): value is Exclude<ShipmentStatusName, "
  */
 function isRefundStatus(value: string): value is Exclude<RefundStatusName, "unknown" | "none"> {
   return refundStatuses.has(value);
+}
+
+/**
+ * Tell whether a value is a known payment status.
+ *
+ * @param value - The `payment_status` from `backend`.
+ * @returns True for a value of the contract's `PaymentStatus`.
+ */
+function isPaymentStatus(value: string): value is Exclude<PaymentStatusName, "unknown"> {
+  return paymentStatuses.has(value);
 }

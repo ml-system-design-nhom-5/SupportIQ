@@ -20,6 +20,7 @@ const meta = {
     category: "Audio",
     price: { amountMinor: 8900, currency: "USD" },
     href: "/shop/products/PRD-1002",
+    imagePath: "/images/products/sony-earbuds.svg",
   },
 } satisfies Meta<typeof ProductCard>;
 

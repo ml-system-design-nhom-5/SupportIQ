@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-labelledby="title-mx-master-mouse">
+  <title id="title-mx-master-mouse">MX Master 3S Wireless Ergonomic Mouse</title>
+  <defs>
+    <linearGradient id="bg-mouse" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f3f5f8" />
+      <stop offset="100%" stop-color="#e2e6ee" />
+    </linearGradient>
+    <linearGradient id="mouse-shell" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#475569" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+  </defs>
+  <rect width="320" height="240" fill="url(#bg-mouse)" />
+  <path d="M112 132 C104 92, 128 60, 162 60 C198 60, 214 96, 208 140 C202 174, 178 188, 154 188 C126 188, 118 164, 112 132 Z" fill="url(#mouse-shell)" />
+  <path d="M162 60 L162 110 M116 108 Q162 116 208 108" fill="none" stroke="#94a3b8" stroke-width="2" />
+  <rect x="157" y="74" width="10" height="24" rx="5" fill="#cbd5e1" />
+  <rect x="113" y="120" width="8" height="22" rx="4" fill="#94a3b8" />
+</svg>

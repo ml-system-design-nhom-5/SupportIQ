@@ -8,6 +8,7 @@
         "name": "Desk lamp",
         "description": "An adjustable desk lamp with a warm light.",
         "category": "Home office",
+        "image_path": "/images/products/desktop-fan.svg",
         "price": {
           "amount_minor": 2450,
           "currency": "USD"
@@ -18,6 +19,7 @@
         "name": "Notebook set",
         "description": "Three lined notebooks in A5 format.",
         "category": "Stationery",
+        "image_path": "/images/products/laptop-backpack.svg",
         "price": {
           "amount_minor": 900,
           "currency": "USD"

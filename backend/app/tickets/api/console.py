@@ -27,8 +27,13 @@ from app.platform.web import (
     stored_json_response,
 )
 from app.suggestions import (
+    ConflictingSuggestionRequestError,
     CreateSuggestion,
     IntentLabel,
+    RequestedDraftRetry,
+    RequestedFailedRetry,
+    RequestedIntentOverride,
+    RequestedSuggestion,
     Suggestion,
     SuggestionTicketId,
 )
@@ -162,8 +167,18 @@ def _add_suggestion_route(router: APIRouter, routes: ConsoleTicketRoutes) -> Non
         support = use_case.authorize(session.principal)
         key = parse_idempotency_key(request.headers.get(IDEMPOTENCY_KEY_HEADER))
         body = await parse_json_body(request, CreateSuggestionRequest)
-        override = (
-            None if body.intent_override is MISSING else IntentLabel(body.intent_override.value)
+        stored = await use_case.execute(
+            support, SuggestionTicketId(ticket_id), _parse_requested_suggestion(body), key
         )
-        stored = await use_case.execute(support, SuggestionTicketId(ticket_id), override, key)
         return stored_json_response(stored.status_code, stored.body)
+
+
+def _parse_requested_suggestion(body: CreateSuggestionRequest) -> RequestedSuggestion:
+    is_draft_retry = body.is_draft_retry is True
+    if body.intent_override is not MISSING:
+        if is_draft_retry:
+            raise ConflictingSuggestionRequestError
+        return RequestedIntentOverride(IntentLabel(body.intent_override.value))
+    if is_draft_retry:
+        return RequestedDraftRetry()
+    return RequestedFailedRetry()

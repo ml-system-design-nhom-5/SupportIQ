@@ -157,7 +157,7 @@ async def test_invalid_message_returns_422_at_its_location_and_creates_nothing(
         b"not json",
         b"[]",
         b'{"order_id": "ORD-20901"}',
-        b'{"message": "Hi"}',
+        b'{"order_id": null, "message": "Hi"}',
         b'{"order_id": "", "message": "Hi"}',
         b'{"order_id": 20901, "message": "Hi"}',
         b'{"order_id": "ORD-20901", "message": 7}',
@@ -173,6 +173,37 @@ async def test_body_outside_the_contract_returns_422(
     )
 
     assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
+
+
+async def test_general_question_without_order_id_returns_201_and_omits_order_id(
+    backend: RunningBackend, builder: DatabaseBuilder, headers: dict[str, str]
+) -> None:
+    response = await backend.client.post(
+        TICKETS,
+        json={"message": MESSAGE},
+        headers={**headers, "Idempotency-Key": KEY},
+    )
+
+    assert response.status_code == HTTPStatus.CREATED
+    assert response.json() == {
+        "ticket_id": "TCK-1001",
+        "message": MESSAGE,
+        "created_at": "2026-11-05T09:00:00Z",
+        "customer_status": "received",
+    }
+    assert await builder.scalar("SELECT order_id IS NULL FROM tickets") is True
+
+
+async def test_general_question_key_cannot_be_reused_with_an_order_id(
+    backend: RunningBackend, headers: dict[str, str], order_id: str
+) -> None:
+    await backend.client.post(
+        TICKETS, json={"message": MESSAGE}, headers={**headers, "Idempotency-Key": KEY}
+    )
+
+    conflict = await create_ticket(backend.client, headers, order_id, key=KEY)
+
+    assert conflict.status_code == HTTPStatus.CONFLICT
 
 
 @pytest.mark.parametrize("key_headers", [{}, {"Idempotency-Key": "not-a-uuid"}])

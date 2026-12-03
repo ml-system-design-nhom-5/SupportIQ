@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createShopTicketRoute,
   getCurrentSessionRoute,
+  getShopCartRoute,
   getShopOrderRoute,
   listShopTicketsRoute,
 } from "@/test/backend-routes";
@@ -19,6 +20,7 @@ describe("a hidden tab (ERR-13)", () => {
   it("finishes the retries of a send, so the write never waits for the person to return", async () => {
     const backend = createFakeBackend();
     backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+    backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
     backend.answer(getShopOrderRoute, exampleAnswer(200, "getShopOrder", "refund-under-review"));
     backend.answer(listShopTicketsRoute, exampleAnswer(200, "listShopTickets", "last-page"));
     backend.answer(
@@ -64,6 +66,7 @@ describe("a browser that reports that it is offline (shop UI design, States)", (
   it("shows a failed send at once, keeps the text, and never sends it later", async () => {
     const backend = createFakeBackend();
     backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", "customer"));
+    backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
     backend.answer(getShopOrderRoute, exampleAnswer(200, "getShopOrder", "refund-under-review"));
     backend.answer(listShopTicketsRoute, exampleAnswer(200, "listShopTickets", "last-page"));
     backend.answer(createShopTicketRoute, { kind: "network_error" });

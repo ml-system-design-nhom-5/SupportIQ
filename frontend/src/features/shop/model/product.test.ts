@@ -12,6 +12,7 @@ describe("toProduct", () => {
       name: "Wireless headphones",
       description: "Over-ear headphones with a 30-hour battery.",
       category: "Audio",
+      imagePath: "/images/products/sony-earbuds.svg",
       price: { amountMinor: 8900, currency: "USD" },
     });
   });

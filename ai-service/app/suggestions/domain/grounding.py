@@ -33,7 +33,8 @@ _PARAGRAPH_BREAK = re.compile(r"\n\s*\n")
 # A statement that needs a source: an amount, a period, or a term of refunds, returns, fees,
 # or warranties (the pattern of `main`).
 _FACTUAL_COMMITMENT = re.compile(
-    r"(\$\s*\d+|\b\d+\s*(days?|business days?|hours?|weeks?|months?)\b"
+    r"(\$\s*\d+|\b\d+(?:[,.]\d+)*\s*(?:VND|USD|EUR|GBP|SGD)\b"
+    r"|\b\d+\s*(days?|business days?|hours?|weeks?|months?)\b"
     r"|\b(refund|refunded|refunds|return window|fee|fees|warranty)\b)",
     re.IGNORECASE,
 )
@@ -119,13 +120,18 @@ def _segment(
         if too_long or _FACTUAL_COMMITMENT.search(text):
             raise DraftCheckError(GROUNDING_FAILED)
     facts = [source for key in ids if isinstance(source := sources[key], OrderFact)]
-    if not all(_states_value(text, fact.value) for fact in facts):
+    if not all(_states_fact(text, fact) for fact in facts):
         raise DraftCheckError(GROUNDING_FAILED)
     if facts and len(facts) == len(ids) and _POLICY_CLAIM.search(text):
         raise DraftCheckError(GROUNDING_FAILED)
     return DraftSegment(
         segment_id=f"segment-{index + 1}", paragraph_index=index, text=text, citation_ids=ids
     )
+
+
+def _states_fact(text: str, fact: OrderFact) -> bool:
+    candidates = fact.grounding_values or (fact.value,)
+    return any(_states_value(text, candidate) for candidate in candidates)
 
 
 def _states_value(text: str, value: str) -> bool:

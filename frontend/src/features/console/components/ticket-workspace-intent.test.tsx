@@ -68,6 +68,7 @@ function SuggestionButtons({ workspace }: { readonly workspace: TicketWorkspace 
   return (
     <>
       <Button onClick={requests.retry}>Try AI again</Button>
+      <Button onClick={requests.retryDraft}>Retry draft</Button>
       <Button
         onClick={() => {
           requests.correctIntent("request_refund");
@@ -308,6 +309,30 @@ describe("Retrying the AI (UI-26)", () => {
     const { user, backend } = renderSuggestionButtons("draft-ready");
 
     await user.click(screen.getByRole("button", { name: "Try AI again" }));
+    await user.click(screen.getByRole("button", { name: "Use Request refund" }));
+
+    await readSuggestionKeys(backend, 1);
+    expect(backend.requestsTo(createSuggestionRoute)[0]?.body).toEqual({
+      intent_override: "request_refund",
+    });
+  });
+});
+
+describe("Retrying a ready draft", () => {
+  it("sends createSuggestion with is_draft_retry and an Idempotency-Key", async () => {
+    const { user, backend } = renderSuggestionButtons("order-items");
+
+    await user.click(screen.getByRole("button", { name: "Retry draft" }));
+
+    const [key] = await readSuggestionKeys(backend, 1);
+    expect(backend.requestsTo(createSuggestionRoute)[0]?.body).toEqual({ is_draft_retry: true });
+    expect(key).toMatch(idempotencyKeyPattern);
+  });
+
+  it("sends nothing for Retry draft without retry_draft in allowed_actions", async () => {
+    const { user, backend } = renderSuggestionButtons("draft-ready");
+
+    await user.click(screen.getByRole("button", { name: "Retry draft" }));
     await user.click(screen.getByRole("button", { name: "Use Request refund" }));
 
     await readSuggestionKeys(backend, 1);

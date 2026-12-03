@@ -1,12 +1,14 @@
 openapi: 3.1.0
 info:
   title: SupportIQ ai-service API
-  version: 1.0.0
+  version: 1.1.0
   description: |
     The contract between `backend` and `ai-service`: intent analysis, drafting with citations,
     KB document versions, and the versions of the loaded release. Version 1.0.0 is contract PR 1
-    of the [contracts v1 design](../docs/design/contracts-v1.md) (revision 2). `backend` is the
-    only consumer; `frontend` never calls `ai-service`.
+    of the [contracts v1 design](../docs/design/contracts-v1.md) (revision 2). Version 1.1.0 adds
+    non-identifying product line summaries (`OrderContext.items`) and `OrderContextField.order_items`
+    per [ADR-0039](../docs/decisions/0039-product-order-context-and-money-grounding.md). `backend`
+    is the only consumer; `frontend` never calls `ai-service`.
 
     ## Responsibility
 
@@ -496,8 +498,9 @@ components:
         order_context:
           $ref: '#/components/schemas/OrderContext'
           description: >-
-            The allow-listed facts of the ticket's order. Absent when the ticket has no order,
-            such as an imported ticket. Data class: Confidential.
+            The allow-listed facts of the ticket's order, including optional non-identifying product
+            lines (`items`, ADR-0039). Absent when the ticket has no order, such as an imported
+            ticket. Data class: Confidential.
         as_of:
           $ref: '#/components/schemas/Timestamp'
           description: >-

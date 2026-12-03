@@ -43,21 +43,25 @@ describe("ProductCardSkeleton", () => {
 });
 
 describe("ProductDetails", () => {
-  it("shows the name as the page heading, the price, the description, and the no-cart note", () => {
+  it("shows the name as the page heading, price, description, image, and optional actions", () => {
     renderUi(
       <ProductDetails
         name="Wireless headphones"
         category="Audio"
         price={{ amountMinor: 8900, currency: "USD" }}
         description="Over-ear headphones with a 30-hour battery."
+        imagePath="/images/products/sony-earbuds.svg"
+        actions={<button type="button">Add to cart</button>}
       />,
     );
 
     expect(screen.getByRole("heading", { level: 1, name: "Wireless headphones" })).toBeVisible();
     expect(screen.getByText("$89.00")).toBeVisible();
     expect(screen.getByText("Over-ear headphones with a 30-hour battery.")).toBeVisible();
-    expect(
-      screen.getByText("The demo shop has no cart. Questions about an order go through My orders."),
-    ).toBeVisible();
+    expect(screen.getByRole("img", { name: "Wireless headphones" })).toHaveAttribute(
+      "src",
+      "/images/products/sony-earbuds.svg",
+    );
+    expect(screen.getByRole("button", { name: "Add to cart" })).toBeVisible();
   });
 });

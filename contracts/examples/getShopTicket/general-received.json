@@ -1,0 +1,9 @@
+{
+  "summary": "A general ticket without an attached order or reply yet",
+  "value": {
+    "ticket_id": "TCK-1045",
+    "message": "What is your return window for unopened electronics?",
+    "created_at": "2026-12-03T09:10:00Z",
+    "customer_status": "received"
+  }
+}

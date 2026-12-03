@@ -17,7 +17,7 @@ const FIRST_ERROR_STATUS = 400;
 export const noContentAnswer: FakeAnswer = { kind: "no_content", status: NO_CONTENT_STATUS };
 
 /** An HTTP method of the backend contract. */
-export type FakeMethod = "GET" | "POST" | "DELETE";
+export type FakeMethod = "GET" | "POST" | "PUT" | "DELETE";
 
 /** Which requests an answer is for: a method and an exact path, or a path pattern. */
 export type FakeRoute = {

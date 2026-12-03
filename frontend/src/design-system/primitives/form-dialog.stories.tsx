@@ -55,4 +55,10 @@ export const MutedDescriptionWithSubmitIcon: Story = {
     ),
   },
 };
-export const Pending: Story = { args: { isPending: true } };
+export const Pending: Story = {
+  args: {
+    text: { title: "Ask a question", submitLabel: "Send question", pendingLabel: "Sending…" },
+    isPending: true,
+  },
+};
+export const SubmitDisabled: Story = { args: { isSubmitDisabled: true } };

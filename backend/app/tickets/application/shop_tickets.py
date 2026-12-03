@@ -10,6 +10,7 @@ from app.accounts import (
 )
 from app.commerce import CommerceGateway, OrderId, OrderNotFoundError
 from app.idempotency import (
+    CanonicalValue,
     IdempotencyGuard,
     IdempotencyKey,
     IdempotencyStore,
@@ -147,18 +148,23 @@ class CreateShopTicket:
     async def _create(
         self, customer: CustomerPrincipal, ticket: NewShopTicket, key: IdempotencyKey
     ) -> StoredResponse:
+        request_fields: dict[str, CanonicalValue] = {"message": ticket.message}
+        if ticket.order_id is not None:
+            request_fields["order_id"] = ticket.order_id
         request = build_idempotent_request(
             RequesterId(customer.account_id),
             OperationId.CREATE_SHOP_TICKET,
             key,
-            {"order_id": ticket.order_id, "message": ticket.message},
+            request_fields,
         )
         async with self._transactions.begin() as transaction:
             stores = transaction.stores
             claim = await self._ports.guard.claim(stores.idempotency, request)
             if isinstance(claim, RepeatedRequest):
                 return claim.response
-            if not await stores.orders.is_order_of_customer(customer.customer_id, ticket.order_id):
+            if ticket.order_id is not None and not await stores.orders.is_order_of_customer(
+                customer.customer_id, ticket.order_id
+            ):
                 raise OrderNotFoundError
             created_at = self._ports.clock.now()
             ticket_id = await stores.tickets.insert_shop_ticket(

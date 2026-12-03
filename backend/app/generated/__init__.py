@@ -50,13 +50,14 @@ class Type(StrEnum):
     urn_supportiq_problem_invalid_ticket_state = "urn:supportiq:problem:invalid-ticket-state"
     urn_supportiq_problem_suggestion_pending = "urn:supportiq:problem:suggestion-pending"
     urn_supportiq_problem_suggestion_superseded = "urn:supportiq:problem:suggestion-superseded"
+    urn_supportiq_problem_order_not_cancellable = "urn:supportiq:problem:order-not-cancellable"
 
 
 class ProblemDetails(BaseModel):
     type: Annotated[
         Type,
         Field(
-            description="The problem type, from the registry in the contracts v1 design (`urn:supportiq:problem:` and a kebab-case name). Each value has one meaning: `invalid-request`: the request is malformed or breaks a documented rule; `unauthenticated`: there is no valid session, or the credentials were not accepted; `forbidden`: the caller's role may not perform the operation, or the `Origin` check failed; `not-found`: the resource does not exist, or the caller may not know about it; `idempotency-key-reused`: the `Idempotency-Key` was used before with a different body or different path parameters; `login-name-taken`: the login name that the request composes is already an account's login name; `not-ready`: the provider cannot serve the request now, for example because its database is unavailable or a timeout fired; `internal-error`: an unexpected failure in the provider; `authority-required`: staff tried to send the reply of a ticket that requires authority, which only a manager may send (FR-06); `invalid-ticket-state`: the operation is not allowed in the ticket's current state; `suggestion-pending`: a part of the ticket's current suggestion is still pending; `suggestion-superseded`: the request names a suggestion that is no longer the ticket's current suggestion. Consumers map an unknown value to a generic technical failure (CON-22). Data class: Internal."
+            description="The problem type, from the registry in the contracts v1 design (`urn:supportiq:problem:` and a kebab-case name). Each value has one meaning: `invalid-request`: the request is malformed or breaks a documented rule; `unauthenticated`: there is no valid session, or the credentials were not accepted; `forbidden`: the caller's role may not perform the operation, or the `Origin` check failed; `not-found`: the resource does not exist, or the caller may not know about it; `idempotency-key-reused`: the `Idempotency-Key` was used before with a different body or different path parameters; `login-name-taken`: the login name that the request composes is already an account's login name; `not-ready`: the provider cannot serve the request now, for example because its database is unavailable or a timeout fired; `internal-error`: an unexpected failure in the provider; `authority-required`: staff tried to send the reply of a ticket that requires authority, which only a manager may send (FR-06); `invalid-ticket-state`: the operation is not allowed in the ticket's current state; `suggestion-pending`: a part of the ticket's current suggestion is still pending; `suggestion-superseded`: the request names a suggestion that is no longer the ticket's current suggestion; `order-not-cancellable`: the order cannot be cancelled in its current state. Consumers map an unknown value to a generic technical failure (CON-22). Data class: Internal."
         ),
     ]
     title: Annotated[
@@ -96,6 +97,8 @@ class OrderStatus(StrEnum):
     shipped = "shipped"
     delivered = "delivered"
     cancelled = "cancelled"
+    returned = "returned"
+    payment_failed = "payment_failed"
 
 
 class ShipmentStatus(StrEnum):
@@ -108,6 +111,7 @@ class ShipmentStatus(StrEnum):
 
 class RefundStatus(StrEnum):
     requested = "requested"
+    processing = "processing"
     under_review = "under_review"
     approved = "approved"
     rejected = "rejected"
@@ -287,6 +291,7 @@ class OrderContextField(StrEnum):
     refund_status = "refund_status"
     refund_amount = "refund_amount"
     refund_requested_at = "refund_requested_at"
+    order_items = "order_items"
 
 
 class DocumentValidity(StrEnum):
@@ -505,26 +510,47 @@ class SessionView(BaseModel):
     ]
 
 
-class ShopOrderLine(BaseModel):
-    product_id: Annotated[
-        str,
-        Field(
-            description="The catalog product of the line, which `getShopProduct` returns (CON-15). Data class: Confidential, because it tells what the customer bought.",
-            min_length=1,
-        ),
-    ]
-    product_name: Annotated[
-        str,
-        Field(
-            description="The name of that product, as `ShopProductView.name` holds it. Data class: Confidential, because it tells what the customer bought.",
-            min_length=1,
-        ),
-    ]
+class PaymentStatus(StrEnum):
+    captured = "captured"
+    pending_cod = "pending_cod"
+    refund_processing = "refund_processing"
+    failed_reconciling = "failed_reconciling"
+
+
+class DemoPaymentMethod(StrEnum):
+    COD__Cash_on_Delivery_ = "COD (Cash on Delivery)"
+    MoMo_E_Wallet = "MoMo E-Wallet"
+    ZaloPay_E_Wallet = "ZaloPay E-Wallet"
+    VNPay_QR_Gateway = "VNPay-QR Gateway"
+    Napas_ATM_Card = "Napas ATM Card"
+    Visa_Credit_Card___8892_ = "Visa Credit Card (*8892)"
+    Mastercard_Credit_Card___1244_ = "Mastercard Credit Card (*1244)"
+    Tiki_Coins = "Tiki Coins"
+    Kredivo_Buy_Now_Pay_Later = "Kredivo Buy Now Pay Later"
+
+
+class UpsertShopCartItemRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
     quantity: Annotated[
         int,
         Field(
-            description="The number of units of the product in the line. Data class: Confidential.",
+            description="The desired quantity of this product in the cart, from 1 to 99. Data class: Confidential.",
             ge=1,
+            le=99,
+        ),
+    ]
+
+
+class CreateShopOrderRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    payment_method: Annotated[
+        DemoPaymentMethod,
+        Field(
+            description="The simulated payment method label to record on the demo order. Data class: Confidential."
         ),
     ]
 
@@ -709,6 +735,7 @@ class TicketAction(StrEnum):
     escalate = "escalate"
     correct_intent = "correct_intent"
     retry_suggestion = "retry_suggestion"
+    retry_draft = "retry_draft"
 
 
 class SuggestionTrigger(StrEnum):
@@ -716,6 +743,7 @@ class SuggestionTrigger(StrEnum):
     intent_override = "intent_override"
     kb_version_changed = "kb_version_changed"
     retry = "retry"
+    retry_draft = "retry_draft"
 
 
 class StaffMemberView(BaseModel):
@@ -818,6 +846,17 @@ class DraftStatus3(StrEnum):
 
 class DraftStatus4(StrEnum):
     unavailable = "unavailable"
+
+
+class OrderItemsSummary(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="A formatted summary string of the non-identifying order items sent in `OrderContext.items` (ADR-0039). Data class: Confidential.",
+            max_length=5000,
+            min_length=1,
+        ),
+    ]
 
 
 class ReplyBasis(StrEnum):
@@ -1280,8 +1319,90 @@ class ShopProductView(BaseModel):
             min_length=1,
         ),
     ]
+    image_path: Annotated[
+        str,
+        Field(
+            description="The relative same-origin path of the local static product illustration under `frontend/public/`. Data class: Public.",
+            pattern="^/images/products/[a-z0-9-]+\\.(svg|webp|png)$",
+        ),
+    ]
     price: Annotated[
         Money, Field(description="The price of one unit of the product. Data class: Public.")
+    ]
+
+
+class ShopCartItemView(BaseModel):
+    product_id: Annotated[
+        str,
+        Field(
+            description="The catalog product identifier (CON-15). Data class: Confidential.",
+            min_length=1,
+        ),
+    ]
+    name: Annotated[
+        str, Field(description="The product name. Data class: Confidential.", min_length=1)
+    ]
+    image_path: Annotated[
+        str,
+        Field(
+            description="The relative same-origin path of the local static product illustration. Data class: Public.",
+            pattern="^/images/products/[a-z0-9-]+\\.(svg|webp|png)$",
+        ),
+    ]
+    unit_price: Annotated[
+        Money, Field(description="The unit price of the product. Data class: Confidential.")
+    ]
+    quantity: Annotated[
+        int,
+        Field(
+            description="The number of units in the cart. Data class: Confidential.", ge=1, le=99
+        ),
+    ]
+    line_total: Annotated[
+        Money,
+        Field(
+            description="`unit_price` multiplied by `quantity`, in the same currency. Data class: Confidential."
+        ),
+    ]
+
+
+class ShopCartView(BaseModel):
+    items: Annotated[
+        list[ShopCartItemView],
+        Field(
+            description="The products currently in the cart, ordered by insertion time ascending, at most 50 distinct products. Data class: Confidential.",
+            max_length=50,
+        ),
+    ]
+    item_count: Annotated[
+        int,
+        Field(
+            description="The sum of `quantity` across every line in the cart. Data class: Confidential.",
+            ge=0,
+        ),
+    ]
+    subtotal: Annotated[
+        Money,
+        Field(
+            description="The sum of `line_total` across every item in the cart. Data class: Confidential."
+        ),
+    ]
+
+
+class ShipmentTimelineEvent(BaseModel):
+    occurred_at: Annotated[
+        str,
+        Field(
+            description="When the carrier recorded this tracking update, in UTC. Data class: Confidential."
+        ),
+    ]
+    status_text: Annotated[
+        str,
+        Field(
+            description="The carrier tracking description shown for this step. Data class: Confidential.",
+            max_length=300,
+            min_length=1,
+        ),
     ]
 
 
@@ -1297,6 +1418,43 @@ class ShopProductPage(BaseModel):
         Cursor | MISSING,
         Field(
             description="The cursor of the next page, present when at least one more item follows. Absent on the last page. Data class: Internal."
+        ),
+    ] = MISSING
+
+
+class ShopOrderLine(BaseModel):
+    product_id: Annotated[
+        str,
+        Field(
+            description="The catalog product of the line, which `getShopProduct` returns (CON-15). Data class: Confidential, because it tells what the customer bought.",
+            min_length=1,
+        ),
+    ]
+    product_name: Annotated[
+        str,
+        Field(
+            description="The name of that product, as `ShopProductView.name` holds it. Data class: Confidential, because it tells what the customer bought.",
+            min_length=1,
+        ),
+    ]
+    quantity: Annotated[
+        int,
+        Field(
+            description="The number of units of the product in the line. Data class: Confidential.",
+            ge=1,
+        ),
+    ]
+    image_path: Annotated[
+        str | MISSING,
+        Field(
+            description="The relative same-origin path of the local static product illustration. Optional for backward compatibility. Data class: Public.",
+            pattern="^/images/products/[a-z0-9-]+\\.(svg|webp|png)$",
+        ),
+    ] = MISSING
+    unit_price: Annotated[
+        Money | MISSING,
+        Field(
+            description="The unit price snapshotted on the order line. Absent when omitted by legacy fixtures. Data class: Confidential."
         ),
     ] = MISSING
 
@@ -1317,6 +1475,37 @@ class ShopShipmentView(BaseModel):
             description="When the carrier delivered the parcel. Present exactly when `shipment_status` is `delivered`. Data class: Confidential."
         ),
     ] = MISSING
+    carrier: Annotated[
+        str | MISSING,
+        Field(
+            description="The carrier name recorded on the shipment (`GHN Express`, `Ninja Van`, etc.). Absent when unassigned. Data class: Confidential.",
+            max_length=100,
+            min_length=1,
+        ),
+    ] = MISSING
+    tracking_code: Annotated[
+        str | MISSING,
+        Field(
+            description="The carrier tracking code, shown to the customer on their own order. Absent when not assigned yet. Data class: Confidential.",
+            max_length=64,
+            min_length=1,
+        ),
+    ] = MISSING
+    estimated_delivery_note: Annotated[
+        str | MISSING,
+        Field(
+            description="Human-readable delivery estimate or delay note. Absent unless recorded. Data class: Confidential.",
+            max_length=300,
+            min_length=1,
+        ),
+    ] = MISSING
+    timeline_events: Annotated[
+        list[ShipmentTimelineEvent] | MISSING,
+        Field(
+            description="Ordered tracking updates from `mock_orders.json`. Absent when empty or unrecorded. Data class: Confidential.",
+            max_length=50,
+        ),
+    ] = MISSING
 
 
 class ShopRefundView(BaseModel):
@@ -1332,6 +1521,22 @@ class ShopRefundView(BaseModel):
     refund_requested_at: Annotated[
         str, Field(description="When the refund was requested. Data class: Confidential.")
     ]
+    destination: Annotated[
+        str | MISSING,
+        Field(
+            description="Where the refund is being returned (`MoMo E-Wallet`, `Visa Credit Card (*8892)`, etc.). Absent unless recorded. Data class: Confidential.",
+            max_length=120,
+            min_length=1,
+        ),
+    ] = MISSING
+    expected_refund_time_note: Annotated[
+        str | MISSING,
+        Field(
+            description="Expected settlement timeframe shown for the refund. Absent unless recorded. Data class: Confidential.",
+            max_length=200,
+            min_length=1,
+        ),
+    ] = MISSING
 
 
 class CreateShopTicketRequest(BaseModel):
@@ -1339,12 +1544,12 @@ class CreateShopTicketRequest(BaseModel):
         extra="forbid",
     )
     order_id: Annotated[
-        str,
+        str | MISSING,
         Field(
-            description="The order that the message is about, one of the caller's orders (ADR-0013). Data class: Confidential.",
+            description="Optional order that the message is about, one of the caller's orders. Omitted for a general support question (ADR-0041). Data class: Confidential.",
             min_length=1,
         ),
-    ]
+    ] = MISSING
     message: Annotated[
         MessageText,
         Field(description="The customer's message, exactly as written. Data class: Confidential."),
@@ -1398,7 +1603,7 @@ class TicketSummary(BaseModel):
     is_authority_required: Annotated[
         bool,
         Field(
-            description="Whether only a manager may send the reply (FR-06). It never goes back to false. Data class: Internal."
+            description="Whether only a manager may send the reply (FR-06). It becomes true when any suggestion carries `requires_authority`, and is re-evaluated on completion of an `intent_override` suggestion (ADR-0040). Data class: Internal."
         ),
     ]
     handling_started_at: Annotated[
@@ -1518,6 +1723,75 @@ class ConsoleOrderView(BaseModel):
             min_length=1,
         ),
     ]
+    payment_method: Annotated[
+        str | MISSING,
+        Field(
+            description="The payment method label recorded for this simulated order. Data class: Confidential.",
+            max_length=100,
+            min_length=1,
+        ),
+    ] = MISSING
+    payment_status: Annotated[
+        PaymentStatus | MISSING,
+        Field(description="The simulated payment status of the order. Data class: Confidential."),
+    ] = MISSING
+    payment_transaction_id: Annotated[
+        str | MISSING,
+        Field(
+            description="The gateway reconciliation reference when payment failed. Data class: Confidential.",
+            max_length=64,
+            min_length=1,
+        ),
+    ] = MISSING
+    payment_reconciliation_note: Annotated[
+        str | MISSING,
+        Field(
+            description="Reconciliation timeline guidance shown when payment failed. Data class: Confidential.",
+            max_length=500,
+            min_length=1,
+        ),
+    ] = MISSING
+    can_cancel: Annotated[
+        bool | MISSING,
+        Field(
+            description="Whether the customer may cancel this order directly in `/shop`. Data class: Confidential."
+        ),
+    ] = MISSING
+    cancel_note: Annotated[
+        str | MISSING,
+        Field(
+            description="Guidance explaining whether or how the order can be cancelled. Data class: Confidential.",
+            max_length=300,
+            min_length=1,
+        ),
+    ] = MISSING
+    is_eligible_for_return: Annotated[
+        bool | MISSING,
+        Field(
+            description="Whether a delivered order is eligible for return. Data class: Confidential."
+        ),
+    ] = MISSING
+    return_deadline_note: Annotated[
+        str | MISSING,
+        Field(
+            description="Return deadline guidance shown on delivered orders. Data class: Confidential.",
+            max_length=300,
+            min_length=1,
+        ),
+    ] = MISSING
+    is_warranty_active: Annotated[
+        bool | MISSING,
+        Field(
+            description="Whether warranty coverage is active on a delivered order. Data class: Confidential."
+        ),
+    ] = MISSING
+    warranty_expiry_date: Annotated[
+        str | MISSING,
+        Field(
+            description="Calendar date (`YYYY-MM-DD`) when warranty expires. Data class: Confidential.",
+            pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+        ),
+    ] = MISSING
 
 
 class ConsoleOtherOrderView(BaseModel):
@@ -1694,11 +1968,13 @@ class ConsoleDraftSegment(BaseModel):
     ]
 
 
-class OrderFactValue(RootModel[OrderStatus | ShipmentStatus | RefundStatus | str | Money]):
+class OrderFactValue(
+    RootModel[OrderStatus | ShipmentStatus | RefundStatus | str | Money | OrderItemsSummary]
+):
     root: Annotated[
-        OrderStatus | ShipmentStatus | RefundStatus | str | Money,
+        OrderStatus | ShipmentStatus | RefundStatus | str | Money | OrderItemsSummary,
         Field(
-            description="The value of one order field: a status, a time, or an amount, as the field's type in `OrderContext` is. Data class: Confidential."
+            description="The value of one order field: a status, a time, an amount, or a summary of ordered items, as the field's type in `OrderContext` is. Data class: Confidential."
         ),
     ]
 
@@ -1832,7 +2108,13 @@ class CreateSuggestionRequest(BaseModel):
     intent_override: Annotated[
         IntentLabel | MISSING,
         Field(
-            description="The intent that staff confirm or choose (ESC-01). Absent means a retry, which repeats the input of the failed suggestion, including the intent that staff chose for it when there was one. Data class: Internal."
+            description="The intent that staff confirm or choose (ESC-01). Absent when requesting a failure retry or a draft retry. Data class: Internal."
+        ),
+    ] = MISSING
+    is_draft_retry: Annotated[
+        bool | MISSING,
+        Field(
+            description="`true` asks `backend` to start a regenerated draft (`trigger: retry_draft`) from a current ready draft, keeping any existing `intent_override`. Absent or `false` runs a normal intent correction or failure retry. Data class: Internal."
         ),
     ] = MISSING
 
@@ -2068,7 +2350,7 @@ class ShopOrderView(BaseModel):
     order_total: Annotated[
         Money,
         Field(
-            description="The total the customer paid for the order, including `shipping_cost`. Data class: Confidential."
+            description="The total for the order, including `shipping_cost`. Data class: Confidential."
         ),
     ]
     shipping_cost: Annotated[
@@ -2094,6 +2376,77 @@ class ShopOrderView(BaseModel):
         ShopRefundView | MISSING,
         Field(
             description="The refund of the order. Absent when no refund was requested for the order. Data class: Confidential."
+        ),
+    ] = MISSING
+    payment_method: Annotated[
+        str | MISSING,
+        Field(
+            description="The payment method label recorded for this simulated order. Absent on legacy synthetic fixtures. Data class: Confidential.",
+            max_length=100,
+            min_length=1,
+        ),
+    ] = MISSING
+    payment_status: Annotated[
+        PaymentStatus | MISSING,
+        Field(
+            description="The simulated payment status of the order. Absent on legacy synthetic fixtures. Data class: Confidential."
+        ),
+    ] = MISSING
+    payment_transaction_id: Annotated[
+        str | MISSING,
+        Field(
+            description="The gateway reconciliation reference when payment failed (`Payment_Failed` orders). Absent unless recorded. Data class: Confidential.",
+            max_length=64,
+            min_length=1,
+        ),
+    ] = MISSING
+    payment_reconciliation_note: Annotated[
+        str | MISSING,
+        Field(
+            description="Reconciliation timeline guidance shown when payment failed. Absent unless recorded. Data class: Confidential.",
+            max_length=500,
+            min_length=1,
+        ),
+    ] = MISSING
+    can_cancel: Annotated[
+        bool | MISSING,
+        Field(
+            description="Whether the customer may cancel this simulated order directly in `/shop`. Present on updated orders and `mock_orders.json` records. Data class: Confidential."
+        ),
+    ] = MISSING
+    cancel_note: Annotated[
+        str | MISSING,
+        Field(
+            description="Guidance explaining whether or how the order can be cancelled. Absent unless recorded. Data class: Confidential.",
+            max_length=300,
+            min_length=1,
+        ),
+    ] = MISSING
+    is_eligible_for_return: Annotated[
+        bool | MISSING,
+        Field(
+            description="Whether a delivered order is eligible for return. Absent unless recorded. Data class: Confidential."
+        ),
+    ] = MISSING
+    return_deadline_note: Annotated[
+        str | MISSING,
+        Field(
+            description="Human-readable return window note on delivered orders. Absent unless recorded. Data class: Confidential.",
+            max_length=300,
+            min_length=1,
+        ),
+    ] = MISSING
+    is_warranty_active: Annotated[
+        bool | MISSING,
+        Field(
+            description="Whether warranty coverage is active on a delivered order. Absent unless recorded. Data class: Confidential."
+        ),
+    ] = MISSING
+    warranty_expiry_date: Annotated[
+        str | MISSING,
+        Field(
+            description="Calendar date (`YYYY-MM-DD`) when warranty expires. Absent unless recorded. Data class: Confidential.",
+            pattern="^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
         ),
     ] = MISSING
 
@@ -2123,12 +2476,12 @@ class ShopTicketView(BaseModel):
         ),
     ]
     order_id: Annotated[
-        str,
+        str | MISSING,
         Field(
-            description="The order that the ticket is about. Data class: Confidential.",
+            description="The order that the ticket is about, present when attached to an order and omitted for a general support question (ADR-0041). Data class: Confidential.",
             min_length=1,
         ),
-    ]
+    ] = MISSING
     message: Annotated[
         MessageText,
         Field(description="The customer's message, exactly as written. Data class: Confidential."),
@@ -2421,7 +2774,7 @@ class SuggestionView(BaseModel):
     intent_override: Annotated[
         IntentLabel | MISSING,
         Field(
-            description="The intent that staff confirmed or chose. Present when `trigger` is `intent_override`, and on a `kb_version_changed` or `retry` suggestion that repeats a suggestion with an intent that staff chose. Data class: Internal."
+            description="The intent that staff confirmed or chose. Present when `trigger` is `intent_override`, and on a `kb_version_changed`, `retry`, or `retry_draft` suggestion that repeats a suggestion with an intent that staff chose. Data class: Internal."
         ),
     ] = MISSING
     created_at: Annotated[
@@ -2461,7 +2814,7 @@ class TicketWorkspace(BaseModel):
     is_authority_required: Annotated[
         bool,
         Field(
-            description="Whether only a manager may send the reply (FR-06). It becomes true once any suggestion of the ticket carries `requires_authority`, and never goes back to false. Data class: Internal."
+            description="Whether only a manager may send the reply (FR-06). It becomes true when a suggestion carries `requires_authority`, and is re-evaluated on completion of an `intent_override` suggestion (ADR-0040). Data class: Internal."
         ),
     ]
     created_at: Annotated[
@@ -2528,6 +2881,6 @@ class TicketWorkspace(BaseModel):
         list[TicketAction],
         Field(
             description="The actions that the caller may take now, without repeats. Empty for `staff` on a ticket that is not `open`, and for everyone on a `closed` ticket. Data class: Internal.",
-            max_length=5,
+            max_length=6,
         ),
     ]

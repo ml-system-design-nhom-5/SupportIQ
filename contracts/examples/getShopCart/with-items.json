@@ -1,0 +1,40 @@
+{
+  "summary": "The caller's cart with items",
+  "value": {
+    "items": [
+      {
+        "product_id": "prod-silk-bed-sheet",
+        "name": "Premium Silk Cotton Bed Sheet Set",
+        "image_path": "/images/products/silk-bed-sheet.svg",
+        "unit_price": {
+          "amount_minor": 690000,
+          "currency": "VND"
+        },
+        "quantity": 2,
+        "line_total": {
+          "amount_minor": 1380000,
+          "currency": "VND"
+        }
+      },
+      {
+        "product_id": "prod-vacuum-tumbler",
+        "name": "Lock&Lock 304 Stainless Steel Vacuum Tumbler 800ml",
+        "image_path": "/images/products/vacuum-tumbler.svg",
+        "unit_price": {
+          "amount_minor": 320000,
+          "currency": "VND"
+        },
+        "quantity": 1,
+        "line_total": {
+          "amount_minor": 320000,
+          "currency": "VND"
+        }
+      }
+    ],
+    "item_count": 3,
+    "subtotal": {
+      "amount_minor": 1700000,
+      "currency": "VND"
+    }
+  }
+}

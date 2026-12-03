@@ -39,13 +39,14 @@ class Type(StrEnum):
     urn_supportiq_problem_invalid_ticket_state = "urn:supportiq:problem:invalid-ticket-state"
     urn_supportiq_problem_suggestion_pending = "urn:supportiq:problem:suggestion-pending"
     urn_supportiq_problem_suggestion_superseded = "urn:supportiq:problem:suggestion-superseded"
+    urn_supportiq_problem_order_not_cancellable = "urn:supportiq:problem:order-not-cancellable"
 
 
 class ProblemDetails(BaseModel):
     type: Annotated[
         Type,
         Field(
-            description="The problem type, from the registry in the contracts v1 design (`urn:supportiq:problem:` and a kebab-case name). Each value has one meaning: `invalid-request`: the request is malformed or breaks a documented rule; `unauthenticated`: there is no valid session, or the credentials were not accepted; `forbidden`: the caller's role may not perform the operation, or the `Origin` check failed; `not-found`: the resource does not exist, or the caller may not know about it; `idempotency-key-reused`: the `Idempotency-Key` was used before with a different body or different path parameters; `login-name-taken`: the login name that the request composes is already an account's login name; `not-ready`: the provider cannot serve the request now, for example because its database is unavailable or a timeout fired; `internal-error`: an unexpected failure in the provider; `authority-required`: staff tried to send the reply of a ticket that requires authority, which only a manager may send (FR-06); `invalid-ticket-state`: the operation is not allowed in the ticket's current state; `suggestion-pending`: a part of the ticket's current suggestion is still pending; `suggestion-superseded`: the request names a suggestion that is no longer the ticket's current suggestion. Consumers map an unknown value to a generic technical failure (CON-22). Data class: Internal."
+            description="The problem type, from the registry in the contracts v1 design (`urn:supportiq:problem:` and a kebab-case name). Each value has one meaning: `invalid-request`: the request is malformed or breaks a documented rule; `unauthenticated`: there is no valid session, or the credentials were not accepted; `forbidden`: the caller's role may not perform the operation, or the `Origin` check failed; `not-found`: the resource does not exist, or the caller may not know about it; `idempotency-key-reused`: the `Idempotency-Key` was used before with a different body or different path parameters; `login-name-taken`: the login name that the request composes is already an account's login name; `not-ready`: the provider cannot serve the request now, for example because its database is unavailable or a timeout fired; `internal-error`: an unexpected failure in the provider; `authority-required`: staff tried to send the reply of a ticket that requires authority, which only a manager may send (FR-06); `invalid-ticket-state`: the operation is not allowed in the ticket's current state; `suggestion-pending`: a part of the ticket's current suggestion is still pending; `suggestion-superseded`: the request names a suggestion that is no longer the ticket's current suggestion; `order-not-cancellable`: the order cannot be cancelled in its current state. Consumers map an unknown value to a generic technical failure (CON-22). Data class: Internal."
         ),
     ]
     title: Annotated[
@@ -85,6 +86,8 @@ class OrderStatus(StrEnum):
     shipped = "shipped"
     delivered = "delivered"
     cancelled = "cancelled"
+    returned = "returned"
+    payment_failed = "payment_failed"
 
 
 class ShipmentStatus(StrEnum):
@@ -97,6 +100,7 @@ class ShipmentStatus(StrEnum):
 
 class RefundStatus(StrEnum):
     requested = "requested"
+    processing = "processing"
     under_review = "under_review"
     approved = "approved"
     rejected = "rejected"
@@ -290,64 +294,41 @@ class OrderContextField(StrEnum):
     refund_status = "refund_status"
     refund_amount = "refund_amount"
     refund_requested_at = "refund_requested_at"
+    order_items = "order_items"
 
 
-class OrderContext(BaseModel):
+class OrderContextItem(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    order_status: Annotated[
-        OrderStatus | MISSING,
-        Field(description="The status of the order. Data class: Confidential."),
-    ] = MISSING
-    placed_at: Annotated[
+    product_name: Annotated[
+        str,
+        Field(
+            description="The product name from the order line. Data class: Confidential.",
+            max_length=200,
+            min_length=1,
+        ),
+    ]
+    category: Annotated[
         str | MISSING,
-        Field(description="When the customer placed the order. Data class: Confidential."),
+        Field(
+            description="The catalog product category, when available. Data class: Public.",
+            max_length=100,
+            min_length=1,
+        ),
     ] = MISSING
-    order_total: Annotated[
+    quantity: Annotated[
+        int,
+        Field(
+            description="The ordered quantity of this product, from 1 to 99. Data class: Confidential.",
+            ge=1,
+            le=99,
+        ),
+    ]
+    unit_price: Annotated[
         Money | MISSING,
         Field(
-            description="The total the customer paid for the order, including `shipping_cost`. Data class: Confidential."
-        ),
-    ] = MISSING
-    shipping_cost: Annotated[
-        Money | MISSING,
-        Field(
-            description="The shipping cost of the order, in the same currency as `order_total`. Data class: Confidential."
-        ),
-    ] = MISSING
-    shipment_status: Annotated[
-        ShipmentStatus | MISSING,
-        Field(description="The status of the shipment of the order. Data class: Confidential."),
-    ] = MISSING
-    estimated_delivery_at: Annotated[
-        str | MISSING,
-        Field(
-            description="When the carrier expects to deliver the parcel. Absent when the carrier gave no estimate. Data class: Confidential."
-        ),
-    ] = MISSING
-    delivered_at: Annotated[
-        str | MISSING,
-        Field(
-            description="When the carrier delivered the parcel. Absent until the parcel is delivered. Data class: Confidential."
-        ),
-    ] = MISSING
-    refund_status: Annotated[
-        RefundStatus | MISSING,
-        Field(
-            description="The status of the refund of the order. Absent when no refund was requested. Data class: Confidential."
-        ),
-    ] = MISSING
-    refund_amount: Annotated[
-        Money | MISSING,
-        Field(
-            description="The amount of the refund, requested or decided. Absent when no refund was requested. Data class: Confidential."
-        ),
-    ] = MISSING
-    refund_requested_at: Annotated[
-        str | MISSING,
-        Field(
-            description="When the customer requested the refund. Absent when no refund was requested. Data class: Confidential."
+            description="The unit price of one item, when recorded on the order line. Data class: Confidential."
         ),
     ] = MISSING
 
@@ -695,6 +676,74 @@ class LlmUsage(BaseModel):
     ]
 
 
+class OrderContext(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    order_status: Annotated[
+        OrderStatus | MISSING,
+        Field(description="The status of the order. Data class: Confidential."),
+    ] = MISSING
+    placed_at: Annotated[
+        str | MISSING,
+        Field(description="When the customer placed the order. Data class: Confidential."),
+    ] = MISSING
+    order_total: Annotated[
+        Money | MISSING,
+        Field(
+            description="The total the customer paid for the order, including `shipping_cost`. Data class: Confidential."
+        ),
+    ] = MISSING
+    shipping_cost: Annotated[
+        Money | MISSING,
+        Field(
+            description="The shipping cost of the order, in the same currency as `order_total`. Data class: Confidential."
+        ),
+    ] = MISSING
+    shipment_status: Annotated[
+        ShipmentStatus | MISSING,
+        Field(description="The status of the shipment of the order. Data class: Confidential."),
+    ] = MISSING
+    estimated_delivery_at: Annotated[
+        str | MISSING,
+        Field(
+            description="When the carrier expects to deliver the parcel. Absent when the carrier gave no estimate. Data class: Confidential."
+        ),
+    ] = MISSING
+    delivered_at: Annotated[
+        str | MISSING,
+        Field(
+            description="When the carrier delivered the parcel. Absent until the parcel is delivered. Data class: Confidential."
+        ),
+    ] = MISSING
+    refund_status: Annotated[
+        RefundStatus | MISSING,
+        Field(
+            description="The status of the refund of the order. Absent when no refund was requested. Data class: Confidential."
+        ),
+    ] = MISSING
+    refund_amount: Annotated[
+        Money | MISSING,
+        Field(
+            description="The amount of the refund, requested or decided. Absent when no refund was requested. Data class: Confidential."
+        ),
+    ] = MISSING
+    refund_requested_at: Annotated[
+        str | MISSING,
+        Field(
+            description="When the customer requested the refund. Absent when no refund was requested. Data class: Confidential."
+        ),
+    ] = MISSING
+    items: Annotated[
+        list[OrderContextItem] | MISSING,
+        Field(
+            description="Non-identifying product lines of the order, at most 50. Absent when empty or unknown (DATA-15); no product ID or image path leaves `backend` (SEC-04, ADR-0039). Cited via `order_items` in `OrderContextField`. Data class: Confidential.",
+            max_length=50,
+            min_length=1,
+        ),
+    ] = MISSING
+
+
 class Citation(RootModel[KbDocumentCitation | OrderContextCitation]):
     root: Annotated[
         KbDocumentCitation | OrderContextCitation,
@@ -703,42 +752,6 @@ class Citation(RootModel[KbDocumentCitation | OrderContextCitation]):
             discriminator="source_type",
         ),
     ]
-
-
-class SuggestionRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    message: Annotated[
-        PseudonymizedText,
-        Field(
-            description="The customer's message after pseudonymization. Data class: Confidential."
-        ),
-    ]
-    order_context: Annotated[
-        OrderContext | MISSING,
-        Field(
-            description="The allow-listed facts of the ticket's order. Absent when the ticket has no order, such as an imported ticket. Data class: Confidential."
-        ),
-    ] = MISSING
-    as_of: Annotated[
-        str,
-        Field(
-            description="The point in time at which KB document validity is evaluated: the ticket's `created_at`, the time the customer asked (contracts v1 design). It keeps its glossary name, the one exception to the `_at` suffix of CON-18. Data class: Internal."
-        ),
-    ]
-    kb_version: Annotated[
-        AssetVersion | MISSING,
-        Field(
-            description="The KB version to use. Absent means the loaded KB version. `ai-service` serves one release manifest (DATA-56), so any other value returns `422 invalid-request`. Data class: Internal."
-        ),
-    ] = MISSING
-    intent_override: Annotated[
-        IntentLabel | MISSING,
-        Field(
-            description="The intent that staff chose or confirmed. It replaces the intent distribution (ADR-0005, statement 7): the analysis then has `intent.source` `staff`, no alternatives, and never `low_confidence`. A sensitive intent chosen this way sets `requires_authority` as a predicted one does. Absent when staff chose no intent. Data class: Internal."
-        ),
-    ] = MISSING
 
 
 class ModelIntent(BaseModel):
@@ -806,6 +819,42 @@ class AiServiceReasonCode(StrEnum):
     budget_exceeded = "budget_exceeded"
     ai_service_unavailable = "ai_service_unavailable"
     pseudonymization_failed = "pseudonymization_failed"
+
+
+class SuggestionRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    message: Annotated[
+        PseudonymizedText,
+        Field(
+            description="The customer's message after pseudonymization. Data class: Confidential."
+        ),
+    ]
+    order_context: Annotated[
+        OrderContext | MISSING,
+        Field(
+            description="The allow-listed facts of the ticket's order, including optional non-identifying product lines (`items`, ADR-0039). Absent when the ticket has no order, such as an imported ticket. Data class: Confidential."
+        ),
+    ] = MISSING
+    as_of: Annotated[
+        str,
+        Field(
+            description="The point in time at which KB document validity is evaluated: the ticket's `created_at`, the time the customer asked (contracts v1 design). It keeps its glossary name, the one exception to the `_at` suffix of CON-18. Data class: Internal."
+        ),
+    ]
+    kb_version: Annotated[
+        AssetVersion | MISSING,
+        Field(
+            description="The KB version to use. Absent means the loaded KB version. `ai-service` serves one release manifest (DATA-56), so any other value returns `422 invalid-request`. Data class: Internal."
+        ),
+    ] = MISSING
+    intent_override: Annotated[
+        IntentLabel | MISSING,
+        Field(
+            description="The intent that staff chose or confirmed. It replaces the intent distribution (ADR-0005, statement 7): the analysis then has `intent.source` `staff`, no alternatives, and never `low_confidence`. A sensitive intent chosen this way sets `requires_authority` as a predicted one does. Absent when staff chose no intent. Data class: Internal."
+        ),
+    ] = MISSING
 
 
 class AnalysisIntent(RootModel[ModelIntent | StaffIntent]):

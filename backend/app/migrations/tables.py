@@ -1,16 +1,12 @@
-"""The statement that empties every table of the backend schema, for reset (SEC-32).
+"""SQL statements shared by migrations, commands, and tests, outside the runtime app."""
 
-Integration tests compare the tables of a migrated database with this statement, so a migration
-that adds a table also adds it here, and reset never leaves it behind.
-"""
-
-# One statement, so every table empties at once despite the foreign keys. RESTART IDENTITY
-# restarts `ticket_number_seq`, which belongs to `tickets.ticket_number`. TRUNCATE fires no
-# UPDATE or DELETE trigger, so the audit log trigger allows it; supportiq_app has no TRUNCATE
-# privilege, so only the owner can run it (SEC-39).
+# Every backend table, emptied together as the owner by `backend reset` (SEC-32). Kept in sync
+# with every migration; `tests/integration/schema/test_migration.py` fails if one table is left out
+# or `supportiq_app` gets a table grant without its name here.
 TRUNCATE_EVERY_TABLE = (
     "TRUNCATE TABLE accounts, sessions, sign_in_failures, idempotency_records, customers, "
-    "products, orders, order_lines, shipments, refunds, tickets, customer_messages, "
-    "audit_log_entries, suggestions, suggestion_parts, suggestion_jobs, pseudonym_map_entries, "
-    "reply_proposals, replies, escalations, staff_decisions RESTART IDENTITY"
+    "products, product_source_aliases, cart_items, orders, order_lines, shipments, "
+    "shipment_events, refunds, tickets, customer_messages, audit_log_entries, suggestions, "
+    "suggestion_parts, suggestion_jobs, pseudonym_map_entries, reply_proposals, replies, "
+    "escalations, staff_decisions RESTART IDENTITY"
 )

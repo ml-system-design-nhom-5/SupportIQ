@@ -345,3 +345,24 @@ async def test_ticket_of_an_account_with_no_session_returns_401(backend: Running
     read = await backend.client.get(f"{TICKETS}/TCK-1001")
 
     assert listed.status_code == read.status_code == HTTPStatus.UNAUTHORIZED
+
+
+async def test_customer_lists_and_reads_general_questions_and_order_filter_excludes_them(
+    backend: RunningBackend,
+    builder: DatabaseBuilder,
+    headers: dict[str, str],
+    customer_id: UUID,
+    order_id: str,
+) -> None:
+    order_ticket = await builder.ticket(customer_id, order_id, TicketSpec(created_at=OLDEST))
+    general_ticket = await builder.ticket(customer_id, None, TicketSpec(created_at=NEWEST))
+
+    mixed = await backend.client.get(TICKETS, headers=headers)
+    filtered = await backend.client.get(TICKETS, params={"order_id": order_id}, headers=headers)
+    read_general = await backend.client.get(f"{TICKETS}/{general_ticket}", headers=headers)
+
+    assert [item["ticket_id"] for item in mixed.json()["items"]] == [general_ticket, order_ticket]
+    assert "order_id" not in mixed.json()["items"][0]
+    assert [item["ticket_id"] for item in filtered.json()["items"]] == [order_ticket]
+    assert read_general.status_code == HTTPStatus.OK
+    assert "order_id" not in read_general.json()

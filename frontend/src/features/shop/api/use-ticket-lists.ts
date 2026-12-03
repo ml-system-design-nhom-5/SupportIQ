@@ -50,7 +50,8 @@ export function useOrderTickets(orderId: string): TicketListQuery {
 }
 
 /**
- * Read every ticket of the customer, for Support.
+ * Read every ticket of the customer, for Support. Reloads when the window regains focus so status
+ * badges update after a staff reply without polling.
  *
  * @returns The infinite query of all tickets.
  */
@@ -58,7 +59,7 @@ export function useAllTickets(): TicketListQuery {
   return useTicketList({
     queryKey: shopQueryKeys.allTickets(),
     orderId: undefined,
-    shouldRefetchOnWindowFocus: false,
+    shouldRefetchOnWindowFocus: true,
   });
 }
 

@@ -13,6 +13,7 @@ import { RouteErrorBoundary } from "@/app/route-error-boundary";
 import { NotFoundPage } from "@/app/routes/not-found-page";
 import { OrderRoute } from "@/app/routes/order-route";
 import { ProductRoute } from "@/app/routes/product-route";
+import { SupportTicketRoute } from "@/app/routes/support-ticket-route";
 import { TicketRoute } from "@/app/routes/ticket-route";
 import { ScreenErrorBoundary } from "@/app/screen-error-boundary";
 import { ACCOUNTS_ROUTE, AccountsPage, VERSIONS_ROUTE, VersionsPage } from "@/features/admin";
@@ -26,12 +27,15 @@ import {
   StartPage,
 } from "@/features/session";
 import {
+  CART_ROUTE,
+  CartPage,
   ORDER_ROUTE,
   ORDERS_ROUTE,
   OrdersPage,
   PRODUCT_ROUTE,
   ProductsPage,
   SUPPORT_ROUTE,
+  SUPPORT_TICKET_ROUTE,
   SupportPage,
 } from "@/features/shop";
 
@@ -51,9 +55,15 @@ export const appRoutes: RouteObject[] = [
     children: [
       { index: true, element: <ProductsPage />, errorElement: <ScreenErrorBoundary /> },
       { path: PRODUCT_ROUTE, element: <ProductRoute />, errorElement: <ScreenErrorBoundary /> },
+      { path: CART_ROUTE, element: <CartPage />, errorElement: <ScreenErrorBoundary /> },
       { path: ORDERS_ROUTE, element: <OrdersPage />, errorElement: <ScreenErrorBoundary /> },
       { path: ORDER_ROUTE, element: <OrderRoute />, errorElement: <ScreenErrorBoundary /> },
       { path: SUPPORT_ROUTE, element: <SupportPage />, errorElement: <ScreenErrorBoundary /> },
+      {
+        path: SUPPORT_TICKET_ROUTE,
+        element: <SupportTicketRoute />,
+        errorElement: <ScreenErrorBoundary />,
+      },
     ],
   },
   {

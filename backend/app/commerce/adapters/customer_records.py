@@ -27,6 +27,8 @@ from app.commerce.domain import (
 from app.platform import is_storable_text
 from app.platform.persistence import BYTE_ORDER_COLLATION
 
+_FALLBACK_SHIPPING_ADDRESS = "Not provided"
+
 
 class PostgresCustomerRecords:
     """Implement the `CustomerRecords` port in the transaction of one session."""
@@ -65,7 +67,13 @@ class PostgresCustomerRecords:
         if not is_storable_text(order_id):
             return None
         result = await self._session.execute(
-            select(OrderRow.order_id, OrderRow.transaction_id, OrderRow.shipping_address)
+            select(
+                OrderRow.order_id,
+                OrderRow.transaction_id,
+                OrderRow.shipping_address,
+                OrderRow.recipient_name,
+                OrderRow.recipient_phone,
+            )
             .add_columns(ShipmentRow.tracking_code)
             .outerjoin(ShipmentRow, ShipmentRow.order_id == OrderRow.order_id)
             .where(OrderRow.order_id == order_id, OrderRow.customer_id == UUID(customer_id))
@@ -78,11 +86,17 @@ class PostgresCustomerRecords:
             tracking_code=row.tracking_code,
             transaction_id=row.transaction_id,
             shipping_address=row.shipping_address,
+            recipient_name=row.recipient_name,
+            recipient_phone=row.recipient_phone,
         )
 
     async def load_product_names(self) -> tuple[str, ...]:
-        """Load the name of every product of the catalog, which is no personal data."""
-        return tuple(await self._session.scalars(select(ProductRow.name)))
+        """Load the name of every active product of the catalog, which is no personal data."""
+        return tuple(
+            await self._session.scalars(
+                select(ProductRow.name).where(ProductRow.is_active.is_(True))
+            )
+        )
 
     async def load_display_names(
         self, customer_ids: frozenset[CustomerId]
@@ -134,7 +148,7 @@ class PostgresCustomerRecords:
         ).all()
         orders = await load_order_details(self._session, rows)
         addressed = tuple(
-            AddressedOrder(order, row.shipping_address)
+            AddressedOrder(order, row.shipping_address or _FALLBACK_SHIPPING_ADDRESS)
             for order, row in zip(orders, rows, strict=True)
         )
         # One row more than the limit leaves room for the ticket's order; without it among

@@ -20,7 +20,7 @@ import {
 } from "@/features/backend-requests";
 
 /** How the value of each field is shown. */
-type FieldFormat = "order_status" | "shipment_status" | "refund_status" | "date" | "money";
+type FieldFormat = "order_status" | "shipment_status" | "refund_status" | "date" | "money" | "text";
 
 /** The fields of `OrderContextField`, with their names and value formats. */
 const fieldByName: ReadonlyMap<string, { readonly term: string; readonly format: FieldFormat }> =
@@ -35,6 +35,7 @@ const fieldByName: ReadonlyMap<string, { readonly term: string; readonly format:
     ["refund_status", { term: "Refund status", format: "refund_status" }],
     ["refund_amount", { term: "Refund amount", format: "money" }],
     ["refund_requested_at", { term: "Refund requested", format: "date" }],
+    ["order_items", { term: "Order items", format: "text" }],
   ]);
 
 /** One cited order fact, such as "Refund status: Refund under review". */
@@ -84,11 +85,11 @@ function formatFieldValue(format: FieldFormat, value: string | MoneyContract): s
 }
 
 /**
- * Format a status or a time.
+ * Format a status, a time, or an item summary.
  *
  * @param format - How the field is shown.
- * @param value - The status or the RFC 3339 timestamp.
- * @returns The label of the status, or the date.
+ * @param value - The status, the RFC 3339 timestamp, or the formatted item summary.
+ * @returns The label of the status, the date, or the item summary text.
  */
 function formatTextValue(format: Exclude<FieldFormat, "money">, value: string): string {
   switch (format) {
@@ -100,6 +101,8 @@ function formatTextValue(format: Exclude<FieldFormat, "money">, value: string): 
       return presentationByRefundStatus[toRefundStatus(value)].label;
     case "date":
       return formatDate(value);
+    case "text":
+      return value;
     default:
       assertNever(format);
   }

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
 import { ProductPage } from "@/features/shop/components/product-page";
-import { getShopProductRoute } from "@/test/backend-routes";
+import { getShopCartRoute, getShopProductRoute } from "@/test/backend-routes";
 import { exampleAnswer } from "@/test/fake-backend";
 import { withFakeBackend } from "@/test/story-backend";
 
@@ -18,6 +18,7 @@ type Story = StoryObj<typeof meta>;
 export const Found: Story = {
   decorators: [
     withFakeBackend((backend) => {
+      backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
       backend.answer(getShopProductRoute, exampleAnswer(200, "getShopProduct", "found"));
     }),
   ],

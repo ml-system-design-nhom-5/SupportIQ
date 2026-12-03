@@ -13,6 +13,7 @@ class ErrorCode(StrEnum):
     FORBIDDEN = "forbidden"
     AUTHORITY_REQUIRED = "authority-required"
     NOT_FOUND = "not-found"
+    ORDER_NOT_CANCELLABLE = "order-not-cancellable"
     INVALID_TICKET_STATE = "invalid-ticket-state"
     SUGGESTION_PENDING = "suggestion-pending"
     SUGGESTION_SUPERSEDED = "suggestion-superseded"

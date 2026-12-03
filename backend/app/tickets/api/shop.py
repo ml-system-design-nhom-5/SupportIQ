@@ -76,7 +76,7 @@ def to_shop_ticket_view(ticket: ShopTicket) -> ShopTicketView:
     reply = ticket.reply
     return ShopTicketView(
         ticket_id=ticket.ticket_id,
-        order_id=ticket.order_id,
+        order_id=MISSING if ticket.order_id is None else ticket.order_id,
         message=MessageText(ticket.message),
         created_at=format_timestamp(ticket.created_at),
         customer_status=ShopTicketStatus.received if reply is None else ShopTicketStatus.replied,
@@ -204,7 +204,8 @@ def build_shop_tickets_router(routes: ShopTicketRoutes) -> APIRouter:
         customer = use_case.authorize(session.principal)
         key = parse_idempotency_key(request.headers.get(IDEMPOTENCY_KEY_HEADER))
         body = await parse_json_body(request, CreateShopTicketRequest)
-        ticket = build_new_shop_ticket(body.order_id, body.message.root)
+        order_id = None if body.order_id is MISSING else body.order_id
+        ticket = build_new_shop_ticket(order_id, body.message.root)
         stored = await use_case.execute(customer, ticket, key)
         return stored_json_response(stored.status_code, stored.body)
 

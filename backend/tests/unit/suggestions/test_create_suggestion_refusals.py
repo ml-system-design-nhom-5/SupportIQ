@@ -24,6 +24,10 @@ from app.platform import DatabaseUnavailableError, EventName, ResourceNotFoundEr
 from app.suggestions import (
     AiReasonCode,
     IntentLabel,
+    RequestedDraftRetry,
+    RequestedFailedRetry,
+    RequestedIntentOverride,
+    RequestedSuggestion,
     SuggestionTicketId,
     TicketForSuggestion,
 )
@@ -83,25 +87,29 @@ async def test_an_unknown_ticket_starts_nothing_and_commits_nothing() -> None:
     harness = build_create_suggestion_harness(OPEN_TICKETS, FAILED)
 
     with pytest.raises(ResourceNotFoundError):
-        await harness.create.execute(SUPPORT, UNKNOWN_TICKET_ID, None, KEY)
+        await harness.create.execute(SUPPORT, UNKNOWN_TICKET_ID, RequestedFailedRetry(), KEY)
 
     assert harness.queue.notifications == []
     assert harness.transactions.commit_count == 0
 
 
 @pytest.mark.parametrize(
-    ("ticket_id", "intent_override"),
-    [(TICKET_ID, CHOSEN_INTENT), (OTHER_TICKET_ID, None)],
-    ids=["another-body", "another-ticket"],
+    ("ticket_id", "requested"),
+    [
+        (TICKET_ID, RequestedIntentOverride(CHOSEN_INTENT)),
+        (TICKET_ID, RequestedDraftRetry()),
+        (OTHER_TICKET_ID, RequestedFailedRetry()),
+    ],
+    ids=["intent-override-body", "draft-retry-body", "another-ticket"],
 )
 async def test_a_key_reused_with_another_request_starts_no_second_suggestion(
-    ticket_id: SuggestionTicketId, intent_override: IntentLabel | None
+    ticket_id: SuggestionTicketId, requested: RequestedSuggestion
 ) -> None:
     harness = build_create_suggestion_harness(OPEN_TICKETS, FAILED)
-    await harness.create.execute(SUPPORT, TICKET_ID, None, KEY)
+    await harness.create.execute(SUPPORT, TICKET_ID, RequestedFailedRetry(), KEY)
 
     with pytest.raises(IdempotencyKeyReusedError):
-        await harness.create.execute(SUPPORT, ticket_id, intent_override, KEY)
+        await harness.create.execute(SUPPORT, ticket_id, requested, KEY)
 
     assert len(harness.queue.notifications) == 1
     assert harness.transactions.commit_count == 1
@@ -112,7 +120,9 @@ async def test_an_unavailable_database_starts_nothing_and_records_no_override() 
     harness.suggestions.failure = DatabaseUnavailableError()
 
     with pytest.raises(DatabaseUnavailableError):
-        await harness.create.execute(SUPPORT, TICKET_ID, CHOSEN_INTENT, KEY)
+        await harness.create.execute(
+            SUPPORT, TICKET_ID, RequestedIntentOverride(CHOSEN_INTENT), KEY
+        )
 
     assert harness.queue.notifications == []
     assert harness.transactions.commit_count == 0
@@ -125,7 +135,9 @@ async def test_a_failed_commit_wakes_no_claim_loop() -> None:
     )
 
     with pytest.raises(DatabaseUnavailableError):
-        await harness.create.execute(SUPPORT, TICKET_ID, CHOSEN_INTENT, KEY)
+        await harness.create.execute(
+            SUPPORT, TICKET_ID, RequestedIntentOverride(CHOSEN_INTENT), KEY
+        )
 
     assert harness.queue.notifications == []
     assert harness.events.of(EventName.INTENT_OVERRIDDEN) == ()

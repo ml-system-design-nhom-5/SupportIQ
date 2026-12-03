@@ -1,0 +1,10 @@
+{
+  "summary": "A general support ticket was created without an order",
+  "description": "Returned when CreateShopTicketRequest omits order_id (ADR-0041).",
+  "value": {
+    "ticket_id": "TCK-1045",
+    "message": "What is your return window for unopened electronics?",
+    "created_at": "2026-12-03T09:10:00Z",
+    "customer_status": "received"
+  }
+}

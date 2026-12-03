@@ -1,0 +1,37 @@
+{
+  "summary": "A processing order cancelled by the customer",
+  "description": "The same body is returned to a retry with the same Idempotency-Key.",
+  "value": {
+    "order_id": "ORD-1026",
+    "order_status": "cancelled",
+    "placed_at": "2026-10-18T09:00:00Z",
+    "order_total": {
+      "amount_minor": 2780000,
+      "currency": "VND"
+    },
+    "shipping_cost": {
+      "amount_minor": 0,
+      "currency": "VND"
+    },
+    "payment_method": "COD (Cash on Delivery)",
+    "payment_status": "captured",
+    "can_cancel": false,
+    "cancel_note": "Can cancel directly on the Demo Shop",
+    "lines": [
+      {
+        "product_id": "prod-mx-mechanical-keyboard",
+        "product_name": "Logitech MX Mechanical Wireless Keyboard",
+        "image_path": "/images/products/mx-mechanical-keyboard.svg",
+        "unit_price": {
+          "amount_minor": 2780000,
+          "currency": "VND"
+        },
+        "quantity": 1
+      }
+    ],
+    "shipment": {
+      "shipment_status": "not_shipped",
+      "carrier": "TikiNOW Express"
+    }
+  }
+}

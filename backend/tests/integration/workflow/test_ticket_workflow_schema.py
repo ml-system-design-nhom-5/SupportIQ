@@ -7,6 +7,7 @@ that `r0003` grants and no other. Two claims never get the same job (ADR-0011, i
 """
 
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
 
@@ -15,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.platform.adapters.database import create_session_factory
 from app.suggestions.adapters.suggestion_store import PostgresSuggestionJobStore
-from tests.integration.builders import DatabaseBuilder, TicketSpec
+from tests.integration.builders import AccountSpec, DatabaseBuilder, TicketSpec
 from tests.integration.database import (
     WorkerDatabase,
     create_owner_engine,
@@ -41,6 +42,10 @@ INSERT_SUGGESTION = (
 INSERT_PART = (
     "INSERT INTO suggestion_parts (suggestion_id, part, status, reason_codes, completed_at)"
     " VALUES (:suggestion_id, :part, :status, '[]', :completed_at)"
+)
+INSERT_PART_WITH_REASON_CODES = (
+    "INSERT INTO suggestion_parts (suggestion_id, part, status, reason_codes, completed_at)"
+    " VALUES (:suggestion_id, :part, :status, CAST(:reason_codes AS jsonb), :completed_at)"
 )
 INSERT_JOB = (
     "INSERT INTO suggestion_jobs (suggestion_id, state, attempt_number, created_at, updated_at)"
@@ -297,3 +302,133 @@ async def test_an_expired_lease_is_claimed_again_with_the_next_attempt(
 
     assert again is not None
     assert again.attempt_number == 1 + 1
+
+
+async def test_r0005_allows_general_shop_ticket_retry_draft_and_authority_audit_event(
+    owner_engine: AsyncEngine, builder: DatabaseBuilder
+) -> None:
+    _account_id, customer_id = await builder.customer_account()
+    staff_id = await builder.account(AccountSpec("staff"))
+    ticket_id = await builder.ticket(customer_id, None, TicketSpec(source="shop"))
+    suggestion_id = builder.next_uuid()
+
+    suggestion_outcome = await sqlstate_of_refusal(
+        owner_engine,
+        "INSERT INTO suggestions"
+        " (suggestion_id, ticket_id, trigger, requested_by_account_id, created_at, trace_id)"
+        " VALUES (:suggestion_id, :ticket_id, 'retry_draft', :staff_id, now(), :trace_id)",
+        suggestion_id=suggestion_id,
+        ticket_id=ticket_id,
+        staff_id=staff_id,
+        trace_id=TRACE_ID,
+    )
+    audit_outcome = await sqlstate_of_refusal(
+        owner_engine,
+        "INSERT INTO audit_log_entries (entry_id, occurred_at, event_type, trace_id, data)"
+        " VALUES (gen_random_uuid(), now(), 'ticket.authority_changed', :trace_id, '{}')",
+        trace_id=TRACE_ID,
+    )
+
+    assert suggestion_outcome == ACCEPTED
+    assert audit_outcome == ACCEPTED
+
+
+@dataclass(frozen=True, slots=True)
+class _AuthorityClearCase:
+    """Inputs for one `reject_authority_flag_clearing` schema test case."""
+
+    trigger: str
+    draft_status: str = "draft_ready"
+    analysis_reason_codes: str = "[]"
+    reason_codes: str = "[]"
+    ticket_status: str = "open"
+    expected: str = CHECK_VIOLATION
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(_AuthorityClearCase("ticket_created"), id="ticket-created"),
+        pytest.param(_AuthorityClearCase("retry"), id="retry"),
+        pytest.param(_AuthorityClearCase("retry_draft"), id="retry-draft"),
+        pytest.param(_AuthorityClearCase("intent_override", draft_status="pending"), id="pending"),
+        pytest.param(
+            _AuthorityClearCase(
+                "intent_override",
+                draft_status="unavailable",
+                reason_codes='["ai_service_unavailable"]',
+            ),
+            id="unavailable",
+        ),
+        pytest.param(
+            _AuthorityClearCase("intent_override", analysis_reason_codes='["requires_authority"]'),
+            id="analysis-requires-authority",
+        ),
+        pytest.param(
+            _AuthorityClearCase("intent_override", reason_codes='["requires_authority"]'),
+            id="draft-requires-authority",
+        ),
+        pytest.param(
+            _AuthorityClearCase("intent_override", ticket_status="escalated"), id="escalated"
+        ),
+        pytest.param(
+            _AuthorityClearCase("intent_override", expected=ACCEPTED), id="completed-override"
+        ),
+    ],
+)
+async def test_r0005_authority_clearing_trigger_enforces_intent_override_completion(
+    owner_engine: AsyncEngine,
+    builder: DatabaseBuilder,
+    case: _AuthorityClearCase,
+) -> None:
+    ticket_id = await insert_ticket(builder, TicketSpec(is_authority_required=True))
+    staff_id = (
+        None if case.trigger == "ticket_created" else await builder.account(AccountSpec("staff"))
+    )
+    suggestion_id = builder.next_uuid()
+    await run_statement(
+        owner_engine,
+        "INSERT INTO suggestions"
+        " (suggestion_id, ticket_id, trigger, requested_by_account_id, created_at, trace_id)"
+        " VALUES"
+        " (:suggestion_id, :ticket_id, :trigger, :requested_by_account_id, now(), :trace_id)",
+        suggestion_id=suggestion_id,
+        ticket_id=ticket_id,
+        trigger=case.trigger,
+        requested_by_account_id=staff_id,
+        trace_id=TRACE_ID,
+    )
+    await run_statement(
+        owner_engine,
+        "UPDATE tickets SET current_suggestion_id = :suggestion_id,"
+        " status = :ticket_status WHERE ticket_id = :ticket_id",
+        suggestion_id=suggestion_id,
+        ticket_status=case.ticket_status,
+        ticket_id=ticket_id,
+    )
+    completed_at = None if case.draft_status == "pending" else FAKE_CLOCK_START
+    for part, status, reason_codes in (
+        (
+            "analysis",
+            "pending" if case.draft_status == "pending" else "ready",
+            case.analysis_reason_codes,
+        ),
+        ("draft", case.draft_status, case.reason_codes),
+    ):
+        await run_statement(
+            owner_engine,
+            INSERT_PART_WITH_REASON_CODES,
+            suggestion_id=suggestion_id,
+            part=part,
+            status=status,
+            reason_codes=reason_codes,
+            completed_at=completed_at,
+        )
+
+    outcome = await sqlstate_of_refusal(
+        owner_engine,
+        "UPDATE tickets SET is_authority_required = false WHERE ticket_id = :ticket_id",
+        ticket_id=ticket_id,
+    )
+
+    assert outcome == case.expected

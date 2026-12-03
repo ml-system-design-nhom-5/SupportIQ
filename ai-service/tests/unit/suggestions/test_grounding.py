@@ -193,3 +193,55 @@ def test_an_uncited_segment_may_be_exactly_as_long_as_the_limit() -> None:
 
     assert check_draft(fitting, FULL_REQUEST, MAX_CHARS)
     assert _rejection(too_long) == GROUNDING_FAILED
+
+
+def test_order_items_citation_requires_stating_the_items_product_name() -> None:
+    item_fact = OrderFact(
+        source_id="S2",
+        field="order_items",
+        value="Mini Rechargeable Desktop Fan (qty: 1, unit price: 210,000 VND)",
+        grounding_values=("Mini Rechargeable Desktop Fan",),
+    )
+    request = dataclasses.replace(REQUEST, order_facts=(item_fact,))
+    good = _written("Your order includes Mini Rechargeable Desktop Fan [S2].", "S2")
+    wrong_product = _written("Your order includes Ecovacs Robot Vacuum [S2].", "S2")
+
+    draft = check_draft(good, request, MAX_CHARS)
+    assert draft.citations == (OrderContextCitation("S2", OrderFieldName("order_items")),)
+    assert _rejection(wrong_product, request) == GROUNDING_FAILED
+
+
+def test_formatted_money_citation_accepts_canonical_variants_and_rejects_mismatches() -> None:
+    vnd_fact = OrderFact(
+        source_id="S2",
+        field="shipping_cost",
+        value="22,000 VND",
+        grounding_values=("22,000 VND", "22000 VND"),
+    )
+    vnd_request = dataclasses.replace(REQUEST, order_facts=(vnd_fact,))
+    assert check_draft(
+        _written("Your shipping cost is 22,000 VND [S2].", "S2"), vnd_request, MAX_CHARS
+    )
+    assert (
+        _rejection(_written("Your shipping cost is 25,000 VND [S2].", "S2"), vnd_request)
+        == GROUNDING_FAILED
+    )
+    assert (
+        _rejection(_written("Your shipping cost is 22,000 VND."), vnd_request) == GROUNDING_FAILED
+    )
+
+    usd_fact = OrderFact(
+        source_id="S2",
+        field="order_total",
+        value="22.00 USD",
+        grounding_values=("22.00 USD", "$22.00"),
+    )
+    usd_request = dataclasses.replace(REQUEST, order_facts=(usd_fact,))
+    assert check_draft(_written("Your order total is $22.00 [S2].", "S2"), usd_request, MAX_CHARS)
+    assert check_draft(
+        _written("Your order total is 22.00 USD [S2].", "S2"), usd_request, MAX_CHARS
+    )
+    assert (
+        _rejection(_written("Your order total is $21.00 [S2].", "S2"), usd_request)
+        == GROUNDING_FAILED
+    )

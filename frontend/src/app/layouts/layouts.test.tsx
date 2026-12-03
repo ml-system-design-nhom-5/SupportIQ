@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   getConsoleReportRoute,
   getCurrentSessionRoute,
+  getShopCartRoute,
   listConsoleTicketsRoute,
 } from "@/test/backend-routes";
 import { openConsole, TICKET_PATH } from "@/test/console-screen";
@@ -20,6 +21,7 @@ import { renderApp } from "@/test/render-app";
 function openWithSession(path: string, sessionExample: string) {
   const backend = createFakeBackend();
   backend.answer(getCurrentSessionRoute, exampleAnswer(200, "getCurrentSession", sessionExample));
+  backend.answer(getShopCartRoute, exampleAnswer(200, "getShopCart", "empty"));
   backend.answer(listConsoleTicketsRoute, exampleAnswer(200, "listConsoleTickets", "open-queue"));
   return renderApp({ path, backend });
 }
@@ -35,7 +37,7 @@ describe("ShopLayout", () => {
       within(navigation)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Products", "My orders", "Support"]);
+    ).toEqual(["Products", "Cart", "My orders", "Support"]);
     expect(within(bar).getByRole("button", { name: "Lan Tran · Customer" })).toBeVisible();
     expect(screen.getByRole("main")).toBeInTheDocument();
   });

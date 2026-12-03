@@ -7,7 +7,7 @@ import type { Page, Route } from "@playwright/test";
 
 /** Which requests a `Prefer` header is for. */
 export type MockedRequest = {
-  readonly method: "GET" | "POST" | "DELETE";
+  readonly method: "GET" | "POST" | "PUT" | "DELETE";
   /** The path, without the query. A `*` matches one path segment. */
   readonly path: string;
 };

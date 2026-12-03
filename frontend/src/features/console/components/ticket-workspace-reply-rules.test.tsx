@@ -7,6 +7,7 @@ import {
   openReplyArea,
   sendAndConfirm,
   workspaceExample,
+  workspaceWith,
   writeReply,
 } from "@/test/console-screen";
 
@@ -89,14 +90,42 @@ describe("A reply without a draft", () => {
       expect(backend.requestsTo(createSuggestionRoute)[0]?.body).toEqual({});
     });
   });
+
+  it("lets staff write and send a manual reply from a low-confidence ticket without choosing an intent", async () => {
+    const { user, main, backend } = await openReplyArea({
+      workspace: [workspaceExample("abstained-low-confidence")],
+    });
+    expect(within(main).getByRole("region", { name: "AI draft" })).toHaveTextContent(
+      "No draft is created until you choose an intent.",
+    );
+    await writeReply(user, main, "We checked your order status.");
+
+    await sendAndConfirm(user, main);
+
+    await waitFor(() => {
+      expect(backend.requestsTo(sendReplyRoute)[0]?.body).toEqual({
+        basis: "no_ai_draft",
+        body: "We checked your order status.",
+        suggestion_id: DRAFT_READY_SUGGESTION_ID,
+      });
+    });
+  });
 });
 
 describe("Send reply while no draft is ready", () => {
   it.each([
-    ["suggestion-pending", "The AI is still working on this ticket."],
-    ["abstained-low-confidence", "Choose an intent to get a draft."],
-  ])("is disabled on the %s example, with Edit draft and Reject draft", async (name, reason) => {
-    const { main } = await openReplyArea({ workspace: [workspaceExample(name)] });
+    [
+      "suggestion-pending",
+      workspaceExample("suggestion-pending"),
+      "The AI is still working on this ticket.",
+    ],
+    [
+      "read-only abstained-low-confidence",
+      workspaceWith("abstained-low-confidence", { allowed_actions: [] }),
+      "You cannot send a reply on this ticket.",
+    ],
+  ])("is disabled on %s, with Edit draft and Reject draft", async (_label, workspace, reason) => {
+    const { main } = await openReplyArea({ workspace: [workspace] });
 
     expect(main).toHaveTextContent(reason);
     expect(within(main).getByRole("button", { name: "Send reply" })).toBeDisabled();

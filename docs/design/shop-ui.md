@@ -3,8 +3,8 @@
 - **Status:** Approved
 - **Owner:** frontend engineer
 - **Reviewers:** backend engineer, contracts gatekeeper
-- **Last reviewed:** 2026-11-12
-- **Related:** [Requirements](../product/requirements.md) (FR-08, FR-11), [ADR-0008](../decisions/0008-ui-design-system.md), [ADR-0009](../decisions/0009-demo-accounts-and-cookie-sessions.md), [ADR-0012](../decisions/0012-roles-v1.md), [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md), [ADR-0015](../decisions/0015-account-creation-and-password-changes.md), [contracts v1 design](contracts-v1.md) (revision 2, in review), [account management design](account-management.md), [console UI design](console-ui.md) (tokens), [UI rules](../rules/ui.md#shop)
+- **Last reviewed:** 2026-12-03
+- **Related:** [Requirements](../product/requirements.md) (FR-08, FR-11), [ADR-0008](../decisions/0008-ui-design-system.md), [ADR-0009](../decisions/0009-demo-accounts-and-cookie-sessions.md), [ADR-0012](../decisions/0012-roles-v1.md), [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md), [ADR-0015](../decisions/0015-account-creation-and-password-changes.md), [ADR-0038](../decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md), [ADR-0041](../decisions/0041-shop-general-support-questions.md), [general support questions design](shop-general-support-questions.md), [contracts v1 design](contracts-v1.md), [account management design](account-management.md), [console UI design](console-ui.md) (tokens), [UI rules](../rules/ui.md#shop)
 
 ## Summary
 
@@ -15,6 +15,10 @@ On 2026-11-05 the team chose the layout: My orders is a list, and each order pag
 **Revision of 2026-11-07, decided by the project lead:** after a timeout, a lost connection, `502`, or `504`, nobody knows whether a message arrived: `backend` may finish a write after `frontend` stopped waiting (`backend` contract, Timeouts), and a write in flight can fail with `502` ([ADR-0011](../decisions/0011-deployment-and-runtime-topology.md)). Version 1.0.1 of the `backend` contract states this in its text on responses from the ingress. The same holds for a `2xx` whose body cannot be read, and for a later failure with the same key, unless `backend` refuses it with `422` or `404`. The `Idempotency-Key` now stays with a message until the send succeeds or the text changes, and the banner says that the message may have arrived. The first decision is kept under [Alternatives considered](#alternatives-considered). The revision also records that a product appears at most once in an order, and where the focus goes after sending.
 
 **Revision of 2026-11-11, for [ADR-0015](../decisions/0015-account-creation-and-password-changes.md):** the account menu replaces the customer's display name and Sign out in the top bar, and adds Change password, which opens the shared page `/change-password`. Both are defined in the [account management design](account-management.md#account-menu). The earlier top bar is kept under [Alternatives considered](#alternatives-considered).
+
+**Superseded in part by [ADR-0038](../decisions/0038-shop-demo-cart-ordering-and-mock-orders-schema.md) (2026-12-02):** the [shop cart and commerce redesign](shop-cart-and-commerce-redesign.md) extends `/shop` with per-product local illustrations (`ProductImage`), `/shop/cart`, simulated demo order placement, cancellation of eligible `processing` orders, and VND pricing & enriched timeline/payment/refund/warranty order views, replacing the read-only-catalog and "no cart" sections of this document.
+
+**Superseded in part by [ADR-0041](../decisions/0041-shop-general-support-questions.md) (2026-12-03):** the [general support questions design](shop-general-support-questions.md) adds the **Ask a question** dialog (`Your question`, 1–2,000 characters, no order attachment) to `/shop/support`, updates `SupportTicketRow` to label general tickets `"General question"` linking to `/shop/support/{ticket_id}` (`SupportTicketPage` via `getShopTicket`), and enables `refetchOnWindowFocus` on `useAllTickets`, replacing the "order required for every ticket" assumption below.
 
 ## Goals and non-goals
 
@@ -30,7 +34,6 @@ On 2026-11-05 the team chose the layout: My orders is a list, and each order pag
 
 - Everything that ADR-0013 excludes: sign-up, profile editing, a cart, a checkout, payment, search, filters, reviews, and any action that changes an order. ADR-0015 adds the own password change to the shop's list; profile editing stays excluded ([ADR-0015](../decisions/0015-account-creation-and-password-changes.md), Relation to earlier ADRs).
 - A conversation with several messages per ticket ([contracts v1](contracts-v1.md#non-goals)).
-- Support questions that are not about an order (ADR-0013).
 - `/console` and `/admin`, which have their own designs: [console UI](console-ui.md) and [admin UI](admin-ui.md).
 
 ## Background
@@ -63,7 +66,8 @@ Only `frontend` changes. It reads and writes through the `backend` contract only
 | Product | `/shop/products/{product_id}` | Name, category, price, description, neutral image | [product.png](assets/shop-ui/product.png) |
 | My orders | `/shop/orders` | List, newest first, with Show more when there is a next page: order ID, `placed_at`, product names, order and shipment status, refund status when there is a refund, total | [orders.png](assets/shop-ui/orders.png) |
 | Order | `/shop/orders/{order_id}` | Order, shipment, and refund status with dates; lines that link to their products; total; Support for this order (below) | [order.png](assets/shop-ui/order.png) |
-| Support | `/shop/support` | Every ticket of the customer, newest first: excerpt, ticket ID, order ID, time, status. Each row opens the order page at that ticket | [support.png](assets/shop-ui/support.png) |
+| Support | `/shop/support` | Every ticket of the customer, newest first, plus **Ask a question** for general questions without an order: excerpt, ticket ID, `General question` or order ID, time, status. Order tickets open the order page; general tickets open `/shop/support/{ticket_id}` ([ADR-0041](../decisions/0041-shop-general-support-questions.md), [general support questions design](shop-general-support-questions.md)) | [support.png](assets/shop-ui/support.png) |
+| Support ticket | `/shop/support/{ticket_id}` | Single support question screen (`General question` or `Question about order`, `View order` link when attached, and the `TicketItem` thread) | — |
 
 ![My orders](assets/shop-ui/orders.png)
 

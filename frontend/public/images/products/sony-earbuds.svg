@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-labelledby="title-sony-earbuds">
+  <title id="title-sony-earbuds">Sony WF-1000XM5 Wireless Earbuds</title>
+  <defs>
+    <linearGradient id="bg-earbuds" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f5f4f2" />
+      <stop offset="100%" stop-color="#e7e3dc" />
+    </linearGradient>
+  </defs>
+  <rect width="320" height="240" fill="url(#bg-earbuds)" />
+  <rect x="96" y="76" width="128" height="96" rx="44" fill="#27272a" />
+  <rect x="104" y="84" width="112" height="44" rx="22" fill="#3f3f46" />
+  <circle cx="134" cy="118" r="18" fill="#18181b" stroke="#d4a373" stroke-width="2.5" />
+  <circle cx="186" cy="118" r="18" fill="#18181b" stroke="#d4a373" stroke-width="2.5" />
+  <circle cx="134" cy="118" r="6" fill="#d4a373" />
+  <circle cx="186" cy="118" r="6" fill="#d4a373" />
+  <circle cx="160" cy="146" r="3.5" fill="#22c55e" />
+</svg>

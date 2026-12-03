@@ -9,6 +9,7 @@ that the attempt and the suggestion are still current; otherwise the result is d
 
 import asyncio
 from dataclasses import dataclass
+from datetime import datetime
 
 from app.audit import (
     AuditEntry,
@@ -16,6 +17,7 @@ from app.audit import (
     AuditEventType,
     AuditLog,
     AuditTicketId,
+    AuditValue,
 )
 from app.commerce import CommerceGateway, Order
 from app.platform import (
@@ -53,6 +55,7 @@ from app.suggestions.domain import (
     SuggestionRequest,
     SuggestionStore,
     SuggestionTickets,
+    SuggestionTrigger,
     TicketAuthority,
     TicketMessage,
     build_analysis_completion,
@@ -111,6 +114,13 @@ class _JobInput:
     is_current: bool
 
 
+@dataclass(frozen=True, slots=True)
+class _AuthorityTransition:
+    previous_is_authority_required: bool
+    new_is_authority_required: bool
+    trigger: SuggestionTrigger
+
+
 class SuggestionJobRunner:
     """Pseudonymize, call ai-service, and store each result of one claimed job."""
 
@@ -159,7 +169,7 @@ class SuggestionJobRunner:
         if request is None or not await self._save_request(job, request):
             return
         received_draft = await self._call_ai_service(job, job_input.suggestion, request)
-        await self._store_draft(job, received_draft)
+        await self._store_draft(job, job_input.suggestion, received_draft)
 
     async def _load_input(self, job: ClaimedJob) -> _JobInput | None:
         async with self._transactions.begin() as transaction:
@@ -213,11 +223,13 @@ class SuggestionJobRunner:
         if suggestion.intent_override is not None:
             return await self._draft(job, request)
         async with asyncio.TaskGroup() as group:
-            group.create_task(self._analyze_and_store(job, request))
+            group.create_task(self._analyze_and_store(job, suggestion, request))
             draft = group.create_task(self._draft(job, request))
         return draft.result()
 
-    async def _analyze_and_store(self, job: ClaimedJob, request: SuggestionRequest) -> None:
+    async def _analyze_and_store(
+        self, job: ClaimedJob, suggestion: Suggestion, request: SuggestionRequest
+    ) -> None:
         with self._ports.steps.step(SpanName.CALL_AI_SERVICE):
             self._ports.steps.record_ai_service_endpoint(AiServiceOperation.CREATE_ANALYSIS)
             try:
@@ -232,7 +244,8 @@ class SuggestionJobRunner:
             suggestion_id=job.suggestion_id,
             ai_service_operation=AiServiceOperation.CREATE_ANALYSIS.value,
         )
-        await self._store(job, (build_analysis_completion(received, self._ports.clock.now()),))
+        completion = build_analysis_completion(received, self._ports.clock.now())
+        await self._store_analysis(job, suggestion, completion)
 
     async def _draft(
         self, job: ClaimedJob, request: SuggestionRequest
@@ -249,7 +262,9 @@ class SuggestionJobRunner:
                 return None
         return received
 
-    async def _store_draft(self, job: ClaimedJob, received: ReceivedDraftOutcome | None) -> None:
+    async def _store_draft(
+        self, job: ClaimedJob, suggestion: Suggestion, received: ReceivedDraftOutcome | None
+    ) -> None:
         now = self._ports.clock.now()
         if received is None:
             await self._end_unavailable(job, AiReasonCode.AI_SERVICE_UNAVAILABLE)
@@ -264,13 +279,15 @@ class SuggestionJobRunner:
             build_embedded_analysis_completion(received, now),
             build_draft_completion(received, now),
         )
-        if await self._store_and_finish(job, completions):
+        completed, transition = await self._store_draft_and_finish(job, suggestion, completions)
+        if completed:
             self._ports.events.record(
                 EventName.SUGGESTION_COMPLETED,
                 ticket_id=job.ticket_id,
                 suggestion_id=job.suggestion_id,
                 draft_status=completions[1].status.value,
             )
+            self._record_authority_event(job, transition)
 
     async def _end_unavailable(self, job: ClaimedJob, reason_code: AiReasonCode) -> None:
         now = self._ports.clock.now()
@@ -294,39 +311,64 @@ class SuggestionJobRunner:
         )
         await self._end_unavailable(job, AiReasonCode.AI_SERVICE_UNAVAILABLE)
 
-    async def _store(self, job: ClaimedJob, completions: tuple[PartCompletion, ...]) -> bool:
+    async def _store_analysis(
+        self, job: ClaimedJob, suggestion: Suggestion, completion: PartCompletion
+    ) -> None:
+        transition: _AuthorityTransition | None = None
         async with self._transactions.begin() as transaction:
-            if not await self._store_parts(transaction.stores, job, completions):
-                return False
+            stores = transaction.stores
+            if not await self._holds(stores, job):
+                return
+            if await self._write_completions(stores, job, (completion,)):
+                transition = await self._apply_monotonic_authority(
+                    stores, job, suggestion, (completion,)
+                )
             await transaction.commit()
         self._ports.progress.notify_progress(job.ticket_id)
-        return True
+        self._record_authority_event(job, transition)
 
     async def _store_and_finish(
         self, job: ClaimedJob, completions: tuple[PartCompletion, ...]
     ) -> bool:
-        # The last results and the end of the job commit together, so a job is done only
-        # when no part of its suggestion is pending.
         async with self._transactions.begin() as transaction:
             stores = transaction.stores
-            if not await self._store_parts(stores, job, completions):
+            if not await self._holds(stores, job):
                 return False
+            await self._write_completions(stores, job, completions)
             await stores.jobs.finish_job(job.suggestion_id, self._ports.clock.now())
             await transaction.commit()
         self._ports.progress.notify_progress(job.ticket_id)
         return True
 
-    async def _store_parts(
+    async def _store_draft_and_finish(
+        self, job: ClaimedJob, suggestion: Suggestion, completions: tuple[PartCompletion, ...]
+    ) -> tuple[bool, _AuthorityTransition | None]:
+        # The last results, authority transition, and job end commit together in one transaction.
+        transition: _AuthorityTransition | None = None
+        async with self._transactions.begin() as transaction:
+            stores = transaction.stores
+            if not await self._holds(stores, job):
+                return False, None
+            if await self._write_completions(stores, job, completions):
+                transition = await self._reconcile_draft_authority(
+                    stores, job, suggestion, completions
+                )
+            await stores.jobs.finish_job(job.suggestion_id, self._ports.clock.now())
+            await transaction.commit()
+        self._ports.progress.notify_progress(job.ticket_id)
+        return True, transition
+
+    async def _write_completions(
         self, stores: JobStores, job: ClaimedJob, completions: tuple[PartCompletion, ...]
     ) -> bool:
-        if not await self._holds(stores, job):
-            return False
+        wrote = False
         for completion in completions:
             if await stores.jobs.complete_part(job.suggestion_id, completion):
-                await self._record_completion(stores, job, completion)
-        return True
+                await self._record_part_audit(stores, job, completion)
+                wrote = True
+        return wrote
 
-    async def _record_completion(
+    async def _record_part_audit(
         self, stores: JobStores, job: ClaimedJob, completion: PartCompletion
     ) -> None:
         await stores.audit.append(
@@ -340,9 +382,84 @@ class SuggestionJobRunner:
                 data=build_part_audit_data(job.suggestion_id, completion),
             )
         )
-        # The flag is set in the transaction that stores the result, and never cleared (FR-06).
-        if completion.is_authority_required:
-            await stores.authority.set_authority_required(job.ticket_id)
+
+    async def _apply_monotonic_authority(
+        self,
+        stores: JobStores,
+        job: ClaimedJob,
+        suggestion: Suggestion,
+        completions: tuple[PartCompletion, ...],
+    ) -> _AuthorityTransition | None:
+        if not any(completion.is_authority_required for completion in completions):
+            return None
+        if not await stores.authority.set_authority_required(job.ticket_id):
+            return None
+        transition = _AuthorityTransition(False, True, suggestion.trigger)
+        await self._record_authority_audit(
+            stores, job, suggestion, completions[-1].completed_at, transition
+        )
+        return transition
+
+    async def _reconcile_draft_authority(
+        self,
+        stores: JobStores,
+        job: ClaimedJob,
+        suggestion: Suggestion,
+        completions: tuple[PartCompletion, ...],
+    ) -> _AuthorityTransition | None:
+        if any(completion.is_authority_required for completion in completions):
+            return await self._apply_monotonic_authority(stores, job, suggestion, completions)
+        if suggestion.trigger is not SuggestionTrigger.INTENT_OVERRIDE:
+            return None
+        if not await stores.authority.clear_authority_required(job.ticket_id):
+            return None
+        transition = _AuthorityTransition(True, False, suggestion.trigger)
+        await self._record_authority_audit(
+            stores, job, suggestion, completions[-1].completed_at, transition
+        )
+        return transition
+
+    async def _record_authority_audit(
+        self,
+        stores: JobStores,
+        job: ClaimedJob,
+        suggestion: Suggestion,
+        occurred_at: datetime,
+        transition: _AuthorityTransition,
+    ) -> None:
+        data: dict[str, AuditValue] = {
+            "suggestion_id": job.suggestion_id,
+            "trigger": transition.trigger.value,
+            "previous_is_authority_required": transition.previous_is_authority_required,
+            "new_is_authority_required": transition.new_is_authority_required,
+        }
+        if suggestion.intent_override is not None:
+            data["intent_override"] = suggestion.intent_override.value
+        await stores.audit.append(
+            AuditEntry(
+                entry_id=AuditEntryId(self._ports.ids.generate()),
+                occurred_at=occurred_at,
+                event_type=AuditEventType.TICKET_AUTHORITY_CHANGED,
+                actor_account_id=None,
+                ticket_id=AuditTicketId(job.ticket_id),
+                trace_id=self._ports.traces.current_trace_id(),
+                data=data,
+            )
+        )
+
+    def _record_authority_event(
+        self, job: ClaimedJob, transition: _AuthorityTransition | None
+    ) -> None:
+        if transition is None:
+            return
+        self._ports.events.record(
+            EventName.TICKET_AUTHORITY_CHANGED,
+            ticket_id=job.ticket_id,
+            suggestion_id=job.suggestion_id,
+            suggestion_trigger=transition.trigger.value,
+            previous_is_authority_required=transition.previous_is_authority_required,
+            new_is_authority_required=transition.new_is_authority_required,
+        )
 
     async def _holds(self, stores: JobStores, job: ClaimedJob) -> bool:
         # The ticket row first, as every ticket action locks it first, so two transactions on

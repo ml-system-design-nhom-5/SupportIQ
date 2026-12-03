@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" role="img" aria-labelledby="title-vacuum-tumbler">
+  <title id="title-vacuum-tumbler">304 Stainless Steel Vacuum Tumbler 800ml</title>
+  <defs>
+    <linearGradient id="bg-tumbler" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f2f6f5" />
+      <stop offset="100%" stop-color="#dce7e4" />
+    </linearGradient>
+    <linearGradient id="steel-body" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0f766e" />
+      <stop offset="50%" stop-color="#14b8a6" />
+      <stop offset="100%" stop-color="#115e59" />
+    </linearGradient>
+  </defs>
+  <rect width="320" height="240" fill="url(#bg-tumbler)" />
+  <path d="M126 76 L194 76 L186 190 C186 196, 134 196, 134 190 Z" fill="url(#steel-body)" />
+  <rect x="122" y="56" width="76" height="22" rx="6" fill="#334155" />
+  <rect x="148" y="42" width="24" height="14" rx="4" fill="#64748b" />
+  <rect x="126" y="76" width="68" height="8" fill="#cbd5e1" />
+  <rect x="138" y="102" width="8" height="68" rx="4" fill="#99f6e4" opacity="0.45" />
+</svg>

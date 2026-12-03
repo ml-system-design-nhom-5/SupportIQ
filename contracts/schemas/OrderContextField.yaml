@@ -14,3 +14,4 @@ enum:
   - refund_status
   - refund_amount
   - refund_requested_at
+  - order_items

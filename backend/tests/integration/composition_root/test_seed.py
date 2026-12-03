@@ -40,7 +40,9 @@ from tests.unit.platform.fakes import RecordingEventRecorder
 pytestmark = pytest.mark.anyio
 
 BACKEND_ROOT = Path(__file__).parents[3]
+REPO_ROOT = BACKEND_ROOT.parent
 SEED_PATH = BACKEND_ROOT / SEED_FILE
+MOCK_ORDERS_PATH = REPO_ROOT / "data" / "knowledge" / "mock_orders.json"
 CUSTOMER_PASSWORD = "seed-customer-test-password"
 STAFF_PASSWORD = "seed-staff-test-password"
 MANAGER_PASSWORD = "seed-manager-test-password"
@@ -51,7 +53,13 @@ PASSWORD_BY_ROLE = {
     "manager": MANAGER_PASSWORD,
     "admin": ADMIN_PASSWORD,
 }
-SEEDED_ORDER = "ORD-20901"
+SEEDED_ORDER = "ORD-1001"
+EXPECTED_ORDER_COUNT = 100
+EXPECTED_PRODUCT_COUNT = 15
+EXPECTED_CUSTOMER_COUNT = 80
+EXPECTED_CUSTOMER_1_ORDERS = 13
+EXPECTED_CUSTOMER_2_ORDERS = 5
+EXPECTED_CUSTOMER_3_ORDERS = 5
 type TableRows = dict[str, list[tuple[object, ...]]]
 
 
@@ -105,7 +113,9 @@ async def owner_engine(worker_database: WorkerDatabase) -> AsyncIterator[AsyncEn
 @pytest.fixture
 async def seeded(worker_database: WorkerDatabase) -> Settings:
     settings = seed_settings(worker_database)
-    await seed(settings, RecordingEventRecorder(), seed_file=SEED_PATH)
+    await seed(
+        settings, RecordingEventRecorder(), seed_file=SEED_PATH, mock_orders_file=MOCK_ORDERS_PATH
+    )
     return settings
 
 
@@ -118,35 +128,81 @@ async def test_seed_holds_at_least_one_account_per_role(builder: DatabaseBuilder
     assert roles == ",".join(sorted(PASSWORD_BY_ROLE))
 
 
-def test_seed_covers_every_order_shipment_and_refund_status() -> None:
-    document = load_seed_document(SEED_PATH)
+@pytest.mark.usefixtures("seeded")
+async def test_seed_loads_all_mock_orders_and_linked_customer_subsets(
+    builder: DatabaseBuilder,
+) -> None:
+    order_count = await builder.scalar("SELECT count(*) FROM orders")
+    product_count = await builder.scalar("SELECT count(*) FROM products")
+    alias_count = await builder.scalar("SELECT count(*) FROM product_source_aliases")
+    customer_count = await builder.scalar("SELECT count(*) FROM customers")
+    cust_1_orders = await builder.scalar(
+        "SELECT count(*) FROM orders o JOIN accounts a ON a.customer_id = o.customer_id "
+        "WHERE a.login_name = 'customer-1'"
+    )
+    cust_2_orders = await builder.scalar(
+        "SELECT count(*) FROM orders o JOIN accounts a ON a.customer_id = o.customer_id "
+        "WHERE a.login_name = 'customer-2'"
+    )
+    cust_3_orders = await builder.scalar(
+        "SELECT count(*) FROM orders o JOIN accounts a ON a.customer_id = o.customer_id "
+        "WHERE a.login_name = 'customer-3'"
+    )
+
+    assert order_count == EXPECTED_ORDER_COUNT
+    assert product_count == EXPECTED_PRODUCT_COUNT
+    assert alias_count == EXPECTED_ORDER_COUNT
+    assert customer_count == EXPECTED_CUSTOMER_COUNT
+    assert cust_1_orders == EXPECTED_CUSTOMER_1_ORDERS
+    assert cust_2_orders == EXPECTED_CUSTOMER_2_ORDERS
+    assert cust_3_orders == EXPECTED_CUSTOMER_3_ORDERS
+
+
+def test_seed_covers_all_mock_order_statuses_and_valid_enums() -> None:
+    document = load_seed_document(SEED_PATH, mock_orders_file=MOCK_ORDERS_PATH)
     orders = document.commerce.orders
 
     order_statuses = {order.order_status for order in orders}
     shipment_statuses = {order.shipment.shipment_status for order in orders if order.shipment}
     refund_statuses = {order.refund.refund_status for order in orders if order.refund}
 
-    assert order_statuses == set(OrderStatus)
-    assert shipment_statuses == set(ShipmentStatus)
-    assert refund_statuses == set(RefundStatus)
+    assert order_statuses == {
+        OrderStatus.PROCESSING,
+        OrderStatus.SHIPPED,
+        OrderStatus.DELIVERED,
+        OrderStatus.CANCELLED,
+        OrderStatus.RETURNED,
+        OrderStatus.PAYMENT_FAILED,
+    }
+    assert shipment_statuses == {
+        ShipmentStatus.NOT_SHIPPED,
+        ShipmentStatus.IN_TRANSIT,
+        ShipmentStatus.DELAYED,
+        ShipmentStatus.DELIVERED,
+    }
+    assert refund_statuses == {RefundStatus.PROCESSING}
 
 
 def test_seed_is_labeled_and_follows_the_id_formats() -> None:
-    document = load_seed_document(SEED_PATH)
+    document = load_seed_document(SEED_PATH, mock_orders_file=MOCK_ORDERS_PATH)
     orders = document.commerce.orders
 
     assert document.label == "synthetic-dev-only"
     assert all(ORDER_ID_PATTERN.fullmatch(order.order_id) for order in orders)
-    assert all(TRANSACTION_ID_PATTERN.fullmatch(order.transaction_id) for order in orders)
+    assert all(
+        TRANSACTION_ID_PATTERN.fullmatch(order.transaction_id)
+        for order in orders
+        if order.transaction_id is not None
+    )
     assert all(
         TRACKING_CODE_PATTERN.fullmatch(order.shipment.tracking_code)
         for order in orders
-        if order.shipment
+        if order.shipment and order.shipment.tracking_code is not None
     )
 
 
 def test_seed_order_totals_add_up_from_lines_and_shipping() -> None:
-    document = load_seed_document(SEED_PATH)
+    document = load_seed_document(SEED_PATH, mock_orders_file=MOCK_ORDERS_PATH)
     price_of = {
         product.product_id: product.price.amount_minor for product in document.commerce.products
     }
@@ -172,7 +228,9 @@ async def test_seed_twice_through_reset_gives_the_same_rows_apart_from_the_hashe
 ) -> None:
     first = await read_every_table(owner_engine)
 
-    await reset(seeded, RecordingEventRecorder(), seed_file=SEED_PATH)
+    await reset(
+        seeded, RecordingEventRecorder(), seed_file=SEED_PATH, mock_orders_file=MOCK_ORDERS_PATH
+    )
 
     assert await read_every_table(owner_engine) == first
 
@@ -222,7 +280,7 @@ async def test_reset_returns_changed_accounts_and_tickets_to_the_seed(
     await builder.ticket(await customer_of_the_seed(builder), SEEDED_ORDER)
     events = RecordingEventRecorder()
 
-    await reset(seeded, events, seed_file=SEED_PATH)
+    await reset(seeded, events, seed_file=SEED_PATH, mock_orders_file=MOCK_ORDERS_PATH)
 
     assert await read_every_table(owner_engine) == fresh
     assert events.names() == (EventName.SEED_RESET,)
@@ -234,7 +292,9 @@ async def test_reset_restarts_the_ticket_numbers(
     customer_id = await customer_of_the_seed(builder)
     await builder.ticket(customer_id, SEEDED_ORDER)
 
-    await reset(seeded, RecordingEventRecorder(), seed_file=SEED_PATH)
+    await reset(
+        seeded, RecordingEventRecorder(), seed_file=SEED_PATH, mock_orders_file=MOCK_ORDERS_PATH
+    )
     ticket_id = await builder.ticket(customer_id, SEEDED_ORDER)
 
     assert ticket_id == "TCK-1001"
@@ -246,7 +306,12 @@ async def test_seed_on_a_seeded_database_fails_and_changes_nothing(
     before = await read_every_table(owner_engine)
 
     with pytest.raises(DatabaseOperationError):
-        await seed(seeded, RecordingEventRecorder(), seed_file=SEED_PATH)
+        await seed(
+            seeded,
+            RecordingEventRecorder(),
+            seed_file=SEED_PATH,
+            mock_orders_file=MOCK_ORDERS_PATH,
+        )
 
     assert await read_every_table(owner_engine) == before
 
@@ -257,9 +322,11 @@ async def test_seed_if_empty_on_an_empty_database_loads_the_rows_of_seed(
     settings = seed_settings(worker_database)
     events = RecordingEventRecorder()
 
-    await seed_if_empty(settings, events, seed_file=SEED_PATH)
+    await seed_if_empty(settings, events, seed_file=SEED_PATH, mock_orders_file=MOCK_ORDERS_PATH)
     loaded = await read_every_table(owner_engine)
-    await reset(settings, RecordingEventRecorder(), seed_file=SEED_PATH)
+    await reset(
+        settings, RecordingEventRecorder(), seed_file=SEED_PATH, mock_orders_file=MOCK_ORDERS_PATH
+    )
 
     assert loaded == await read_every_table(owner_engine)
     assert events.names() == (EventName.SEED_LOADED,)
@@ -272,7 +339,7 @@ async def test_seed_if_empty_on_a_seeded_database_changes_nothing_and_logs_seed_
     before = await read_every_table(owner_engine)
     events = RecordingEventRecorder()
 
-    await seed_if_empty(seeded, events, seed_file=SEED_PATH)
+    await seed_if_empty(seeded, events, seed_file=SEED_PATH, mock_orders_file=MOCK_ORDERS_PATH)
 
     assert await read_every_table(owner_engine) == before
     assert events.names() == (EventName.SEED_SKIPPED,)
@@ -282,7 +349,12 @@ async def test_seed_names_a_missing_password_setting(worker_database: WorkerData
     settings = build_settings(worker_database, database_url_owner=worker_database.owner_url)
 
     with pytest.raises(SettingRequiredError) as caught:
-        await seed(settings, RecordingEventRecorder(), seed_file=SEED_PATH)
+        await seed(
+            settings,
+            RecordingEventRecorder(),
+            seed_file=SEED_PATH,
+            mock_orders_file=MOCK_ORDERS_PATH,
+        )
 
     assert caught.value.setting_name == "seed_password_customer"
 
@@ -293,26 +365,33 @@ async def test_seed_refuses_a_missing_file(worker_database: WorkerDatabase) -> N
             seed_settings(worker_database),
             RecordingEventRecorder(),
             seed_file=BACKEND_ROOT / "seed" / "missing.json",
+            mock_orders_file=MOCK_ORDERS_PATH,
         )
 
 
-@pytest.mark.parametrize(
-    "path_to_value",
-    [
-        ("accounts", 0, "login_name"),
-        ("commerce", "orders", 0, "order_id"),
-        ("commerce", "orders", 0, "transaction_id"),
-    ],
-    ids=["login-name-not-normalized", "order-id-format", "transaction-id-format"],
-)
-def test_seed_file_with_a_value_outside_its_format_is_refused(
-    tmp_path: Path, path_to_value: tuple[str | int, ...]
-) -> None:
+def test_seed_file_with_bad_account_login_name_is_refused(tmp_path: Path) -> None:
     document = json.loads(SEED_PATH.read_text(encoding="utf-8"))
-    parent = reduce(operator.getitem, path_to_value[:-1], document)
-    parent[path_to_value[-1]] = "NOT VALID"
-    seed_file = tmp_path / "invalid-seed.json"
+    parent = reduce(operator.getitem, ("accounts", 0), document)
+    parent["login_name"] = "NOT VALID"
+    seed_file = tmp_path / "invalid-accounts.json"
     seed_file.write_text(json.dumps(document), encoding="utf-8")
 
     with pytest.raises(SeedFileInvalidError):
-        load_seed_document(seed_file)
+        load_seed_document(seed_file, mock_orders_file=MOCK_ORDERS_PATH)
+
+
+@pytest.mark.parametrize(
+    ("index", "field"),
+    [(0, "order_id"), (75, "transaction_id"), (0, "total_amount")],
+    ids=["order-id-format", "transaction-id-format", "negative-total-amount"],
+)
+def test_mock_orders_file_with_invalid_value_is_refused(
+    tmp_path: Path, index: int, field: str
+) -> None:
+    orders = json.loads(MOCK_ORDERS_PATH.read_text(encoding="utf-8"))
+    orders[index][field] = -1 if field == "total_amount" else "NOT VALID"
+    orders_file = tmp_path / "invalid-orders.json"
+    orders_file.write_text(json.dumps(orders), encoding="utf-8")
+
+    with pytest.raises(SeedFileInvalidError):
+        load_seed_document(SEED_PATH, mock_orders_file=orders_file)

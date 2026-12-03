@@ -71,10 +71,10 @@ uv run --locked --project eval/release supportiq-release check-pinned-release [-
 `run-gate` itself needs torch, so `run-gate.sh` runs it in Docker ([Run in Docker](#run-in-docker)). The other commands need no torch.
 
 ```bash
-uv run --project eval/release pytest eval/release
+uv run --project eval/release pytest -n 4 eval/release
 ```
 
-The tests need no network, no `.env`, and no torch: the gate runs on a fake application of a candidate, the routes of the real application of `ai-service` are read from its `create_app` with fake ports, through the FastAPI that `ai-service` locks, and the release download talks to a fake GitHub through an `httpx.MockTransport`. They read `data/raw/kb/v2/`, `contracts/schemas/IntentLabel.yaml`, `eval/kb-ingestion/v2/`, `data/benchmarks/escalation/interim-v1/`, and `ai-service/prompts/grounded-v4/` without changing them.
+`-n 4` bounds `pytest-xdist` to 4 workers instead of spawning one worker per CPU thread via `--numprocesses=auto`. The tests need no network, no `.env`, and no torch: the gate runs on a fake application of a candidate, the routes of the real application of `ai-service` are read from its `create_app` with fake ports, through the FastAPI that `ai-service` locks, and the release download talks to a fake GitHub through an `httpx.MockTransport`. They read `data/raw/kb/v2/`, `contracts/schemas/IntentLabel.yaml`, `eval/kb-ingestion/v2/`, `data/benchmarks/escalation/interim-v1/`, and `ai-service/prompts/grounded-v4/` without changing them.
 
 ## Set up
 
@@ -95,8 +95,8 @@ Run each check in `eval/release/`.
 | Lint | `uv run ruff check .` |
 | Types | `uv run pyright` |
 | Layer boundaries | `uv run lint-imports` |
-| Tests | `uv run pytest` |
-| Coverage | `uv run pytest --cov --cov-report=`, then the two reports below |
+| Tests | `uv run pytest -n 4` |
+| Coverage | `uv run pytest -n 4 --cov --cov-report=`, then the two reports below |
 | Dependency vulnerabilities | `uv export --locked --all-groups --no-emit-project --no-emit-local --format requirements-txt --output-file <temporary file>`, then `uv run --locked pip-audit --strict --disable-pip --require-hashes --timeout 60 --requirement <temporary file>`, as in `backend` CI. `--no-emit-local` leaves out the path dependency on `ai-service`, which has no hash; its own dependencies are in the export |
 
 ```bash

@@ -30,6 +30,8 @@ export type FormDialogText = Pick<ConfirmDialogText, "descriptionTone"> & {
   readonly description?: ReactNode;
   /** A verb that names the result (UI-27). */
   readonly submitLabel: string;
+  /** Shown on the submit button while `isPending` is true; defaults to `submitLabel`. */
+  readonly pendingLabel?: string;
   /** The icon before the submit label, such as the arrow of Escalate ticket. */
   readonly submitIcon?: LucideIcon;
 };
@@ -42,17 +44,26 @@ type FormDialogProps = {
   readonly tone?: ConfirmDialogTone;
   /** True while the form is sent: no button acts and the dialog stays open, so it is sent once. */
   readonly isPending: boolean;
+  /** True when form validation prevents submitting while idle. */
+  readonly isSubmitDisabled?: boolean;
   readonly onSubmit: () => void;
   readonly onCancel: () => void;
   /** The fields of the form, and a banner after a failed submission. */
   readonly children: ReactNode;
 };
 
+function getSubmitLabel(text: FormDialogText, isPending: boolean): string {
+  if (isPending && text.pendingLabel !== undefined) {
+    return text.pendingLabel;
+  }
+  return text.submitLabel;
+}
+
 /**
  * Render the dialog with its form, Cancel, and the submit button.
  *
- * @param props - The texts, the focus target, the tone, the pending state, the handlers, and the
- *   fields.
+ * @param props - The texts, the focus target, the tone, the pending state, the disabled state, the
+ *   handlers, and the fields.
  * @returns The open dialog.
  */
 export function FormDialog({
@@ -60,13 +71,14 @@ export function FormDialog({
   returnFocus,
   tone = "default",
   isPending,
+  isSubmitDisabled = false,
   onSubmit,
   onCancel,
   children,
 }: FormDialogProps) {
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!isPending) {
+    if (!isPending && !isSubmitDisabled) {
       onSubmit();
     }
   };
@@ -110,9 +122,10 @@ export function FormDialog({
                 variant={tone === "danger" ? "danger" : "primary"}
                 // TODO(#69): inline, because design-system cannot import optionalField (TS-06).
                 {...(text.submitIcon === undefined ? {} : { leadingIcon: text.submitIcon })}
+                disabled={isSubmitDisabled && !isPending}
                 isPending={isPending}
               >
-                {text.submitLabel}
+                {getSubmitLabel(text, isPending)}
               </Button>
             </div>
           </form>

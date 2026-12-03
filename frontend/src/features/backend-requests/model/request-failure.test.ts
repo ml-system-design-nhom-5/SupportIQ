@@ -24,6 +24,7 @@ describe("toProblemType", () => {
     ["urn:supportiq:problem:internal-error", "internal_error"],
     ["urn:supportiq:problem:authority-required", "authority_required"],
     ["urn:supportiq:problem:invalid-ticket-state", "invalid_ticket_state"],
+    ["urn:supportiq:problem:order-not-cancellable", "order_not_cancellable"],
     ["urn:supportiq:problem:suggestion-pending", "suggestion_pending"],
     ["urn:supportiq:problem:suggestion-superseded", "suggestion_superseded"],
   ])("maps %s to %s", (urn, problemType) => {
@@ -120,6 +121,7 @@ describe("isRefusedByBackend", () => {
     [{ kind: "problem", status: 409, problemType: "login_name_taken" }, true],
     [{ kind: "problem", status: 403, problemType: "authority_required" }, true],
     [{ kind: "problem", status: 409, problemType: "invalid_ticket_state" }, true],
+    [{ kind: "problem", status: 409, problemType: "order_not_cancellable" }, true],
     [{ kind: "problem", status: 409, problemType: "suggestion_pending" }, true],
     [{ kind: "problem", status: 409, problemType: "suggestion_superseded" }, true],
     [{ kind: "problem", status: 500, problemType: "internal_error" }, false],

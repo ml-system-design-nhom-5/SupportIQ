@@ -252,9 +252,19 @@ class FakeTicketLinks:
         """Return the message of the ticket."""
         return self.messages.get(ticket_id)
 
-    async def set_authority_required(self, ticket_id: SuggestionTicketId) -> None:
-        """Set the flag."""
+    async def set_authority_required(self, ticket_id: SuggestionTicketId) -> bool:
+        """Set the flag; return True when it changed."""
+        if ticket_id in self.authority_required:
+            return False
         self.authority_required.add(ticket_id)
+        return True
+
+    async def clear_authority_required(self, ticket_id: SuggestionTicketId) -> bool:
+        """Clear the flag; return True when it changed."""
+        if ticket_id not in self.authority_required:
+            return False
+        self.authority_required.remove(ticket_id)
+        return True
 
 
 @dataclass(slots=True)

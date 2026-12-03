@@ -22,6 +22,7 @@ from app.suggestions.domain.ai_results import (
 )
 from app.suggestions.domain.errors import (
     NoIntentKnownError,
+    NoReadyDraftError,
     NothingToRetryError,
     SuggestionPendingError,
 )
@@ -40,6 +41,27 @@ class SuggestionTrigger(StrEnum):
     INTENT_OVERRIDE = "intent_override"
     KB_VERSION_CHANGED = "kb_version_changed"
     RETRY = "retry"
+    RETRY_DRAFT = "retry_draft"
+
+
+@dataclass(frozen=True, slots=True)
+class RequestedIntentOverride:
+    """Staff requests a suggestion that applies an explicit intent choice."""
+
+    intent_override: IntentLabel
+
+
+@dataclass(frozen=True, slots=True)
+class RequestedFailedRetry:
+    """Staff retries a suggestion that failed with an unavailable part or LLM."""
+
+
+@dataclass(frozen=True, slots=True)
+class RequestedDraftRetry:
+    """Staff requests a fresh draft on the current ready suggestion."""
+
+
+type RequestedSuggestion = RequestedIntentOverride | RequestedFailedRetry | RequestedDraftRetry
 
 
 class SuggestionPart(StrEnum):
@@ -176,6 +198,11 @@ class Suggestion:
             )
         )
 
+    @property
+    def can_retry_draft(self) -> bool:
+        """Tell whether staff can request a fresh draft from this ready suggestion."""
+        return not self.has_pending_part and self.ready_draft is not None
+
 
 def choose_view_trigger(
     suggestion: Suggestion, *, is_first_view: bool, loaded_kb_version: str | None
@@ -212,35 +239,46 @@ def choose_view_trigger(
 
 
 def plan_requested_suggestion(
-    current: Suggestion | None, intent_override: IntentLabel | None
+    current: Suggestion | None, requested: RequestedSuggestion
 ) -> tuple[SuggestionTrigger, IntentLabel | None]:
     """Decide what `createSuggestion` starts, after the ticket checks passed.
 
-    With an override, staff confirm or correct the intent, which needs a known intent. Without
-    one, the request is a retry, which repeats the input of the failed suggestion, its
-    override included (contracts v1 design, Retry after an AI failure).
+    An intent override confirms or corrects the intent, which needs a known intent. A failed
+    retry repeats the input of a failed suggestion, its override included. A draft retry
+    regenerates a fresh draft on a ready suggestion while preserving any existing override.
 
     Args:
         current: The ticket's current suggestion, when it has one.
-        intent_override: The intent of the request, when it has one.
+        requested: Which creation mode the request asked for.
 
     Returns:
         The trigger and the override of the new suggestion.
 
     Raises:
-        SuggestionPendingError: No intent is known yet and a part is pending.
-        NoIntentKnownError: No intent is known and nothing is pending.
-        NothingToRetryError: A retry while nothing can be retried.
+        SuggestionPendingError: A part is still pending when required to be finished.
+        NoIntentKnownError: An intent correction while no intent is known.
+        NothingToRetryError: A failed-suggestion retry while nothing can be retried.
+        NoReadyDraftError: A draft retry while the current draft is not ready.
     """
-    if intent_override is not None:
-        if current is not None and current.known_intent is not None:
-            return SuggestionTrigger.INTENT_OVERRIDE, intent_override
-        if current is not None and current.has_pending_part:
-            raise SuggestionPendingError
-        raise NoIntentKnownError
-    if current is None or not current.can_retry:
-        raise NothingToRetryError
-    return SuggestionTrigger.RETRY, current.intent_override
+    match requested:
+        case RequestedIntentOverride():
+            if current is not None and current.known_intent is not None:
+                return SuggestionTrigger.INTENT_OVERRIDE, requested.intent_override
+            if current is not None and current.has_pending_part:
+                raise SuggestionPendingError
+            raise NoIntentKnownError
+        case RequestedFailedRetry():
+            if current is None or not current.can_retry:
+                raise NothingToRetryError
+            return SuggestionTrigger.RETRY, current.intent_override
+        case RequestedDraftRetry():
+            if current is not None and current.has_pending_part:
+                raise SuggestionPendingError
+            if current is None or not current.can_retry_draft:
+                raise NoReadyDraftError
+            return SuggestionTrigger.RETRY_DRAFT, current.intent_override
+        case _:
+            assert_never(requested)
 
 
 def get_part_status(state: AnalysisState | DraftState) -> PartStatus:

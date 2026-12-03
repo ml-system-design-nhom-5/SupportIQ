@@ -27,8 +27,8 @@ const oldScreenCategories: ReadonlySet<FailureCategory> = new Set([
   "invalid_state",
 ]);
 
-/** The request that failed: a correction of the intent, or Try AI again. */
-export type SuggestionRequestKind = "correction" | "retry";
+/** The request that failed: a correction of the intent, Try AI again, or Retry draft. */
+export type SuggestionRequestKind = "correction" | "retry" | "retry_draft";
 
 /** The leads of a request: when it did not happen, and when nobody knows. */
 type SuggestionFailureLeads = {
@@ -45,6 +45,10 @@ const leadsByRequest: Readonly<Record<SuggestionRequestKind, SuggestionFailureLe
   retry: {
     notDone: "The AI did not start again.",
     unknownOutcome: "The AI may have started again.",
+  },
+  retry_draft: {
+    notDone: "A new draft was not started.",
+    unknownOutcome: "A new draft may have been started.",
   },
 };
 

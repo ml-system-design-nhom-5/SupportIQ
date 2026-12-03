@@ -26,6 +26,23 @@ class MoneyAmount:
 
 
 @dataclass(frozen=True, slots=True)
+class OrderItemSummary:
+    """One non-identifying product line of an order (ADR-0039).
+
+    Attributes:
+        product_name: The catalog product name on the order line. Confidential in context.
+        quantity: The ordered unit count.
+        category: Optional Public catalog category.
+        unit_price: Optional price of one unit in minor units.
+    """
+
+    product_name: str
+    quantity: int
+    category: str | None = None
+    unit_price: MoneyAmount | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class OrderFacts:
     """The allow-listed facts of the ticket's order; None means not applicable or unknown.
 
@@ -40,6 +57,7 @@ class OrderFacts:
         refund_status: The status of the refund.
         refund_amount: The amount of the refund.
         refund_requested_at: When the refund was requested.
+        items: Non-identifying product lines of the order.
     """
 
     order_status: str | None = None
@@ -52,6 +70,7 @@ class OrderFacts:
     refund_status: str | None = None
     refund_amount: MoneyAmount | None = None
     refund_requested_at: datetime | None = None
+    items: tuple[OrderItemSummary, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

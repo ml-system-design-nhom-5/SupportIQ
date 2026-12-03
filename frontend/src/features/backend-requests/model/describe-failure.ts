@@ -19,6 +19,8 @@ const messageByCategory: Readonly<Record<FailureCategory, string>> = {
   authority_required:
     "Only a manager can send the reply of this ticket. Submit the reply for approval instead.",
   invalid_state: "This ticket changed, so this is no longer possible. Reload it to see its state.",
+  order_not_cancellable:
+    "This order can no longer be cancelled. Reload to see its current status.",
   suggestion_pending:
     "The AI is still working on this ticket. Wait until it is done, then try again.",
   suggestion_superseded:
@@ -43,6 +45,7 @@ const categoryByProblemType: Readonly<Record<ProblemType, FailureCategory>> = {
   internal_error: "unexpected",
   authority_required: "authority_required",
   invalid_ticket_state: "invalid_state",
+  order_not_cancellable: "order_not_cancellable",
   suggestion_pending: "suggestion_pending",
   suggestion_superseded: "suggestion_superseded",
   unknown: "unexpected",
@@ -74,6 +77,7 @@ export type FailureCategory =
   | "conflict"
   | "authority_required"
   | "invalid_state"
+  | "order_not_cancellable"
   | "suggestion_pending"
   | "suggestion_superseded"
   | "unavailable"

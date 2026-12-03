@@ -12,7 +12,6 @@ import asyncio
 import dataclasses
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import UTC
 from types import MappingProxyType
 
 from app.drafting import (
@@ -21,7 +20,6 @@ from app.drafting import (
     DraftWriter,
     LlmCallError,
     LlmFailure,
-    OrderFact,
     PolicySource,
     TokenPrices,
     TokenUsage,
@@ -49,7 +47,6 @@ from app.suggestions.domain import (
     ModelIntent,
     NoDraft,
     NoDraftStatus,
-    OrderFacts,
     OutcomeDetails,
     RankedDocument,
     ReasonCode,
@@ -58,6 +55,7 @@ from app.suggestions.domain import (
     StaffIntent,
     StepLatencies,
     SuggestionInput,
+    build_order_facts,
 )
 from app.suggestions.domain.evidence import (
     NO_VALID_DOCUMENT,
@@ -239,7 +237,9 @@ class ReleasePipeline:
             intent=analysis.intent.label,
             policy_sources=policy_sources,
             # Order facts are numbered after the policy sources, so every source ID is unique.
-            order_facts=_order_facts(request.order_facts, first_source=len(policy_sources) + 1),
+            order_facts=build_order_facts(
+                request.order_facts, first_source=len(policy_sources) + 1
+            ),
             requires_authority=analyzed.authority_required,
         )
         drafting = _Drafting(analysis, masked, started, self._monotonic())
@@ -481,32 +481,3 @@ def _with_disagreement(
     ):
         return dataclasses.replace(model, confidence_band=ConfidenceBand.MEDIUM)
     return model
-
-
-def _order_facts(facts: OrderFacts | None, first_source: int) -> tuple[OrderFact, ...]:
-    # The fields that the prompt needs, in the one text form that a draft repeats (SEC-05,
-    # ADR-0014): a status as it is, and a time as its date in UTC. Amounts are left out, because
-    # their minor units depend on the currency (contract `Money`) and no table of currencies is
-    # part of a release yet (README.md, Known limits).
-    if facts is None:
-        return ()
-    texts = (
-        ("order_status", facts.order_status),
-        ("shipment_status", facts.shipment_status),
-        ("refund_status", facts.refund_status),
-    )
-    dates = (
-        ("placed_at", facts.placed_at),
-        ("estimated_delivery_at", facts.estimated_delivery_at),
-        ("delivered_at", facts.delivered_at),
-        ("refund_requested_at", facts.refund_requested_at),
-    )
-    values = [(field, value) for field, value in texts if value is not None] + [
-        (field, moment.astimezone(UTC).date().isoformat())
-        for field, moment in dates
-        if moment is not None
-    ]
-    return tuple(
-        OrderFact(source_id=f"S{first_source + index}", field=field, value=value)
-        for index, (field, value) in enumerate(values)
-    )

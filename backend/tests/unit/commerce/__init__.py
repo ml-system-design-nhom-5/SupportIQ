@@ -1,3 +1,1 @@
-"""Unit tests of commerce, and the fake of its gateway (ARCH-27)."""
-
-__all__: list[str] = []
+"""Unit tests of commerce seed normalization, cart workflows, and simulated orders."""

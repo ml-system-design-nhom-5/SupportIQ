@@ -1,9 +1,9 @@
 description: >-
-  The allow-list of simulated order facts that `backend` sends to `ai-service` for the order of
-  a ticket (SEC-05). It holds no identifier, no address, no
-  payment data, and nothing about other orders, so it identifies no person on its own. Every
-  field is optional: an absent field is not applicable or unknown, never zero (DATA-15). At least
-  one field is present. Data class: Confidential.
+  The allow-listed simulated order facts that `backend` sends to `ai-service` for the order of a
+  ticket (SEC-05, ADR-0039). It holds no customer PII, no identifier (`order_id`, `customer_id`,
+  `product_id`), no address, no payment data, and nothing about other orders, so it identifies no
+  person on its own (SEC-04). Every field is optional: an absent field is not applicable or unknown,
+  never zero (DATA-15). At least one field is present. Data class: Confidential.
 type: object
 additionalProperties: false
 minProperties: 1
@@ -55,3 +55,13 @@ properties:
     description: >-
       When the customer requested the refund. Absent when no refund was requested. Data class:
       Confidential.
+  items:
+    description: >-
+      Non-identifying product lines of the order, at most 50. Absent when empty or unknown (DATA-15);
+      no product ID or image path leaves `backend` (SEC-04, ADR-0039). Cited via `order_items` in
+      `OrderContextField`. Data class: Confidential.
+    type: array
+    minItems: 1
+    maxItems: 50
+    items:
+      $ref: './OrderContextItem.yaml'

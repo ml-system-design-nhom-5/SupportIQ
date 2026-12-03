@@ -1,0 +1,10 @@
+{
+  "summary": "The order cannot be cancelled in its current state",
+  "value": {
+    "type": "urn:supportiq:problem:order-not-cancellable",
+    "title": "Order not cancellable",
+    "status": 409,
+    "detail": "Only a processing order marked cancellable can be cancelled.",
+    "trace_id": "e4c1d9a2b3f0471892a1c4d5e6f70819"
+  }
+}

@@ -126,5 +126,5 @@ echo "[1/5] ruff format" && uv run ruff format --check . && \
 echo "[2/5] ruff check" && uv run ruff check . && \
 echo "[3/5] pyright" && uv run pyright && \
 echo "[4/5] lint-imports" && uv run lint-imports && \
-echo "[5/5] pytest" && uv run pytest
+echo "[5/5] pytest" && uv run pytest -n 4
 ```

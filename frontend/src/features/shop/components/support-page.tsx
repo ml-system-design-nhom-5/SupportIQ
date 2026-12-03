@@ -1,11 +1,15 @@
 /**
- * The Support screen (`/shop/support`, shop UI design): every ticket of the customer, newest
- * first, with Show more tickets while there is a next page (CON-14). Each row opens its order page
- * at that ticket.
+ * The Support screen (`/shop/support`, shop UI design): Ask a question button and every ticket
+ * of the customer, newest first, with Show more messages while there is a next page (CON-14).
+ * Order-attached rows open their order page at that ticket; general questions open
+ * `/shop/support/{ticket_id}` (ADR-0041).
  */
-import { Info } from "lucide-react";
+import { Info, MessageSquarePlus } from "lucide-react";
+import { useState } from "react";
 
 import {
+  Button,
+  ButtonLink,
   InlineMessage,
   LoadMoreButton,
   PageHeader,
@@ -13,14 +17,19 @@ import {
   Skeleton,
   Stack,
   StateMessage,
+  StatusBanner,
   VisuallyHidden,
 } from "@/design-system";
 import { collectPageItems, FailureBanner, getRequestFailure } from "@/features/backend-requests";
 import { AreaLoadFailure } from "@/features/session";
 import { useAllTickets } from "@/features/shop/api/use-ticket-lists";
+import { AskQuestionDialog } from "@/features/shop/components/ask-question-dialog";
 import { SupportTicketRow } from "@/features/shop/components/support-ticket-row";
 import { buildShopTitle } from "@/features/shop/model/shop-title";
+import { buildSupportTicketPath } from "@/features/shop/model/support-paths";
 import type { ShopTicket } from "@/features/shop/model/ticket";
+
+const ASK_QUESTION_BUTTON_ID = "ask-question-button";
 
 /**
  * Render the Support screen.
@@ -29,6 +38,8 @@ import type { ShopTicket } from "@/features/shop/model/ticket";
  */
 export function SupportPage() {
   const ticketsQuery = useAllTickets();
+  const [dialogOpener, setDialogOpener] = useState<HTMLElement | undefined>(undefined);
+  const [createdTicket, setCreatedTicket] = useState<ShopTicket | undefined>(undefined);
   const failure = getRequestFailure(ticketsQuery.error);
 
   if (ticketsQuery.data === undefined && failure !== undefined) {
@@ -57,9 +68,40 @@ export function SupportPage() {
   return (
     <Stack gap="6">
       <title>{buildShopTitle("Support")}</title>
-      <PageHeader title="Support" />
+      <PageHeader
+        title="Support"
+        action={
+          <Button
+            id={ASK_QUESTION_BUTTON_ID}
+            variant="primary"
+            size="lg"
+            width="full-on-phone"
+            leadingIcon={MessageSquarePlus}
+            onClick={(event) => {
+              setCreatedTicket(undefined);
+              setDialogOpener(event.currentTarget);
+            }}
+          >
+            Ask a question
+          </Button>
+        }
+      />
+      {createdTicket === undefined ? null : (
+        <StatusBanner
+          tone="success"
+          lead="Message sent."
+          action={
+            <ButtonLink to={buildSupportTicketPath(createdTicket.ticketId)} variant="secondary">
+              View question
+            </ButtonLink>
+          }
+        >
+          A person from our support team replies here.
+        </StatusBanner>
+      )}
       <InlineMessage tone="muted" icon={Info}>
-        Your messages to support, newest first. Each one opens on the page of its order.
+        Your messages to support, newest first. Order questions open on their order page; general
+        questions open here.
       </InlineMessage>
       {tickets === undefined ? <SupportLoading /> : <SupportTicketList tickets={tickets} />}
       {loadMoreFailure === undefined ? null : (
@@ -74,6 +116,18 @@ export function SupportPage() {
           }}
         />
       ) : null}
+      {dialogOpener === undefined ? null : (
+        <AskQuestionDialog
+          returnFocus={{ opener: dialogOpener, fallbackId: ASK_QUESTION_BUTTON_ID }}
+          onCreated={(ticket) => {
+            setCreatedTicket(ticket);
+            setDialogOpener(undefined);
+          }}
+          onCancel={() => {
+            setDialogOpener(undefined);
+          }}
+        />
+      )}
     </Stack>
   );
 }

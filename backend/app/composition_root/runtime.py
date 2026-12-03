@@ -128,7 +128,7 @@ def build_runtime(
         check_readiness=CheckReadiness((DatabaseReadinessProbe(engine),)),
         routers=(
             *accounts.routers,
-            wire_commerce(session_factory, accounts),
+            wire_commerce(session_factory, shared, accounts),
             *wire_tickets(settings, session_factory, shared, accounts, suggestions),
             *suggestions.routers,
             wire_reports(session_factory, shared, accounts),

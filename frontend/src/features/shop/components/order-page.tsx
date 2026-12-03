@@ -5,12 +5,14 @@
  * nothing on the page (shop UI design, Alternatives considered).
  */
 import { MessageSquare, Search } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import {
   Breadcrumbs,
   Button,
   ButtonLink,
+  Cluster,
+  ConfirmDialog,
   DateText,
   Identifier,
   OrderSummary,
@@ -22,12 +24,20 @@ import {
 } from "@/design-system";
 import {
   categorizeFailure,
+  FailureBanner,
   getRequestFailure,
+  optionalField,
   type RequestFailure,
+  useFormIdempotencyKey,
 } from "@/features/backend-requests";
 import { AreaLoadFailure } from "@/features/session";
+import { useCancelShopOrder } from "@/features/shop/api/use-cancel-shop-order";
 import { useOrder } from "@/features/shop/api/use-order";
-import { buildOrderSummaryStatuses } from "@/features/shop/components/order-presentation";
+import {
+  buildOrderSummaryDetails,
+  buildOrderSummaryStatuses,
+  buildOrderTimelineEvents,
+} from "@/features/shop/components/order-presentation";
 import { buildProductPath } from "@/features/shop/model/catalog-paths";
 import type { Order } from "@/features/shop/model/order";
 import { ORDERS_PATH } from "@/features/shop/model/order-paths";
@@ -164,9 +174,30 @@ function OrderLoadFailure({ failure, isRetrying, onRetry }: OrderLoadFailureProp
  * @returns The header, the order card, and the support section.
  */
 function OrderContent({ order, messageBoxId, support }: OrderContentProps) {
+  const orderHeadingId = useId();
+  const [cancelOpener, setCancelOpener] = useState<HTMLElement | undefined>(undefined);
+  const [isCancelDialogOpen, setIsCancelDialogOpen] = useState(false);
+  const cancelOrderMutation = useCancelShopOrder(order.orderId);
+  const cancelKey = useFormIdempotencyKey();
+
+  const canCancelOrder = order.status === "processing" && order.canCancel === true;
+  const cancelFailure = getRequestFailure(cancelOrderMutation.error);
+  const details = buildOrderSummaryDetails(order);
+  const timelineEvents = buildOrderTimelineEvents(order.shipment);
+
+  const footerAction = buildCancelFooterAction({
+    canCancelOrder,
+    cancelFailure,
+    onOpenCancelDialog: (opener) => {
+      setCancelOpener(opener);
+      setIsCancelDialogOpen(true);
+    },
+  });
+
   return (
     <>
       <PageHeader
+        focusTargetId={orderHeadingId}
         title={
           <>
             Order <Identifier>{order.orderId}</Identifier>
@@ -198,10 +229,93 @@ function OrderContent({ order, messageBoxId, support }: OrderContentProps) {
           productName: line.productName,
           quantity: line.quantity,
           href: buildProductPath(line.productId),
+          ...optionalField("imagePath", line.imagePath),
+          ...optionalField("unitPrice", line.unitPrice),
         }))}
         total={order.total}
+        details={details}
+        timelineEvents={timelineEvents}
+        footerAction={footerAction}
       />
+      {cancelOpener === undefined ? null : (
+        <ConfirmDialog
+          isOpen={isCancelDialogOpen}
+          tone="danger"
+          isPending={cancelOrderMutation.isPending}
+          returnFocus={{ opener: cancelOpener, fallbackId: orderHeadingId }}
+          text={{
+            title: `Cancel order ${order.orderId}?`,
+            description:
+              "This simulated order will be marked as cancelled. No real payment or shipment change occurs.",
+            confirmLabel: "Cancel order",
+            pendingLabel: "Cancelling…",
+            cancelLabel: "Keep order",
+          }}
+          onConfirm={() => {
+            cancelOrderMutation.mutate(
+              { idempotencyKey: cancelKey.getOrCreateKey() },
+              {
+                onSuccess: () => {
+                  cancelKey.forgetKey();
+                  setIsCancelDialogOpen(false);
+                },
+                onError: () => {
+                  setIsCancelDialogOpen(false);
+                },
+              },
+            );
+          }}
+          onCancel={() => {
+            if (!cancelOrderMutation.isPending) {
+              setIsCancelDialogOpen(false);
+            }
+          }}
+        />
+      )}
       {support}
     </>
+  );
+}
+
+/** Props of {@link buildCancelFooterAction}. */
+type CancelFooterActionInput = {
+  readonly canCancelOrder: boolean;
+  readonly cancelFailure: RequestFailure | undefined;
+  readonly onOpenCancelDialog: (opener: HTMLElement) => void;
+};
+
+/**
+ * Render the optional cancellation action and failure banner in the order footer.
+ *
+ * @param input - Cancellation eligibility, failure state, and dialog opener callback.
+ * @returns The footer element or undefined when nothing is actionable.
+ */
+function buildCancelFooterAction({
+  canCancelOrder,
+  cancelFailure,
+  onOpenCancelDialog,
+}: CancelFooterActionInput): ReactNode {
+  if (!canCancelOrder && cancelFailure === undefined) {
+    return undefined;
+  }
+  return (
+    <Stack gap="3">
+      {cancelFailure === undefined ? null : (
+        <FailureBanner lead="This order could not be cancelled." failure={cancelFailure} />
+      )}
+      {canCancelOrder ? (
+        <Cluster>
+          <Button
+            variant="danger"
+            size="md"
+            onClick={(event) => {
+              onOpenCancelDialog(event.currentTarget);
+            }}
+          >
+            Cancel demo order
+          </Button>
+        </Cluster>
+      ) : null}
+    </Stack>
   );
 }

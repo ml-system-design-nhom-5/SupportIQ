@@ -37,6 +37,7 @@ class TicketAction(StrEnum):
     ESCALATE = "escalate"
     CORRECT_INTENT = "correct_intent"
     RETRY_SUGGESTION = "retry_suggestion"
+    RETRY_DRAFT = "retry_draft"
 
 
 class AuthorityRequiredError(BackendError):
@@ -55,11 +56,12 @@ class ConsoleTicket:
     """A ticket with its customer message, as staff and managers read it.
 
     Attributes:
-        is_authority_required: The sticky authority flag.
+        is_authority_required: True until a manager handles it or a completed intent override
+            determines authority is not required.
         created_at: When the customer asked.
         handling_started_at: The first staff view; absent before it.
         closed_at: When the reply was sent; absent before it.
-        order_id: The ticket's order; absent for an imported ticket without one.
+        order_id: The ticket's order; absent for an imported or general support ticket.
         current_suggestion_id: The current suggestion; absent in manual mode.
         message: The customer's message. Confidential.
     """
@@ -120,7 +122,7 @@ def check_reply_allowed(
         InvalidTicketStateError: The ticket is `closed`.
         ForbiddenRoleError: Staff on a ticket that is not `open`.
         AuthorityRequiredError: Staff on a ticket that requires authority, also while a part
-            is pending, because the flag is never cleared.
+            is pending, because clearing happens only after an intent override completes.
         SuggestionPendingError: A part of the current suggestion is pending.
     """
     if ticket.status is TicketStatus.CLOSED:
@@ -209,4 +211,6 @@ def _open_ticket_actions(
         actions.add(TicketAction.CORRECT_INTENT)
     if suggestion.can_retry:
         actions.add(TicketAction.RETRY_SUGGESTION)
+    if suggestion.can_retry_draft:
+        actions.add(TicketAction.RETRY_DRAFT)
     return actions

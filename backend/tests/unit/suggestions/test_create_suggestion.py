@@ -13,7 +13,11 @@ from app.suggestions import (
     InvalidTicketStateError,
     NoDraftStatus,
     NoIntentKnownError,
+    NoReadyDraftError,
     NothingToRetryError,
+    RequestedDraftRetry,
+    RequestedFailedRetry,
+    RequestedIntentOverride,
     Suggestion,
     SuggestionPendingError,
     SuggestionTrigger,
@@ -66,7 +70,7 @@ def new_suggestion(harness: CreateSuggestionHarness) -> Suggestion:
 async def test_a_correction_supersedes_the_current_suggestion_and_audits_the_intents() -> None:
     harness = build_harness(build_ready_suggestion())
 
-    await harness.create.execute(SUPPORT, TICKET_ID, CHOSEN_INTENT, KEY)
+    await harness.create.execute(SUPPORT, TICKET_ID, RequestedIntentOverride(CHOSEN_INTENT), KEY)
 
     created = new_suggestion(harness)
     (entry,) = harness.audit.entries
@@ -81,7 +85,7 @@ async def test_a_correction_supersedes_the_current_suggestion_and_audits_the_int
 async def test_a_new_suggestion_wakes_the_streams_of_its_ticket_after_the_commit() -> None:
     harness = build_harness(build_ready_suggestion())
 
-    await harness.create.execute(SUPPORT, TICKET_ID, CHOSEN_INTENT, KEY)
+    await harness.create.execute(SUPPORT, TICKET_ID, RequestedIntentOverride(CHOSEN_INTENT), KEY)
 
     assert harness.progress.ticket_ids == [TICKET_ID]
 
@@ -90,7 +94,7 @@ async def test_a_new_suggestion_wakes_the_streams_of_its_ticket_after_the_commit
 async def test_a_correction_while_the_draft_generates_cancels_the_pending_draft() -> None:
     harness = build_harness(build_suggestion(analysis=build_ready_suggestion().analysis))
 
-    await harness.create.execute(SUPPORT, TICKET_ID, CHOSEN_INTENT, KEY)
+    await harness.create.execute(SUPPORT, TICKET_ID, RequestedIntentOverride(CHOSEN_INTENT), KEY)
 
     assert not harness.suggestions.data.suggestions[SUGGESTION_ID].has_pending_part
 
@@ -102,7 +106,7 @@ async def test_a_retry_repeats_the_intent_that_staff_chose() -> None:
     )
     harness = build_harness(failed)
 
-    await harness.create.execute(SUPPORT, TICKET_ID, None, KEY)
+    await harness.create.execute(SUPPORT, TICKET_ID, RequestedFailedRetry(), KEY)
 
     created = new_suggestion(harness)
     assert created.trigger is SuggestionTrigger.RETRY
@@ -111,11 +115,37 @@ async def test_a_retry_repeats_the_intent_that_staff_chose() -> None:
 
 
 @pytest.mark.anyio
+async def test_a_draft_retry_preserves_override_without_auditing_intent_override() -> None:
+    ready_with_override = with_override(build_ready_suggestion(), CHOSEN_INTENT)
+    harness = build_harness(ready_with_override)
+
+    await harness.create.execute(SUPPORT, TICKET_ID, RequestedDraftRetry(), KEY)
+
+    created = new_suggestion(harness)
+    assert created.trigger is SuggestionTrigger.RETRY_DRAFT
+    assert created.intent_override is CHOSEN_INTENT
+    assert harness.audit.entries == []
+
+
+@pytest.mark.anyio
+async def test_a_draft_retry_on_predicted_ready_draft_leaves_override_unset() -> None:
+    harness = build_harness(build_ready_suggestion())
+
+    await harness.create.execute(SUPPORT, TICKET_ID, RequestedDraftRetry(), KEY)
+
+    created = new_suggestion(harness)
+    assert created.trigger is SuggestionTrigger.RETRY_DRAFT
+    assert created.intent_override is None
+
+
+@pytest.mark.anyio
 async def test_a_ticket_in_manual_mode_never_gets_a_suggestion() -> None:
     harness = build_harness(None, is_assisted=False)
 
     with pytest.raises(InvalidTicketStateError) as caught:
-        await harness.create.execute(SUPPORT, TICKET_ID, CHOSEN_INTENT, KEY)
+        await harness.create.execute(
+            SUPPORT, TICKET_ID, RequestedIntentOverride(CHOSEN_INTENT), KEY
+        )
 
     assert "manual mode" in caught.value.detail
     assert harness.suggestions.data.suggestions == {}
@@ -126,18 +156,21 @@ async def test_a_ticket_that_is_not_open_gets_no_suggestion() -> None:
     harness = build_harness(build_ready_suggestion(), is_open=False)
 
     with pytest.raises(InvalidTicketStateError):
-        await harness.create.execute(SUPPORT, TICKET_ID, CHOSEN_INTENT, KEY)
+        await harness.create.execute(
+            SUPPORT, TICKET_ID, RequestedIntentOverride(CHOSEN_INTENT), KEY
+        )
 
 
 def test_a_correction_while_no_intent_is_known_and_a_part_is_pending_is_a_conflict() -> None:
     with pytest.raises(SuggestionPendingError):
-        plan_requested_suggestion(build_suggestion(), CHOSEN_INTENT)
+        plan_requested_suggestion(build_suggestion(), RequestedIntentOverride(CHOSEN_INTENT))
 
 
 def test_a_correction_while_no_intent_is_known_and_nothing_is_pending_is_invalid() -> None:
     with pytest.raises(NoIntentKnownError):
         plan_requested_suggestion(
-            build_failed_suggestion(AiReasonCode.AI_SERVICE_UNAVAILABLE), CHOSEN_INTENT
+            build_failed_suggestion(AiReasonCode.AI_SERVICE_UNAVAILABLE),
+            RequestedIntentOverride(CHOSEN_INTENT),
         )
 
 
@@ -152,15 +185,34 @@ def test_a_correction_while_no_intent_is_known_and_nothing_is_pending_is_invalid
 )
 def test_a_retry_without_a_failure_to_fix_is_invalid(current: Suggestion | None) -> None:
     with pytest.raises(NothingToRetryError):
-        plan_requested_suggestion(current, None)
+        plan_requested_suggestion(current, RequestedFailedRetry())
 
 
 def test_a_draft_that_the_llm_could_not_write_can_be_retried() -> None:
     suggestion = build_ready_suggestion(build_no_draft(NoDraftStatus.LLM_UNAVAILABLE))
 
-    plan = plan_requested_suggestion(suggestion, None)
+    plan = plan_requested_suggestion(suggestion, RequestedFailedRetry())
 
     assert plan == (SuggestionTrigger.RETRY, None)
+
+
+def test_a_draft_retry_while_pending_is_a_conflict() -> None:
+    with pytest.raises(SuggestionPendingError):
+        plan_requested_suggestion(build_suggestion(), RequestedDraftRetry())
+
+
+@pytest.mark.parametrize(
+    "current",
+    [
+        None,
+        build_failed_suggestion(AiReasonCode.AI_SERVICE_UNAVAILABLE),
+        build_ready_suggestion(build_no_draft(NoDraftStatus.ABSTAINED)),
+        build_ready_suggestion(build_no_draft(NoDraftStatus.LLM_UNAVAILABLE)),
+    ],
+)
+def test_a_draft_retry_without_a_ready_draft_is_invalid(current: Suggestion | None) -> None:
+    with pytest.raises(NoReadyDraftError):
+        plan_requested_suggestion(current, RequestedDraftRetry())
 
 
 @pytest.mark.parametrize(
