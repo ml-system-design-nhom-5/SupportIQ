@@ -10,6 +10,8 @@
 
 Today only the traces of `backend` leave a process, the local run is the only place that receives them, and no dashboard exists. This design completes the telemetry of [ADR-0007](../decisions/0007-observability-stack.md) as one goal, built in parallel streams. It names two phases only because phase B also needs [ADR-0039](../decisions/0039-telemetry-export-from-ai-service.md). Phase A, which needs no new decision: `backend` exports metrics and logs next to its traces, emits every metric of [LOG-24](../rules/logging-and-observability.md#metrics) from data it already holds, and six dashboards, the four of [LOG-27](../rules/logging-and-observability.md#dashboards) and one per component, become files in the repository, loaded into the local Grafana and imported into Grafana Cloud, with System overview as the home screen. Phase B, only after [ADR-0039](../decisions/0039-telemetry-export-from-ai-service.md) is Accepted: `ai-service` exports the spans of its pipeline steps, its own step metrics, and its logs. Developers get one Grafana screen for both the local run and the deployed demo; managers keep the report of FR-10, which never reads telemetry ([LOG-33](../rules/logging-and-observability.md#alerts-and-retention)).
 
+**Revision of 2026-12-03, decided by the project lead:** the readiness of `ai-service` on System overview counts suggestions, not failed calls. It is the share of suggestions, without `cancelled`, whose draft part did not end `unavailable` with the reason code `ai_service_unavailable`, from `supportiq.suggestion.reason_codes` over `supportiq.suggestion.outcomes`. A suggestion counts once, however many of its calls to `ai-service` failed and were retried. A job that runs out of attempts also ends its draft part `unavailable` with `ai_service_unavailable`, so it counts as not ready too. The local run showed that `supportiq.ai_service.unavailable` counts every retried call, so the first formula showed a share below the real one. The project lead approved this revision on 2026-12-03. The first formula is kept under [Alternatives considered](#alternatives-considered).
+
 ## Goals and non-goals
 
 ### Goals
@@ -180,7 +182,7 @@ flowchart TD
 | | HTTP error rate: share of `5xx` responses of `backend` | `http.server.request.duration` | % | 1 %, NFR-08 |
 | | AI error rate: share of draft parts `unavailable` or `llm_unavailable` | `supportiq.suggestion.outcomes` | % | — |
 | | LLM cost per suggestion | `supportiq.llm.cost` over `supportiq.suggestion.outcomes` without `cancelled` | USD | — (NFR-10 asks for a measurement only) |
-| | Readiness: share of `/health/ready` answers that succeed, for `backend`; share of suggestions without an `ai-service` failure, for `ai-service`; `frontend` shown as "not measured" (LOG-04) | `http.server.request.duration`, `supportiq.ai_service.unavailable` | % | — |
+| | Readiness: share of `/health/ready` answers that succeed, for `backend`; for `ai-service`, share of suggestions, without `cancelled`, whose draft part did not end `unavailable` with `ai_service_unavailable`, jobs that ran out of attempts included; `frontend` shown as "not measured" (LOG-04) | `http.server.request.duration`; `supportiq.suggestion.reason_codes` over `supportiq.suggestion.outcomes` | % | — |
 | AI pipeline | Latency per step, p50 and p95 | `supportiq.pipeline.step.duration` | ms | — |
 | | Outcomes by draft status; reason codes | `supportiq.suggestion.outcomes`, `supportiq.suggestion.reason_codes` | {suggestion}, {reason_code} | — |
 | | Abstention rate and escalation rate: `abstained` and `escalation_recommended` among completed draft parts | `supportiq.suggestion.outcomes` | % | — |
@@ -266,6 +268,7 @@ The product guardrails are not affected: telemetry never decides, sends, or bloc
 
 ## Alternatives considered
 
+- **Readiness of `ai-service` from `supportiq.ai_service.unavailable` over the suggestions.** The design before the revision of 2026-12-03. Replaced, because the counter counts every failed call, and a suggestion whose call was retried counted more than once, so the share fell below the real one.
 - **Keep `TRACE_EXPORTER` and add one endpoint setting per signal.** It changes no existing name, but three endpoints for one destination can point at different hosts, which the outbound guardrail test would have to check one by one, and "trace exporter" would also govern metrics and logs. One switch and one base URL follow the OTLP convention of signal paths and stay the same in both components.
 - **Derive metrics from the events of the event recorder.** It needs no new port, but events do not carry the token counts, the cost, the step latencies, or the mask counts, and a metric would depend on the attributes of a log event without a type. A typed port is explicit and testable.
 - **Count each reason code on the outcome metric, as LOG-24 lists it.** A suggestion with three reason codes would count three times in every sum by status, unlike the report. Two metrics keep both sums right.

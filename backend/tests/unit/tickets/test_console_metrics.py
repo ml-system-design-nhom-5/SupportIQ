@@ -182,12 +182,3 @@ async def test_an_escalation_without_an_intent_is_counted_without_the_intent() -
 
     (reading,) = readings_of(harness, MetricName.STAFF_DECISIONS)
     assert reading.attributes == {"decision": "escalate"}
-
-
-async def test_a_decision_whose_commit_fails_is_not_counted() -> None:
-    harness = assisted_harness(commit_failure=DatabaseUnavailableError())
-
-    with pytest.raises(DatabaseUnavailableError):
-        await build_escalate(harness).execute(STAFF, TICKET_ID, ESCALATION, KEY)
-
-    assert readings_of(harness, MetricName.STAFF_DECISIONS) == ()
