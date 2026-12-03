@@ -31,6 +31,7 @@ import re
 import sys
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
+from typing import cast
 
 UID_PREFIX = "supportiq-"
 DASHBOARD_TAG = "supportiq"
@@ -79,12 +80,13 @@ def check_file(path: Path) -> list[str]:
         One sentence per problem.
     """
     try:
-        dashboard = json.loads(path.read_text(encoding="utf-8"))
+        parsed: object = json.loads(path.read_text(encoding="utf-8"))
     except OSError as error:
         return [f"cannot be read: {error.strerror or type(error).__name__}"]
     except ValueError as error:
         return [f"is not valid JSON: {error}"]
-    if not isinstance(dashboard, dict):
+    dashboard = _object(parsed)
+    if dashboard is None:
         return ["is not a JSON object, so it is no dashboard"]
     return check_dashboard(dashboard, expected_uid=UID_PREFIX + path.stem)
 
@@ -126,10 +128,9 @@ def _tag_problems(dashboard: JsonObject) -> list[str]:
 
 
 def _links_bar_problems(dashboard: JsonObject) -> list[str]:
-    links = [link for link in _list(dashboard.get("links")) if isinstance(link, dict)]
     has_links_bar = any(
         link.get("type") == LINKS_BAR_TYPE and DASHBOARD_TAG in _list(link.get("tags"))
-        for link in links
+        for link in _objects(dashboard.get("links"))
     )
     if has_links_bar:
         return []
@@ -140,10 +141,10 @@ def _links_bar_problems(dashboard: JsonObject) -> list[str]:
 
 
 def _variables(dashboard: JsonObject) -> list[JsonObject]:
-    templating = dashboard.get("templating")
-    if not isinstance(templating, dict):
+    templating = _object(dashboard.get("templating"))
+    if templating is None:
         return []
-    return [variable for variable in _list(templating.get("list")) if isinstance(variable, dict)]
+    return _objects(templating.get("list"))
 
 
 def _data_source_variables(dashboard: JsonObject) -> dict[str, str]:
@@ -179,10 +180,9 @@ def _query_variable_problems(
 
 def _panels(panels: object) -> Iterator[JsonObject]:
     """Yield every panel, the panels inside a collapsed row included."""
-    for panel in _list(panels):
-        if isinstance(panel, dict):
-            yield panel
-            yield from _panels(panel.get("panels"))
+    for panel in _objects(panels):
+        yield panel
+        yield from _panels(panel.get("panels"))
 
 
 def _panel_problems(panel: JsonObject, variable_type_by_name: Mapping[str, str]) -> list[str]:
@@ -217,7 +217,7 @@ def _query_problems(
     panel_problem = _reference_problem(panel.get("datasource"), variable_type_by_name)
     if panel_problem is not None:
         problems.append(f"{name} {panel_problem}")
-    targets = [target for target in _list(panel.get("targets")) if isinstance(target, dict)]
+    targets = _objects(panel.get("targets"))
     if not targets:
         problems.append(f"{name} has no query")
     for target in targets:
@@ -227,13 +227,12 @@ def _query_problems(
     return problems
 
 
-def _reference_problem(
-    reference: object, variable_type_by_name: Mapping[str, str]
-) -> str | None:
+def _reference_problem(reference: object, variable_type_by_name: Mapping[str, str]) -> str | None:
     """Return why a data source reference is not a data source variable, or None when it is."""
     if reference is None:
         return "names no data source, so Grafana would use its default one"
-    uid = reference.get("uid") if isinstance(reference, dict) else reference
+    reference_object = _object(reference)
+    uid = reference if reference_object is None else reference_object.get("uid")
     match = VARIABLE_REFERENCE.match(uid) if isinstance(uid, str) else None
     variable_name = None if match is None else match.group("braced") or match.group("bare")
     if variable_name is not None and variable_name in variable_type_by_name:
@@ -242,9 +241,9 @@ def _reference_problem(
 
 
 def _has_unit(panel: JsonObject) -> bool:
-    field_config = panel.get("fieldConfig")
-    defaults = field_config.get("defaults") if isinstance(field_config, dict) else None
-    unit = defaults.get("unit") if isinstance(defaults, dict) else None
+    field_config = _object(panel.get("fieldConfig"))
+    defaults = None if field_config is None else _object(field_config.get("defaults"))
+    unit = None if defaults is None else defaults.get("unit")
     return isinstance(unit, str) and unit.strip() != ""
 
 
@@ -252,8 +251,23 @@ def _panel_name(panel: JsonObject) -> str:
     return f"the panel {json.dumps(panel.get('title'))} (id {json.dumps(panel.get('id'))})"
 
 
+def _object(value: object) -> JsonObject | None:
+    if not isinstance(value, dict):
+        return None
+    # Boundary parsing: every object that json.loads returns has str keys (PY-12).
+    return cast("JsonObject", value)
+
+
+def _objects(value: object) -> list[JsonObject]:
+    """Return the JSON objects of a list, without its other items."""
+    return [item for item in map(_object, _list(value)) if item is not None]
+
+
 def _list(value: object) -> list[object]:
-    return value if isinstance(value, list) else []
+    if not isinstance(value, list):
+        return []
+    # Boundary parsing: a list that json.loads returns holds only JSON values (PY-12).
+    return cast("list[object]", value)
 
 
 if __name__ == "__main__":

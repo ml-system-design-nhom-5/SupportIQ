@@ -36,7 +36,7 @@ _HTTPS_SCHEME = "https"
 _HTTP_SCHEME = "http"
 # The telemetry container of the local run, the only named destination of `otlp_local`
 # (local run design, Observability profile).
-LOCAL_TELEMETRY_HOST = "otel-lgtm"
+_LOCAL_TELEMETRY_HOST = "otel-lgtm"
 # The bounds of a password in `CreateSessionRequest` of the contract, so that a seeded
 # account can always sign in.
 _PASSWORD_MIN_LENGTH = 1
@@ -136,6 +136,7 @@ class Settings(BaseSettings):
     # for Grafana Cloud (ADR-0016, Telemetry on Grafana Cloud, statement 4).
     otlp_authorization_header: SecretStr | None = None
     otlp_export_timeout_ms: PositiveInt = 10_000
+    # One data point per series per minute (telemetry export design, Settings of `backend`).
     otlp_metric_export_interval_ms: PositiveInt = 60_000
 
     @field_validator("database_url_app", "database_url_owner")
@@ -289,7 +290,7 @@ def _is_local_destination(endpoint: HttpUrl) -> bool:
     # Plain HTTP stays on this host or in the network of the local run (SEC-28).
     if endpoint.scheme != _HTTP_SCHEME or endpoint.host is None:
         return False
-    if endpoint.host == LOCAL_TELEMETRY_HOST:
+    if endpoint.host == _LOCAL_TELEMETRY_HOST:
         return True
     try:
         return ip_address(endpoint.host.strip("[]")).is_loopback

@@ -9,7 +9,6 @@ import threading
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any
 
 import pytest
 import requests
@@ -43,7 +42,7 @@ EXPORT_URL = "https://otlp.test/otlp/v1/traces"
 
 def prepare_export(
     session: requests.Session,
-) -> tuple[requests.PreparedRequest, dict[str, Any]]:
+) -> tuple[requests.PreparedRequest, Mapping[str, object]]:
     """Prepare one export as the session would send it, without opening a connection."""
     prepared = session.prepare_request(requests.Request("POST", EXPORT_URL))
     settings = session.merge_environment_settings(EXPORT_URL, {}, None, None, None)
