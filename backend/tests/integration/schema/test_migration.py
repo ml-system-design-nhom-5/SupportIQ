@@ -59,12 +59,13 @@ SCHEMA_OBJECTS = text(
     " EXISTS (SELECT FROM pg_namespace, aclexplode(nspacl) AS acl"
     " WHERE nspname = 'public' AND acl.grantee = 'supportiq_app'::regrole)"
 )
-HEAD_REVISION = "0003"
+HEAD_REVISION = "0004"
 FOUNDATION_REVISION = "0001"
 # The three trigger functions of `r0001`, the one of `r0002`, and the three of `r0003`.
 FOUNDATION_TRIGGER_FUNCTION_COUNT = 3
 TRIGGER_FUNCTION_COUNT = 7
-# The tables of `r0001`; `r0002` adds none, and `r0003` adds the eight of the ticket workflow.
+# The tables of `r0001`; `r0002` adds none, `r0003` adds the eight of the ticket workflow, and
+# `r0004` adds `reply_ratings`.
 FOUNDATION_TABLE_COUNT = 13
 NEW_EVENT_TYPE_COUNT = 3
 TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736"
@@ -73,6 +74,14 @@ INSERT_ENTRIES_OF_THE_NEW_EVENT_TYPES = (
     " (gen_random_uuid(), now(), 'account.created', :trace_id, '{}'),"
     " (gen_random_uuid(), now(), 'account.password_changed', :trace_id, '{}'),"
     " (gen_random_uuid(), now(), 'account.password_reset', :trace_id, '{}')"
+)
+
+
+# The revision before `r0004`, and an audit entry of its new event type (ADR-0041).
+TICKET_WORKFLOW_REVISION = "0003"
+INSERT_A_REPLY_RATED_ENTRY = (
+    "INSERT INTO audit_log_entries (entry_id, occurred_at, event_type, trace_id, data) VALUES"
+    " (gen_random_uuid(), now(), 'reply.rated', :trace_id, '{\"stars\": 4}')"
 )
 
 
@@ -205,3 +214,26 @@ async def test_orm_models_of_the_features_match_the_migrated_columns(
     await engine.dispose()
 
     assert columns == orm_columns()
+
+
+async def test_r0004_downgrade_keeps_reply_rated_entries_and_refuses_new_ones(
+    migration_engine: AsyncEngine,
+) -> None:
+    await upgrade_database(migration_engine)
+    async with migration_engine.begin() as connection:
+        await connection.execute(text(INSERT_A_REPLY_RATED_ENTRY), {"trace_id": TRACE_ID})
+
+    revision = await downgrade_database(migration_engine, revision=TICKET_WORKFLOW_REVISION)
+    refused = await sqlstate_of_refusal(
+        migration_engine, INSERT_A_REPLY_RATED_ENTRY, trace_id=TRACE_ID
+    )
+    async with migration_engine.connect() as connection:
+        kept = await connection.scalar(
+            text("SELECT count(*) FROM audit_log_entries WHERE event_type = 'reply.rated'")
+        )
+        ratings_table = await connection.scalar(text("SELECT to_regclass('reply_ratings')"))
+
+    assert revision == TICKET_WORKFLOW_REVISION
+    assert refused == CHECK_VIOLATION
+    assert kept == 1
+    assert ratings_table is None

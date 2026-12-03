@@ -16,6 +16,7 @@ from tests.contract.call_changes import (
     as_customer,
     as_staff,
     as_staff_on_the_closed_queue,
+    before_the_reply,
     on_a_ticket_that_requires_authority,
     with_an_empty_period,
     with_invalid_body,
@@ -83,6 +84,7 @@ SHOP_OPERATIONS = (
     "listShopTickets",
     "createShopTicket",
     "getShopTicket",
+    "createShopTicketRating",
 )
 CONSOLE_OPERATIONS = (
     "listConsoleTickets",
@@ -128,6 +130,7 @@ OK_STATUSES = {
     "listShopTickets": HTTPStatus.OK,
     "createShopTicket": HTTPStatus.CREATED,
     "getShopTicket": HTTPStatus.OK,
+    "createShopTicketRating": HTTPStatus.CREATED,
     "listConsoleTickets": HTTPStatus.OK,
     "getConsoleTicket": HTTPStatus.OK,
     "recordTicketView": HTTPStatus.NO_CONTENT,
@@ -184,6 +187,7 @@ OUTCOMES: tuple[Outcome, ...] = (
             "deleteCurrentSession",
             "changeOwnPassword",
             "createShopTicket",
+            "createShopTicketRating",
             "recordTicketView",
             "createSuggestion",
             "createReplyProposal",
@@ -208,6 +212,7 @@ OUTCOMES: tuple[Outcome, ...] = (
     *(
         Outcome(operation, HTTPStatus.NOT_FOUND, change=with_unknown_ticket)
         for operation in (
+            "createShopTicketRating",
             "recordTicketView",
             "createSuggestion",
             "createReplyProposal",
@@ -231,6 +236,8 @@ OUTCOMES: tuple[Outcome, ...] = (
     ),
     Outcome("recordTicketView", HTTPStatus.CONFLICT, change=with_key_reused_on_another_ticket),
     Outcome("createSuggestion", HTTPStatus.CONFLICT, change=after_the_reply),
+    Outcome("createShopTicketRating", HTTPStatus.CONFLICT, change=with_reused_key({"stars": 1})),
+    Outcome("createShopTicketRating", HTTPStatus.CONFLICT, change=before_the_reply, label="-state"),
     Outcome(
         "createReplyProposal",
         HTTPStatus.CONFLICT,
@@ -296,6 +303,7 @@ OUTCOMES: tuple[Outcome, ...] = (
             "createSession",
             "changeOwnPassword",
             "createShopTicket",
+            "createShopTicketRating",
             "createSuggestion",
             "createReplyProposal",
             "sendReply",

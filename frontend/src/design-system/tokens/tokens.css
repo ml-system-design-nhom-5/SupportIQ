@@ -118,6 +118,13 @@
   --container-popover: 22.5rem;
   --container-popover-wide: 40rem;
   --container-hint: 20rem;
+  /* The least width of the console, 680 px: both rails and the middle column at its lower limit
+     (console UI design, Narrow windows; NARROWEST_CONSOLE_WIDTH in fit-console-columns.ts). */
+  --container-console: 42.5rem;
+  /* The least width with one side column open while narrow: the inbox, 832 px, or AI details,
+     912 px (CONSOLE_WIDTH_WITH_INBOX and CONSOLE_WIDTH_WITH_AI_DETAILS in fit-console-columns.ts). */
+  --container-console-inbox-open: 52rem;
+  --container-console-ai-details-open: 57rem;
 
   /* The least height of the reply panel, which fills the rest of the middle column (console UI
      design, placement rule 2; mockup.css: `.col > .panel.fill { min-height: 280px }`). */

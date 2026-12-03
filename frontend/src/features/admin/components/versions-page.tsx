@@ -6,7 +6,7 @@
  * (UI-24). When they cannot be loaded, the screen shows the error state with Try again, or the
  * permission-denied state for a `403` (UI-23, UI-25).
  */
-import { PageHeader, Stack, Text } from "@/design-system";
+import { PageHeader, Stack } from "@/design-system";
 import { useVersionsInUse } from "@/features/admin/api/use-versions-in-use";
 import { VersionsDeveloperDetails } from "@/features/admin/components/versions-developer-details";
 import { VersionsLoading } from "@/features/admin/components/versions-loading";
@@ -49,9 +49,7 @@ export function VersionsPage() {
       <PageHeader
         title="Versions in use"
         density="compact"
-        action={
-          <Text tone="muted">Read-only. Versions change only through the release process.</Text>
-        }
+        meta="Read-only. Versions change only through the release process."
       />
       {versionsQuery.data === undefined ? (
         <VersionsLoading />

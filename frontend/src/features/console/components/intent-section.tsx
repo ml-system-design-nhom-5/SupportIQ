@@ -28,7 +28,7 @@ import {
   type ChoosableIntentLabel,
   getChoosableLabel,
   type IntentAreaState,
-  listOtherIntents,
+  listOtherIntentSections,
 } from "@/features/console/model/intent-area";
 import { describeSuggestionFailure } from "@/features/console/model/suggestion-failure";
 
@@ -193,10 +193,12 @@ function toCorrection(
 ): IntentCorrection<ChoosableIntentLabel> {
   return {
     ...use,
-    otherIntents: listOtherIntents(intent).map((other) => ({
-      value: other.label,
-      name: other.name,
-    })),
+    otherIntentSections: listOtherIntentSections(intent).map((section) =>
+      section.map((group) => ({
+        name: group.name,
+        intents: group.intents.map((other) => ({ value: other.label, name: other.name })),
+      })),
+    ),
   };
 }
 

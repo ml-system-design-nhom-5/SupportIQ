@@ -35,6 +35,7 @@ export function ConsoleTicketsArea({ children }: ConsoleTicketsAreaProps) {
   const { status, statuses, changeStatus } = useQueueStatus();
   const queueQuery = useTicketQueue(status);
   const inboxColumn = useResizableColumn("inbox");
+  const aiDetailsColumn = useResizableColumn("aiDetails");
   const failure = getRequestFailure(queueQuery.error);
   if (
     queueQuery.data === undefined &&
@@ -62,6 +63,7 @@ export function ConsoleTicketsArea({ children }: ConsoleTicketsAreaProps) {
         />
       }
       inboxColumn={inboxColumn}
+      aiDetailsColumn={aiDetailsColumn}
     >
       {children}
     </InboxLayout>

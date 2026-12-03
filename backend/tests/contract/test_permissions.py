@@ -26,6 +26,7 @@ OPERATIONS_WITH_ROLES = (
     "listShopTickets",
     "createShopTicket",
     "getShopTicket",
+    "createShopTicketRating",
     "listConsoleTickets",
     "getConsoleTicket",
     "recordTicketView",

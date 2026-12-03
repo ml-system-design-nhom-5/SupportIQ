@@ -14,6 +14,7 @@ from app.tickets import (
     ManagerQueue,
     RecordedDecision,
     ReplyProposal,
+    ReplyRatingRecord,
     SentReply,
     ShopTicket,
     ShopTicketRecord,
@@ -39,6 +40,7 @@ class FakeTicketStore:
         default_factory=dict[CustomerId, tuple[ShopTicket, ...]]
     )
     inserted: list[ShopTicketRecord] = field(default_factory=list[ShopTicketRecord])
+    ratings: list[ReplyRatingRecord] = field(default_factory=list[ReplyRatingRecord])
     insert_failure: BackendError | None = None
     load_failure: BackendError | None = None
 
@@ -48,6 +50,13 @@ class FakeTicketStore:
             raise self.insert_failure
         self.inserted.append(record)
         return FIRST_TICKET_ID
+
+    async def insert_reply_rating(self, record: ReplyRatingRecord) -> bool:
+        """Keep the rating unless the ticket has one, as the unique `ticket_id` does."""
+        if any(rating.ticket_id == record.ticket_id for rating in self.ratings):
+            return False
+        self.ratings.append(record)
+        return True
 
     async def load_shop_ticket(
         self, customer_id: CustomerId, ticket_id: TicketId

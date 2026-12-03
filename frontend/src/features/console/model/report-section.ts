@@ -12,6 +12,7 @@ export type ReportSectionId =
   | "tickets"
   | "draft_decisions"
   | "speed"
+  | "reply_ratings"
   | "ai_health_and_cost"
   | "escalations"
   | "ai_outcomes"
