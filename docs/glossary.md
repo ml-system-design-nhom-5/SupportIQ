@@ -1,6 +1,6 @@
 # Glossary
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-29
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-03
 
 The canonical meaning of every domain term. Code, contracts, docs, and UI use these terms exactly. Add a term here in the same PR that introduces it.
 
@@ -12,7 +12,7 @@ The canonical meaning of every domain term. Code, contracts, docs, and UI use th
 | Admin | The role that manages internal accounts (`staff`, `manager`, `admin`) and views the versions in use. An admin never sees customer accounts, tickets, messages, drafts, orders, or reports ([ADR-0012](decisions/0012-roles-v1.md)). | administrator (in identifiers), superuser |
 | Analysis | The LLM-free part of the AI pipeline: intent distribution, retrieved documents, and routing recommendation. Served by `/v1/analyses` ([ADR-0005](decisions/0005-intent-independent-retrieval.md)). | — |
 | `as_of` | The point in time used to decide which KB document versions are in effect. | — |
-| Audit log | The insert-only record in `backend` of every pseudonymization outcome, suggestion outcome, staff decision, reply, proposal, escalation, admin change, account creation, password change, and password reset, with who, what, and when. The source for reports and for reconstructing a suggestion (NFR-09). | audit store, logs (telemetry is separate) |
+| Audit log | The insert-only record in `backend` of every pseudonymization outcome, suggestion outcome, staff decision, reply, proposal, escalation, reply rating, admin change, account creation, password change, and password reset, with who, what, and when. The source for reports and for reconstructing a suggestion (NFR-09). | audit store, logs (telemetry is separate) |
 | Authority flag | The field `is_authority_required`, which holds the ticket property Authority required. | — |
 | Authority required | A ticket property that becomes true once any suggestion for the ticket carries the reason code `requires_authority` (refund decisions, transaction disputes, policy exceptions, legal claims, suspected fraud; FR-06, ESC-03). It is never cleared, and only a manager can send the reply. Defined in the [contracts v1 design](design/contracts-v1.md#authority-rule-fr-06). | — |
 | Citation | A link from a draft segment to its source: one KB document version with the supporting snippet, or one field of the order context, called an order citation ([ADR-0014](decisions/0014-citations-to-order-context.md)). | reference, source link |
@@ -55,6 +55,7 @@ The canonical meaning of every domain term. Code, contracts, docs, and UI use th
 | Release manifest | The versioned file that names every asset version `ai-service` serves together: model artifact, KB, document-to-intent mapping, prompts, routing configuration, and retrieval index. Identified by its `release_id` ([DATA-56](rules/data-and-ml.md#models-and-artifacts)). | model registry |
 | Reply | The message staff send to a customer. Only staff and managers can send a reply. | answer, response |
 | Reply proposal | A reply prepared by staff and waiting for a manager to send it as is or edited; required when authority is required. Defined in the [contracts v1 design](design/contracts-v1.md#ticket-lifecycle). | — |
+| Reply rating | A customer's rating of the reply to their ticket, from 1 to 5 stars, without text. It is given once, after staff sent the reply, and never changes. Managers see the ratings only as figures of the report ([ADR-0041](decisions/0041-star-ratings-of-support-replies.md)). | review, feedback (staff feedback is a different record) |
 | Report | The figures that managers see for a period (FR-10), computed by `backend` from its own records, never from telemetry. Defined in the [contracts v1 design](design/contracts-v1.md#reports-fr-10). | dashboard (dashboards are telemetry views for developers) |
 | Routing configuration | The versioned thresholds and lists that turn the intent distribution and evidence into a routing recommendation: τ, δ, the rerank weight λ, the list of sensitive intents, and the sensitive-term list. Part of the release manifest. | routing table (older wording) |
 | Routing recommendation | The proposal from `ai-service` for a ticket: draft, abstain, or escalate. | — |

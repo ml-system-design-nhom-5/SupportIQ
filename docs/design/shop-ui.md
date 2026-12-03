@@ -262,7 +262,7 @@ Each badge has an icon and a label, so color is never the only signal. The tones
 3. Contract PR 2 implements `ShopTicketView` with `replied` and the `order_id` filter of `listShopTickets`.
 4. Implementation: the shop blocks join the design system with stories first ([UI-38](../rules/ui.md#shop)), then the screens, against Prism mocks.
 5. Done on 2026-11-11: the project lead approved the revision of 2026-11-11, in place of a PR review. The account menu is built after `backend` contract 1.1.0 ([account management design](account-management.md#rollout)).
-6. Done on 2026-12-02: the revision of 2026-12-02 was approved. `frontend` builds the rating of replies of the [reply ratings design](reply-ratings.md).
+6. For the revision of 2026-12-02: the project lead reviews it. The `frontend` code of PR #79 already builds the rating of replies of the [reply ratings design](reply-ratings.md); the status of this design changes to Approved when the lead records the approval.
 
 ### Mockup sources
 

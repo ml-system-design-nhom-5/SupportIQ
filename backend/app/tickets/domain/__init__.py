@@ -61,8 +61,6 @@ from app.tickets.domain.reply_requests import (
     StaffReasonCode,
 )
 from app.tickets.domain.tickets import (
-    HIGHEST_RATING_STARS,
-    LOWEST_RATING_STARS,
     HandlingMode,
     NewShopTicket,
     ReplyRatingRecord,
@@ -90,8 +88,6 @@ from app.tickets.domain.workspace import (
 )
 
 __all__ = [
-    "HIGHEST_RATING_STARS",
-    "LOWEST_RATING_STARS",
     "MESSAGE_EXCERPT_LENGTH",
     "OTHER_ORDERS_LIMIT",
     "AiDraftReply",

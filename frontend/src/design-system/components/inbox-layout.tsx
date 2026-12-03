@@ -9,6 +9,7 @@
  * without changing the preference, and the console never gets narrower than 680 px (console UI
  * design, Narrow windows).
  */
+import { cva } from "class-variance-authority";
 import { Inbox, PanelLeftOpen } from "lucide-react";
 import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { Group, Panel } from "react-resizable-panels";
@@ -19,6 +20,7 @@ import { ConsoleColumnsContext } from "@/design-system/primitives/console-column
 import {
   fitConsoleColumns,
   isConsoleNarrow,
+  minimumConsoleWidthOf,
   type SideColumn,
 } from "@/design-system/primitives/fit-console-columns";
 import { type ResizableColumn, useColumnPanel } from "@/design-system/primitives/use-column-panel";
@@ -37,6 +39,17 @@ const {
  * the splitter between them, and the padding of the workspace. So the inbox splitter stops before
  * the middle column gets narrower than its least width.
  */
+/** The console keeps the least width of its fitted columns; below it, the page scrolls sideways. */
+const mainVariants = cva("flex min-h-0 flex-1", {
+  variants: {
+    minimumWidth: {
+      "both-rails": "min-w-console",
+      "inbox-open": "min-w-console-inbox-open",
+      "ai-details-open": "min-w-console-ai-details-open",
+    },
+  },
+});
+
 /** The least width of the ticket: the middle column, a splitter, the padding, and the AI sidebar. */
 const TICKET_BASE_MIN_WIDTH = consoleColumnSizes.middleMinWidth + separatorWidth + workspacePadding;
 
@@ -73,10 +86,11 @@ export function InboxLayout({ inbox, inboxColumn, aiDetailsColumn, children }: I
     // A column opened while narrow stays open only until the window is wide enough again.
     setOpenedWhileNarrow(undefined);
   }
+  const effectiveOpenedWhileNarrow = isNarrow ? openedWhileNarrow : undefined;
   const fitted = fitConsoleColumns({
     consoleWidth,
     isCollapsedByChoice,
-    openedWhileNarrow: isNarrow ? openedWhileNarrow : undefined,
+    openedWhileNarrow: effectiveOpenedWhileNarrow,
   });
   const openInbox = () => {
     if (fitted.inbox.isCollapsedForWidth) {
@@ -113,7 +127,10 @@ export function InboxLayout({ inbox, inboxColumn, aiDetailsColumn, children }: I
         );
   const columnsFit = { aiDetails: fitted.aiDetails, openWhileNarrow: setOpenedWhileNarrow };
   return (
-    <main ref={mainRef} className="flex min-h-0 min-w-console flex-1">
+    <main
+      ref={mainRef}
+      className={mainVariants({ minimumWidth: minimumConsoleWidthOf(effectiveOpenedWhileNarrow) })}
+    >
       <Group className="flex min-w-0 flex-1" onLayoutChanged={reportLayout}>
         <Panel
           id="inbox"

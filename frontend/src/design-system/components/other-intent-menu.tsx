@@ -29,13 +29,13 @@ type IntentOption<Value extends string = string> = {
   readonly name: string;
 };
 
-/** How staff correct the intent from the strip (UI-22), or choose one from the choice (UI-42). */
 /** A group of Other intent, which opens its intents in a submenu. */
 export type IntentGroup<Value extends string = string> = {
   readonly name: string;
   readonly intents: readonly IntentOption<Value>[];
 };
 
+/** How staff correct the intent from the strip (UI-22), or choose one from the choice (UI-42). */
 export type IntentCorrection<Value extends string = string> = IntentUse<Value> & {
   /**
    * The groups that Other intent lists, in sections that a separator divides, in the order of the

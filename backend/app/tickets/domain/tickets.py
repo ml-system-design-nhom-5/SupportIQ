@@ -85,11 +85,6 @@ class ShopReply:
     sent_at: datetime
 
 
-# The lowest and the highest rating of a reply, in whole stars (ADR-0041).
-LOWEST_RATING_STARS = 1
-HIGHEST_RATING_STARS = 5
-
-
 @dataclass(frozen=True, slots=True)
 class ShopTicketRating:
     """The customer's rating of the reply, which never changes once recorded (ADR-0041).

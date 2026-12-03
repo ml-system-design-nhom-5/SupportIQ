@@ -28,7 +28,13 @@
 
 ## Decision
 
-We will extend the shop scope of ADR-0013 with star ratings of support replies, and with nothing else:
+We will extend the shop scope of ADR-0013 with star ratings of support replies, and with nothing else. This ADR replaces two passages of [ADR-0013](0013-shop-demo-with-read-only-catalog.md), and only for ratings of support replies:
+
+- the word "ratings" in the out-of-scope column of the table, which now excludes ratings of products only;
+- the sentence "Reviews reject shop features outside the table." in Validation, which no longer rejects the rating of a reply.
+
+The rest of ADR-0013 still holds, and ADR-0013 itself is not edited.
+
 
 1. A customer can rate the reply of one of their own tickets with 1 to 5 whole stars, once the reply was sent (`customer_status` `replied`). Each ticket has at most one rating, and a rating never changes. A rating has no text.
 2. `backend` stores each rating once, in a table that the application role can only read and insert into, and refuses a second rating, a rating before the reply, and a rating of another customer's ticket. Only the role `customer` can rate (ADR-0012).
@@ -54,7 +60,7 @@ We will extend the shop scope of ADR-0013 with star ratings of support replies, 
 
 - The requirements add the ratings to FR-10, and to the scope of the shop in §2, in the same change as this ADR.
 - `backend` contract 1.6.0 adds the operation and the fields ([reply ratings design](../design/reply-ratings.md#data-and-contracts)).
-- ADR-0013 gets a line in its "Related" field that points to this ADR, the one edit that an accepted ADR allows for a link.
+- The [ADR index](README.md) notes that this ADR replaces the two passages of ADR-0013 above.
 
 ## Pros and cons of the options
 

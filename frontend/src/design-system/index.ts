@@ -139,7 +139,12 @@ export { formatDate, formatDateTime, formatRelativeTime } from "@/design-system/
 export { formatDuration, formatMilliseconds } from "@/design-system/format/duration";
 export type { Money } from "@/design-system/format/money";
 export { formatMicroUsd, formatMoney } from "@/design-system/format/money";
-export { formatCount, formatPercent, formatShareOneDecimal } from "@/design-system/format/number";
+export {
+  formatCount,
+  formatPercent,
+  formatShareOneDecimal,
+  formatUpToTwoDecimals,
+} from "@/design-system/format/number";
 export type { ButtonSize, ButtonVariant, ButtonWidth } from "@/design-system/primitives/button";
 export { Button } from "@/design-system/primitives/button";
 export { ButtonLink } from "@/design-system/primitives/button-link";

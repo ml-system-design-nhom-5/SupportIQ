@@ -5,6 +5,7 @@ import {
   formatOneDecimal,
   formatPercent,
   formatShareOneDecimal,
+  formatUpToTwoDecimals,
 } from "@/design-system/format/number";
 
 describe("formatCount", () => {
@@ -50,5 +51,15 @@ describe("formatOneDecimal", () => {
     [1234.5, "1,234.5"],
   ])("formats %s as %s", (value, text) => {
     expect(formatOneDecimal(value)).toBe(text);
+  });
+});
+
+describe("formatUpToTwoDecimals", () => {
+  it.each([
+    [4.25, "4.25"],
+    [4.5, "4.5"],
+    [4, "4"],
+  ])("shows %s as %s without rounding again", (value, text) => {
+    expect(formatUpToTwoDecimals(value)).toBe(text);
   });
 });
