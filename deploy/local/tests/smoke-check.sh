@@ -36,12 +36,13 @@ readonly SESSION_CREATED=201
 # The five events of a draft step: each draft step records exactly one of them (ai-service
 # README, Events).
 readonly DRAFT_STEP_EVENTS='draft\.generated|draft\.abstained|escalation\.recommended|llm\.call_failed|grounding\.check_failed'
-# The fixed UIDs of the files of deploy/observability/dashboards/, their folder, and the home
-# dashboard (docs/design/telemetry-export-and-dashboards.md, Dashboards).
+# The fixed UIDs of the files of deploy/observability/dashboards/, their folder, their tag, and
+# the title of the home dashboard (docs/design/telemetry-export-and-dashboards.md, Dashboards).
 readonly DASHBOARD_UIDS="supportiq-system-overview supportiq-ai-pipeline supportiq-staff-outcomes \
 supportiq-ticket-trace supportiq-backend supportiq-ai-service"
 readonly DASHBOARD_FOLDER=SupportIQ
-readonly HOME_DASHBOARD_UID=supportiq-system-overview
+readonly DASHBOARD_TAG=supportiq
+readonly HOME_DASHBOARD_TITLE="System overview"
 
 fail() {
   echo "smoke-check.sh: $1" >&2
@@ -149,10 +150,18 @@ check_observability() {
       || fail "the dashboard $uid is not in the folder $DASHBOARD_FOLDER"
   done
   echo "Grafana has the six dashboards, each in the folder $DASHBOARD_FOLDER"
+  # Grafana 13 loads the file of default_home_dashboard_path as a dashboard of its own, with
+  # another UID, and answers the home request with a redirect to it.
   answer=$(grafana_get /api/dashboards/home) || fail "Grafana does not answer its home dashboard"
-  grep -qF "\"uid\":\"$HOME_DASHBOARD_UID\"" <<< "$answer" \
-    || fail "the home dashboard of Grafana is not $HOME_DASHBOARD_UID"
-  echo "the home dashboard of Grafana is $HOME_DASHBOARD_UID"
+  home_uid=$(sed -n 's|.*"redirectUri" *: *"/d/\([^/"]*\).*|\1|p' <<< "$answer")
+  [ -n "$home_uid" ] || fail "the home dashboard of Grafana is not a redirect to a dashboard"
+  answer=$(grafana_get "/api/dashboards/uid/$home_uid") || fail "Grafana has no dashboard $home_uid"
+  # Only System overview has this title, on no panel and no link of any of the six files.
+  grep -qE "\"title\" *: *\"$HOME_DASHBOARD_TITLE\"" <<< "$answer" \
+    || fail "the home dashboard of Grafana is not $HOME_DASHBOARD_TITLE"
+  grep -qE "\"tags\" *: *\[ *\"$DASHBOARD_TAG\" *\]" <<< "$answer" \
+    || fail "the home dashboard of Grafana lacks the tag $DASHBOARD_TAG"
+  echo "the home dashboard of Grafana is $HOME_DASHBOARD_TITLE"
 }
 
 check_stopped() {
