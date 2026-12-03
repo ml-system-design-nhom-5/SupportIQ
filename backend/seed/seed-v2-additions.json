@@ -1,0 +1,389 @@
+{
+  "label": "synthetic-dev-only",
+  "version": "v2",
+  "products": [
+    {
+      "name": "Premium Silk Cotton Bed Sheet Set",
+      "category": "Home",
+      "description": "A cotton bed sheet set with a silk finish, for a queen-size bed."
+    },
+    {
+      "name": "Biti's Hunter Breathable Running Shoes",
+      "category": "Sports",
+      "description": "Light running shoes with a breathable mesh upper."
+    },
+    {
+      "name": "Panasonic Negative Ionic Hair Dryer",
+      "category": "Personal care",
+      "description": "A hair dryer with ionic care and three heat settings."
+    },
+    {
+      "name": "Ecovacs Smart Robot Vacuum and Mop",
+      "category": "Home appliances",
+      "description": "A robot that vacuums and mops the floor on a schedule."
+    },
+    {
+      "name": "Lock&Lock 304 Stainless Steel Vacuum Tumbler 800ml",
+      "category": "Kitchen",
+      "description": "An 800 ml insulated tumbler of 304 stainless steel."
+    },
+    {
+      "name": "Philips Digital Air Fryer 6.5L",
+      "category": "Kitchen",
+      "description": "A 6.5 liter air fryer with a digital panel and preset programs."
+    },
+    {
+      "name": "Mini Rechargeable Desktop Fan",
+      "category": "Home appliances",
+      "description": "A small desk fan with a rechargeable battery and three speeds."
+    },
+    {
+      "name": "Anker 20000mAh 65W Power Bank",
+      "category": "Electronics",
+      "description": "A 20,000 mAh power bank that charges a laptop at up to 65 W."
+    },
+    {
+      "name": "Logitech MX Master 3S Wireless Mouse",
+      "category": "Computer accessories",
+      "description": "A wireless mouse with quiet clicks and a fast scroll wheel."
+    },
+    {
+      "name": "Demo Shop Premium Men's Polo Shirt",
+      "category": "Fashion",
+      "description": "A cotton polo shirt for men, in a regular fit."
+    },
+    {
+      "name": "Apple Watch SE 2023 Smartwatch",
+      "category": "Electronics",
+      "description": "A smartwatch that tracks activity, heart rate, and sleep."
+    },
+    {
+      "name": "Logitech MX Mechanical Wireless Keyboard",
+      "category": "Computer accessories",
+      "description": "A wireless keyboard with low-profile mechanical keys and a backlight."
+    },
+    {
+      "name": "Vinamilk Nut Milk 24-Pack Carton",
+      "category": "Groceries",
+      "description": "A carton of 24 packs of nut milk, 180 ml each."
+    },
+    {
+      "name": "Premium Waterproof Laptop Backpack",
+      "category": "Travel",
+      "description": "A waterproof backpack with a padded sleeve for a 15-inch laptop."
+    },
+    {
+      "name": "Sony WF-1000XM5 Noise-Canceling Bluetooth Earbuds",
+      "category": "Audio",
+      "description": "Bluetooth earbuds with noise canceling and a charging case."
+    }
+  ],
+  "accounts": [
+    {
+      "account_id": "20000000-0000-4000-8000-000000000001",
+      "login_name": "customer-1",
+      "display_name": "Bui Thi An",
+      "role": "customer",
+      "is_active": true,
+      "customer_id": "10000000-0000-4000-8000-000000000001",
+      "created_at": "2026-08-01T08:00:00Z"
+    },
+    {
+      "account_id": "20000000-0000-4000-8000-000000000002",
+      "login_name": "customer-2",
+      "display_name": "Phan Van An",
+      "role": "customer",
+      "is_active": true,
+      "customer_id": "10000000-0000-4000-8000-000000001002",
+      "created_at": "2026-08-01T08:00:00Z"
+    },
+    {
+      "account_id": "20000000-0000-4000-8000-000000000003",
+      "login_name": "customer-3",
+      "display_name": "Vu Thanh Linh",
+      "role": "customer",
+      "is_active": true,
+      "customer_id": "10000000-0000-4000-8000-000000001003",
+      "created_at": "2026-08-01T08:00:00Z"
+    },
+    {
+      "account_id": "20000000-0000-4000-8000-000000000011",
+      "login_name": "staff-1",
+      "display_name": "Mai Nguyen",
+      "role": "staff",
+      "is_active": true,
+      "customer_id": null,
+      "created_at": "2026-08-01T08:00:00Z"
+    },
+    {
+      "account_id": "20000000-0000-4000-8000-000000000012",
+      "login_name": "staff-2",
+      "display_name": "Tuan Vo",
+      "role": "staff",
+      "is_active": true,
+      "customer_id": null,
+      "created_at": "2026-08-01T08:00:00Z"
+    },
+    {
+      "account_id": "20000000-0000-4000-8000-000000000021",
+      "login_name": "manager-1",
+      "display_name": "Hoa Pham",
+      "role": "manager",
+      "is_active": true,
+      "customer_id": null,
+      "created_at": "2026-08-01T08:00:00Z"
+    },
+    {
+      "account_id": "20000000-0000-4000-8000-000000000022",
+      "login_name": "manager-2",
+      "display_name": "Quang Do",
+      "role": "manager",
+      "is_active": true,
+      "customer_id": null,
+      "created_at": "2026-08-01T08:00:00Z"
+    },
+    {
+      "account_id": "20000000-0000-4000-8000-000000000031",
+      "login_name": "admin-1",
+      "display_name": "Linh Dang",
+      "role": "admin",
+      "is_active": true,
+      "customer_id": null,
+      "created_at": "2026-08-01T08:00:00Z"
+    },
+    {
+      "account_id": "20000000-0000-4000-8000-000000000032",
+      "login_name": "admin-2",
+      "display_name": "Khoa Bui",
+      "role": "admin",
+      "is_active": true,
+      "customer_id": null,
+      "created_at": "2026-08-01T08:00:00Z"
+    }
+  ],
+  "orders": [
+    {
+      "order_id": "ORD-02001",
+      "customer_id": "10000000-0000-4000-8000-000000001003",
+      "order_status": "shipped",
+      "placed_at": "2026-10-08T02:20:00Z",
+      "order_total": {
+        "amount_minor": 1872000,
+        "currency": "VND"
+      },
+      "shipping_cost": {
+        "amount_minor": 22000,
+        "currency": "VND"
+      },
+      "shipping_address": "104 Demo Avenue, District 1, Ho Chi Minh City",
+      "transaction_id": "TXN-00002001",
+      "lines": [
+        {
+          "product_id": "PRD-1006",
+          "quantity": 1
+        }
+      ],
+      "shipment": {
+        "shipment_id": "30000000-0000-4000-8000-000000002001",
+        "shipment_status": "lost",
+        "tracking_code": "TRK-1000002001",
+        "estimated_delivery_at": "2026-10-11T10:00:00Z",
+        "delivered_at": null
+      },
+      "refund": {
+        "refund_id": "40000000-0000-4000-8000-000000002001",
+        "refund_status": "under_review",
+        "refund_amount": {
+          "amount_minor": 1872000,
+          "currency": "VND"
+        },
+        "refund_requested_at": "2026-10-16T03:05:00Z",
+        "updated_at": "2026-10-17T02:40:00Z"
+      }
+    },
+    {
+      "order_id": "ORD-02002",
+      "customer_id": "10000000-0000-4000-8000-000000001003",
+      "order_status": "delivered",
+      "placed_at": "2026-10-13T01:45:00Z",
+      "order_total": {
+        "amount_minor": 680000,
+        "currency": "VND"
+      },
+      "shipping_cost": {
+        "amount_minor": 0,
+        "currency": "VND"
+      },
+      "shipping_address": "104 Demo Avenue, District 1, Ho Chi Minh City",
+      "transaction_id": "TXN-00002002",
+      "lines": [
+        {
+          "product_id": "PRD-1003",
+          "quantity": 1
+        }
+      ],
+      "shipment": {
+        "shipment_id": "30000000-0000-4000-8000-000000002002",
+        "shipment_status": "delivered",
+        "tracking_code": "TRK-1000002002",
+        "estimated_delivery_at": null,
+        "delivered_at": "2026-10-16T03:30:00Z"
+      },
+      "refund": {
+        "refund_id": "40000000-0000-4000-8000-000000002002",
+        "refund_status": "requested",
+        "refund_amount": {
+          "amount_minor": 680000,
+          "currency": "VND"
+        },
+        "refund_requested_at": "2026-10-21T02:10:00Z",
+        "updated_at": "2026-10-21T02:10:00Z"
+      }
+    },
+    {
+      "order_id": "ORD-02003",
+      "customer_id": "10000000-0000-4000-8000-000000001003",
+      "order_status": "delivered",
+      "placed_at": "2026-09-29T04:00:00Z",
+      "order_total": {
+        "amount_minor": 4650000,
+        "currency": "VND"
+      },
+      "shipping_cost": {
+        "amount_minor": 0,
+        "currency": "VND"
+      },
+      "shipping_address": "104 Demo Avenue, District 1, Ho Chi Minh City",
+      "transaction_id": "TXN-00002003",
+      "lines": [
+        {
+          "product_id": "PRD-1015",
+          "quantity": 1
+        }
+      ],
+      "shipment": {
+        "shipment_id": "30000000-0000-4000-8000-000000002003",
+        "shipment_status": "delivered",
+        "tracking_code": "TRK-1000002003",
+        "estimated_delivery_at": null,
+        "delivered_at": "2026-10-02T02:15:00Z"
+      },
+      "refund": {
+        "refund_id": "40000000-0000-4000-8000-000000002003",
+        "refund_status": "rejected",
+        "refund_amount": {
+          "amount_minor": 4650000,
+          "currency": "VND"
+        },
+        "refund_requested_at": "2026-10-06T03:20:00Z",
+        "updated_at": "2026-10-12T04:30:00Z"
+      }
+    },
+    {
+      "order_id": "ORD-02004",
+      "customer_id": "10000000-0000-4000-8000-000000001003",
+      "order_status": "cancelled",
+      "placed_at": "2026-10-10T01:30:00Z",
+      "order_total": {
+        "amount_minor": 342000,
+        "currency": "VND"
+      },
+      "shipping_cost": {
+        "amount_minor": 22000,
+        "currency": "VND"
+      },
+      "shipping_address": "104 Demo Avenue, District 1, Ho Chi Minh City",
+      "transaction_id": "TXN-00002004",
+      "lines": [
+        {
+          "product_id": "PRD-1005",
+          "quantity": 1
+        }
+      ],
+      "shipment": null,
+      "refund": {
+        "refund_id": "40000000-0000-4000-8000-000000002004",
+        "refund_status": "paid",
+        "refund_amount": {
+          "amount_minor": 342000,
+          "currency": "VND"
+        },
+        "refund_requested_at": "2026-10-10T03:30:00Z",
+        "updated_at": "2026-10-14T02:00:00Z"
+      }
+    },
+    {
+      "order_id": "ORD-02005",
+      "customer_id": "10000000-0000-4000-8000-000000001003",
+      "order_status": "delivered",
+      "placed_at": "2026-09-05T03:40:00Z",
+      "order_total": {
+        "amount_minor": 1950000,
+        "currency": "VND"
+      },
+      "shipping_cost": {
+        "amount_minor": 0,
+        "currency": "VND"
+      },
+      "shipping_address": "104 Demo Avenue, District 1, Ho Chi Minh City",
+      "transaction_id": "TXN-00002005",
+      "lines": [
+        {
+          "product_id": "PRD-1009",
+          "quantity": 1
+        }
+      ],
+      "shipment": {
+        "shipment_id": "30000000-0000-4000-8000-000000002005",
+        "shipment_status": "delivered",
+        "tracking_code": "TRK-1000002005",
+        "estimated_delivery_at": null,
+        "delivered_at": "2026-09-08T04:10:00Z"
+      },
+      "refund": null
+    },
+    {
+      "order_id": "ORD-02006",
+      "customer_id": "10000000-0000-4000-8000-000000001003",
+      "order_status": "delivered",
+      "placed_at": "2026-10-09T02:50:00Z",
+      "order_total": {
+        "amount_minor": 1432000,
+        "currency": "VND"
+      },
+      "shipping_cost": {
+        "amount_minor": 22000,
+        "currency": "VND"
+      },
+      "shipping_address": "104 Demo Avenue, District 1, Ho Chi Minh City",
+      "transaction_id": "TXN-00002006",
+      "lines": [
+        {
+          "product_id": "PRD-1014",
+          "quantity": 1
+        },
+        {
+          "product_id": "PRD-1008",
+          "quantity": 1
+        }
+      ],
+      "shipment": {
+        "shipment_id": "30000000-0000-4000-8000-000000002006",
+        "shipment_status": "delivered",
+        "tracking_code": "TRK-1000002006",
+        "estimated_delivery_at": null,
+        "delivered_at": "2026-10-12T03:15:00Z"
+      },
+      "refund": {
+        "refund_id": "40000000-0000-4000-8000-000000002006",
+        "refund_status": "approved",
+        "refund_amount": {
+          "amount_minor": 520000,
+          "currency": "VND"
+        },
+        "refund_requested_at": "2026-10-14T01:55:00Z",
+        "updated_at": "2026-10-20T04:20:00Z"
+      }
+    }
+  ]
+}
