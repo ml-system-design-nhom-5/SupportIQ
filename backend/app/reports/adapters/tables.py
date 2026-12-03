@@ -48,6 +48,13 @@ STAFF_DECISIONS = Table(
     Column("is_proposal_changed", Boolean),
     Column("decided_at", DateTime(timezone=True)),
 )
+REPLY_RATINGS = Table(
+    "reply_ratings",
+    _METADATA,
+    Column("rating_id", Uuid(), primary_key=True),
+    Column("stars", Integer),
+    Column("rated_at", DateTime(timezone=True)),
+)
 ESCALATIONS = Table(
     "escalations",
     _METADATA,

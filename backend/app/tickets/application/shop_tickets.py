@@ -1,4 +1,4 @@
-"""The shop's ticket use cases: writing to support and reading one's own tickets (ADR-0013)."""
+"""The shop's ticket use cases: write to support, read tickets, and rate a reply (ADR-0041)."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -7,6 +7,14 @@ from app.accounts import (
     Authorizer,
     CustomerPrincipal,
     Principal,
+)
+from app.audit import (
+    ActorAccountId,
+    AuditEntry,
+    AuditEntryId,
+    AuditEventType,
+    AuditLog,
+    AuditTicketId,
 )
 from app.commerce import CommerceGateway, OrderId, OrderNotFoundError
 from app.idempotency import (
@@ -26,9 +34,11 @@ from app.platform import (
     OperationId,
     SpanName,
     StepTracer,
+    TraceContext,
     TransactionRunner,
 )
 from app.suggestions import (
+    InvalidTicketStateError,
     StartedSuggestion,
     SuggestionStart,
     SuggestionStarter,
@@ -40,7 +50,9 @@ from app.suggestions import (
 from app.tickets.domain import (
     HandlingMode,
     NewShopTicket,
+    ReplyRatingRecord,
     ShopTicket,
+    ShopTicketRating,
     ShopTicketRecord,
     TicketId,
     TicketNotFoundError,
@@ -64,6 +76,7 @@ class ShopTicketStores:
     idempotency: IdempotencyStore
     suggestions: SuggestionStore
     links: SuggestionTickets
+    audit: AuditLog
 
 
 @dataclass(frozen=True, slots=True)
@@ -276,3 +289,143 @@ class GetShopTicket:
         if ticket is None:
             raise TicketNotFoundError
         return ticket
+
+
+# The states that refuse a rating, as `InvalidTicketStateError` words them (contract, 409).
+_STATE_WITHOUT_REPLY = "without a reply"
+_STATE_RATED = "rated already"
+
+
+@dataclass(frozen=True, slots=True)
+class RateShopTicketPorts:
+    """The ports of rating a reply besides its stores.
+
+    Attributes:
+        ids: Generates the IDs of ratings and audit entries.
+        traces: Tells the trace of the request, for the audit entry.
+    """
+
+    guard: IdempotencyGuard
+    authorizer: Authorizer
+    clock: Clock
+    ids: IdGenerator
+    traces: TraceContext
+    events: EventRecorder
+
+
+class RateShopTicket:
+    """Record the customer's rating of a reply (`createShopTicketRating`, ADR-0041).
+
+    The check order of the contract: the role, the ticket is the caller's shop ticket, the
+    idempotency record, then the reply was sent and the ticket has no rating yet. The rating,
+    its audit entry, and the stored response commit together. A rating never changes, and
+    nothing here calls `ai-service`.
+    """
+
+    def __init__(
+        self,
+        transactions: TransactionRunner[ShopTicketStores],
+        ports: RateShopTicketPorts,
+        render_response: Callable[[ShopTicket], StoredResponse],
+    ) -> None:
+        """Keep the dependencies.
+
+        Args:
+            transactions: Opens the transaction of a rating.
+            ports: The ports besides the stores.
+            render_response: Writes the response of a rating, the one that every repeat of the
+                request returns. The interface layer provides it.
+        """
+        self._transactions = transactions
+        self._ports = ports
+        self._render_response = render_response
+
+    def authorize(self, principal: Principal) -> CustomerPrincipal:
+        """Allow only a customer, before the request is parsed.
+
+        Raises:
+            ForbiddenRoleError: The caller is not a customer.
+        """
+        return self._ports.authorizer.require_customer(
+            principal, OperationId.CREATE_SHOP_TICKET_RATING
+        )
+
+    async def execute(
+        self, customer: CustomerPrincipal, ticket_id: TicketId, stars: int, key: IdempotencyKey
+    ) -> StoredResponse:
+        """Record the rating, or return the response of the first request with this key.
+
+        Args:
+            customer: The caller.
+            ticket_id: The ticket, as the path names it.
+            stars: The rating, from 1 to 5, which the contract model checked.
+            key: The `Idempotency-Key`.
+
+        Returns:
+            The response of the rating: the ticket with its rating.
+
+        Raises:
+            TicketNotFoundError: The ticket is unknown, imported, or another customer's.
+            IdempotencyKeyReusedError: The key was used with a different request.
+            InvalidTicketStateError: The reply was not sent yet, or the ticket has a rating.
+            DatabaseUnavailableError: The database is not available or a timeout fired.
+        """
+        request = build_idempotent_request(
+            RequesterId(customer.account_id),
+            OperationId.CREATE_SHOP_TICKET_RATING,
+            key,
+            {"ticket_id": ticket_id, "stars": stars},
+        )
+        async with self._transactions.begin() as transaction:
+            stores = transaction.stores
+            ticket = await stores.tickets.load_shop_ticket(customer.customer_id, ticket_id)
+            if ticket is None:
+                raise TicketNotFoundError
+            claim = await self._ports.guard.claim(stores.idempotency, request)
+            if isinstance(claim, RepeatedRequest):
+                return claim.response
+            rated = await self._rate(stores, customer, ticket, stars)
+            response = self._render_response(rated)
+            await stores.idempotency.save_response(request, response)
+            await transaction.commit()
+        self._ports.events.record(EventName.REPLY_RATED, ticket_id=ticket.ticket_id)
+        return response
+
+    async def _rate(
+        self,
+        stores: ShopTicketStores,
+        customer: CustomerPrincipal,
+        ticket: ShopTicket,
+        stars: int,
+    ) -> ShopTicket:
+        if ticket.reply is None:
+            raise InvalidTicketStateError(_STATE_WITHOUT_REPLY)
+        rating = ShopTicketRating(stars, self._ports.clock.now())
+        if ticket.rating is not None or not await stores.tickets.insert_reply_rating(
+            ReplyRatingRecord(
+                rating_id=self._ports.ids.generate(),
+                ticket_id=ticket.ticket_id,
+                rated_by_account_id=customer.account_id,
+                rating=rating,
+            )
+        ):
+            raise InvalidTicketStateError(_STATE_RATED)
+        await stores.audit.append(
+            AuditEntry(
+                entry_id=AuditEntryId(self._ports.ids.generate()),
+                occurred_at=rating.rated_at,
+                event_type=AuditEventType.REPLY_RATED,
+                actor_account_id=ActorAccountId(customer.account_id),
+                ticket_id=AuditTicketId(ticket.ticket_id),
+                trace_id=self._ports.traces.current_trace_id(),
+                data={"stars": stars},
+            )
+        )
+        return ShopTicket(
+            ticket.ticket_id,
+            ticket.order_id,
+            ticket.message,
+            ticket.created_at,
+            ticket.reply,
+            rating,
+        )

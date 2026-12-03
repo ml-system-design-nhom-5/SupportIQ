@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
+import { RatedStars } from "@/design-system/components/star-rating";
 import { presentationByShopTicketStatus } from "@/design-system/components/status-presentations";
 import { TicketItem } from "@/design-system/components/ticket-item";
 import { expectNoSidewaysOverflow } from "@/test/story-checks";
@@ -43,6 +44,9 @@ export const Replied: Story = {
       sentAt: "2026-10-14T09:25:00Z",
     },
   },
+};
+export const RepliedAndRated: Story = {
+  args: { ...Replied.args, rating: <RatedStars stars={4} /> },
 };
 export const LongNonAsciiMessage: Story = {
   args: { message: `${"Tôi chưa nhận được tiền hoàn cho đơn hàng này. ".repeat(40)}🙏` },

@@ -7,7 +7,10 @@ import { FOCUS_RING_CLASSES } from "@/design-system/primitives/focus-ring";
 import { Text } from "@/design-system/primitives/text";
 
 /** The classes of a checkbox input, which the warning list shares (CODE-48). */
-export const CHECKBOX_INPUT_CLASSES = cn("size-4 shrink-0 accent-primary", FOCUS_RING_CLASSES);
+export const CHECKBOX_INPUT_CLASSES = cn(
+  "size-4 shrink-0 cursor-pointer accent-primary",
+  FOCUS_RING_CLASSES,
+);
 
 /** Props of {@link Checkbox}. */
 type CheckboxProps = {
@@ -40,7 +43,7 @@ export function Checkbox({ id, label, hint, isChecked, onCheckedChange }: Checkb
             onCheckedChange(event.target.checked);
           }}
         />
-        <label htmlFor={id} className="text-sm text-text">
+        <label htmlFor={id} className="cursor-pointer text-sm text-text">
           {label}
         </label>
       </div>

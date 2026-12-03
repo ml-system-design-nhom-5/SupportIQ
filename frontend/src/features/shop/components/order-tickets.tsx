@@ -23,6 +23,7 @@ import {
   optionalField,
 } from "@/features/backend-requests";
 import type { TicketListQuery } from "@/features/shop/api/use-ticket-lists";
+import { ReplyRating } from "@/features/shop/components/reply-rating";
 import {
   buildTicketAnchorId,
   readAnchorIdOfHash,
@@ -105,6 +106,7 @@ export function OrderTickets({ query }: OrderTicketsProps) {
               message={ticket.message}
               createdAt={ticket.createdAt}
               {...optionalField("reply", ticket.reply)}
+              rating={ticket.reply === undefined ? undefined : <ReplyRating ticket={ticket} />}
             />
           ))}
         </Stack>

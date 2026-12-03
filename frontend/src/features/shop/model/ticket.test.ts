@@ -46,6 +46,13 @@ describe("toShopTicket", () => {
       body: "Thank you for writing. Your refund request for the headphones is under review. We will write to you again when it is decided.",
       sentAt: "2026-10-14T09:25:00Z",
     });
+    expect(ticket.rating).toBeUndefined();
+  });
+
+  it("maps the rating of a rated reply (ADR-0041)", () => {
+    const ticket = toShopTicket(readOperationExample("createShopTicketRating", 201, "rated"));
+
+    expect(ticket.rating).toEqual({ stars: 4, ratedAt: "2026-10-14T18:02:40Z" });
   });
 });
 

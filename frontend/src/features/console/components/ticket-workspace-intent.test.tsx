@@ -16,6 +16,7 @@ import {
 } from "@/test/console-screen";
 import { readOperationExample } from "@/test/contract-examples";
 import { exampleAnswer, type FakeBackend } from "@/test/fake-backend";
+import { chooseOtherIntent } from "@/test/other-intent-menu";
 import { renderWithDependencies } from "@/test/render-app";
 
 /** A UUID in lowercase, as the contract requires of an `Idempotency-Key`. */
@@ -114,7 +115,7 @@ describe("Correcting the intent from the strip (UI-22)", () => {
     });
 
     await user.click(within(main).getByRole("button", { name: "Other intent" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Cancel order" }));
+    await chooseOtherIntent(user, "Orders", "Cancel order");
 
     await readSuggestionKeys(backend, 1);
     expect(backend.requestsTo(createSuggestionRoute)[0]?.body).toEqual({
@@ -250,7 +251,7 @@ describe("Choosing an intent (UI-42)", () => {
     expect(within(main).queryByRole("region", { name: "Intent" })).toBeNull();
 
     await user.click(within(main).getByRole("button", { name: "Other intent" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Cancel order" }));
+    await chooseOtherIntent(user, "Orders", "Cancel order");
 
     const [key] = await readSuggestionKeys(backend, 1);
     expect(key).toMatch(idempotencyKeyPattern);
@@ -259,7 +260,7 @@ describe("Choosing an intent (UI-42)", () => {
     });
   });
 
-  it("offers every intent but the predicted one in Other intent", async () => {
+  it("offers every intent but the predicted one in Other intent, by group", async () => {
     const { user, main } = await openWorkspace({
       workspace: [workspaceExample("abstained-low-confidence")],
     });
@@ -268,8 +269,22 @@ describe("Choosing an intent (UI-42)", () => {
     await user.click(within(choice).getByRole("button", { name: "Other intent" }));
 
     const menu = await screen.findByRole("menu", { name: "Other intent" });
-    expect(within(menu).getAllByRole("menuitem")).toHaveLength(45);
-    expect(within(menu).queryByRole("menuitem", { name: "Refund status" })).toBeNull();
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Orders",
+      "Delivery",
+      "Returns and refunds",
+      "Payment",
+      "Human support",
+      "Not a supported intent",
+    ]);
+    await user.click(within(menu).getByRole("menuitem", { name: "Returns and refunds" }));
+    const refunds = await screen.findByRole("menu", { name: "Returns and refunds" });
+    expect(within(refunds).getAllByRole("menuitem")).toHaveLength(4);
+    expect(within(refunds).queryByRole("menuitem", { name: "Refund status" })).toBeNull();
   });
 });
 

@@ -20,6 +20,7 @@ const weekBody = readOperationExample("getConsoleReport", 200, "period-with-acti
 /** Bodies of the week that each lack one required member: of the report, a part, or a count. */
 const bodiesWithoutAMember: readonly (readonly [string, object])[] = [
   ["handling_time", withoutMembers(weekBody, ["handling_time"])],
+  ["reply_ratings", withoutMembers(weekBody, ["reply_ratings"])],
   [
     "reject_count",
     { ...weekBody, draft_decisions: withoutMembers(weekBody.draft_decisions, ["reject_count"]) },
@@ -40,6 +41,18 @@ const bodiesWithoutAMember: readonly (readonly [string, object])[] = [
 
 /** The figures of each section of the week with activity: label, value, and target. */
 const weekFigureCases: readonly (readonly [ReportSectionId, readonly (readonly string[])[]])[] = [
+  [
+    "reply_ratings",
+    [
+      ["Ratings", "12 ratings", "No target"],
+      ["Average", "4 out of 5", "No target"],
+      ["5 stars", "6 ratings", "No target"],
+      ["4 stars", "3 ratings", "No target"],
+      ["3 stars", "1 rating", "No target"],
+      ["2 stars", "1 rating", "No target"],
+      ["1 star", "1 rating", "No target"],
+    ],
+  ],
   [
     "tickets",
     [
@@ -157,6 +170,7 @@ describe("toConsoleReport with a week with activity", () => {
       "Tickets",
       "Draft decisions",
       "Speed",
+      "Reply ratings",
       "AI health and cost",
       "Escalations by staff reason",
       "AI outcomes",
@@ -303,4 +317,13 @@ describe("toCompletedDraftStatus", () => {
       expect(toCompletedDraftStatus(status)).toBe("unknown");
     },
   );
+});
+
+describe("toConsoleReport, reply ratings of an empty period", () => {
+  it("says that the period has no ratings instead of an average", () => {
+    expect(readFigures(emptyPeriod, "reply_ratings").slice(0, 2)).toEqual([
+      ["Ratings", "0 ratings", "No target"],
+      ["Average", "No ratings", "No target"],
+    ]);
+  });
 });
