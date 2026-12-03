@@ -54,7 +54,7 @@ export function InboxItem({
         to={to}
         className={({ isActive }) =>
           cn(
-            "flex flex-col gap-1 border-b border-l-4 border-b-border px-4 py-3 text-sm",
+            "flex flex-col gap-1 border-b border-l-4 border-b-border px-4 py-3 text-sm transition-colors duration-100",
             FOCUS_RING_CLASSES,
             "focus-visible:-outline-offset-2",
             isActive
@@ -63,9 +63,9 @@ export function InboxItem({
           )
         }
       >
-        <span className="flex items-baseline gap-2">
-          <span className="font-mono text-text">{ticketId}</span>
-          <span className="text-xs text-text-muted">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="font-mono text-xs text-text-muted">{ticketId}</span>
+          <span className="text-xs whitespace-nowrap text-text-muted">
             <RelativeTimeText timestamp={createdAt} />
           </span>
         </span>
@@ -73,8 +73,8 @@ export function InboxItem({
         <span className="truncate text-text-muted">{excerpt}</span>
         {children}
         {openedAt === undefined ? null : (
-          <span className="flex items-center gap-1 text-xs text-text-muted">
-            <Icon icon={User} />
+          <span className="flex items-center gap-1 pt-1 text-xs text-text-muted">
+            <Icon icon={User} size="xs" />
             Opened <RelativeTimeText timestamp={openedAt} />
           </span>
         )}

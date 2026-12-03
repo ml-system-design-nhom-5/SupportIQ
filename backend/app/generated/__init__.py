@@ -532,6 +532,26 @@ class ShopOrderLine(BaseModel):
     ]
 
 
+class RatingStars(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(
+            description="A rating of a reply, in whole stars from 1, the lowest, to 5, the highest. Data class: Internal.",
+            ge=1,
+            le=5,
+        ),
+    ]
+
+
+class CreateShopTicketRatingRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    stars: Annotated[
+        RatingStars, Field(description="The rating, from 1 to 5 stars. Data class: Internal.")
+    ]
+
+
 class ShopTicketStatus(StrEnum):
     received = "received"
     replied = "replied"
@@ -1116,6 +1136,13 @@ class HandlingTime(BaseModel):
     ]
     manual: Annotated[
         ModeHandlingTime, Field(description="Tickets in `manual` mode. Data class: Internal.")
+    ]
+
+
+class StarRatingCount(BaseModel):
+    stars: Annotated[RatingStars, Field(description="The star value. Data class: Internal.")]
+    rating_count: Annotated[
+        int, Field(description="The ratings with this star value. Data class: Internal.", ge=0)
     ]
 
 
@@ -1843,6 +1870,15 @@ class CreateShopTicketRequest(BaseModel):
     ]
 
 
+class ShopTicketRating(BaseModel):
+    stars: Annotated[
+        RatingStars, Field(description="The rating, from 1 to 5 stars. Data class: Internal.")
+    ]
+    rated_at: Annotated[
+        str, Field(description="When the customer rated the reply. Data class: Internal.")
+    ]
+
+
 class ShopReplyView(BaseModel):
     body: Annotated[
         MessageText,
@@ -2489,6 +2525,28 @@ class AiOutcomes(BaseModel):
     ]
 
 
+class ReplyRatings(BaseModel):
+    rating_count: Annotated[
+        int, Field(description="The ratings in the period. Data class: Internal.", ge=0)
+    ]
+    average_stars: Annotated[
+        float | MISSING,
+        Field(
+            description="The mean of the ratings in the period, from 1 to 5, rounded to two decimals. Absent when `rating_count` is 0. Data class: Internal.",
+            ge=1.0,
+            le=5.0,
+        ),
+    ] = MISSING
+    by_stars: Annotated[
+        list[StarRatingCount],
+        Field(
+            description="The ratings per star value, always five entries, from 5 stars down to 1 star, including values without any rating. Data class: Internal.",
+            max_length=5,
+            min_length=5,
+        ),
+    ]
+
+
 class ConsoleReport(BaseModel):
     period: Annotated[
         Period, Field(description="The period of the report, as requested. Data class: Internal.")
@@ -2539,6 +2597,12 @@ class ConsoleReport(BaseModel):
         HandlingTime,
         Field(
             description="The median handling time by handling mode (NFR-11). Data class: Internal."
+        ),
+    ]
+    reply_ratings: Annotated[
+        ReplyRatings,
+        Field(
+            description="The customers' ratings of replies, counted by `rated_at` in the period (ADR-0041). It holds aggregates only, never the rating of one ticket. Data class: Internal."
         ),
     ]
 
@@ -2665,6 +2729,12 @@ class ShopTicketView(BaseModel):
         ShopReplyView | MISSING,
         Field(
             description="The reply that staff sent. Present exactly when `customer_status` is `replied`, and absent while it is `received`. Data class: Confidential."
+        ),
+    ] = MISSING
+    rating: Annotated[
+        ShopTicketRating | MISSING,
+        Field(
+            description="The customer's rating of the reply. Present exactly when the customer rated it, which is possible only once `customer_status` is `replied` (ADR-0041). Data class: Internal."
         ),
     ] = MISSING
 

@@ -9,7 +9,7 @@
 import { UserPlus } from "lucide-react";
 import { useState } from "react";
 
-import { buildRowHeaderId, Button, ConfirmDialog, PageHeader, Stack, Text } from "@/design-system";
+import { buildRowHeaderId, Button, ConfirmDialog, PageHeader, Stack } from "@/design-system";
 import { useAccounts } from "@/features/admin/api/use-accounts";
 import { useChangeAccount } from "@/features/admin/api/use-change-account";
 import { AccountChangeBanner } from "@/features/admin/components/account-change-banner";
@@ -133,20 +133,18 @@ export function AccountsPage() {
       <PageHeader
         title="Accounts"
         density="compact"
+        meta="Internal accounts only. Customer accounts are never listed."
         action={
-          <Stack direction="row" gap="4" align="center">
-            <Text tone="muted">Internal accounts only. Customer accounts are never listed.</Text>
-            <Button
-              id={CREATE_ACCOUNT_BUTTON_ID}
-              variant="primary"
-              leadingIcon={UserPlus}
-              onClick={(event) => {
-                openFormDialog({ kind: "create", opener: event.currentTarget });
-              }}
-            >
-              {accountFormText.createLabel}
-            </Button>
-          </Stack>
+          <Button
+            id={CREATE_ACCOUNT_BUTTON_ID}
+            variant="primary"
+            leadingIcon={UserPlus}
+            onClick={(event) => {
+              openFormDialog({ kind: "create", opener: event.currentTarget });
+            }}
+          >
+            {accountFormText.createLabel}
+          </Button>
         }
       />
       <PageBanners

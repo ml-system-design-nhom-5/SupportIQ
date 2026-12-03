@@ -4,6 +4,22 @@ All notable changes to the contracts in this folder. The format follows [Keep a 
 
 ## `backend.openapi.yaml`
 
+### [1.6.0] - 2026-12-02
+
+Adds the star ratings of support replies of [ADR-0041](../docs/decisions/0041-star-ratings-of-support-replies.md) and the [reply ratings design](../docs/design/reply-ratings.md). The change is compatible (CON-19): one new operation, a new optional field in a response, and a new field in the report.
+
+#### Added
+
+- `createShopTicketRating` (`POST /v1/shop/tickets/{ticket_id}/rating`), for `customer`, with `Idempotency-Key`: rates the reply of one of the caller's tickets with 1 to 5 stars, once. `409 invalid-ticket-state` when the reply was not sent yet or the ticket was rated already.
+- `CreateShopTicketRatingRequest`, `RatingStars`, `ShopTicketRating`, `StarRatingCount`, and the response `RatingConflict`.
+- `rating` in `ShopTicketView`, present once the customer rated the reply.
+- `reply_ratings` in `ConsoleReport`: the count, the average, and the count per star value of the ratings in the period.
+- The examples `createShopTicketRating/rated.json` and `problems/ticket-not-ratable.json`; `reply_ratings` in both examples of `getConsoleReport`.
+
+#### Changed
+
+- `info.description` names version 1.6.0 and lists reply ratings among the writes.
+
 ### [1.5.0] - 2026-12-02
 
 Adds the runtime judge of the [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md) and the developer details of the [developer observability design](../docs/design/developer-observability.md). The change is compatible (CON-19): new enum values in responses, which consumers map to an unspecified reason (CON-22), new schemas, and one new operation.
