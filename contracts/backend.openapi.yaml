@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SupportIQ backend API
-  version: 1.4.0
+  version: 1.6.0
   description: |
     The contract between `frontend` and `backend` for sign-in, the read-only shop, the review
     console of staff and managers, and the admin area. Version 1.0.1 holds the operations of
@@ -14,7 +14,13 @@ info:
     them. Version 1.2.1 states which tickets the end-to-end latency and the handling time of
     the report measure. Version 1.3.0 adds `getSuggestionEvents`, the suggestion progress
     stream of ADR-0022. Version 1.4.0 adds `checkReadinessHead`, the readiness check for
-    `HEAD` of ADR-0034.
+    `HEAD` of ADR-0034. Version 1.5.0 adds the reason codes `judge_rejected` and
+    `judge_flagged` of the
+    [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md), and
+    `getSuggestionDeveloperDetails` of the
+    [developer observability design](../docs/design/developer-observability.md). Version
+    1.6.0 adds `createShopTicketRating` and the reply ratings of the report, from the
+    [reply ratings design](../docs/design/reply-ratings.md) (ADR-0041).
 
     ## Responsibility
 
@@ -26,8 +32,8 @@ info:
       a placeholder (SEC-38).
     - No operation creates, changes, or deletes a product, an order, a shipment, or a refund
       (ADR-0013). The only writes are sessions, shop tickets, internal accounts, changes to
-      internal accounts, passwords, ticket views, suggestions, reply proposals, replies, and
-      escalations.
+      internal accounts, passwords, ticket views, suggestions, reply proposals, replies,
+      escalations, and reply ratings.
     - `backend` stores only the Argon2id hash of a password. It never generates a password, and
       no response has a field that can carry one (ADR-0015).
     - No `/v1/shop/` schema has a field that can carry AI output. No `/v1/admin/` schema has a
@@ -45,9 +51,10 @@ info:
     signed-in role that is not listed gets `403 forbidden`.
 
     The state-changing operations (`createSession`, `deleteCurrentSession`, `changeOwnPassword`,
-    `createShopTicket`, `recordTicketView`, `createSuggestion`, `createReplyProposal`,
-    `sendReply`, `createEscalation`, `createAdminAccount`, `changeAccountRole`,
-    `changeAccountStatus`, and `resetAccountPassword`) check the `Origin` header against the
+    `createShopTicket`, `createShopTicketRating`, `recordTicketView`, `createSuggestion`,
+    `createReplyProposal`, `sendReply`, `createEscalation`, `createAdminAccount`,
+    `changeAccountRole`, `changeAccountStatus`, and `resetAccountPassword`) check the `Origin`
+    header against the
     allowed origins before anything else, authentication included. The browser sets that
     header, so it is not a parameter. A missing or unknown origin returns `403 forbidden`
     (ADR-0009, statement 7).
@@ -69,7 +76,7 @@ info:
     - `traceparent` is optional on every request. `backend` starts a new trace when it is absent
       or invalid, and returns the trace ID in every error body.
     - `Idempotency-Key` is required on `changeOwnPassword`, `createShopTicket`,
-      `recordTicketView`, `createSuggestion`, `createReplyProposal`, `sendReply`,
+      `createShopTicketRating`, `recordTicketView`, `createSuggestion`, `createReplyProposal`, `sendReply`,
       `createEscalation`, `createAdminAccount`, `changeAccountRole`, `changeAccountStatus`, and
       `resetAccountPassword`, the writes that a client may retry (ERR-15, CON-13).
       `createSession` and `deleteCurrentSession` take none and are never retried automatically
@@ -579,6 +586,62 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/NotReady'
+  /v1/shop/tickets/{ticket_id}/rating:
+    post:
+      operationId: createShopTicketRating
+      tags:
+        - shop
+      summary: Rate the reply of one of the caller's tickets
+      description: >-
+        Records the customer's rating of the reply to one of their tickets, from 1 to 5 stars
+        (ADR-0041). Role: `customer`. After the `Origin` check and the session, `backend` checks
+        in this order: the role (`403`); the `Idempotency-Key` header and the body (`422`), so
+        `{"stars": 9}` gets `422` on any ticket; the ticket is one of the caller's shop tickets
+        (`404`, the same answer as `getShopTicket`, SEC-17); the key was not used with another
+        request (`409 idempotency-key-reused`); then staff sent the reply and the ticket has no
+        rating yet (`409 invalid-ticket-state`). A rating never changes, and no role can change
+        or delete it. A retry with the same `Idempotency-Key`
+        and the same body returns the original `201`. A rating never reaches `ai-service`.
+      security:
+        - sessionCookie: []
+      x-supportiq-roles:
+        - customer
+      parameters:
+        - $ref: '#/components/parameters/Traceparent'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/TicketId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateShopTicketRatingRequest'
+      responses:
+        '201':
+          description: >-
+            The rating was recorded, or this is the original result of a retry. The body is
+            the ticket with its rating.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopTicketView'
+              examples:
+                rated:
+                  $ref: ./examples/createShopTicketRating/rated.json
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ForbiddenRoleOrOrigin'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RatingConflict'
+        '422':
+          $ref: '#/components/responses/InvalidRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/NotReady'
   /v1/shop/tickets/{ticket_id}:
     get:
       operationId: getShopTicket
@@ -843,6 +906,56 @@ paths:
           $ref: '#/components/responses/SuggestionConflict'
         '422':
           $ref: '#/components/responses/InvalidSuggestionRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/NotReady'
+  /v1/console/tickets/{ticket_id}/suggestions/{suggestion_id}/developer-details:
+    get:
+      operationId: getSuggestionDeveloperDetails
+      tags:
+        - console
+      summary: Read developer details for a suggestion
+      description: >-
+        Returns the pipeline trace and the runtime judge evaluation of one suggestion of the
+        ticket, for `staff` and `manager`. The console asks for it only in dev mode (UI-35);
+        dev mode is a display preference, not a permission, so the role alone decides access.
+        The details never hold the text of a draft: the shown draft is in `getConsoleTicket`,
+        and a rejected draft is never shown (ESC-05). `404` when the ticket or the suggestion
+        does not exist, or the suggestion is not one of the ticket.
+      security:
+        - sessionCookie: []
+      x-supportiq-roles:
+        - staff
+        - manager
+      parameters:
+        - $ref: '#/components/parameters/Traceparent'
+        - $ref: '#/components/parameters/ConsoleTicketId'
+        - name: suggestion_id
+          in: path
+          required: true
+          description: "The suggestion identifier. Data class: Internal."
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Developer observability payload for the suggestion.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuggestionDeveloperDetails'
+              examples:
+                ready:
+                  $ref: ./examples/getSuggestionDeveloperDetails/ready.json
+                regenerated:
+                  $ref: ./examples/getSuggestionDeveloperDetails/regenerated.json
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/ForbiddenRole'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -2025,6 +2138,21 @@ components:
               $ref: ./examples/problems/suggestion-pending.json
             suggestion-superseded:
               $ref: ./examples/problems/suggestion-superseded.json
+    RatingConflict:
+      description: >-
+        `idempotency-key-reused`: the `Idempotency-Key` was used before by the same account on
+        the same operation with a different body or different path parameters (ERR-15). Or
+        `invalid-ticket-state`: staff have not sent the reply yet, so there is nothing to rate,
+        or the ticket was rated already, and a rating never changes. Nothing changed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            idempotency-key-reused:
+              $ref: ./examples/problems/idempotency-key-reused.json
+            ticket-not-ratable:
+              $ref: ./examples/problems/ticket-not-ratable.json
     EscalationConflict:
       description: >-
         `idempotency-key-reused`: the `Idempotency-Key` was used before by the same account on
@@ -2548,6 +2676,43 @@ components:
           $ref: '#/components/schemas/MessageText'
           description: >-
             The customer's message, exactly as written. Data class: Confidential.
+    RatingStars:
+      description: >-
+        A rating of a reply, in whole stars from 1, the lowest, to 5, the highest. Data class:
+        Internal.
+      type: integer
+      minimum: 1
+      maximum: 5
+    CreateShopTicketRatingRequest:
+      description: >-
+        The customer's rating of the reply to their ticket (ADR-0041). It has no text. Data
+        class: Internal.
+      type: object
+      additionalProperties: false
+      required:
+        - stars
+      properties:
+        stars:
+          $ref: '#/components/schemas/RatingStars'
+          description: >-
+            The rating, from 1 to 5 stars. Data class: Internal.
+    ShopTicketRating:
+      description: >-
+        The customer's rating of the reply, which never changes once recorded. Data class:
+        Internal.
+      type: object
+      required:
+        - stars
+        - rated_at
+      properties:
+        stars:
+          $ref: '#/components/schemas/RatingStars'
+          description: >-
+            The rating, from 1 to 5 stars. Data class: Internal.
+        rated_at:
+          $ref: '#/components/schemas/Timestamp'
+          description: >-
+            When the customer rated the reply. Data class: Internal.
     ShopTicketStatus:
       description: >-
         The status of a ticket as the customer sees it. It never shows the internal ticket
@@ -2599,6 +2764,12 @@ components:
           description: >-
             The reply that staff sent. Present exactly when `customer_status` is `replied`, and
             absent while it is `received`. Data class: Confidential.
+        rating:
+          $ref: '#/components/schemas/ShopTicketRating'
+          description: >-
+            The customer's rating of the reply. Present exactly when the customer rated it,
+            which is possible only once `customer_status` is `replied` (ADR-0041). Data class:
+            Internal.
     ShopReplyView:
       description: >-
         The reply that staff sent to the customer. Data class: Confidential.
@@ -4338,6 +4509,7 @@ components:
         - ai_error_rate
         - llm_cost_micro_usd
         - handling_time
+        - reply_ratings
       properties:
         period:
           description: >-
@@ -4632,6 +4804,53 @@ components:
               $ref: '#/components/schemas/ModeHandlingTime'
               description: >-
                 Tickets in `manual` mode. Data class: Internal.
+        reply_ratings:
+          description: >-
+            The customers' ratings of replies, counted by `rated_at` in the period (ADR-0041).
+            It holds aggregates only, never the rating of one ticket. Data class: Internal.
+          type: object
+          required:
+            - rating_count
+            - by_stars
+          properties:
+            rating_count:
+              description: >-
+                The ratings in the period. Data class: Internal.
+              type: integer
+              minimum: 0
+            average_stars:
+              description: >-
+                The mean of the ratings in the period, from 1 to 5, rounded to two decimals.
+                Absent when `rating_count` is 0. Data class: Internal.
+              type: number
+              minimum: 1
+              maximum: 5
+            by_stars:
+              description: >-
+                The ratings per star value, always five entries, from 5 stars down to 1 star,
+                including values without any rating. Data class: Internal.
+              type: array
+              minItems: 5
+              maxItems: 5
+              items:
+                $ref: '#/components/schemas/StarRatingCount'
+    StarRatingCount:
+      description: >-
+        How many ratings in the period have one star value. Data class: Internal.
+      type: object
+      required:
+        - stars
+        - rating_count
+      properties:
+        stars:
+          $ref: '#/components/schemas/RatingStars'
+          description: >-
+            The star value. Data class: Internal.
+        rating_count:
+          description: >-
+            The ratings with this star value. Data class: Internal.
+          type: integer
+          minimum: 0
     AiServiceStatus:
       description: >-
         Whether `backend` could read the versions of `ai-service`.
@@ -4667,3 +4886,57 @@ components:
           description: >-
             The release and asset versions that `ai-service` serves. Present exactly when
             `ai_service_status` is `available`. Data class: Internal.
+    JudgeScores:
+      $ref: ./schemas/JudgeScores.yaml
+    JudgeVerdict:
+      $ref: ./schemas/JudgeVerdict.yaml
+    JudgeCriterion:
+      $ref: ./schemas/JudgeCriterion.yaml
+    TraceValue:
+      $ref: ./schemas/TraceValue.yaml
+    TraceStageStatus:
+      $ref: ./schemas/TraceStageStatus.yaml
+    RegenerationAttempt:
+      $ref: ./schemas/RegenerationAttempt.yaml
+    JudgeEvaluation:
+      $ref: ./schemas/JudgeEvaluation.yaml
+    TraceStage:
+      $ref: ./schemas/TraceStage.yaml
+    PipelineTrace:
+      $ref: ./schemas/PipelineTrace.yaml
+    SuggestionDeveloperDetails:
+      description: >-
+        The developer details of one suggestion: its pipeline trace and the evaluation of the
+        runtime judge, as `ai-service` returned them. Data class: Confidential.
+      type: object
+      required:
+        - suggestion_id
+        - trace_id
+        - ticket_id
+        - has_defect
+      properties:
+        suggestion_id:
+          type: string
+          format: uuid
+          description: "The suggestion identifier. Data class: Internal."
+        trace_id:
+          type: string
+          description: "The W3C trace ID of the suggestion run. Data class: Internal."
+        ticket_id:
+          type: string
+          description: "The associated customer ticket ID. Data class: Internal."
+        has_defect:
+          type: boolean
+          description: >-
+            True when the stored suggestion payload no longer matches the current contract. Data
+            class: Internal.
+        evaluation:
+          $ref: '#/components/schemas/JudgeEvaluation'
+          description: >-
+            The evaluation of the runtime judge. Absent when the judge did not run or its call
+            failed, and when `has_defect` is true. Data class: Confidential.
+        pipeline_trace:
+          $ref: '#/components/schemas/PipelineTrace'
+          description: >-
+            The pipeline trace of the drafting call. Absent when the draft part has no result
+            yet, and when `has_defect` is true. Data class: Internal.

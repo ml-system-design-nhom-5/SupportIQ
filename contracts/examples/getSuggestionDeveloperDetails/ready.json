@@ -1,0 +1,9 @@
+{
+  "summary": "Developer details for a suggestion without a pipeline trace",
+  "value": {
+    "suggestion_id": "c187679c-cbc0-4761-85e5-7015f6c3b4a2",
+    "trace_id": "56cbd34c422ab90bccf63313d41d1102",
+    "ticket_id": "TCK-1010",
+    "has_defect": false
+  }
+}

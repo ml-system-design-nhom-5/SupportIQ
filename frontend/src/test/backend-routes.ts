@@ -24,6 +24,10 @@ export const listShopOrdersRoute: FakeRoute = { method: "GET", path: "/v1/shop/o
 export const getShopOrderRoute: FakeRoute = { method: "GET", path: /^\/v1\/shop\/orders\/[^/]+$/ };
 export const listShopTicketsRoute: FakeRoute = { method: "GET", path: "/v1/shop/tickets" };
 export const createShopTicketRoute: FakeRoute = { method: "POST", path: "/v1/shop/tickets" };
+export const createShopTicketRatingRoute: FakeRoute = {
+  method: "POST",
+  path: /^\/v1\/shop\/tickets\/[^/]+\/rating$/,
+};
 export const listAdminAccountsRoute: FakeRoute = { method: "GET", path: "/v1/admin/accounts" };
 export const createAdminAccountRoute: FakeRoute = { method: "POST", path: "/v1/admin/accounts" };
 export const changeAccountRoleRoute: FakeRoute = {
@@ -43,6 +47,10 @@ export const listConsoleTicketsRoute: FakeRoute = { method: "GET", path: "/v1/co
 export const getConsoleTicketRoute: FakeRoute = {
   method: "GET",
   path: /^\/v1\/console\/tickets\/[^/]+$/,
+};
+export const getSuggestionDeveloperDetailsRoute: FakeRoute = {
+  method: "GET",
+  path: /^\/v1\/console\/tickets\/[^/]+\/suggestions\/[^/]+\/developer-details$/,
 };
 export const recordTicketViewRoute: FakeRoute = {
   method: "POST",

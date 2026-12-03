@@ -67,11 +67,13 @@ export function IntentChoice<Value extends string = string>({
           {candidates.map((candidate) => (
             <li
               key={candidate.name}
-              className="flex items-center gap-2 border-t border-border py-2 first:border-t-0"
+              className="flex items-center gap-3 border-t border-border py-2 first:border-t-0"
             >
               <span className="flex-1 font-medium text-text">{candidate.name}</span>
               {candidate.band === undefined ? (
-                <span className="text-text-muted">{formatPercent(candidate.probability)}</span>
+                <span className="text-text-muted tabular-nums">
+                  {formatPercent(candidate.probability)}
+                </span>
               ) : (
                 <ConfidenceMeter band={candidate.band} probability={candidate.probability} />
               )}

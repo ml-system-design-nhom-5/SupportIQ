@@ -1,0 +1,179 @@
+{
+  "format": "supportiq-authority-window-rules-report/1",
+  "git_commit": "27d4a523ec59335f81d6452b1d4909ef6e0d6908-dirty",
+  "config": "eval/scripts/authority_window_rules.json",
+  "config_sha256": "072e356f2964a029b455583a7c64b952f38268fd955ecc46ac7d8c118ca37924",
+  "release_id": "release-2026-12-02-01",
+  "model_sha256": "4a54dbefe5151e48cdc097db548a6c5b26cf01d1d0f6f43f076f913b091f2906",
+  "routing_version": "main-untuned-v2",
+  "threshold": 0.1,
+  "sensitive_intents": [
+    "cancel_order",
+    "payment_issue",
+    "request_refund",
+    "return_product"
+  ],
+  "seed": 20261203,
+  "data_sha256": {
+    "dev": "39e9fead5b08a0df61dd4f837a8a962f4f32ef50b0a8ff4f617ac2e3ef7437a9",
+    "dev_escalation": "21b7a5e6ef9eb31ea84e198c6af8747887f49949b40350c14726c6fd025b6917",
+    "dev_independent": "c1d3bf01702c73ad791b60bb9471a2e4bf917b43614c9334978f560ab654f4dc",
+    "dev_multi": "95e99a06c56eed0c9f98dd650db2aae555fbb82f4df5c6ad44074576156b0992",
+    "dev_oos": "8f2e752f5d892bbcc2c82304e9d2ac27f79798b385a0dfe82033378cbccadc00"
+  },
+  "real_messages": {
+    "labelled": 433,
+    "labelled_multiwindow": 37,
+    "sensitive": 82,
+    "sensitive_flagged": {
+      "pooled": 78,
+      "max": 78,
+      "noisy_or": 78
+    },
+    "not_sensitive": 351,
+    "not_sensitive_flagged": {
+      "pooled": 55,
+      "max": 57,
+      "noisy_or": 57
+    },
+    "multi_request": 105,
+    "multi_request_flagged": {
+      "pooled": 41,
+      "max": 42,
+      "noisy_or": 42
+    },
+    "out_of_domain": 56,
+    "out_of_domain_flagged": {
+      "pooled": 4,
+      "max": 4,
+      "noisy_or": 4
+    }
+  },
+  "built_messages": {
+    "sensitive_sources": 82,
+    "fillers": 294,
+    "0": {
+      "sensitive_last_flagged": {
+        "pooled": 78,
+        "max": 78,
+        "noisy_or": 78
+      },
+      "sensitive_first_flagged": {
+        "pooled": 78,
+        "max": 78,
+        "noisy_or": 78
+      },
+      "clean_flagged": {
+        "pooled": 2,
+        "max": 2,
+        "noisy_or": 2
+      }
+    },
+    "1": {
+      "sensitive_last_flagged": {
+        "pooled": 67,
+        "max": 78,
+        "noisy_or": 78
+      },
+      "sensitive_first_flagged": {
+        "pooled": 68,
+        "max": 78,
+        "noisy_or": 78
+      },
+      "clean_flagged": {
+        "pooled": 0,
+        "max": 5,
+        "noisy_or": 7
+      }
+    },
+    "2": {
+      "sensitive_last_flagged": {
+        "pooled": 65,
+        "max": 78,
+        "noisy_or": 79
+      },
+      "sensitive_first_flagged": {
+        "pooled": 63,
+        "max": 78,
+        "noisy_or": 79
+      },
+      "clean_flagged": {
+        "pooled": 0,
+        "max": 4,
+        "noisy_or": 5
+      }
+    },
+    "3": {
+      "sensitive_last_flagged": {
+        "pooled": 62,
+        "max": 78,
+        "noisy_or": 80
+      },
+      "sensitive_first_flagged": {
+        "pooled": 62,
+        "max": 78,
+        "noisy_or": 79
+      },
+      "clean_flagged": {
+        "pooled": 2,
+        "max": 8,
+        "noisy_or": 16
+      }
+    },
+    "5": {
+      "sensitive_last_flagged": {
+        "pooled": 58,
+        "max": 78,
+        "noisy_or": 79
+      },
+      "sensitive_first_flagged": {
+        "pooled": 59,
+        "max": 78,
+        "noisy_or": 79
+      },
+      "clean_flagged": {
+        "pooled": 0,
+        "max": 10,
+        "noisy_or": 25
+      }
+    },
+    "8": {
+      "sensitive_last_flagged": {
+        "pooled": 49,
+        "max": 78,
+        "noisy_or": 81
+      },
+      "sensitive_first_flagged": {
+        "pooled": 53,
+        "max": 78,
+        "noisy_or": 80
+      },
+      "clean_flagged": {
+        "pooled": 0,
+        "max": 15,
+        "noisy_or": 48
+      }
+    },
+    "12": {
+      "sensitive_last_flagged": {
+        "pooled": 43,
+        "max": 80,
+        "noisy_or": 81
+      },
+      "sensitive_first_flagged": {
+        "pooled": 45,
+        "max": 78,
+        "noisy_or": 82
+      },
+      "clean_flagged": {
+        "pooled": 0,
+        "max": 12,
+        "noisy_or": 87
+      }
+    }
+  },
+  "notes": [
+    "Only the model half of the authority check is counted, not the sensitive terms.",
+    "Built messages join independent requests: they show a trend, not a rate in service."
+  ]
+}

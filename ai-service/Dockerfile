@@ -17,8 +17,7 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_PYTHON_DOWNLOADS=never \
     UV_PROJECT_ENVIRONMENT=/opt/venv
 WORKDIR /build
-# The runtime dependencies first, from the lockfile only, so a change of the code or of
-# README.md reuses this layer and downloads nothing.
+# The runtime dependencies first, from the lockfile only, so code changes reuse this layer.
 # The image runs the real model, so it installs torch from the CPU index (ADR-0021, Python
 # and dependencies, statement 2). The image builder of Modal sets UV_INDEX_URL to its own
 # package mirror, which uv.lock does not name, so `--locked` would refuse the lockfile: both

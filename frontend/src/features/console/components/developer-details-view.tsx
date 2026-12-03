@@ -1,21 +1,16 @@
 /**
- * The "Developer details" panel at the bottom of the AI sidebar (console UI design, Workspace
- * regions; UI-35), collapsed until opened: the trace ID with its Grafana link when one is set up,
- * the suggestion and its trigger, and for each part the raw status, the reason codes, the
- * versions, and the latencies. Values are rendered as text, as `backend` sent them; IDs and
- * versions are in monospace (UI-08).
+ * The "Developer details" section at the bottom of the AI sidebar (console UI design, Workspace
+ * regions; UI-35): the trace ID with its Grafana link when one is set up, the suggestion and its
+ * trigger, and for each part the raw status, the reason codes, the versions, and the latencies.
+ * Values are rendered as text, as `backend` sent them; IDs and versions are in monospace (UI-08).
+ * A button opens the large modal with the pipeline trace and the judge evaluation.
  */
-import { Code } from "lucide-react";
+import { useState } from "react";
 
-import {
-  DescriptionList,
-  DisclosurePanel,
-  Heading,
-  Identifier,
-  Stack,
-  TraceId,
-} from "@/design-system";
+import { DescriptionList, Heading, Identifier, Stack, TraceId } from "@/design-system";
 import { optionalField } from "@/features/backend-requests";
+import { useDeveloperDetails } from "@/features/console/api/use-developer-details";
+import { DeveloperDetailsModal } from "@/features/console/components/developer-details-modal";
 import {
   buildDetailLines,
   type DetailLine,
@@ -23,43 +18,62 @@ import {
 } from "@/features/console/model/developer-details";
 
 /** Props of {@link DeveloperDetailsView}. */
-type DeveloperDetailsViewProps = {
+export type DeveloperDetailsViewProps = {
   readonly details: DeveloperDetails;
+  /** The ticket of the suggestion, for the read of the modal. */
+  readonly ticketId: string;
   /** The link to the trace in Grafana; absent when no Grafana is set up. */
   readonly traceHref?: string;
 };
 
 /**
- * Render the developer details of a suggestion.
+ * Render the developer details of a suggestion and the button of its modal.
  *
- * @param props - The details and the trace link.
- * @returns The collapsed panel.
+ * @param props - The details, the ticket, and the trace link.
+ * @returns The section.
  */
-export function DeveloperDetailsView({ details, traceHref }: DeveloperDetailsViewProps) {
+export function DeveloperDetailsView({ details, ticketId, traceHref }: DeveloperDetailsViewProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const query = useDeveloperDetails({
+    ticketId,
+    suggestionId: details.suggestionId,
+    isEnabled: isOpen,
+  });
   const parts = [
     { title: "Analysis", lines: buildDetailLines(details.analysis, details.analysisWarningCodes) },
     { title: "Draft", lines: buildDetailLines(details.draft) },
   ];
   return (
-    <DisclosurePanel title="Developer details" icon={Code}>
-      <Stack gap="3">
-        <TraceId traceId={details.traceId} {...optionalField("traceHref", traceHref)} />
-        <DescriptionList
-          items={[
-            { term: "Suggestion", description: <Identifier>{details.suggestionId}</Identifier> },
-            { term: "Trigger", description: details.trigger },
-          ]}
-        />
-        {parts.map((part) => (
-          <Stack key={part.title} as="section" label={part.title} gap="2">
-            <Heading level={3} size="item">
-              {part.title}
-            </Heading>
-            <DescriptionList items={part.lines.map(toDescriptionItem)} />
-          </Stack>
-        ))}
-      </Stack>
-    </DisclosurePanel>
+    <Stack as="section" label="Developer details" gap="3">
+      <Heading level={3} size="item">
+        Developer details
+      </Heading>
+      <TraceId traceId={details.traceId} {...optionalField("traceHref", traceHref)} />
+      <DescriptionList
+        items={[
+          { term: "Suggestion", description: <Identifier>{details.suggestionId}</Identifier> },
+          { term: "Trigger", description: details.trigger },
+        ]}
+      />
+      {parts.map((part) => (
+        <Stack key={part.title} as="section" label={part.title} gap="2">
+          <Heading level={3} size="item">
+            {part.title}
+          </Heading>
+          <DescriptionList items={part.lines.map(toDescriptionItem)} />
+        </Stack>
+      ))}
+      <DeveloperDetailsModal
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+        details={details}
+        ticketId={ticketId}
+        {...optionalField("traceHref", traceHref)}
+        {...optionalField("remoteDetails", query.data)}
+        isLoading={query.isLoading}
+        hasFailed={query.isError}
+      />
+    </Stack>
   );
 }
 

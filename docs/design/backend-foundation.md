@@ -254,9 +254,10 @@ All settings live in one `pydantic-settings` class ([PY-43](../rules/python.md#s
 | `idempotency_retention_ms` | 86 400 000 (24 hours) | [ERR-15](../rules/errors-and-reliability.md#idempotency) |
 | `default_handling_mode` | `assisted` | [contracts v1](contracts-v1.md#ticket-lifecycle) |
 | `seed_password_customer`, `seed_password_staff`, `seed_password_manager`, `seed_password_admin` (secret) | None; required by the seed | ADR-0009, statement 1 |
-| `trace_exporter` | `none`; `otlp` exports spans | [ADR-0007](../decisions/0007-observability-stack.md) |
-| `otlp_traces_endpoint` | None; required when `trace_exporter` is `otlp` | ADR-0007 |
+| `telemetry_exporter` | `none`; `otlp` exports spans, metrics, and logs to an `https` endpoint; `otlp_local` exports them over plain HTTP to `otel-lgtm` or a loopback address, for the local run only ([telemetry export design](telemetry-export-and-dashboards.md#settings-of-backend)) | [ADR-0007](../decisions/0007-observability-stack.md), [SEC-28](../rules/security-and-privacy.md#transport-and-runtime) |
+| `otlp_endpoint` | None; the base URL of the destination, required when `telemetry_exporter` is not `none` | ADR-0007 |
 | `otlp_export_timeout_ms` | 10 000 | ERR-09 |
+| `otlp_metric_export_interval_ms` | 60 000 | Telemetry export design |
 
 No scheduler exists outside the suggestion job queue ([ARCH-41](../rules/architecture.md#state-time-and-side-effects)), so each insert into `idempotency_records` or `sign_in_failures` also deletes the expired rows of that table, and each sign-in deletes expired sessions.
 

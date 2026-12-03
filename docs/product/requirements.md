@@ -1,6 +1,7 @@
 # Requirements
 
 > **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-03
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-02
 
 The scope, functional and quality requirements, assumptions, and constraints of SupportIQ. Read it before designing any feature. Reviewers check designs, contracts, and evaluation results against it.
 
@@ -48,7 +49,7 @@ System roles are defined in [ADR-0012](../decisions/0012-roles-v1.md).
 - Look up policies, FAQ, and simulated business data, and draft replies with source references.
 - Help staff approve, edit, reject, or escalate.
 - Record feedback, an audit trail, and data for evaluation and monitoring.
-- A demo shop without AI, where simulated customers browse a read-only catalog, see their orders, and submit requests ([ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md)).
+- A demo shop without AI, where simulated customers browse a read-only catalog, see their orders, and submit requests ([ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md)), and rate each reply once with 1 to 5 stars ([ADR-0041](../decisions/0041-star-ratings-of-support-replies.md)).
 
 ### Out of scope
 
@@ -123,7 +124,7 @@ Priorities use MoSCoW (Must, Should, Could, Won't). The **Brief** column names t
 | FR-07 | **Recording and traceability.** Record the staff decision (approve, edit, reject, escalate), the predicted and final intent, the confidence, the versions of sources, model, and prompt, the escalation reason, the edits and staff feedback, who decided, and when. | Must | FR-07 |
 | FR-08 | **Authentication and authorization.** Sign-in and role-based access for `customer`, `staff`, `manager`, and `admin`. Each role reaches only the functions and data it is allowed. `backend` enforces every check. | Must | FR-08 (access control) |
 | FR-09 | **Data protection with external services.** Detect personal data (name, address, phone number, email, order ID) and replace it with pseudonyms before any text is sent to the LLM or another external service, and before it is logged. API keys are managed centrally. Outbound calls go only through an egress allow-list. | Must | FR-08 (data protection) |
-| FR-10 | **Reports and monitoring.** Give managers: the share of drafts approved, edited, and rejected; escalations by reason; latency p50 and p95; error rate; and average cost per request. | Should | FR-07; latency and cost |
+| FR-10 | **Reports and monitoring.** Give managers: the share of drafts approved, edited, and rejected; escalations by reason; latency p50 and p95; error rate; average cost per request; and the customers' ratings of replies: their count, average, and count per star value ([ADR-0041](../decisions/0041-star-ratings-of-support-replies.md)). | Should | FR-07; latency and cost |
 | FR-11 | **Demo shop and support channel.** A simple e-commerce website without AI, on simulated data, where customers submit support requests. Replies appear only after staff send them. Its scope is fixed in [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md). | Should | Supports the test scenarios |
 
 The brief's "basic error handling" (its FR-08) is covered by FR-05 and NFR-07.

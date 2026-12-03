@@ -23,6 +23,7 @@ from app.platform import (
     BackendError,
     EventLevel,
     EventName,
+    MetricName,
     SpanName,
 )
 from app.suggestions import (
@@ -32,7 +33,11 @@ from app.suggestions import (
     GetAdminVersions,
     VersionsInUse,
 )
-from tests.unit.platform.fakes import RecordingEventRecorder, RecordingStepTracer
+from tests.unit.platform.fakes import (
+    RecordingEventRecorder,
+    RecordingMetricRecorder,
+    RecordingStepTracer,
+)
 from tests.unit.suggestions.builders import STAFF_ACCOUNT_ID, build_versions
 from tests.unit.suggestions.fakes import FakeAiService
 
@@ -49,13 +54,16 @@ MANAGER = InternalPrincipal(STAFF_ACCOUNT_ID, InternalRole.MANAGER)
 
 
 def build_read(
-    ai_service: FakeAiService, steps: RecordingStepTracer | None = None
+    ai_service: FakeAiService,
+    steps: RecordingStepTracer | None = None,
+    metrics: RecordingMetricRecorder | None = None,
 ) -> tuple[GetAdminVersions, RecordingEventRecorder]:
     events = RecordingEventRecorder()
     ports = AiServiceReadPorts(
         authorizer=Authorizer(events),
         ai_service=ai_service,
         events=events,
+        ai_service_metrics=metrics or RecordingMetricRecorder(),
         steps=steps or RecordingStepTracer(),
     )
     return GetAdminVersions(ports, BUILD_VERSION), events
@@ -124,3 +132,26 @@ async def test_a_failed_read_returns_only_the_build_version_and_is_recorded_once
     assert recorded.name is event
     assert recorded.attributes == {"ai_service_operation": "getAssetVersions"}
     assert EVENT_DESCRIPTIONS[recorded.name].level is level
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [AiServiceUnavailableError(), AiServiceContractError()],
+    ids=["unavailable", "contract"],
+)
+async def test_a_failed_read_counts_one_unavailable_call(failure: BackendError) -> None:
+    metrics = RecordingMetricRecorder()
+    read, _ = build_read(FakeAiService(versions=failure), metrics=metrics)
+
+    await read.execute(ADMIN)
+
+    assert metrics.names() == (MetricName.AI_SERVICE_UNAVAILABLE,)
+
+
+async def test_a_read_that_ai_service_answers_records_no_metric() -> None:
+    metrics = RecordingMetricRecorder()
+    read, _ = build_read(FakeAiService(), metrics=metrics)
+
+    await read.execute(ADMIN)
+
+    assert metrics.readings == []

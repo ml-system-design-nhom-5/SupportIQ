@@ -50,7 +50,7 @@ pnpm test
 |---|---|---|
 | Unit and component tests | `pnpm run test:unit` | Mappings, formatters, error messages, query keys, every screen state, and the session flows, in shuffled order, against the example files of `contracts/examples/`, and the Pages Function in Node with a fake `backend`. Coverage is enforced: at least 80% overall and 90% in `model/`, without generated code |
 | Stories with axe | `pnpm run test:stories` | Every variant and state of the design system and of the feature screens, in Chromium, and the widths that the splitters of the console columns give, which jsdom cannot lay out. An axe violation fails the story |
-| UI flow tests against the mock | `pnpm run test:e2e` | The production build against Prism at 1280 px, and the shop flows also at 360 px, with axe on each screen, and where the keyboard focus lands after a button waits for `backend` or a dialog closes. Playwright starts the mock and the preview server itself |
+| UI flow tests against the mock | `pnpm run test:e2e` | The production build against Prism at 1280 px, and the shop flows also at 360 px, with axe on each screen. The narrow-window spec also opens a ticket at 1064, 1024, 900, and 768 px, an open column at 760 and 800 px, the console at 580 px, and Reports and Accounts at 768 px, and fails when an element runs past the window or past its column. Each flow also checks where the keyboard focus lands after a button waits for `backend` or a dialog closes. Playwright starts the mock and the preview server itself |
 
 ## Commands
 
@@ -170,6 +170,7 @@ At the first deploy, also check what the unit tests cannot: that `backend` recei
 | `@radix-ui/react-dropdown-menu` | 2.2.1 | MIT | The account menu: an accessible menu button with keyboard navigation and focus return (UI-31) |
 | `@radix-ui/react-label` | 2.1.17 | MIT | The accessible form label |
 | `@radix-ui/react-popover` | 1.3.1 | MIT | The popover of the order chip in the console (console UI design, Order chip). This version uses the same `@radix-ui/react-popper` 1.4.0 as Tooltip and DropdownMenu |
+| `@radix-ui/react-tabs` | 1.2.1 | MIT | The tabs of the Developer details modal: roving focus, the arrow keys, Home, and End, and the `tab` and `tabpanel` roles and links, which no other Radix package gives (UI-31) |
 | `@radix-ui/react-tooltip` | 1.4.1 | MIT | The accessible tooltip |
 | `@tanstack/react-query` | 5.105.3 | MIT | Server state: cache, paging, retries, and invalidation |
 | `class-variance-authority` | 0.7.1 | Apache-2.0 | Variant classes of primitives, as in shadcn/ui |

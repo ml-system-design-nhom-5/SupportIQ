@@ -81,7 +81,7 @@ export function ConfirmDialog({
       <AlertDialogPrimitive.Portal>
         <AlertDialogPrimitive.Overlay className="fixed inset-0 z-20 bg-text/40" />
         <AlertDialogPrimitive.Content
-          className="fixed top-1/2 left-1/2 z-20 flex w-full max-w-dialog -translate-1/2 flex-col gap-3 rounded-lg bg-surface-raised p-6 shadow-lg"
+          className="fixed top-1/2 left-1/2 z-20 flex w-full max-w-dialog -translate-1/2 flex-col gap-3 rounded-lg border border-border bg-surface-raised p-6 shadow-lg"
           onCloseAutoFocus={(event) => {
             returnFocusAfterDialog(event, returnFocus);
           }}

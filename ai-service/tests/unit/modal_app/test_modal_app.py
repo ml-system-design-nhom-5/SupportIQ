@@ -36,6 +36,7 @@ PRICE_LINES = (
 )
 IMAGE_SETTINGS = {
     "RELEASE_MANIFEST_PATH": "/srv/release/release-manifest.json",
+    "MODEL_CPU_THREADS": "1",
     "GEMINI_MODEL": "gemini-3.5-flash-lite",
     "LLM_INPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS": "300000",
     "LLM_OUTPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS": "2500000",

@@ -172,6 +172,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shop/tickets/{ticket_id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rate the reply of one of the caller's tickets
+         * @description Records the customer's rating of the reply to one of their tickets, from 1 to 5 stars (ADR-0041). Role: `customer`. After the `Origin` check and the session, `backend` checks in this order: the role (`403`); the `Idempotency-Key` header and the body (`422`), so `{"stars": 9}` gets `422` on any ticket; the ticket is one of the caller's shop tickets (`404`, the same answer as `getShopTicket`, SEC-17); the key was not used with another request (`409 idempotency-key-reused`); then staff sent the reply and the ticket has no rating yet (`409 invalid-ticket-state`). A rating never changes, and no role can change or delete it. A retry with the same `Idempotency-Key` and the same body returns the original `201`. A rating never reaches `ai-service`.
+         */
+        post: operations["createShopTicketRating"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/shop/tickets/{ticket_id}": {
         parameters: {
             query?: never;
@@ -266,6 +286,26 @@ export interface paths {
          * @description Starts a new suggestion for an `open` ticket in `assisted` mode and answers at once with it, `pending`; the console then follows it with `getSuggestionEvents`. Roles: `staff` and `manager`. With `intent_override`, the request confirms or corrects the intent (ESC-01), also while a draft is generating, which cancels that draft; it needs a known intent: the analysis of the current suggestion is `ready`, or the current suggestion already carries an override. When no intent is known, it returns `409 suggestion-pending` while a part is `pending`, and `422` otherwise. Without `intent_override`, the request is a retry, valid only when `allowed_actions` contains `retry_suggestion`; otherwise it returns `422`. A retry repeats the input of the failed suggestion, including the intent that staff chose, so a failure after an intent correction keeps that intent. On a ticket that is not `open`, or whose handling mode is `manual`, the request returns `409 invalid-ticket-state`. The new suggestion supersedes the previous one, and the authority flag stays as it is (contracts v1 design, authority rule). A retry with the same `Idempotency-Key` and body returns the original `202` and starts no second suggestion.
          */
         post: operations["createSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/console/tickets/{ticket_id}/suggestions/{suggestion_id}/developer-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read developer details for a suggestion
+         * @description Returns the pipeline trace and the runtime judge evaluation of one suggestion of the ticket, for `staff` and `manager`. The console asks for it only in dev mode (UI-35); dev mode is a display preference, not a permission, so the role alone decides access. The details never hold the text of a draft: the shown draft is in `getConsoleTicket`, and a rejected draft is never shown (ESC-05). `404` when the ticket or the suggestion does not exist, or the suggestion is not one of the ticket.
+         */
+        get: operations["getSuggestionDeveloperDetails"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -600,10 +640,10 @@ export interface components {
          */
         ConfidenceBand: "high" | "medium" | "low";
         /**
-         * @description Why the AI recommends what it recommends, as the contracts v1 design defines (reason codes), with the escalation rule each code refines. `low_confidence`: the top intent probability is below τ, or the gap between the top two probabilities is below δ (ESC-01). `signal_disagreement`: the predicted intent and the top documents point to different topics; a warning that lowers the confidence (ADR-0005, statement 4). `out_of_scope_intent`: the intent is outside the 12 in-scope intents (ESC-02). `human_agent_requested`: the intent is `human_agent` (ESC-03). It never sets the authority flag. `requires_authority`: a refund decision, a transaction dispute, a policy exception, a legal claim, or suspected fraud (FR-06, ESC-03). It comes only from the intent distribution and the sensitive-term list of the routing configuration, never from the LLM (SEC-26). `no_valid_document`: no document version in effect at `as_of` supports the request (ESC-04). `only_expired_documents`: relevant document versions exist, but none is in effect at `as_of` (ESC-04). `conflicting_sources`: two versions in effect with the same policy key disagree (ESC-04). `missing_information`: the request needs information that is in neither the message nor the order context (ESC-04). `source_review_overdue`: a document version is past its review deadline under the KB freshness rules; a warning only, never a reason to abstain (ESC-04). `grounding_failed`: the draft made claims that its sources do not support (ESC-05). `llm_unavailable`: the LLM timed out, failed, or was rate-limited, a call to a host that is not on the egress allow-list was refused, or the circuit breaker of the LLM calls is open (ESC-05). `llm_invalid_output`: the LLM output failed schema validation, or it contained a placeholder that was not in the prompt (ESC-05). `budget_exceeded`: the latency budget ran out before drafting (ESC-05). `ai_service_unavailable`: set only by `backend`; `ai-service` was unreachable, timed out, returned `4xx` or `5xx`, returned an invalid response, or the job ran out of attempts (ESC-05). `pseudonymization_failed`: set only by `backend`; pseudonymization failed or produced text longer than `PseudonymizedText` allows, and `ai-service` was not called (ESC-05). `ai-service` never returns the last two codes. Consumers show an unknown value as an unspecified reason (CON-22). Data class: Internal.
+         * @description Why the AI recommends what it recommends, as the contracts v1 design defines (reason codes), with the escalation rule each code refines. `low_confidence`: the top intent probability is below τ, or the gap between the top two probabilities is below δ (ESC-01). `signal_disagreement`: the predicted intent and the top documents point to different topics; a warning that lowers the confidence (ADR-0005, statement 4). `out_of_scope_intent`: the intent is outside the 12 in-scope intents (ESC-02). `human_agent_requested`: the intent is `human_agent` (ESC-03). It never sets the authority flag. `requires_authority`: a refund decision, a transaction dispute, a policy exception, a legal claim, or suspected fraud (FR-06, ESC-03). It comes only from the intent distribution and the sensitive-term list of the routing configuration, never from the LLM (SEC-26). `no_valid_document`: no document version in effect at `as_of` supports the request (ESC-04). `only_expired_documents`: relevant document versions exist, but none is in effect at `as_of` (ESC-04). `conflicting_sources`: two versions in effect with the same policy key disagree (ESC-04). `missing_information`: the request needs information that is in neither the message nor the order context (ESC-04). `source_review_overdue`: a document version is past its review deadline under the KB freshness rules; a warning only, never a reason to abstain (ESC-04). `grounding_failed`: the draft made claims that its sources do not support (ESC-05). `judge_rejected`: the runtime LLM-as-a-Judge evaluator rejected the draft after its one regeneration, although the draft passed the grounding check (ESC-05). `judge_flagged`: the runtime LLM-as-a-Judge evaluator flagged minor issues or uncertainty for staff attention; a warning only, emitted in `Analysis.warnings`. `llm_unavailable`: the LLM timed out, failed, or was rate-limited, a call to a host that is not on the egress allow-list was refused, or the circuit breaker of the LLM calls is open (ESC-05). `llm_invalid_output`: the LLM output failed schema validation, or it contained a placeholder that was not in the prompt (ESC-05). `budget_exceeded`: the latency budget ran out before drafting (ESC-05). `ai_service_unavailable`: set only by `backend`; `ai-service` was unreachable, timed out, returned `4xx` or `5xx`, returned an invalid response, or the job ran out of attempts (ESC-05). `pseudonymization_failed`: set only by `backend`; pseudonymization failed or produced text longer than `PseudonymizedText` allows, and `ai-service` was not called (ESC-05). `ai-service` never returns the last two codes. Consumers show an unknown value as an unspecified reason (CON-22). Data class: Internal.
          * @enum {string}
          */
-        AiReasonCode: "low_confidence" | "signal_disagreement" | "out_of_scope_intent" | "human_agent_requested" | "requires_authority" | "no_valid_document" | "only_expired_documents" | "conflicting_sources" | "missing_information" | "source_review_overdue" | "grounding_failed" | "llm_unavailable" | "llm_invalid_output" | "budget_exceeded" | "ai_service_unavailable" | "pseudonymization_failed";
+        AiReasonCode: "low_confidence" | "signal_disagreement" | "out_of_scope_intent" | "human_agent_requested" | "requires_authority" | "no_valid_document" | "only_expired_documents" | "conflicting_sources" | "missing_information" | "source_review_overdue" | "grounding_failed" | "judge_rejected" | "judge_flagged" | "llm_unavailable" | "llm_invalid_output" | "budget_exceeded" | "ai_service_unavailable" | "pseudonymization_failed";
         /** @description The identifier of one item of an `ai-service` result: a draft segment, a citation, or a warning. It is unique among the items of its kind within one result, and means nothing outside it. Opaque (CON-15). From 1 to 64 characters: ASCII letters, digits, `.`, `_`, and `-`, starting with a letter or a digit. Data class: Internal. */
         AiItemId: string;
         /** @description The identifier of a KB document, the same for all its versions, for example `POL-REFUND-002`. Opaque (CON-15): consumers compare it as a string and never parse it. From 1 to 64 characters: ASCII letters, digits, `.`, `_`, and `-`, starting with a letter or a digit. Data class: Internal. */
@@ -676,7 +716,7 @@ export interface components {
             /** @description The passage of the version that matched the request, from 1 to 2 000 characters. KB text is untrusted data and is shown as plain text (SEC-22, SEC-24). Data class: Public. */
             snippet: string;
         };
-        /** @description A condition that allows a draft but needs staff attention, such as `signal_disagreement` or `source_review_overdue`. Staff acknowledge every warning before they send a reply based on the draft. Data class: Internal. */
+        /** @description A condition that allows a draft but needs staff attention, such as `signal_disagreement`, `source_review_overdue`, or `judge_flagged`. Staff acknowledge every warning before they send a reply based on the draft. Data class: Internal. */
         Warning: {
             /** @description The identifier of the warning, unique among the warnings of the result. Staff acknowledge the warning by this identifier. Data class: Internal. */
             warning_id: components["schemas"]["AiItemId"];
@@ -848,6 +888,20 @@ export interface components {
             /** @description The customer's message, exactly as written. Data class: Confidential. */
             message: components["schemas"]["MessageText"];
         };
+        /** @description A rating of a reply, in whole stars from 1, the lowest, to 5, the highest. Data class: Internal. */
+        RatingStars: number;
+        /** @description The customer's rating of the reply to their ticket (ADR-0041). It has no text. Data class: Internal. */
+        CreateShopTicketRatingRequest: {
+            /** @description The rating, from 1 to 5 stars. Data class: Internal. */
+            stars: components["schemas"]["RatingStars"];
+        };
+        /** @description The customer's rating of the reply, which never changes once recorded. Data class: Internal. */
+        ShopTicketRating: {
+            /** @description The rating, from 1 to 5 stars. Data class: Internal. */
+            stars: components["schemas"]["RatingStars"];
+            /** @description When the customer rated the reply. Data class: Internal. */
+            rated_at: components["schemas"]["Timestamp"];
+        };
         /**
          * @description The status of a ticket as the customer sees it. It never shows the internal ticket state, a suggestion, a proposal, or an escalation. `received`: no reply was sent yet. `replied`: staff sent the reply, which the ticket holds. Consumers show an unknown value as `received`. Data class: Internal.
          * @enum {string}
@@ -867,6 +921,8 @@ export interface components {
             customer_status: components["schemas"]["ShopTicketStatus"];
             /** @description The reply that staff sent. Present exactly when `customer_status` is `replied`, and absent while it is `received`. Data class: Confidential. */
             reply?: components["schemas"]["ShopReplyView"];
+            /** @description The customer's rating of the reply. Present exactly when the customer rated it, which is possible only once `customer_status` is `replied` (ADR-0041). Data class: Internal. */
+            rating?: components["schemas"]["ShopTicketRating"];
         };
         /** @description The reply that staff sent to the customer. Data class: Confidential. */
         ShopReplyView: {
@@ -1569,6 +1625,22 @@ export interface components {
                 /** @description Tickets in `manual` mode. Data class: Internal. */
                 manual: components["schemas"]["ModeHandlingTime"];
             };
+            /** @description The customers' ratings of replies, counted by `rated_at` in the period (ADR-0041). It holds aggregates only, never the rating of one ticket. Data class: Internal. */
+            reply_ratings: {
+                /** @description The ratings in the period. Data class: Internal. */
+                rating_count: number;
+                /** @description The mean of the ratings in the period, from 1 to 5, rounded to two decimals. Absent when `rating_count` is 0. Data class: Internal. */
+                average_stars?: number;
+                /** @description The ratings per star value, always five entries, from 5 stars down to 1 star, including values without any rating. Data class: Internal. */
+                by_stars: components["schemas"]["StarRatingCount"][];
+            };
+        };
+        /** @description How many ratings in the period have one star value. Data class: Internal. */
+        StarRatingCount: {
+            /** @description The star value. Data class: Internal. */
+            stars: components["schemas"]["RatingStars"];
+            /** @description The ratings with this star value. Data class: Internal. */
+            rating_count: number;
         };
         /**
          * @description Whether `backend` could read the versions of `ai-service`. `available`: `ai-service` answered in time. `unavailable`: it did not answer in time, or answered with an error. Consumers treat an unknown value as `unavailable` (CON-22). Data class: Internal.
@@ -1583,6 +1655,186 @@ export interface components {
             ai_service_status: components["schemas"]["AiServiceStatus"];
             /** @description The release and asset versions that `ai-service` serves. Present exactly when `ai_service_status` is `available`. Data class: Internal. */
             ai_service_versions?: components["schemas"]["AssetVersions"];
+        };
+        /** @description Numerical quality scores from the LLM-as-a-Judge evaluation (0.0 to 1.0). Data class: Internal. */
+        JudgeScores: {
+            /** @description Whether statements in the draft are supported by cited sources. Data class: Internal. */
+            factual_grounding: number;
+            /** @description Whether the draft addresses the customer request and classified intent. Data class: Internal. */
+            intent_alignment: number;
+            /** @description Whether the draft includes all necessary details and instructions. Data class: Internal. */
+            completeness: number;
+            /** @description Whether the draft maintains internal coherence without self-contradiction. Data class: Internal. */
+            consistency: number;
+            /** @description Whether the draft complies with store policy and limits on commitments. Data class: Internal. */
+            policy_compliance: number;
+        };
+        /**
+         * @description A verdict of the runtime judge. `pass` accepts the draft, `flag` accepts it with a warning for staff, `fail` rejects it, and `insufficient` means that the evidence did not allow a verdict. Consumers show an unknown value as an unspecified verdict (CON-22). Data class: Internal.
+         * @enum {string}
+         */
+        JudgeVerdict: "pass" | "flag" | "fail" | "insufficient";
+        /**
+         * @description A criterion that the runtime judge scores, as `JudgeScores` names it. `factual_grounding` and `policy_compliance` are the critical gates. Data class: Internal.
+         * @enum {string}
+         */
+        JudgeCriterion: "factual_grounding" | "intent_alignment" | "completeness" | "consistency" | "policy_compliance";
+        /** @description One recorded value of a trace stage: a label, a count, a version, a score, a flag, or a list of labels. Data class: Internal. */
+        TraceValue: string | number | boolean | string[];
+        /**
+         * @description Whether a trace stage ran and how it ended. Consumers show an unknown value as an unspecified status (CON-22). Data class: Internal.
+         * @enum {string}
+         */
+        TraceStageStatus: "success" | "failed" | "skipped" | "not_executed";
+        /** @description One regeneration that a `fail` verdict of the runtime judge started. It never holds the text of a draft: a rejected draft is never shown (ESC-05), so only its length and the findings of the judge are kept. Data class: Confidential. */
+        RegenerationAttempt: {
+            /** @description The number of the attempt, from 1. Data class: Internal. */
+            attempt_number: number;
+            /** @description The length in characters of the rejected draft that started the regeneration. Data class: Internal. */
+            original_draft_char_count: number;
+            /** @description The length in characters of the regenerated draft. Absent when the writer produced no draft that passed the grounding check. Data class: Internal. */
+            regenerated_draft_char_count?: number;
+            /** @description What the judge told the writer. Data class: Confidential. */
+            judge_feedback: {
+                /** @description The criteria below the critical score. Data class: Internal. */
+                failed_criteria: components["schemas"]["JudgeCriterion"][];
+                /** @description The issues that the judge named. Absent when it named none. Data class: Confidential. */
+                issues?: string[];
+                /** @description The claims that the judge found unsupported. Absent when it found none. Data class: Confidential. */
+                unsupported_claims?: string[];
+            };
+            /** @description The evaluation of the regenerated draft. Absent when the regenerated draft never reached the judge. Data class: Confidential. */
+            subsequent_evaluation?: {
+                /** @description The verdict after the critical gates. Data class: Internal. */
+                verdict: components["schemas"]["JudgeVerdict"];
+                /** @description Whether the judge found a critical policy violation. Data class: Internal. */
+                has_critical_policy_violation: boolean;
+                /** @description Whether the critical gates passed. Data class: Internal. */
+                can_pass_critical_gates: boolean;
+                /** @description The issues that the judge named. Absent when it named none. Data class: Confidential. */
+                issues?: string[];
+                /** @description The claims that the judge found unsupported. Absent when it found none. Data class: Confidential. */
+                unsupported_claims?: string[];
+                /** @description The time of the judge call, in milliseconds. Data class: Internal. */
+                execution_duration_ms: number;
+            };
+            /**
+             * @description The verdict of the regenerated draft, or `not_evaluated` when it never reached the judge. Consumers show an unknown value as an unspecified outcome (CON-22). Data class: Internal.
+             * @enum {string}
+             */
+            final_outcome: "pass" | "flag" | "fail" | "insufficient" | "not_evaluated";
+        };
+        /** @description The evaluation of one draft by the runtime judge. Every value is what the judge returned or what the critical gates computed from it; nothing is inferred. A judge call that failed has no evaluation: its trace stage says why. Data class: Confidential. */
+        JudgeEvaluation: {
+            /** @description The provider of the judge model, for example `google`. Data class: Internal. */
+            provider: string;
+            /** @description The judge model that answered, for example `gemini-2.5-flash`. Data class: Internal. */
+            model: string;
+            /** @description The verdict of the last evaluation, after the critical gates. Data class: Internal. */
+            verdict: components["schemas"]["JudgeVerdict"];
+            /** @description The verdict that the judge returned for the last evaluation, before the critical gates. Data class: Internal. */
+            initial_verdict: components["schemas"]["JudgeVerdict"];
+            /** @description Whether the critical gates changed the verdict that the judge returned. Data class: Internal. */
+            has_critical_gate_override: boolean;
+            /** @description The scores of the last evaluation. Data class: Internal. */
+            scores: components["schemas"]["JudgeScores"];
+            /** @description Whether the judge found a critical policy violation or an unauthorized commitment. Data class: Internal. */
+            has_critical_policy_violation: boolean;
+            /** @description Whether the critical gates on factual grounding and policy compliance passed. Data class: Internal. */
+            can_pass_critical_gates: boolean;
+            /**
+             * @description Why the verdict is `insufficient`. Present exactly when `verdict` is `insufficient`. Data class: Internal.
+             * @enum {string}
+             */
+            insufficiency_type?: "missing_source_evidence" | "missing_customer_info";
+            /** @description The issues that the judge named, at most five. Absent when it named none. Data class: Confidential. */
+            issues?: string[];
+            /** @description The claims of the draft that the judge found unsupported, at most five. Absent when it found none. Data class: Confidential. */
+            unsupported_claims?: string[];
+            /** @description The number of regenerations that ran before the last evaluation, 0 or 1. Data class: Internal. */
+            regeneration_count: number;
+            /** @description The time of every judge call of the request together, in milliseconds. Data class: Internal. */
+            execution_duration_ms: number;
+            /** @description When the last evaluation ended. Data class: Internal. */
+            evaluated_at: components["schemas"]["Timestamp"];
+            /**
+             * @description What the pipeline did after the evaluation: `draft_ready` showed the draft, `abstained` asked staff for information, `judge_rejected` discarded the draft after its one regeneration, and `llm_unavailable` discarded it because the judge output was unusable. Consumers show an unknown value as an unspecified decision (CON-22). Data class: Internal.
+             * @enum {string}
+             */
+            final_decision: "draft_ready" | "abstained" | "judge_rejected" | "llm_unavailable";
+            /** @description The regeneration that a `fail` verdict started, if any. Absent when none ran. Data class: Confidential. */
+            regeneration_attempts?: components["schemas"]["RegenerationAttempt"][];
+        };
+        /** @description One stage of the pipeline trace. A stage that did not run keeps its place with the status `not_executed`, so the order of the stages is the same for every outcome. Data class: Internal. */
+        TraceStage: {
+            /**
+             * @description The stage. Consumers show an unknown value by its `name` (CON-22). Data class: Internal.
+             * @enum {string}
+             */
+            stage_id: "text_normalization" | "distilbert_inference" | "intent_classification" | "knowledge_retrieval" | "draft_generation" | "grounding_validation" | "llm_judge" | "critical_gates" | "regeneration" | "final_decision";
+            /** @description The name of the stage for people. Data class: Internal. */
+            name: string;
+            /** @description Whether the stage ran and how it ended. Data class: Internal. */
+            status: components["schemas"]["TraceStageStatus"];
+            /** @description The time of the stage, in milliseconds; 0 when it did not run. Data class: Internal. */
+            duration_ms: number;
+            /** @description What the stage received, as counts, versions, and labels; never a message, a prompt, or a draft. Absent when the stage took none. Data class: Internal. */
+            inputs?: {
+                [key: string]: components["schemas"]["TraceValue"];
+            };
+            /** @description What the stage produced, as counts, versions, and labels; never a draft. Absent when the stage produced none. Data class: Internal. */
+            outputs?: {
+                [key: string]: components["schemas"]["TraceValue"];
+            };
+            /** @description Why the stage failed. Present exactly when `status` is `failed`. Data class: Internal. */
+            failure_reason_code?: components["schemas"]["AiReasonCode"];
+            /**
+             * @description Why the stage did not run. Present exactly when `status` is `not_executed` or `skipped`. Consumers show an unknown value as an unspecified reason (CON-22). Data class: Internal.
+             * @enum {string}
+             */
+            skip_reason?: "routing_did_not_recommend_a_draft" | "no_draft_to_check" | "no_draft_to_judge" | "no_evaluation_to_gate" | "no_regeneration_needed";
+        };
+        /** @description The trace of one drafting call, stage by stage, in the order of the pipeline. Every outcome carries the same stages: the ones that did not run say `not_executed` instead of disappearing, and a failed stage keeps its reason code. Data class: Internal. */
+        PipelineTrace: {
+            /** @description The end-to-end time of the call, in milliseconds. Data class: Internal. */
+            total_duration_ms: number;
+            /** @description The stages in chronological order: text normalization, DistilBERT inference, intent classification, knowledge retrieval, Gemini writer, grounding validation, Gemini Judge, critical gates, regeneration, and final decision. Data class: Internal. */
+            stages: components["schemas"]["TraceStage"][];
+            /** @description Separated stage durations in milliseconds so aggregate LLM time is never conflated with judge time. Data class: Internal. */
+            stage_durations?: {
+                /** @description DistilBERT inference and intent classification duration in milliseconds. Data class: Internal. */
+                classification_ms?: number;
+                /** @description Knowledge retrieval duration in milliseconds. Data class: Internal. */
+                retrieval_ms?: number;
+                /** @description Gemini writer duration in milliseconds. Data class: Internal. */
+                writer_ms?: number;
+                /** @description Grounding validation duration in milliseconds. Data class: Internal. */
+                grounding_validation_ms?: number;
+                /** @description Gemini Judge duration in milliseconds. Data class: Internal. */
+                judge_ms?: number;
+                /** @description Regeneration duration in milliseconds. Data class: Internal. */
+                regeneration_ms?: number;
+                /** @description Total pipeline duration in milliseconds. Data class: Internal. */
+                total_ms?: number;
+            };
+        };
+        /** @description The developer details of one suggestion: its pipeline trace and the evaluation of the runtime judge, as `ai-service` returned them. Data class: Confidential. */
+        SuggestionDeveloperDetails: {
+            /**
+             * Format: uuid
+             * @description The suggestion identifier. Data class: Internal.
+             */
+            suggestion_id: string;
+            /** @description The W3C trace ID of the suggestion run. Data class: Internal. */
+            trace_id: string;
+            /** @description The associated customer ticket ID. Data class: Internal. */
+            ticket_id: string;
+            /** @description True when the stored suggestion payload no longer matches the current contract. Data class: Internal. */
+            has_defect: boolean;
+            /** @description The evaluation of the runtime judge. Absent when the judge did not run or its call failed, and when `has_defect` is true. Data class: Confidential. */
+            evaluation?: components["schemas"]["JudgeEvaluation"];
+            /** @description The pipeline trace of the drafting call. Absent when the draft part has no result yet, and when `has_defect` is true. Data class: Internal. */
+            pipeline_trace?: components["schemas"]["PipelineTrace"];
         };
         /**
          * @description Whether a KB document version may support a reply at `as_of`. A version is in effect when `effective_start_at` is at or before `as_of` and `as_of` is before `effective_end_at`, or the version has no `effective_end_at`. `valid`: the version is in effect, and no other version in effect with the same policy key disagrees with it. `expired`: the version's effective period ended at or before `as_of`. A version whose effective period starts after `as_of` is never returned. `conflicting`: the version is in effect, but another version in effect with the same policy key disagrees with it (DATA-19, `conflicting_sources`). Consumers map an unknown value to `expired`, so the version is never presented as usable (CON-22). Data class: Internal.
@@ -1762,6 +2014,15 @@ export interface components {
         };
         /** @description `idempotency-key-reused`: the `Idempotency-Key` was used before by the same account on the same operation with a different body or different path parameters (ERR-15). Or `invalid-ticket-state`: the ticket's state does not allow the operation, for example a `closed` ticket. Or `suggestion-pending`: a part of the current suggestion is still `pending`, so the authority flag may not be known yet. Or `suggestion-superseded`: the `suggestion_id` of the body is not the ticket's current suggestion. Nothing changed. */
         ReplyConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetails"];
+            };
+        };
+        /** @description `idempotency-key-reused`: the `Idempotency-Key` was used before by the same account on the same operation with a different body or different path parameters (ERR-15). Or `invalid-ticket-state`: staff have not sent the reply yet, so there is nothing to rate, or the ticket was rated already, and a rating never changes. Nothing changed. */
+        RatingConflict: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2194,6 +2455,45 @@ export interface operations {
             503: components["responses"]["NotReady"];
         };
     };
+    createShopTicketRating: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The W3C Trace Context header (ADR-0004, decision 6; LOG-05). Absent means that `backend` starts a new trace, which is the normal case because `frontend` exports no telemetry in v1 (LOG-04). `backend` also ignores a value that is not a valid `traceparent` and starts a new trace, as the W3C specification requires, so this header never causes `422`. Data class: Internal. */
+                traceparent?: components["parameters"]["Traceparent"];
+                /** @description A key that the client creates once per user action, as a UUID in lowercase hexadecimal with hyphens. A retry of the same action reuses it (TS-29). The same key with the same body and path parameters returns the original result without repeating the effect, and the same key with a different body or different path parameters returns `409 idempotency-key-reused` (ERR-15). Password fields are not compared, because no password is ever stored: on `changeOwnPassword`, `createAdminAccount`, and `resetAccountPassword`, the same key with the same other fields and a different password returns the original result. A key belongs to the signed-in account and the operation, and `backend` remembers it for at least 24 hours. Only a success is remembered: after an error response, the same key runs as a new request. A request that arrives while the first one with its key is still running waits for it, and gets `503 not-ready` if the wait exceeds the lock timeout of `backend`. A missing or malformed key returns `422`. Data class: Internal. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The identifier of one of the caller's tickets (CON-15). Data class: Internal. */
+                ticket_id: components["parameters"]["TicketId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateShopTicketRatingRequest"];
+            };
+        };
+        responses: {
+            /** @description The rating was recorded, or this is the original result of a retry. The body is the ticket with its rating. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopTicketView"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["ForbiddenRoleOrOrigin"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["RatingConflict"];
+            422: components["responses"]["InvalidRequest"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["NotReady"];
+        };
+    };
     getShopTicket: {
         parameters: {
             query?: never;
@@ -2359,6 +2659,39 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["SuggestionConflict"];
             422: components["responses"]["InvalidSuggestionRequest"];
+            500: components["responses"]["InternalError"];
+            503: components["responses"]["NotReady"];
+        };
+    };
+    getSuggestionDeveloperDetails: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The W3C Trace Context header (ADR-0004, decision 6; LOG-05). Absent means that `backend` starts a new trace, which is the normal case because `frontend` exports no telemetry in v1 (LOG-04). `backend` also ignores a value that is not a valid `traceparent` and starts a new trace, as the W3C specification requires, so this header never causes `422`. Data class: Internal. */
+                traceparent?: components["parameters"]["Traceparent"];
+            };
+            path: {
+                /** @description The identifier of a ticket, as `listConsoleTickets` returns it (CON-15). Data class: Internal. */
+                ticket_id: components["parameters"]["ConsoleTicketId"];
+                /** @description The suggestion identifier. Data class: Internal. */
+                suggestion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Developer observability payload for the suggestion. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionDeveloperDetails"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["ForbiddenRole"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
             503: components["responses"]["NotReady"];
         };

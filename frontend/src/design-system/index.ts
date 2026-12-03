@@ -27,6 +27,20 @@ export { ConsoleShell } from "@/design-system/components/console-shell";
 export { CopyableText } from "@/design-system/components/copyable-text";
 export { CustomerOrders } from "@/design-system/components/customer-orders";
 export { DateText } from "@/design-system/components/date-text";
+export {
+  CodeBlock,
+  MetricCard,
+  MetricGrid,
+  RowBetween,
+  ScoreBar,
+  SplitGrid,
+  SurfaceCard,
+} from "@/design-system/components/developer-blocks";
+export type {
+  DeveloperModalProps,
+  DeveloperModalTab,
+} from "@/design-system/components/developer-modal";
+export { DeveloperModal } from "@/design-system/components/developer-modal";
 export type { DisclosurePanelProps } from "@/design-system/components/disclosure-panel";
 export { DisclosurePanel } from "@/design-system/components/disclosure-panel";
 export type { DraftTextTone } from "@/design-system/components/draft-text";
@@ -76,6 +90,7 @@ export { RowListItem } from "@/design-system/components/row-list-item";
 export type { SourceListItem } from "@/design-system/components/source-list";
 export { SourceList } from "@/design-system/components/source-list";
 export { StaffNote } from "@/design-system/components/staff-note";
+export { RatedStars, StarRatingForm } from "@/design-system/components/star-rating";
 export { StateMessage } from "@/design-system/components/state-message";
 export { StatusBadge } from "@/design-system/components/status-badge";
 export { StatusBanner } from "@/design-system/components/status-banner";
@@ -124,7 +139,12 @@ export { formatDate, formatDateTime, formatRelativeTime } from "@/design-system/
 export { formatDuration, formatMilliseconds } from "@/design-system/format/duration";
 export type { Money } from "@/design-system/format/money";
 export { formatMicroUsd, formatMoney } from "@/design-system/format/money";
-export { formatCount, formatPercent, formatShareOneDecimal } from "@/design-system/format/number";
+export {
+  formatCount,
+  formatPercent,
+  formatShareOneDecimal,
+  formatUpToTwoDecimals,
+} from "@/design-system/format/number";
 export type { ButtonSize, ButtonVariant, ButtonWidth } from "@/design-system/primitives/button";
 export { Button } from "@/design-system/primitives/button";
 export { ButtonLink } from "@/design-system/primitives/button-link";

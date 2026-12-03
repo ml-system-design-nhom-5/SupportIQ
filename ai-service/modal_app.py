@@ -194,17 +194,18 @@ def read_llm_prices(path: Path) -> LlmPrices:
 
 
 def image_settings(prices: LlmPrices) -> dict[str, str]:
-    """Return the settings that the image sets: the manifest path, the model, and its prices.
+    """Return the settings that the image sets: manifest, model, prices, and CPU threads.
 
     Args:
         prices: The model and its prices.
 
     Returns:
-        The four settings, by their names in ai-service. No secret is among them.
+        The image settings, by their names in ai-service. No secret is among them.
     """
     model, input_price, output_price = PRICE_NAMES[:3]
     return {
         "RELEASE_MANIFEST_PATH": f"{RELEASE_IN_IMAGE}/{MANIFEST_FILE_NAME}",
+        "MODEL_CPU_THREADS": "1",
         model: prices.gemini_model,
         input_price: str(prices.input_price),
         output_price: str(prices.output_price),

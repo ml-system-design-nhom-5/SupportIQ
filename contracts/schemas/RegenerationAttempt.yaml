@@ -1,0 +1,114 @@
+description: >-
+  One regeneration that a `fail` verdict of the runtime judge started. It never holds the text of
+  a draft: a rejected draft is never shown (ESC-05), so only its length and the findings of the
+  judge are kept. Data class: Confidential.
+type: object
+required:
+  - attempt_number
+  - original_draft_char_count
+  - judge_feedback
+  - final_outcome
+properties:
+  attempt_number:
+    type: integer
+    minimum: 1
+    maximum: 1
+    description: "The number of the attempt, from 1. Data class: Internal."
+  original_draft_char_count:
+    type: integer
+    minimum: 0
+    description: >-
+      The length in characters of the rejected draft that started the regeneration. Data class:
+      Internal.
+  regenerated_draft_char_count:
+    type: integer
+    minimum: 0
+    description: >-
+      The length in characters of the regenerated draft. Absent when the writer produced no draft
+      that passed the grounding check. Data class: Internal.
+  judge_feedback:
+    type: object
+    description: "What the judge told the writer. Data class: Confidential."
+    required:
+      - failed_criteria
+    properties:
+      failed_criteria:
+        type: array
+        items:
+          $ref: ./JudgeCriterion.yaml
+        description: "The criteria below the critical score. Data class: Internal."
+      issues:
+        type: array
+        maxItems: 5
+        items:
+          type: string
+          minLength: 1
+          maxLength: 160
+          description: "One issue that the judge named. Data class: Confidential."
+        description: "The issues that the judge named. Absent when it named none. Data class: Confidential."
+      unsupported_claims:
+        type: array
+        maxItems: 5
+        items:
+          type: string
+          minLength: 1
+          maxLength: 160
+          description: "One unsupported claim. Data class: Confidential."
+        description: >-
+          The claims that the judge found unsupported. Absent when it found none. Data class:
+          Confidential.
+  subsequent_evaluation:
+    type: object
+    description: >-
+      The evaluation of the regenerated draft. Absent when the regenerated draft never reached
+      the judge. Data class: Confidential.
+    required:
+      - verdict
+      - has_critical_policy_violation
+      - can_pass_critical_gates
+      - execution_duration_ms
+    properties:
+      verdict:
+        $ref: ./JudgeVerdict.yaml
+        description: "The verdict after the critical gates. Data class: Internal."
+      has_critical_policy_violation:
+        type: boolean
+        description: "Whether the judge found a critical policy violation. Data class: Internal."
+      can_pass_critical_gates:
+        type: boolean
+        description: "Whether the critical gates passed. Data class: Internal."
+      issues:
+        type: array
+        maxItems: 5
+        items:
+          type: string
+          minLength: 1
+          maxLength: 160
+          description: "One issue. Data class: Confidential."
+        description: "The issues that the judge named. Absent when it named none. Data class: Confidential."
+      unsupported_claims:
+        type: array
+        maxItems: 5
+        items:
+          type: string
+          minLength: 1
+          maxLength: 160
+          description: "One unsupported claim. Data class: Confidential."
+        description: >-
+          The claims that the judge found unsupported. Absent when it found none. Data class:
+          Confidential.
+      execution_duration_ms:
+        type: integer
+        minimum: 0
+        description: "The time of the judge call, in milliseconds. Data class: Internal."
+  final_outcome:
+    type: string
+    enum:
+      - pass
+      - flag
+      - fail
+      - insufficient
+      - not_evaluated
+    description: >-
+      The verdict of the regenerated draft, or `not_evaluated` when it never reached the judge.
+      Consumers show an unknown value as an unspecified outcome (CON-22). Data class: Internal.

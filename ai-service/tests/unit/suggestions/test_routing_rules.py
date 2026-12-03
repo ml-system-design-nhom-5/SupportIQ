@@ -4,7 +4,7 @@ import dataclasses
 
 import pytest
 
-from app.intent import INTENT_LABELS
+from app.intent import INTENT_LABELS, IntentDistribution
 from app.release.manifest import ReleaseInvalidError
 from app.suggestions.domain import (
     AuthorityCategory,
@@ -207,3 +207,32 @@ def test_a_gap_of_exactly_delta_is_not_a_low_confidence() -> None:
     )
 
     assert assessed.low_confidence is False
+
+
+def _pooled(probability: float, peak: float) -> IntentDistribution:
+    pooled = distribution(("track_order", 1 - probability), ("request_refund", probability))
+    peaks = distribution(("track_order", 0.95), ("request_refund", peak))
+    return dataclasses.replace(pooled, window_peaks=peaks.probabilities)
+
+
+@pytest.mark.parametrize(
+    ("probability", "peak", "required"),
+    [
+        (0.01, 0.3, True),
+        (0.01, 0.2, True),
+        (0.01, 0.19, False),
+        (0.25, 0.25, True),
+    ],
+)
+def test_a_sensitive_intent_counts_at_its_peak_in_any_window(
+    probability: float, peak: float, *, required: bool
+) -> None:
+    model = _pooled(probability, peak)
+
+    assert requires_authority("Where is it?", model, None, CONFIGURATION) is required
+
+
+def test_a_staff_choice_replaces_the_window_peaks_too() -> None:
+    model = _pooled(0.01, 0.9)
+
+    assert not requires_authority("Hello", model, TRACK_ORDER, CONFIGURATION)

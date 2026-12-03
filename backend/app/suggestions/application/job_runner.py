@@ -4,7 +4,8 @@ Pseudonymization comes first, in its own short transaction, so nothing leaves ba
 it succeeded (SEC-36). No transaction stays open while backend waits for ai-service. Each
 result is stored in its own transaction, which first locks the ticket and the job and checks
 that the attempt and the suggestion are still current; otherwise the result is discarded
-(ERR-22).
+(ERR-22). The events and metrics of a result are recorded only after its commit, so a result
+that is discarded or rolled back records nothing (LOG-24).
 """
 
 import asyncio
@@ -19,12 +20,15 @@ from app.audit import (
 )
 from app.commerce import CommerceGateway, Order
 from app.platform import (
+    AiServiceMetrics,
     Clock,
     EventName,
     EventRecorder,
     IdGenerator,
+    JobMetrics,
     SpanName,
     StepTracer,
+    SuggestionMetrics,
     TraceContext,
     TransactionRunner,
 )
@@ -36,6 +40,12 @@ from app.pseudonymization import (
 from app.suggestions.application.ai_service_failures import (
     AiServiceOperation,
     record_ai_service_failure,
+)
+from app.suggestions.application.suggestion_metrics import (
+    build_draft_part_end,
+    record_draft_part_end,
+    record_draft_response,
+    record_step_latencies,
 )
 from app.suggestions.domain import (
     AiReasonCode,
@@ -89,6 +99,10 @@ class JobRunnerPorts:
     Attributes:
         pseudonymizer: The first function of pseudonymization.
         ids: Generates the IDs of audit log entries.
+        suggestion_metrics: Where the end of each draft part is recorded (LOG-24).
+        ai_service_metrics: Where each stored response and each failed call is
+            recorded.
+        job_metrics: Where a job that ran out of attempts is counted.
         steps: Runs the job in its span.
         progress: The suggestion progress streams of this replica.
     """
@@ -99,6 +113,9 @@ class JobRunnerPorts:
     ids: IdGenerator
     traces: TraceContext
     events: EventRecorder
+    suggestion_metrics: SuggestionMetrics
+    ai_service_metrics: AiServiceMetrics
+    job_metrics: JobMetrics
     steps: StepTracer
     progress: ProgressNotifier
 
@@ -150,7 +167,7 @@ class SuggestionJobRunner:
 
     async def _run_claimed(self, job: ClaimedJob, job_input: _JobInput) -> None:
         if job.attempt_number > self._settings.max_attempts:
-            await self._end_out_of_attempts(job)
+            await self._end_out_of_attempts(job, job_input.suggestion)
             return
         if not job_input.is_current:
             await self._finish(job)
@@ -159,7 +176,7 @@ class SuggestionJobRunner:
         if request is None or not await self._save_request(job, request):
             return
         received_draft = await self._call_ai_service(job, job_input.suggestion, request)
-        await self._store_draft(job, received_draft)
+        await self._store_draft(job, job_input.suggestion, received_draft)
 
     async def _load_input(self, job: ClaimedJob) -> _JobInput | None:
         async with self._transactions.begin() as transaction:
@@ -192,7 +209,9 @@ class SuggestionJobRunner:
             )
         except PseudonymizationError:
             # Fail closed: both parts end unavailable and nothing is sent (SEC-36).
-            await self._end_unavailable(job, AiReasonCode.PSEUDONYMIZATION_FAILED)
+            await self._end_unavailable(
+                job, job_input.suggestion, AiReasonCode.PSEUDONYMIZATION_FAILED
+            )
             return None
         return build_suggestion_request(job_input.suggestion, ticket, text, job_input.order)
 
@@ -232,7 +251,9 @@ class SuggestionJobRunner:
             suggestion_id=job.suggestion_id,
             ai_service_operation=AiServiceOperation.CREATE_ANALYSIS.value,
         )
-        await self._store(job, (build_analysis_completion(received, self._ports.clock.now()),))
+        analysis = build_analysis_completion(received, self._ports.clock.now())
+        if await self._store(job, (analysis,)):
+            record_step_latencies(self._ports.ai_service_metrics, received.analysis.step_latencies)
 
     async def _draft(
         self, job: ClaimedJob, request: SuggestionRequest
@@ -249,10 +270,12 @@ class SuggestionJobRunner:
                 return None
         return received
 
-    async def _store_draft(self, job: ClaimedJob, received: ReceivedDraftOutcome | None) -> None:
+    async def _store_draft(
+        self, job: ClaimedJob, suggestion: Suggestion, received: ReceivedDraftOutcome | None
+    ) -> None:
         now = self._ports.clock.now()
         if received is None:
-            await self._end_unavailable(job, AiReasonCode.AI_SERVICE_UNAVAILABLE)
+            await self._end_unavailable(job, suggestion, AiReasonCode.AI_SERVICE_UNAVAILABLE)
             return
         self._ports.events.record(
             EventName.AI_SERVICE_CALLED,
@@ -260,39 +283,46 @@ class SuggestionJobRunner:
             suggestion_id=job.suggestion_id,
             ai_service_operation=AiServiceOperation.CREATE_DRAFT.value,
         )
-        completions = (
-            build_embedded_analysis_completion(received, now),
-            build_draft_completion(received, now),
-        )
+        draft = build_draft_completion(received, now)
+        completions = (build_embedded_analysis_completion(received, now), draft)
         if await self._store_and_finish(job, completions):
             self._ports.events.record(
                 EventName.SUGGESTION_COMPLETED,
                 ticket_id=job.ticket_id,
                 suggestion_id=job.suggestion_id,
-                draft_status=completions[1].status.value,
+                draft_status=draft.status.value,
+            )
+            record_draft_response(self._ports.ai_service_metrics, received.outcome.details)
+            record_draft_part_end(
+                self._ports.suggestion_metrics, build_draft_part_end(suggestion, draft)
             )
 
-    async def _end_unavailable(self, job: ClaimedJob, reason_code: AiReasonCode) -> None:
+    async def _end_unavailable(
+        self, job: ClaimedJob, suggestion: Suggestion, reason_code: AiReasonCode
+    ) -> None:
         now = self._ports.clock.now()
-        completions = tuple(
-            build_unavailable_completion(part, reason_code, now) for part in SuggestionPart
-        )
-        if await self._store_and_finish(job, completions):
+        analysis = build_unavailable_completion(SuggestionPart.ANALYSIS, reason_code, now)
+        draft = build_unavailable_completion(SuggestionPart.DRAFT, reason_code, now)
+        if await self._store_and_finish(job, (analysis, draft)):
             self._ports.events.record(
                 EventName.TICKET_MANUAL_HANDLING_STARTED,
                 ticket_id=job.ticket_id,
                 suggestion_id=job.suggestion_id,
                 reason_code=reason_code.value,
             )
+            record_draft_part_end(
+                self._ports.suggestion_metrics, build_draft_part_end(suggestion, draft)
+            )
 
-    async def _end_out_of_attempts(self, job: ClaimedJob) -> None:
+    async def _end_out_of_attempts(self, job: ClaimedJob, suggestion: Suggestion) -> None:
         self._ports.events.record(
             EventName.SUGGESTION_JOB_LEASE_EXPIRED,
             ticket_id=job.ticket_id,
             suggestion_id=job.suggestion_id,
             attempt_number=job.attempt_number,
         )
-        await self._end_unavailable(job, AiReasonCode.AI_SERVICE_UNAVAILABLE)
+        self._ports.job_metrics.record_lease_expiration()
+        await self._end_unavailable(job, suggestion, AiReasonCode.AI_SERVICE_UNAVAILABLE)
 
     async def _store(self, job: ClaimedJob, completions: tuple[PartCompletion, ...]) -> bool:
         async with self._transactions.begin() as transaction:
@@ -369,6 +399,7 @@ class SuggestionJobRunner:
     ) -> None:
         record_ai_service_failure(
             self._ports.events,
+            self._ports.ai_service_metrics,
             operation,
             error,
             ticket_id=job.ticket_id,

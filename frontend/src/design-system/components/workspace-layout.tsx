@@ -8,11 +8,16 @@
  * column takes the rest. Each column scrolls on its own.
  */
 import { PanelRightClose, PanelRightOpen, Sparkles } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, use } from "react";
 import { Group, Panel } from "react-resizable-panels";
 
-import { ColumnRail, type ColumnRailMark } from "@/design-system/components/column-rail";
+import {
+  ColumnRail,
+  type ColumnRailMark,
+  useRailFocus,
+} from "@/design-system/components/column-rail";
 import { ColumnSeparator } from "@/design-system/primitives/column-separator";
+import { ConsoleColumnsContext } from "@/design-system/primitives/console-columns-context";
 import { Icon } from "@/design-system/primitives/icon";
 import { IconButton } from "@/design-system/primitives/icon-button";
 import { type ResizableColumn, useColumnPanel } from "@/design-system/primitives/use-column-panel";
@@ -49,10 +54,31 @@ export function WorkspaceLayout({
   sidebarColumn,
   sidebarMark,
 }: WorkspaceLayoutProps) {
-  const { panelRef, reportLayout } = useColumnPanel(sidebarColumn);
-  const setIsCollapsed = (isCollapsed: boolean) => {
-    sidebarColumn.onChange({ width: sidebarColumn.width, isCollapsed });
+  // Inside the inbox layout, a narrow window can collapse the AI sidebar without changing the
+  // preference (console UI design, Narrow windows).
+  const columnsFit = use(ConsoleColumnsContext);
+  const isCollapsedForWidth = columnsFit?.aiDetails.isCollapsedForWidth ?? false;
+  const isCollapsed = columnsFit?.aiDetails.isCollapsed ?? sidebarColumn.isCollapsed;
+  const setIsCollapsed = (shouldCollapse: boolean) => {
+    if (isCollapsedForWidth && !shouldCollapse) {
+      columnsFit?.openWhileNarrow("aiDetails");
+    } else {
+      sidebarColumn.onChange({ width: sidebarColumn.width, isCollapsed: shouldCollapse });
+    }
   };
+  // The panel shows the fitted state; only a change that staff make reaches the preference.
+  const { panelRef, reportLayout } = useColumnPanel({
+    width: sidebarColumn.width,
+    isCollapsed,
+    onChange: (column) => {
+      if (isCollapsedForWidth && !column.isCollapsed) {
+        columnsFit?.openWhileNarrow("aiDetails");
+      } else {
+        sidebarColumn.onChange(column);
+      }
+    },
+  });
+  const { columnRef, openButtonRef } = useRailFocus(isCollapsed);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {header}
@@ -73,14 +99,14 @@ export function WorkspaceLayout({
             // The library collapses only the column before a splitter; Enter here is for the AI
             // sidebar after it (console UI design, Column controls).
             if (event.key === "Enter") {
-              setIsCollapsed(!sidebarColumn.isCollapsed);
+              setIsCollapsed(!isCollapsed);
             }
           }}
         />
         <Panel
           id="ai-details"
           panelRef={panelRef}
-          defaultSize={sidebarColumn.isCollapsed ? railWidth : sidebarColumn.width}
+          defaultSize={isCollapsed ? railWidth : sidebarColumn.width}
           minSize={aiDetails.minWidth}
           maxSize={aiDetails.maxWidth}
           collapsible
@@ -89,10 +115,11 @@ export function WorkspaceLayout({
           className="flex flex-col"
         >
           <section
+            ref={columnRef}
             aria-label="AI details"
             className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto"
           >
-            {sidebarColumn.isCollapsed ? (
+            {isCollapsed ? (
               <ColumnRail
                 openLabel="Open AI details"
                 openIcon={PanelRightOpen}
@@ -101,6 +128,7 @@ export function WorkspaceLayout({
                 onOpen={() => {
                   setIsCollapsed(false);
                 }}
+                openButtonRef={openButtonRef}
               />
             ) : (
               <>

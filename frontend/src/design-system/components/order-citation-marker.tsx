@@ -14,7 +14,7 @@ import { FOCUS_RING_CLASSES } from "@/design-system/primitives/focus-ring";
 import { Icon } from "@/design-system/primitives/icon";
 
 const MARKER_CLASSES =
-  "mx-1 inline-flex size-4 items-center justify-center rounded-sm border border-border bg-background align-text-top text-text-muted";
+  "mx-1 inline-flex size-4 items-center justify-center rounded-sm border border-border bg-background align-middle text-text-muted transition-colors duration-100 hover:border-border-strong hover:text-text";
 
 /** One cited order fact. */
 type CitedOrderFact = {

@@ -27,6 +27,7 @@ class AuditEventType(StrEnum):
     INTENT_OVERRIDDEN = "intent.overridden"
     REPLY_PROPOSAL_SUBMITTED = "reply_proposal.submitted"
     REPLY_SENT = "reply.sent"
+    REPLY_RATED = "reply.rated"
     DECISION_RECORDED = "decision.recorded"
     TICKET_ESCALATED = "ticket.escalated"
     ACCOUNT_ROLE_CHANGED = "account.role_changed"

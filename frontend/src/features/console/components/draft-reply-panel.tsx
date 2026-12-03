@@ -113,12 +113,18 @@ function DraftWarnings({
   readonly composer: ReplyComposer;
   readonly warnings: readonly SuggestionWarning[];
 }) {
-  const acknowledgement = {
+  const acknowledgement: {
+    readonly acknowledgedIds: ReadonlySet<string>;
+    readonly onAcknowledgedChange: (warningId: string, isAcknowledged: boolean) => void;
+  } = {
     acknowledgedIds: composer.state.acknowledgedWarningIds,
     onAcknowledgedChange: (warningId: string, isAcknowledged: boolean) => {
       composer.change((current) => acknowledgeWarning(current, { warningId, isAcknowledged }));
     },
   };
+  const acknowledgementProps:
+    | { readonly acknowledgedIds?: never; readonly onAcknowledgedChange?: never }
+    | typeof acknowledgement = composer.canChangeDraft ? acknowledgement : {};
   return (
     <PanelSection>
       <WarningList
@@ -127,7 +133,7 @@ function DraftWarnings({
           title: presentationByAiReasonCode[warning.reasonCode].label,
           description: warning.text,
         }))}
-        {...(composer.canChangeDraft ? acknowledgement : {})}
+        {...acknowledgementProps}
       />
     </PanelSection>
   );

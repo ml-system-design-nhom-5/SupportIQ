@@ -13,7 +13,7 @@ replaces this format (ADR-0021, Follow-ups).
   release manifest;
 - `preprocessing`: how a message is tokenized, which serving applies exactly;
 - `training_data_manifest_sha256`: the SHA-256 of the manifest of the training data;
-- `metrics_summary`: the run of `ml/runs/` that measured the artifact, and its metrics;
+- `metrics_summary`: the run of `artifacts/training/` that measured the artifact, and its metrics;
 - `calibration`: always `null` in this format.
 """
 
@@ -65,13 +65,19 @@ class _MetricsSummary(StrictDocument):
     metrics: Annotated[dict[MetricName, FiniteNumber], Field(min_length=1)]
 
 
+class _Calibration(StrictDocument):
+    method: Literal["temperature_scaling"]
+    temperature: Annotated[float, Field(gt=0, allow_inf_nan=False)]
+    ece: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)] | None = None
+
+
 class _ArtifactDocument(StrictDocument):
     format: Literal["supportiq-model-artifact/interim-1"]
     model_version: AssetVersionText
     preprocessing: _Preprocessing
     training_data_manifest_sha256: Sha256
     metrics_summary: _MetricsSummary
-    calibration: None
+    calibration: _Calibration | None
 
 
 class _ModelConfig(BaseModel):
@@ -93,7 +99,7 @@ class ModelArtifact:
         labels: The intent label of each output of the model, by its index.
         max_length: The number of tokens of every tokenized message.
         training_data_manifest_sha256: The SHA-256 of the manifest of the training data.
-        metrics_run_id: The run of `ml/runs/` that measured the artifact.
+        metrics_run_id: The run of `artifacts/training/` that measured the artifact.
     """
 
     version: str
@@ -102,6 +108,7 @@ class ModelArtifact:
     max_length: int
     training_data_manifest_sha256: str
     metrics_run_id: str
+    temperature: float | None = None
 
 
 def read_model_artifact(files: AssetFiles) -> ModelArtifact:
@@ -129,6 +136,7 @@ def read_model_artifact(files: AssetFiles) -> ModelArtifact:
         raise artifact_file.invalid()
     for name in MODEL_LIBRARY_FILE_NAMES:
         files.file(f"{directory_path}/{name}")
+    temperature = document.calibration.temperature if document.calibration is not None else None
     return ModelArtifact(
         version=document.model_version,
         directory=directory,
@@ -136,6 +144,7 @@ def read_model_artifact(files: AssetFiles) -> ModelArtifact:
         max_length=document.preprocessing.max_length,
         training_data_manifest_sha256=document.training_data_manifest_sha256,
         metrics_run_id=document.metrics_summary.run_id,
+        temperature=temperature,
     )
 
 

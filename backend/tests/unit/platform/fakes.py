@@ -1,16 +1,26 @@
-"""In-memory fakes of the platform ports: clock, events, readiness, transactions (ARCH-27)."""
+"""In-memory fakes of the platform ports: clock, events, metrics, readiness, transactions.
+
+Each port has its fake here (ARCH-27).
+"""
 
 from collections.abc import AsyncGenerator, Generator, Mapping
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from enum import StrEnum
 from uuid import UUID
 
 from app.platform import (
     BackendError,
     EventAttributeValue,
     EventName,
+    MaskType,
+    MetricAttribute,
+    MetricName,
+    PipelineStep,
+    PseudonymizationOutcome,
     SpanName,
+    TokenDirection,
     TraceId,
     Transaction,
 )
@@ -206,6 +216,173 @@ class RecordingStepTracer:
             endpoint: The operation ID.
         """
         self.ai_service_endpoints.append(endpoint)
+
+
+@dataclass(frozen=True, slots=True)
+class RecordedMetric:
+    """One reading that a use case recorded.
+
+    Attributes:
+        name: The metric.
+        value: The measurement of a histogram, or what a counter adds: 1 for a count of one.
+        attributes: The value of each attribute, by attribute key.
+    """
+
+    name: MetricName
+    value: float
+    attributes: Mapping[str, str]
+
+
+@dataclass(slots=True)
+class RecordingMetricRecorder:
+    """Keep every metric reading in order, for assertions on recorded metrics (TEST-06).
+
+    One fake implements all five metric ports, `SuggestionMetrics`, `AiServiceMetrics`,
+    `JobMetrics`, `PseudonymizationMetrics`, and `StaffMetrics`, so a test reads every metric
+    of a use case in one place (ARCH-27).
+    """
+
+    readings: list[RecordedMetric] = field(default_factory=list[RecordedMetric])
+
+    def record_suggestion_duration(
+        self, trigger: StrEnum, draft_status: StrEnum, duration_ms: int
+    ) -> None:
+        """Keep the duration of a suggestion.
+
+        Args:
+            trigger: Why the suggestion was created.
+            draft_status: The final status of its draft part.
+            duration_ms: The duration, in milliseconds.
+        """
+        self._keep(
+            MetricName.SUGGESTION_DURATION,
+            duration_ms,
+            {MetricAttribute.TRIGGER: trigger, MetricAttribute.DRAFT_STATUS: draft_status},
+        )
+
+    def record_pipeline_step_duration(self, step: PipelineStep, duration_ms: int) -> None:
+        """Keep the duration of a pipeline step.
+
+        Args:
+            step: The step.
+            duration_ms: The duration, in milliseconds.
+        """
+        self._keep(MetricName.PIPELINE_STEP_DURATION, duration_ms, {MetricAttribute.STEP: step})
+
+    def record_suggestion_outcome(self, draft_status: StrEnum) -> None:
+        """Keep the outcome of a suggestion.
+
+        Args:
+            draft_status: The final status of its draft part.
+        """
+        self._keep(MetricName.SUGGESTION_OUTCOMES, 1, {MetricAttribute.DRAFT_STATUS: draft_status})
+
+    def record_suggestion_reason_code(self, reason_code: StrEnum) -> None:
+        """Keep an AI reason code of a draft part.
+
+        Args:
+            reason_code: The reason code.
+        """
+        self._keep(
+            MetricName.SUGGESTION_REASON_CODES, 1, {MetricAttribute.REASON_CODE: reason_code}
+        )
+
+    def record_llm_tokens(self, direction: TokenDirection, token_count: int) -> None:
+        """Keep the LLM tokens of a direction.
+
+        Args:
+            direction: Input or output.
+            token_count: The tokens.
+        """
+        self._keep(MetricName.LLM_TOKENS, token_count, {MetricAttribute.DIRECTION: direction})
+
+    def record_llm_cost(self, cost_micro_usd: int) -> None:
+        """Keep the LLM cost.
+
+        Args:
+            cost_micro_usd: The cost, in millionths of a US dollar.
+        """
+        self._keep(MetricName.LLM_COST, cost_micro_usd, {})
+
+    def record_ai_service_unavailable(self) -> None:
+        """Keep a failed call to ai-service."""
+        self._keep(MetricName.AI_SERVICE_UNAVAILABLE, 1, {})
+
+    def record_staff_decision(self, decision: StrEnum, intent: StrEnum | None) -> None:
+        """Keep a staff decision; a decision without an intent has no `intent` attribute.
+
+        Args:
+            decision: The decision type.
+            intent: The intent of the decision, or None when it has none.
+        """
+        attributes = {MetricAttribute.DECISION: decision}
+        if intent is not None:
+            attributes[MetricAttribute.INTENT] = intent
+        self._keep(MetricName.STAFF_DECISIONS, 1, attributes)
+
+    def record_staff_reason_code(self, decision: StrEnum, reason_code: StrEnum) -> None:
+        """Keep a staff reason code of a decision.
+
+        Args:
+            decision: The decision type.
+            reason_code: The staff reason code.
+        """
+        self._keep(
+            MetricName.STAFF_REASON_CODES,
+            1,
+            {MetricAttribute.DECISION: decision, MetricAttribute.REASON_CODE: reason_code},
+        )
+
+    def record_ticket_handling_duration(self, mode: StrEnum, duration_ms: int) -> None:
+        """Keep the handling time of a ticket.
+
+        Args:
+            mode: The handling mode.
+            duration_ms: The handling time, in milliseconds.
+        """
+        self._keep(MetricName.TICKET_HANDLING_DURATION, duration_ms, {MetricAttribute.MODE: mode})
+
+    def record_pseudonymization_outcome(self, outcome: PseudonymizationOutcome) -> None:
+        """Keep the outcome of a pseudonymization.
+
+        Args:
+            outcome: Succeeded or failed.
+        """
+        self._keep(MetricName.PSEUDONYMIZATION_OUTCOMES, 1, {MetricAttribute.OUTCOME: outcome})
+
+    def record_masks_applied(self, mask_type: MaskType, mask_count: int) -> None:
+        """Keep the masks of a type.
+
+        Args:
+            mask_type: The mask type.
+            mask_count: The masks.
+        """
+        self._keep(MetricName.MASKING_APPLIED, mask_count, {MetricAttribute.TYPE: mask_type})
+
+    def record_lease_expiration(self) -> None:
+        """Keep a job that ran out of attempts."""
+        self._keep(MetricName.SUGGESTION_JOB_LEASE_EXPIRATIONS, 1, {})
+
+    def names(self) -> tuple[MetricName, ...]:
+        """Return the names of the recorded readings, in order."""
+        return tuple(reading.name for reading in self.readings)
+
+    def of(self, name: MetricName) -> tuple[RecordedMetric, ...]:
+        """Return the recorded readings of one metric, in order.
+
+        Args:
+            name: The metric to select.
+        """
+        return tuple(reading for reading in self.readings if reading.name is name)
+
+    def _keep(
+        self, name: MetricName, value: float, attributes: Mapping[MetricAttribute, StrEnum]
+    ) -> None:
+        self.readings.append(
+            RecordedMetric(
+                name, value, {key.value: member.value for key, member in attributes.items()}
+            )
+        )
 
 
 class FakeReadinessProbe:

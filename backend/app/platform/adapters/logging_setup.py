@@ -4,7 +4,9 @@ Every record leaves as one JSON line with the fields of LOG-09. Only the attribu
 `ALLOWED_ATTRIBUTES` survive, as scalars (LOG-10), and every string is redacted for the
 known personal-data patterns (LOG-30). Records of libraries become `log.forwarded` events
 whose message is redacted and whose traceback is reduced to the error type, because a driver
-message can quote a statement parameter such as an order ID.
+message can quote a statement parameter such as an order ID. Once the composition root starts
+the export, the same fields of each record from `info` up also leave as an OpenTelemetry log
+record (`log_export`).
 """
 
 import json
@@ -18,6 +20,7 @@ from typing import TextIO, assert_never
 
 from opentelemetry import trace
 
+from app.platform.adapters.log_export import ExportedLogger, export_log_line, is_exported
 from app.platform.domain import (
     EVENT_DESCRIPTIONS,
     SERVICE_NAME,
@@ -79,6 +82,9 @@ _ATTRIBUTES_KEY = "supportiq_attributes"
 _SPAN_ID_FORMAT = "016x"
 _TRACE_ID_BYTES = 16
 _SPAN_ID_BYTES = 8
+_EXPORT_FAILED_MESSAGE = "Log record export failed"
+# The failure line has no source line of its own.
+_NO_LINE_NUMBER = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,16 +117,23 @@ class Redactor:
         return text
 
 
-class JsonLogFormatter(logging.Formatter):
-    """Format a record as one JSON line with the fields of LOG-09."""
+class JsonLogHandler(logging.StreamHandler[TextIO]):
+    """Write each record as one JSON line with the fields of LOG-09, and export the same fields.
 
-    def __init__(self, redactor: Redactor) -> None:
-        """Keep the redactor.
+    The line is written synchronously, so a crash never loses it. While the export is on, the
+    same fields go to the logger of the export, which only queues them (telemetry export
+    design, Shutdown, statement 5). The export is off until `start_export`, because the
+    process logs before it reads its settings.
+    """
+
+    def __init__(self, stream: TextIO, redactor: Redactor) -> None:
+        """Keep the stream and the redactor, with the export off.
 
         Args:
+            stream: Where the lines go, standard output in production.
             redactor: The redactor applied to every string of the line.
         """
-        super().__init__()
+        super().__init__(stream)
         self._redactor = redactor
         # A library can log outside every span, as uvicorn does at startup. These IDs keep such
         # lines searchable, per process (LOG-06).
@@ -128,13 +141,66 @@ class JsonLogFormatter(logging.Formatter):
             "trace_id": secrets.token_hex(_TRACE_ID_BYTES),
             "span_id": secrets.token_hex(_SPAN_ID_BYTES),
         }
+        self._exported_logger: ExportedLogger | None = None
 
-    def format(self, record: logging.LogRecord) -> str:
-        """Return the record as one JSON line.
+    def start_export(self, exported_logger: ExportedLogger) -> None:
+        """Hand the fields of every later exported record to the logger of the export.
 
-        Returns:
-            The JSON line, without a line break.
+        A record is exported from `info` up, unless an `opentelemetry` logger wrote it
+        (`is_exported`).
+
+        Args:
+            exported_logger: The logger of the export, from the logger provider of the process.
         """
+        self.acquire()
+        try:
+            self._exported_logger = exported_logger
+        finally:
+            self.release()
+
+    def stop_export(self) -> None:
+        """Stop the export: once this returns, no record reaches the logger of the export.
+
+        It waits for a record that is being written, so the composition root can shut the
+        logger provider down right after it.
+        """
+        self.acquire()
+        try:
+            self._exported_logger = None
+        finally:
+            self.release()
+
+    def emit(self, record: logging.LogRecord) -> None:
+        """Write the record as one JSON line, then export the same fields if the export is on."""
+        try:
+            fields = self._build_fields(record)
+            self._write_line(fields)
+            self._export(record, fields)
+        except RecursionError:
+            raise
+        except Exception:
+            # The error policy of `logging.StreamHandler.emit`, which this method replaces: a
+            # line that cannot be written never fails the code that logged.
+            self.handleError(record)
+
+    def _export(self, record: logging.LogRecord, fields: dict[str, EventAttributeValue]) -> None:
+        exported_logger = self._exported_logger
+        if exported_logger is None or not is_exported(record):
+            return
+        try:
+            export_log_line(exported_logger, record, fields)
+        except Exception as error:
+            # An export never fails the code that logged (LOG-02). The failure becomes a line of
+            # its own, which is never exported, so it cannot fail again (telemetry export
+            # design, Logs of `backend`, statement 4).
+            self._write_line(self._build_fields(_export_failure(error)))
+
+    def _write_line(self, fields: dict[str, EventAttributeValue]) -> None:
+        line = json.dumps(fields, ensure_ascii=False, separators=(",", ":"))
+        self.stream.write(line + self.terminator)
+        self.flush()
+
+    def _build_fields(self, record: logging.LogRecord) -> dict[str, EventAttributeValue]:
         event = record.__dict__.get(_EVENT_KEY)
         line: dict[str, EventAttributeValue] = {
             "timestamp": _format_timestamp(record.created),
@@ -152,7 +218,7 @@ class JsonLogFormatter(logging.Formatter):
         line.update(self._allowed_attributes(record))
         if record.exc_info is not None and record.exc_info[0] is not None:
             line["error_type"] = record.exc_info[0].__qualname__
-        return json.dumps(line, ensure_ascii=False, separators=(",", ":"))
+        return line
 
     def _allowed_attributes(self, record: logging.LogRecord) -> dict[str, EventAttributeValue]:
         attributes = record.__dict__.get(_ATTRIBUTES_KEY)
@@ -181,7 +247,7 @@ class StandardLibraryEventRecorder:
 
         Args:
             event: The event from the catalog.
-            **attributes: Scalar attributes. The formatter drops those not allow-listed.
+            **attributes: Scalar attributes. The handler drops those not allow-listed.
         """
         self._log(event, EVENT_DESCRIPTIONS[event].level, attributes)
 
@@ -191,7 +257,7 @@ class StandardLibraryEventRecorder:
         Args:
             event: The event from the catalog. An event without a handled-input level keeps
                 its level.
-            **attributes: Scalar attributes. The formatter drops those not allow-listed.
+            **attributes: Scalar attributes. The handler drops those not allow-listed.
         """
         description = EVENT_DESCRIPTIONS[event]
         level = description.handled_input_level or description.level
@@ -213,22 +279,20 @@ class StandardLibraryEventRecorder:
         )
 
 
-# TODO(#2): export logs and the HTTP duration metric over OTLP (LOG-01, LOG-24).
-def configure_logging(stream: TextIO, redactor: Redactor) -> logging.Logger:
-    """Send every log record of the process to the stream as JSON lines (LOG-02, LOG-03).
+def configure_logging(handler: JsonLogHandler) -> logging.Logger:
+    """Send every log record of the process to the handler (LOG-02, LOG-03).
 
     Library records below `warning` are dropped. Records of backend from `info` up are kept.
     `debug` is off, as LOG-15 requires in shared environments.
 
     Args:
-        stream: Where the lines go, standard output in production.
-        redactor: The redactor applied to every string.
+        handler: The handler of every record. The composition root keeps it, to start the
+            export once the settings are read and to stop it before the logger provider
+            shuts down.
 
     Returns:
         The logger of backend, for `StandardLibraryEventRecorder`.
     """
-    handler = logging.StreamHandler(stream)
-    handler.setFormatter(JsonLogFormatter(redactor))
     root = logging.getLogger()
     for existing in tuple(root.handlers):
         root.removeHandler(existing)
@@ -240,6 +304,18 @@ def configure_logging(stream: TextIO, redactor: Redactor) -> logging.Logger:
     # logs come from the request logging middleware instead, with the route template only.
     logging.getLogger("uvicorn.access").disabled = True
     return backend_logger
+
+
+def _export_failure(error: Exception) -> logging.LogRecord:
+    return logging.LogRecord(
+        name=__name__,
+        level=logging.WARNING,
+        pathname=__file__,
+        lineno=_NO_LINE_NUMBER,
+        msg=_EXPORT_FAILED_MESSAGE,
+        args=None,
+        exc_info=(type(error), error, error.__traceback__),
+    )
 
 
 def _format_timestamp(created: float) -> str:

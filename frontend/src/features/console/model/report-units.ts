@@ -16,10 +16,11 @@ const nounsByUnit: Readonly<
   reply: { singular: "reply", plural: "replies" },
   escalation: { singular: "escalation", plural: "escalations" },
   suggestion: { singular: "suggestion", plural: "suggestions" },
+  rating: { singular: "rating", plural: "ratings" },
 };
 
 /** What a count of the report counts. */
-type CountUnit = "ticket" | "reply" | "escalation" | "suggestion";
+type CountUnit = "ticket" | "reply" | "escalation" | "suggestion" | "rating";
 
 /**
  * Format a count with its unit.

@@ -21,6 +21,7 @@ from app.suggestions.domain.ai_results import (
     SuggestionRequest,
 )
 from app.suggestions.domain.completions import PartCompletion
+from app.suggestions.domain.developer_details import SuggestionDeveloperDetails
 from app.suggestions.domain.jobs import ClaimedJob, LockedJob
 from app.suggestions.domain.kb_documents import (
     KbDocumentId,
@@ -55,6 +56,20 @@ class NewSuggestion:
     requested_by: AccountId | None
     created_at: datetime
     trace_id: TraceId
+
+
+@dataclass(frozen=True, slots=True)
+class SupersededSuggestion:
+    """A suggestion whose pending parts a newer suggestion cancelled.
+
+    Attributes:
+        trigger: Why it was created.
+        created_at: When it was created.
+    """
+
+    suggestion_id: SuggestionId
+    trigger: SuggestionTrigger
+    created_at: datetime
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -152,12 +167,15 @@ class SuggestionStore(Protocol):
 
     async def cancel_pending_suggestions(
         self, ticket_id: SuggestionTicketId, completed_at: datetime
-    ) -> tuple[SuggestionId, ...]:
+    ) -> tuple[SupersededSuggestion, ...]:
         """Cancel every pending part of the ticket's suggestions and end their jobs.
 
         Args:
             ticket_id: The ticket, locked by the transaction.
             completed_at: When the parts were cancelled.
+
+        Returns:
+            Each suggestion that had a pending part, once, in the order of its ID.
         """
         ...
 
@@ -174,6 +192,20 @@ class SuggestionStore(Protocol):
         Raises:
             UnexpectedFailureError: A stored part breaks an invariant, a stored text is no value
                 of its enum, or a stored result no longer matches the contract: a defect.
+        """
+        ...
+
+    async def load_developer_details(
+        self, ticket_id: SuggestionTicketId, suggestion_id: SuggestionId
+    ) -> SuggestionDeveloperDetails | None:
+        """Load the developer details of one suggestion of a ticket.
+
+        Args:
+            ticket_id: The ticket.
+            suggestion_id: The suggestion.
+
+        Returns:
+            The details, or None when the suggestion is unknown or belongs to another ticket.
         """
         ...
 

@@ -1,10 +1,10 @@
-"""What the console's actions record: audit entries, staff decisions, and events.
+"""What the console's actions record: audit entries, staff decisions, events, and metrics.
 
 `sendReply`, `createReplyProposal`, and `createEscalation` write their audit entries and
 their staff decision the same way, here (CODE-52). An entry holds identifiers, statuses,
 reason codes, and numbers only, never a body or a note (contracts v1 design, Audit log), and
-an event holds allow-listed Internal values only (LOG-29). An action reads the clock once, so
-every record that it writes holds the same time.
+an event or a metric holds allow-listed Internal values only (LOG-25, LOG-29). An action reads
+the clock once, so every record that it writes holds the same time.
 """
 
 from collections.abc import Iterable, Mapping
@@ -176,6 +176,18 @@ def record_decision_event(
     if decision.suggestion_id is not None:
         attributes["suggestion_id"] = decision.suggestion_id
     ports.events.record(EventName.DECISION_RECORDED, **attributes)
+
+
+def record_decision_metrics(ports: ConsolePorts, decision: StaffDecision) -> None:
+    """Count a decision and each of its staff reason codes, after the commit (LOG-24).
+
+    A decision without an intent, such as an escalation before any analysis, is still
+    counted, without the intent (CODE-34).
+    """
+    metrics = ports.staff_metrics
+    metrics.record_staff_decision(decision.decision_type, decision.final_intent)
+    for reason_code in decision.staff_reason_codes:
+        metrics.record_staff_reason_code(decision.decision_type, reason_code)
 
 
 def _decision_data(decision: StaffDecision) -> Mapping[str, AuditValue]:

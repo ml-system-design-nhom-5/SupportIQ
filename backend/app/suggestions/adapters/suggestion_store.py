@@ -27,6 +27,7 @@ from app.suggestions.adapters.ai_service_payloads import (
     parse_stored_order_context,
     to_request_body,
 )
+from app.suggestions.adapters.developer_details_payload import developer_details
 from app.suggestions.adapters.tables import (
     SuggestionJobRow,
     SuggestionPartRow,
@@ -47,12 +48,14 @@ from app.suggestions.domain import (
     PartStatus,
     PendingPart,
     Suggestion,
+    SuggestionDeveloperDetails,
     SuggestionId,
     SuggestionPart,
     SuggestionProgress,
     SuggestionRequest,
     SuggestionTicketId,
     SuggestionTrigger,
+    SupersededSuggestion,
     UnavailablePart,
 )
 
@@ -72,24 +75,38 @@ class PostgresSuggestionStore:
 
     async def cancel_pending_suggestions(
         self, ticket_id: SuggestionTicketId, completed_at: datetime
-    ) -> tuple[SuggestionId, ...]:
+    ) -> tuple[SupersededSuggestion, ...]:
         """Cancel every pending part of the ticket's suggestions and end their jobs.
+
+        One `UPDATE ... FROM suggestions ... RETURNING` cancels the parts and returns the trigger
+        and the creation time of their suggestions, so no second read is needed.
 
         Args:
             ticket_id: The ticket, locked by the transaction.
             completed_at: When the parts were cancelled.
+
+        Returns:
+            Each suggestion that had a pending part, once, in the order of its ID.
+
+        Raises:
+            UnexpectedFailureError: A stored trigger is no value of its enum: a defect.
         """
-        of_ticket = select(SuggestionRow.suggestion_id).where(SuggestionRow.ticket_id == ticket_id)
-        cancelled = await self._session.scalars(
+        cancelled = await self._session.execute(
             update(SuggestionPartRow)
             .where(
-                SuggestionPartRow.suggestion_id.in_(of_ticket),
+                SuggestionPartRow.suggestion_id == SuggestionRow.suggestion_id,
+                SuggestionRow.ticket_id == ticket_id,
                 SuggestionPartRow.status == _PENDING,
             )
             .values(status=PartStatus.CANCELLED.value, completed_at=completed_at)
-            .returning(SuggestionPartRow.suggestion_id)
+            .returning(SuggestionRow.suggestion_id, SuggestionRow.trigger, SuggestionRow.created_at)
         )
-        cancelled_ids = sorted({str(suggestion_id) for suggestion_id in cancelled})
+        # A suggestion with both parts pending comes back twice; it is kept once.
+        row_by_id = {
+            str(suggestion_id): (trigger, created_at)
+            for suggestion_id, trigger, created_at in cancelled.tuples()
+        }
+        of_ticket = select(SuggestionRow.suggestion_id).where(SuggestionRow.ticket_id == ticket_id)
         await self._session.execute(
             update(SuggestionJobRow)
             .where(
@@ -98,7 +115,14 @@ class PostgresSuggestionStore:
             )
             .values(state=JobState.DONE.value, updated_at=completed_at)
         )
-        return tuple(SuggestionId(suggestion_id) for suggestion_id in cancelled_ids)
+        return tuple(
+            SupersededSuggestion(
+                SuggestionId(suggestion_id),
+                parse_stored_enum(SuggestionTrigger, trigger),
+                created_at,
+            )
+            for suggestion_id, (trigger, created_at) in sorted(row_by_id.items())
+        )
 
     async def insert_suggestion(self, suggestion: NewSuggestion) -> None:
         """Insert a suggestion, its two pending parts, and its queued job."""
@@ -216,6 +240,48 @@ class PostgresSuggestionStore:
             # Backend stored only values that matched the contract, so one that no longer parses
             # is a defect of backend, not a failure of ai-service: `500`, logged once (ERR-05).
             raise UnexpectedFailureError from error
+
+    async def load_developer_details(
+        self, ticket_id: SuggestionTicketId, suggestion_id: SuggestionId
+    ) -> SuggestionDeveloperDetails | None:
+        """Load the developer details of one suggestion of a ticket.
+
+        Args:
+            ticket_id: The ticket.
+            suggestion_id: The suggestion.
+
+        Returns:
+            The details, or None when the suggestion is unknown or belongs to another ticket.
+        """
+        try:
+            suggestion_uuid = UUID(str(suggestion_id))
+        except ValueError:
+            return None
+        row = (
+            await self._session.execute(
+                select(SuggestionRow).where(
+                    SuggestionRow.suggestion_id == suggestion_uuid,
+                    SuggestionRow.ticket_id == str(ticket_id),
+                )
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            return None
+        draft_part = (
+            await self._session.execute(
+                select(SuggestionPartRow).where(
+                    SuggestionPartRow.suggestion_id == suggestion_uuid,
+                    SuggestionPartRow.part == SuggestionPart.DRAFT.value,
+                )
+            )
+        ).scalar_one_or_none()
+        result = None if draft_part is None else draft_part.result
+        return developer_details(
+            SuggestionId(str(row.suggestion_id)),
+            TraceId(row.trace_id),
+            SuggestionTicketId(row.ticket_id),
+            result,
+        )
 
 
 class PostgresSuggestionJobStore:

@@ -13,6 +13,7 @@ import httpx
 import pytest
 from fastapi import FastAPI, Path, Response
 from fastapi.responses import StreamingResponse
+from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
@@ -105,7 +106,7 @@ def build_app(
 
     add_failure_routes(app)
     add_route_that_fails_after_the_response_started(app)
-    instrument_application(app, tracer_provider or TracerProvider())
+    instrument_application(app, tracer_provider or TracerProvider(), MeterProvider())
     return app
 
 

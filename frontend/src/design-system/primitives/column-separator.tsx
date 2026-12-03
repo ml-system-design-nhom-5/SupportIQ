@@ -30,11 +30,14 @@ export function ColumnSeparator({ label, onKeyDown }: ColumnSeparatorProps) {
   return (
     <Separator
       aria-label={label}
-      className={cn("flex w-4 shrink-0 items-center justify-center", FOCUS_RING_CLASSES)}
+      className={cn(
+        "group relative flex w-4 shrink-0 cursor-col-resize items-center justify-center before:pointer-events-none before:absolute before:inset-y-2 before:left-1/2 before:w-px before:-translate-x-1/2 before:bg-border before:transition-colors before:duration-100 hover:before:bg-border-strong",
+        FOCUS_RING_CLASSES,
+      )}
       // TODO(#69): inline, because design-system cannot import optionalField (TS-06).
       {...(onKeyDown === undefined ? {} : { onKeyDown })}
     >
-      <span className="flex rounded-sm border border-border bg-surface py-1 text-text-muted">
+      <span className="relative z-10 flex rounded-sm border border-border bg-surface py-1 text-text-muted transition-colors duration-100 group-hover:border-border-strong group-hover:text-text">
         <Icon icon={GripVertical} size="sm" />
       </span>
     </Separator>

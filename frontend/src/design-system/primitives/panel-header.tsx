@@ -11,7 +11,7 @@ import { type ReactNode, use } from "react";
 import { Icon } from "@/design-system/primitives/icon";
 import { PanelDensityContext } from "@/design-system/primitives/panel-density";
 
-const headerVariants = cva("flex items-center gap-2 border-b border-border", {
+const headerVariants = cva("flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border", {
   variants: {
     density: { comfortable: "px-4 py-4 sm:px-6", compact: "px-4 py-3" },
   },
