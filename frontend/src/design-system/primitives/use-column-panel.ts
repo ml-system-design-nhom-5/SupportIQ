@@ -29,8 +29,12 @@ export function useColumnPanel(column: ResizableColumn) {
   // The state that the panel should show, for the callbacks of the library, which can run after a
   // later render than the one that created them.
   const wantedRef = useRef<ColumnState>({ width, isCollapsed });
+  // True from a change that the person makes until the console wants its result, so the resync
+  // below never undoes it in the frames before the preference is written.
+  const isUserChangePendingRef = useRef(false);
   useEffect(() => {
     wantedRef.current = { width, isCollapsed };
+    isUserChangePendingRef.current = false;
     syncPanel(panelRef.current, wantedRef.current);
   }, [panelRef, width, isCollapsed]);
   const reportLayout = (_layout: Layout, { isUserInteraction }: LayoutChangedMeta) => {
@@ -45,15 +49,19 @@ export function useColumnPanel(column: ResizableColumn) {
       // group is briefly too narrow for every lower limit; the panel then gets the state that the
       // console wants again (console UI design, Narrow windows).
       requestAnimationFrame(() => {
-        syncPanel(panelRef.current, wantedRef.current);
+        if (!isUserChangePendingRef.current) {
+          syncPanel(panelRef.current, wantedRef.current);
+        }
       });
       return;
     }
+    isUserChangePendingRef.current = true;
     // The library reports a finished change before React draws it, and the size in px comes from
     // the element (react-resizable-panels.js:1759), so the panel is read on the next frame.
     requestAnimationFrame(() => {
       const panel = panelRef.current;
       if (panel === null) {
+        isUserChangePendingRef.current = false;
         return;
       }
       const isNowCollapsed = panel.isCollapsed();
@@ -61,6 +69,8 @@ export function useColumnPanel(column: ResizableColumn) {
       const nowWidth = isNowCollapsed ? width : Math.round(panel.getSize().inPixels);
       if (isNowCollapsed !== isCollapsed || nowWidth !== width) {
         column.onChange({ width: nowWidth, isCollapsed: isNowCollapsed });
+      } else {
+        isUserChangePendingRef.current = false;
       }
     });
   };

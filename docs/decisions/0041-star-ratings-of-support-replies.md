@@ -35,7 +35,6 @@ We will extend the shop scope of ADR-0013 with star ratings of support replies, 
 
 The rest of ADR-0013 still holds, and ADR-0013 itself is not edited.
 
-
 1. A customer can rate the reply of one of their own tickets with 1 to 5 whole stars, once the reply was sent (`customer_status` `replied`). Each ticket has at most one rating, and a rating never changes. A rating has no text.
 2. `backend` stores each rating once, in a table that the application role can only read and insert into, and refuses a second rating, a rating before the reply, and a rating of another customer's ticket. Only the role `customer` can rate (ADR-0012).
 3. The shop shows the stars under the reply, and the rating once sent. The console shows no rating on a ticket.
