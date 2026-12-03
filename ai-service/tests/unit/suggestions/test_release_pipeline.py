@@ -53,7 +53,11 @@ from app.suggestions.domain import (
 )
 from app.suggestions.domain.trace import StageId, StageStatus
 from tests.unit.intent.fakes import distribution
-from tests.unit.platform.fakes import RecordedEvent, RecordingEventRecorder
+from tests.unit.platform.fakes import (
+    RecordedEvent,
+    RecordingEventRecorder,
+    RecordingStepTracer,
+)
 from tests.unit.release.fakes import EXAMPLE_RELEASE
 from tests.unit.retrieval.fakes import EXAMPLE_DOCUMENT
 
@@ -145,7 +149,11 @@ class FakeModel:
 
 
 def _pipeline(
-    model: FakeModel, events: RecordingEventRecorder | None = None, values: PipelineValues = VALUES
+    model: FakeModel,
+    events: RecordingEventRecorder | None = None,
+    values: PipelineValues = VALUES,
+    *,
+    tracer: RecordingStepTracer | None = None,
 ) -> ReleasePipeline:
     ports = PipelinePorts(
         classifier=model,
@@ -153,7 +161,13 @@ def _pipeline(
         writer=model,
         count_tokens=lambda text: len(text.split()),
     )
-    return ReleasePipeline(ports, values, events or RecordingEventRecorder(), model.monotonic)
+    return ReleasePipeline(
+        ports,
+        values,
+        events or RecordingEventRecorder(),
+        model.monotonic,
+        tracer=tracer or RecordingStepTracer(),
+    )
 
 
 def _request(**changes: object) -> SuggestionInput:
@@ -764,6 +778,7 @@ async def test_the_classifier_the_authority_check_and_the_writer_read_the_whole_
         VALUES,
         RecordingEventRecorder(),
         model.monotonic,
+        tracer=RecordingStepTracer(),
     )
     message = "I already got my mug back. I will contact my lawyer. Where is [ORDER_ID_1]?"
 

@@ -4,8 +4,9 @@ Unit tests run with sockets disabled (`--disable-socket` in pyproject.toml). The
 and contract layers get the `allow_hosts` marker here, which limits them to the loopback
 addresses. Every test runs with Hugging Face offline and an empty Hugging Face home, so no
 test downloads a model or reads a cached one, and without the API keys of the LLM provider,
-so no test can call it (ADR-0021, CI, statement 2). Tests that load real weights carry the
-marker `real_model` and point at the release assets themselves.
+so no test can call it (ADR-0021, CI, statement 2). Every test also runs without the `OTEL_*`
+variables of the shell, because startup stops when one is set. Tests that load real weights
+carry the marker `real_model` and point at the release assets themselves.
 """
 
 import os
@@ -19,6 +20,7 @@ from hypothesis import settings
 OFFLINE_ENVIRONMENT = {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
 HUGGING_FACE_HOME_VARIABLE = "HF_HOME"
 PROVIDER_KEY_VARIABLES = ("GEMINI_API_KEY", "GOOGLE_API_KEY")
+OPENTELEMETRY_VARIABLE_PREFIX = "OTEL_"
 _TESTS_ROOT = Path(__file__).parent
 _LAYERS_WITH_LOOPBACK = frozenset({"integration", "contract"})
 _LOOPBACK_ADDRESSES = ["127.0.0.1", "::1"]
@@ -55,6 +57,18 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
         layer = item.path.relative_to(_TESTS_ROOT).parts[0]
         if layer in _LAYERS_WITH_LOOPBACK:
             item.add_marker(pytest.mark.allow_hosts(_LOOPBACK_ADDRESSES))
+
+
+@pytest.fixture(autouse=True)
+def without_opentelemetry_variables(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Remove every `OTEL_*` variable of the shell for the test.
+
+    Args:
+        monkeypatch: Restores the variables after the test.
+    """
+    for name in tuple(os.environ):
+        if name.startswith(OPENTELEMETRY_VARIABLE_PREFIX):
+            monkeypatch.delenv(name)
 
 
 @pytest.fixture(scope="session")

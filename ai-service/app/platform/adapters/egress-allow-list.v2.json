@@ -1,0 +1,7 @@
+{
+  "version": "2",
+  "llm_hosts": [
+    "generativelanguage.googleapis.com"
+  ],
+  "telemetry_hosts": []
+}

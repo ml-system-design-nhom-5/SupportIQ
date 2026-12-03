@@ -1,9 +1,13 @@
 """The `ai-service` command: run one replica.
 
 It reads the settings first and stops with status 2, after logging `settings.invalid` with
-the names of the bad settings, when one is missing or invalid (ARCH-34). It then reads the
+the names of the bad settings, when one is missing or invalid, or when an `OTEL_*` variable is
+set (ARCH-34; ADR-0039). The Modal function runs this command too. It then reads the
 packaged egress allow-list, and stops the same way, after logging `egress_allow_list.invalid`
-with the file name, when the file is missing or invalid (SEC-40). It then checks the release
+with the file name, when the file is missing or invalid (SEC-40). It then checks the OTLP
+endpoint against `TELEMETRY_EXPORTER` and the allow-list, and stops the same way, after logging
+`settings.invalid` with `otlp_endpoint`, when the endpoint is not a destination of its exporter
+(ADR-0039, Destination and egress, statement 5). It then checks the release
 manifest and every file it names, and stops the same way, after logging `release.invalid`
 with the reason, when one is missing or does not match (DATA-56). It then reads every asset of
 the release, loads its two models offline, and wires its pipeline, and stops the same way when
@@ -17,6 +21,7 @@ only ever serves a release that links a passing gate run.
 """
 
 import argparse
+import dataclasses
 import os
 import sys
 from collections.abc import Mapping, Sequence
@@ -43,11 +48,19 @@ from app.composition_root.settings_loading import (
     SettingsInvalidError,
     load_settings,
 )
+from app.composition_root.telemetry_wiring import (
+    OTLP_ENDPOINT_SETTING,
+    ReplicaTelemetry,
+    build_replica_telemetry,
+    check_telemetry_destination,
+    export_log_lines,
+)
 from app.composition_root.web_application import ServicePorts, create_app
 from app.intent.adapters.model_artifact import ModelArtifact
 from app.platform import EventAttributeValue, EventName, EventRecorder
 from app.platform.adapters.egress import (
     EgressAllowListInvalidError,
+    TelemetryEndpointRefusedError,
     create_egress_client,
     packaged_egress_allow_list,
 )
@@ -98,7 +111,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         argv: The arguments after the program name; the process arguments when None.
 
     Returns:
-        The exit status: 0 when the server stopped, 2 for missing or invalid settings, a
+        The exit status: 0 when the server stopped, 2 for missing or invalid settings, an
+        `OTEL_*` variable, an OTLP endpoint that is not a destination of its exporter, a
         missing or invalid egress allow-list, or a release that fails its check.
     """
     arguments = parse_arguments(sys.argv[1:] if argv is None else argv)
@@ -111,6 +125,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         app = build_application(settings, events)
     except EgressAllowListInvalidError as error:
         events.record(EventName.EGRESS_ALLOW_LIST_INVALID, file_name=error.file_name)
+        return EXIT_CONFIGURATION_INVALID
+    except TelemetryEndpointRefusedError:
+        # The name of the setting, never its value (ADR-0039, Destination and egress, 5).
+        events.record(EventName.SETTINGS_INVALID, setting_names=OTLP_ENDPOINT_SETTING)
         return EXIT_CONFIGURATION_INVALID
     except ReleaseInvalidError as error:
         events.record(EventName.RELEASE_INVALID, **release_refusal_attributes(error))
@@ -143,15 +161,23 @@ def build_application(settings: Settings, events: EventRecorder) -> FastAPI:
 
     Raises:
         EgressAllowListInvalidError: The packaged egress allow-list is missing or invalid.
+        TelemetryEndpointRefusedError: The OTLP endpoint is not a destination of its exporter.
         ReleaseInvalidError: The release manifest, a file it names, or an asset fails its
             check, or a model cannot be loaded.
     """
     allow_list = packaged_egress_allow_list()
+    check_telemetry_destination(settings, allow_list)
     release_source = verify_release(settings.release_manifest_path)
     assets = _load_release(release_source, settings, events)
-    egress_client = create_egress_client(allow_list)
-    services = build_release_services(assets, settings, events, egress_client, SYSTEM_TIMING)
-    return _release_application(release_source, services, settings, events, egress_client)
+    egress_client = create_egress_client(allow_list.llm_hosts)
+    telemetry = build_replica_telemetry(settings, allow_list)
+    export_log_lines(telemetry)
+    tracer = telemetry.step_tracer(release_attributes(release_source))
+    services = build_release_services(
+        assets, settings, events, egress_client, SYSTEM_TIMING, tracer
+    )
+    outbound = _Outbound(egress_client, telemetry)
+    return _release_application(release_source, services, settings, events, outbound)
 
 
 def build_candidate_application(
@@ -177,6 +203,7 @@ def build_candidate_application(
     Raises:
         SettingsInvalidError: A setting is missing or invalid.
         EgressAllowListInvalidError: The packaged egress allow-list is missing or invalid.
+        TelemetryEndpointRefusedError: The OTLP endpoint is not a destination of its exporter.
         ReleaseInvalidError: The candidate, a file it names, or an asset fails its check, or a
             model cannot be loaded.
     """
@@ -185,13 +212,18 @@ def build_candidate_application(
     )
     settings = load_settings(events, release_manifest_path=manifest_path)
     allow_list = packaged_egress_allow_list()
+    check_telemetry_destination(settings, allow_list)
     release_source = verify_candidate(manifest_path)
     # A candidate carries the judge instructions that the gate evaluates it with.
     assets = _load_release(release_source, settings, events, require_judge_prompt=True)
     # The application closes this client at shutdown; the writer of the gate never uses it.
-    egress_client = create_egress_client(allow_list)
-    services = build_candidate_services(assets, settings, events, ports, SYSTEM_TIMING)
-    return _release_application(release_source, services, settings, events, egress_client)
+    egress_client = create_egress_client(allow_list.llm_hosts)
+    telemetry = build_replica_telemetry(settings, allow_list)
+    export_log_lines(telemetry)
+    tracer = telemetry.step_tracer(release_attributes(release_source))
+    services = build_candidate_services(assets, settings, events, ports, SYSTEM_TIMING, tracer)
+    outbound = _Outbound(egress_client, telemetry)
+    return _release_application(release_source, services, settings, events, outbound)
 
 
 def _load_release(
@@ -213,19 +245,33 @@ def _load_release(
     return assets
 
 
+@dataclass(frozen=True, slots=True)
+class _Outbound:
+    # What leaves the replica, which the lifespan of the application closes.
+    egress_client: httpx.Client
+    telemetry: ReplicaTelemetry
+
+
 def _release_application(
     release_source: VerifiedReleaseSource,
     services: ReleaseServices,
     settings: Settings,
     events: EventRecorder,
-    egress_client: httpx.Client,
+    outbound: _Outbound,
 ) -> FastAPI:
     ports = ServicePorts(
         release_source=release_source,
         pipeline=services.pipeline,
         kb_documents=services.kb_documents,
     )
-    return create_app(settings, events, SystemClock(), ports, egress_client)
+    return create_app(
+        settings,
+        events,
+        SystemClock(),
+        ports,
+        outbound.egress_client,
+        telemetry=outbound.telemetry,
+    )
 
 
 def load_release_models(
@@ -247,6 +293,18 @@ def load_release_models(
     )
 
     return load(artifact, index, cpu_threads)
+
+
+def release_attributes(release_source: VerifiedReleaseSource) -> dict[str, str]:
+    """Return the release ID and the version of each asset, for every step span (LOG-21).
+
+    Args:
+        release_source: The verified release that the replica serves.
+
+    Returns:
+        The versions by name, such as `release_id` and `model_version`.
+    """
+    return dataclasses.asdict(release_source.current().versions)
 
 
 def release_refusal_attributes(error: ReleaseInvalidError) -> dict[str, EventAttributeValue]:

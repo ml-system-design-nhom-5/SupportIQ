@@ -87,38 +87,68 @@ class Ranking:
     top_k: int
 
 
-def assess_evidence(
-    matches: tuple[DocumentMatch, ...], as_of: datetime, ranking: Ranking
-) -> Evidence:
-    """Give each match its validity, rerank the matches, and keep the top documents.
+@dataclass(frozen=True, slots=True)
+class ValidatedMatch:
+    """A relevant version that started by `as_of`, with its validity at `as_of`.
+
+    Attributes:
+        match: The version and its passages, as retrieval found them.
+        validity: Whether it may support a reply at `as_of`.
+    """
+
+    match: DocumentMatch
+    validity: DocumentValidity
+
+
+def assess_validity(
+    matches: tuple[DocumentMatch, ...], as_of: datetime
+) -> tuple[ValidatedMatch, ...]:
+    """Leave out the versions that start after `as_of`, and give the others their validity.
 
     Args:
         matches: The relevant versions that retrieval found, by content only.
         as_of: The time at which validity is evaluated.
-        ranking: How the matches are reranked and cut.
 
     Returns:
-        The top documents and what they mean for routing.
+        The versions that started by `as_of`, in the order of retrieval.
     """
-    mapping = ranking.mapping
     in_effect_or_ended = [match for match in matches if match.document.effective_start_at <= as_of]
     in_effect = [
         match.document for match in in_effect_or_ended if _in_effect(match.document, as_of)
     ]
     keys = Counter(document.policy_key for document in in_effect)
+    return tuple(
+        ValidatedMatch(match=match, validity=_validity(match.document, as_of, keys))
+        for match in in_effect_or_ended
+    )
+
+
+def rank_evidence(validated: tuple[ValidatedMatch, ...], ranking: Ranking) -> Evidence:
+    """Rerank the validated versions and keep the top documents (ADR-0005, statements 3 and 4).
+
+    Args:
+        validated: The versions that started by `as_of`, with their validity.
+        ranking: How the versions are reranked and cut.
+
+    Returns:
+        The top documents and what they mean for routing.
+    """
+    mapping = ranking.mapping
     ranked = [
         RankedVersion(
-            document=match.document,
-            validity=_validity(match.document, as_of, keys),
-            score=match.score
+            document=version.match.document,
+            validity=version.validity,
+            score=version.match.score
             + ranking.rerank_weight
             * sum(
                 ranking.probability_of(intent)
-                for intent in mapping.intents_of(match.document.document_id, match.document.version)
+                for intent in mapping.intents_of(
+                    version.match.document.document_id, version.match.document.version
+                )
             ),
-            snippets=match.snippets,
+            snippets=version.match.snippets,
         )
-        for match in in_effect_or_ended
+        for version in validated
     ]
     # Versions in effect come first, so an expired version never pushes one out of the top
     # documents; expired versions only fill the places left. The sort is stable, so equal

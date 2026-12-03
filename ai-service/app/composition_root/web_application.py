@@ -1,9 +1,10 @@
 """The FastAPI application of an ai-service replica, wired from the settings (ARCH-21).
 
 Creating the application does no I/O. Every operation except the health checks checks the
-service token (ADR-0018, Access), and every request continues or starts its trace (LOG-05).
-The command creates the one HTTP client that leaves the system, and the lifespan closes it at
-shutdown (ARCH-24, SEC-40).
+service token (ADR-0018, Access), and the FastAPI instrumentation gives every request a server
+span that continues or starts its trace (LOG-05). The command creates the HTTP clients that
+leave the system, and the lifespan closes them at shutdown, after it flushes the telemetry
+within one deadline (ARCH-24, SEC-40; telemetry export and dashboards design, Shutdown).
 """
 
 from collections.abc import AsyncGenerator, Callable
@@ -14,11 +15,10 @@ import httpx
 from fastapi import Depends, FastAPI
 from starlette.concurrency import run_in_threadpool
 
+from app.composition_root.telemetry_wiring import ReplicaTelemetry, telemetry_without_export
 from app.platform import CheckReadiness, Clock, EventName, EventRecorder
-from app.platform.adapters.trace_context import (
-    OpenTelemetryTraceContext,
-    TraceContextMiddleware,
-)
+from app.platform.adapters.telemetry import instrument_application
+from app.platform.adapters.trace_context import OpenTelemetryTraceContext
 from app.platform.settings import Settings
 from app.platform.web import (
     RequestLoggingMiddleware,
@@ -55,6 +55,8 @@ def create_app(
     clock: Clock,
     ports: ServicePorts,
     egress_client: httpx.Client,
+    *,
+    telemetry: ReplicaTelemetry | None = None,
 ) -> FastAPI:
     """Create the application with every route of the contract and the health checks.
 
@@ -64,12 +66,15 @@ def create_app(
         clock: The clock of the process.
         ports: The ports that the operations run on.
         egress_client: The client of the egress allow-list, which the lifespan closes.
+        telemetry: The telemetry of the replica, which the lifespan flushes and closes; when
+            None, as in the gate's route check, spans and metrics stay in the process.
 
     Returns:
         The application, ready for an ASGI server.
     """
+    replica_telemetry = telemetry_without_export() if telemetry is None else telemetry
     app = FastAPI(
-        lifespan=_build_lifespan(events, egress_client),
+        lifespan=_build_lifespan(events, egress_client, replica_telemetry),
         openapi_url=None,
         docs_url=None,
         redoc_url=None,
@@ -78,8 +83,9 @@ def create_app(
     )
     install_exception_handling(app, events, OpenTelemetryTraceContext())
     app.add_middleware(RequestLoggingMiddleware, events=events, clock=clock)
-    # Added last, so it runs first: every log line and error body of a request has its trace.
-    app.add_middleware(TraceContextMiddleware)
+    # The instrumentation wraps the whole middleware stack, so every log line and error body
+    # of a request has its trace.
+    instrument_application(app, replica_telemetry.telemetry)
     source = ports.release_source
     app.include_router(build_health_router(CheckReadiness((ReleaseReadinessProbe(source),))))
     service_token = Depends(build_service_token_guard(settings.service_token.get_secret_value()))
@@ -95,7 +101,7 @@ def create_app(
 
 
 def _build_lifespan(
-    events: EventRecorder, egress_client: httpx.Client
+    events: EventRecorder, egress_client: httpx.Client, telemetry: ReplicaTelemetry
 ) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
@@ -104,7 +110,9 @@ def _build_lifespan(
         events.record(EventName.SHUTDOWN_STARTED)
         # The command created this client once, before the server started, and the Gemini
         # client of the pipeline sends every LLM call with it. Closing it may close sockets, so
-        # it runs off the event loop.
+        # it runs off the event loop, as the flush of the telemetry does, which comes last so
+        # that it exports the spans and log lines of the shutdown too.
         await run_in_threadpool(egress_client.close)
+        await run_in_threadpool(telemetry.shut_down)
 
     return lifespan

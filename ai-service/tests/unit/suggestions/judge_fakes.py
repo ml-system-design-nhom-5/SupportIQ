@@ -7,6 +7,7 @@ from types import MappingProxyType
 from app.drafting import (
     DraftReply,
     DraftRequest,
+    DraftWriter,
     InsufficiencyType,
     JudgeRequest,
     JudgeScores,
@@ -32,7 +33,7 @@ from app.suggestions.domain import (
     SuggestionInput,
 )
 from tests.unit.intent.fakes import distribution
-from tests.unit.platform.fakes import RecordingEventRecorder
+from tests.unit.platform.fakes import RecordingEventRecorder, RecordingStepTracer
 from tests.unit.retrieval.fakes import EXAMPLE_DOCUMENT
 
 AS_OF = datetime(2026, 11, 5, 9, 30, tzinfo=UTC)
@@ -147,12 +148,13 @@ def verdict(
 
 
 def judged_pipeline(
-    writer: ScriptedWriter,
+    writer: DraftWriter,
     judge: ScriptedJudge,
     *,
     dist: IntentDistribution | None = None,
     clock: SteppingClock | None = None,
     events: RecordingEventRecorder | None = None,
+    tracer: RecordingStepTracer | None = None,
 ) -> ReleasePipeline:
     return ReleasePipeline(
         PipelinePorts(
@@ -174,6 +176,7 @@ def judged_pipeline(
         ),
         events or RecordingEventRecorder(),
         clock or SteppingClock(),
+        tracer=tracer or RecordingStepTracer(),
     )
 
 

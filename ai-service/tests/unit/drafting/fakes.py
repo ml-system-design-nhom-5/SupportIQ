@@ -113,7 +113,7 @@ def gemini_client(
     Returns:
         The client.
     """
-    http_client = create_egress_client(packaged_egress_allow_list(), network)
+    http_client = create_egress_client(packaged_egress_allow_list().llm_hosts, network)
     return GeminiClient(http_client, options, PROMPTS, clock or FakeClock())
 
 
