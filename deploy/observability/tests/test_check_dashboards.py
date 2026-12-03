@@ -27,7 +27,7 @@ EXIT_USAGE = 2
 
 
 def run_check(*paths: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
+    return subprocess.run(  # noqa: S603  # the interpreter of this run on the check and fixtures
         [sys.executable, "-I", "-B", str(CHECK_SCRIPT), *map(str, paths)],
         capture_output=True,
         text=True,
@@ -79,8 +79,7 @@ class CheckDashboardsTest(unittest.TestCase):
     def test_check_of_a_value_panel_in_a_collapsed_row_without_unit_fails(self) -> None:
         self.assert_fails_with(
             "missing-unit",
-            'the panel "Requests per second by route" (id 5) shows values but has no unit '
-            "(LOG-28)",
+            'the panel "Requests per second by route" (id 5) shows values but has no unit (LOG-28)',
         )
 
     def test_check_of_an_unclassified_panel_type_fails(self) -> None:

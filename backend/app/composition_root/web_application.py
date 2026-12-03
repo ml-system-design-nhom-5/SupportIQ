@@ -137,4 +137,8 @@ async def _shut_down(
         if log_handler is not None:
             log_handler.stop_export()
         telemetry = runtime.telemetry
-        shut_down_within(telemetry.shutdowns(), telemetry.shutdown_deadline_ms)
+        # Waiting for the shutdowns blocks up to the deadline, so it runs in a worker thread and
+        # the event loop keeps serving its other tasks (PY-30).
+        await asyncio.to_thread(
+            shut_down_within, telemetry.shutdowns(), telemetry.shutdown_deadline_ms
+        )

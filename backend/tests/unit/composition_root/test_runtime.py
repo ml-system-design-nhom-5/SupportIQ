@@ -151,7 +151,10 @@ def test_nothing_is_exported_and_no_logger_provider_exists_with_none(
     assert exporter_calls.calls == []
     assert exporter_calls.reader_intervals == []
     assert telemetry.logger_provider is None
-    assert len(telemetry.shutdowns()) == 2  # noqa: PLR2004  # tracer and meter provider
+    assert telemetry.shutdowns() == (
+        telemetry.tracer_provider.shutdown,
+        telemetry.meter_provider.shutdown,
+    )
 
 
 def test_the_shutdowns_share_the_export_timeout_and_run_tracer_meter_logger(
