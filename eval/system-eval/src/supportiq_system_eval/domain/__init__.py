@@ -14,7 +14,6 @@ __all__ = (
     "NFR11_MAX_P_VALUE",
     "NFR11_MIN_STUDY_PAIRS",
     "NFR11_MIN_TIME_REDUCTION_PERCENT",
-    "ConsoleCostReport",
     "ContainerMemoryReading",
     "DependencyAuditReport",
     "DockerMemorySnapshot",
@@ -61,7 +60,6 @@ from supportiq_system_eval.domain.evaluator import (
     evaluate_system_nfrs,
 )
 from supportiq_system_eval.domain.models import (
-    ConsoleCostReport,
     ContainerMemoryReading,
     DependencyAuditReport,
     DockerMemorySnapshot,

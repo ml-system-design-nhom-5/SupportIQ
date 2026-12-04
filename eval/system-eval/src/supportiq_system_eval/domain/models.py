@@ -5,7 +5,6 @@ from enum import StrEnum
 from typing import Literal
 
 __all__ = (
-    "ConsoleCostReport",
     "ContainerMemoryReading",
     "DependencyAuditReport",
     "DockerMemorySnapshot",
@@ -32,7 +31,7 @@ __all__ = (
 
 
 class SystemEvalStatus(StrEnum):
-    """Verification outcome status in the 12-row System NFR Coverage Matrix."""
+    """Verification outcome status in the 10-row System NFR Coverage Matrix."""
 
     PASS = "PASS"  # noqa: S105  # evaluation status label
     FAIL = "FAIL"
@@ -191,23 +190,6 @@ class PlaywrightReport:
 
 
 @dataclass(frozen=True, slots=True)
-class ConsoleCostReport:
-    """Recorded LLM cost and workflow counts from `GET /v1/console/reports`."""
-
-    ticket_count: int
-    llm_call_count: int
-    total_cost_micro_usd: int
-    average_cost_micro_usd: float
-    e2e_p50_ms: float | None
-    e2e_p95_ms: float | None
-    approve_count: int
-    edit_count: int
-    reject_count: int
-    assisted_closed_count: int
-    manual_closed_count: int
-
-
-@dataclass(frozen=True, slots=True)
 class UserStudyPair:
     """One paired manual vs assisted handling-time observation from `decisions` export."""
 
@@ -247,7 +229,6 @@ class SystemEvaluationBundle:
     audit_reports: tuple[DependencyAuditReport, ...] = ()
     redteam_reports: tuple[RedteamReport, ...] = ()
     playwright: PlaywrightReport | None = None
-    console_report: ConsoleCostReport | None = None
     user_study: UserStudySummary | None = None
 
 
@@ -263,7 +244,7 @@ class ToolSummaryRow:
 
 @dataclass(frozen=True, slots=True)
 class SystemNfrRow:
-    """One row of the 12-row System NFR Coverage Matrix."""
+    """One row of the 10-row System NFR Coverage Matrix."""
 
     requirement_id: str
     attribute: str
@@ -275,7 +256,7 @@ class SystemNfrRow:
 
 @dataclass(frozen=True, slots=True)
 class StatusSummaryCounts:
-    """Counts across the 11 individual NFR rows in the System NFR Matrix."""
+    """Counts across the 9 individual NFR rows in the System NFR Matrix."""
 
     pass_count: int
     fail_count: int

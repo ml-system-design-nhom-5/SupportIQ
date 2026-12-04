@@ -88,7 +88,7 @@ DATABASE_URL_APP="postgresql+asyncpg://supportiq_app:$(sed -n 's/^LOCAL_DB_APP_P
 uv run --locked pytest -n 4
 ```
 
-### Evaluations (`NFR-01` to `NFR-11`)
+### Evaluations (`NFR-01` to `NFR-08`, `NFR-11`)
 
 ```bash
 # 1. ML & retrieval benchmarks (NFR-01..03)
@@ -104,7 +104,6 @@ bash eval/system-eval/scripts/collect_system_eval.sh \
 # 3. Live system evaluation (requires running AI stack + k6)
 export CUSTOMER_PASS="$(sed -n 's/^SEED_PASSWORD_CUSTOMER=//p' .local-run/secrets.env)"
 export STAFF_PASS="$(sed -n 's/^SEED_PASSWORD_STAFF=//p' .local-run/secrets.env)"
-export MANAGER_PASS="$(sed -n 's/^SEED_PASSWORD_MANAGER=//p' .local-run/secrets.env)"
 export DATABASE_URL_OWNER="postgresql+asyncpg://supportiq_owner:$(sed -n 's/^LOCAL_DB_OWNER_PASSWORD=//p' .local-run/secrets.env)@127.0.0.1:$(cat .local-run/db-port)/supportiq"
 export DATABASE_URL_APP="postgresql+asyncpg://supportiq_app:$(sed -n 's/^LOCAL_DB_APP_PASSWORD=//p' .local-run/secrets.env)@127.0.0.1:$(cat .local-run/db-port)/supportiq"
 bash eval/system-eval/scripts/collect_system_eval.sh \
