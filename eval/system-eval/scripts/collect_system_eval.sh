@@ -44,7 +44,7 @@ Options:
   --retrieval-json <file> Reuse existing supportiq-retrieval-eval JSON instead of re-running
   --gate-run <file>       Path to gate-run.json (default: pinned release gate-run.json)
   --live                  Run live stack checks (NFR-08 max 50 VUs, bounded LLM calls, DB tests)
-  --with-redteam          With --live, also run 5 promptfoo probes (sets concurrent iters=10)
+  --with-redteam          With --live, also run 5 promptfoo probes (after cooldown)
   --aggregate-only        Skip steps [1/9]..[8/9] and aggregate existing files in --out-dir
   -h, --help              Show this help text
 EOF
