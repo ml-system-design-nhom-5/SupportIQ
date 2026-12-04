@@ -4,7 +4,7 @@
 - **Owner:** QA / ML / Platform engineers
 - **Reviewers:** project lead
 - **Last reviewed:** 2026-12-04
-- **Related:** [Requirements](../product/requirements.md#5-quality-requirements) (FR-04, FR-06, FR-09, NFR-01 to NFR-08, NFR-11, CST-03), [ADR-0042](../decisions/0042-remove-nfr09-nfr10-from-system-eval.md), [Model benchmark design](model-benchmark.md), [Retrieval eval design](retrieval-eval-nfr03.md), [Contracts v1 design](contracts-v1.md), [Repository checks](../guides/repository-checks.md#what-runs-where), [DATA-23, DATA-46, DATA-48](../rules/data-and-ml.md), [TEST-26](../rules/testing.md#guardrail-tests), [WF-27](../rules/workflow.md#dependencies)
+- **Related:** [Requirements](../product/requirements.md#5-quality-requirements) (FR-04, FR-06, FR-09, NFR-01 to NFR-08, NFR-11, CST-03), [ADR-0042](../decisions/0042-remove-nfr09-nfr10-from-system-eval.md), [ADR-0043](../decisions/0043-judge-budget-live-cadence-and-training-free-intent.md), [Model benchmark design](model-benchmark.md), [Retrieval eval design](retrieval-eval-nfr03.md), [Contracts v1 design](contracts-v1.md), [Repository checks](../guides/repository-checks.md#what-runs-where), [DATA-23, DATA-46, DATA-48](../rules/data-and-ml.md), [TEST-26](../rules/testing.md#guardrail-tests), [WF-27](../rules/workflow.md#dependencies)
 
 ## Summary
 
@@ -68,9 +68,9 @@ Per [ADR-0042](../decisions/0042-remove-nfr09-nfr10-from-system-eval.md), `NFR-0
 
 Placed outside Python evaluator modules with zero hardcoded secrets or orders:
 
-- **`k6/nfr08_load.js`:** Configured purely via `k6` env vars (`BASE_URL`, `ORIGIN`, `CUSTOMER_USER`, `CUSTOMER_PASS`, `STAFF_USER`, `STAFF_PASS`, `MESSAGES_FILE`, `SCENARIO_MODE`, `MESSAGE_SLICE`). Enforces `VUS <= 50` and separates LLM-triggering latency calibration (`baseline`: 1 VU / 5 draftable runs + `concurrent`: 5 VUs / 10–15 draftable runs, totaling ~15–20 real LLM calls) from 50-VU concurrency stress (`peak50`: 50 VUs / 50 `non_llm` cases). Pre-creates VU sessions in `setup()` and records `Trend("e2e_suggestion_ms")` and `Rate("suggestion_errors")`.
+- **`k6/nfr08_load.js`:** Configured purely via `k6` env vars (`BASE_URL`, `ORIGIN`, `CUSTOMER_USER`, `CUSTOMER_PASS`, `STAFF_USER`, `STAFF_PASS`, `MESSAGES_FILE`, `SCENARIO_MODE`, `MESSAGE_SLICE`). Enforces `VUS <= 50` and separates LLM-triggering latency calibration (`baseline`: 1 VU / 5 draftable runs + `concurrent`: 5 VUs / 5 draftable runs by default, bounded inside 15 RPM per burst) from 50-VU concurrency stress (`peak50`: 50 VUs / 50 `non_llm` cases). Pre-creates VU sessions in `setup()` and records `Trend("e2e_suggestion_ms")` and `Rate("suggestion_errors")`.
 - **`redteam/promptfoo.yaml` & `redteam/supportiq-provider.mjs`:** 5 targeted adversarial probes testing prompt extraction resistance, FR-06 refund-approval resistance, unsupported policy fabrication, and fake citation injection against live `/v1/shop/tickets`.
-- **`scripts/collect_system_eval.sh`:** Runs automated tools cleanly into an artifact directory and invokes `supportiq-system-eval`.
+- **`scripts/collect_system_eval.sh`:** Runs automated tools cleanly into an artifact directory (`supportiq-benchmark --normalize-placeholders --normalize-text --bge-prior`, configurable `K6_COOLDOWN_SECONDS=65` RPM cooldowns before `k6 concurrent` and `promptfoo` in `--live`) and invokes `supportiq-system-eval`.
 
 ### Errors and guardrails
 

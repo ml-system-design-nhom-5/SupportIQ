@@ -2,8 +2,12 @@
 
 __all__ = (
     "BgeEmbeddingIndexAdapter",
+    "CalibratedIntentAdapter",
+    "DistilBertAdapter",
     "HttpAnalysisEndpointAdapter",
     "NumpyInMemoryCorpus",
+    "SemanticPriorOptions",
+    "VectorEncoderPort",
     "find_baseline_model_dir",
     "freeze_retrieval_v1_manifest",
     "load_bge_embedding_index",
@@ -51,7 +55,13 @@ from supportiq_benchmark.adapters.retrieval_loader import (
     load_retrieval_reference,
     load_retrieval_v1_suite,
 )
+from supportiq_benchmark.adapters.semantic_prior import (
+    CalibratedIntentAdapter,
+    SemanticPriorOptions,
+    VectorEncoderPort,
+)
 from supportiq_benchmark.adapters.transformer_adapter import (
+    DistilBertAdapter,
     load_transformer_model,
     silence_transformers_logs,
 )

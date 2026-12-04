@@ -149,7 +149,17 @@ class GeminiJudgeClient:
                 if error.failure is GeminiFailure.INVALID_OUTPUT
                 else JudgeFailure.UNAVAILABLE
             )
-            raise JudgeCallError(failure, error.usage) from error
+            retryable = error.failure.retryable and (
+                error.failure is not GeminiFailure.RATE_LIMITED
+                or error.retry_after_seconds is not None
+            )
+            raise JudgeCallError(
+                failure,
+                error.usage,
+                retryable=retryable,
+                retry_after_seconds=error.retry_after_seconds,
+                retry_forbidden=error.retry_forbidden,
+            ) from error
         try:
             output = _JudgeOutput.model_validate_json(text)
         except ValidationError as error:
@@ -202,7 +212,12 @@ class GeminiJudgeClient:
         return {
             "systemInstruction": {"parts": [{"text": self._instructions}]},
             "contents": [
-                {"role": "user", "parts": [{"text": json.dumps(data, ensure_ascii=False)}]}
+                {
+                    "role": "user",
+                    "parts": [
+                        {"text": json.dumps(data, ensure_ascii=False, separators=(",", ":"))}
+                    ],
+                }
             ],
             "generationConfig": generation_config(self._options, _JUDGE_RESPONSE_SCHEMA),
         }
