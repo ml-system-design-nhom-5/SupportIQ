@@ -28,6 +28,7 @@ from app.intent.domain import (
     normalize_placeholders,
     pool_distributions,
     split_windows,
+    word_ranks_from_vocab,
 )
 from app.release import ReleaseInvalidError, ReleaseInvalidReason
 
@@ -82,6 +83,8 @@ class _Tokenizer(Protocol):
         return_tensors: str,
     ) -> Mapping[str, object]: ...
 
+    def get_vocab(self) -> Mapping[str, int]: ...
+
 
 class _Loader(Protocol):
     def from_pretrained(self, directory: Path, *, local_files_only: bool) -> object: ...
@@ -101,6 +104,10 @@ class DistilBertClassifier:
         self._artifact = artifact
         self._tokenizer = tokenizer
         self._model = model
+
+    def vocabulary_ranks(self) -> Mapping[str, int]:
+        """Return WordPiece corpus-frequency ranks for clean English words."""
+        return word_ranks_from_vocab(self._tokenizer.get_vocab())
 
     def classify(self, message: str) -> IntentDistribution:
         """Classify one message, by Window Voting when it has several windows.

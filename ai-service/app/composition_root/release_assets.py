@@ -26,6 +26,7 @@ from app.drafting.adapters.budgeted_draft_client import (
     BudgetedDraftWriter,
     RetryPolicy,
 )
+from app.drafting.adapters.budgeted_draft_judge import BudgetedDraftJudge
 from app.drafting.adapters.gemini import GeminiClient, GeminiOptions
 from app.drafting.adapters.gemini_judge import GeminiJudgeClient
 from app.drafting.adapters.prompt_files import (
@@ -287,7 +288,7 @@ def build_release_services(
         timing.sleep,
         timing.random,
     )
-    judge = GeminiJudgeClient(
+    gemini_judge = GeminiJudgeClient(
         egress_client,
         GeminiOptions(
             model=settings.gemini_model,
@@ -297,6 +298,19 @@ def build_release_services(
         ),
         assets.prompts.judge_instructions,
         SystemClock(),
+    )
+    judge = BudgetedDraftJudge(
+        gemini_judge,
+        RetryPolicy(
+            budget_seconds=settings.llm_budget_ms / MILLISECONDS_PER_SECOND,
+            attempt_timeout_seconds=settings.judge_attempt_timeout_ms / MILLISECONDS_PER_SECOND,
+            max_attempts=settings.llm_max_attempts,
+            backoff_base_seconds=settings.llm_backoff_base_ms / MILLISECONDS_PER_SECOND,
+            backoff_max_seconds=settings.llm_backoff_max_ms / MILLISECONDS_PER_SECOND,
+        ),
+        timing.monotonic,
+        timing.sleep,
+        timing.random,
     )
     ports = _pipeline_ports(
         assets,

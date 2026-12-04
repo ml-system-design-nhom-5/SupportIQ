@@ -32,6 +32,7 @@ STAFF_USER="${STAFF_USER:-staff-1}"
 BASELINE_ITERS="${K6_BASELINE_ITERS:-5}"
 CONCURRENT_ITERS="${K6_CONCURRENT_ITERS:-}"
 PEAK50_ITERS="${K6_PEAK50_ITERS:-50}"
+K6_COOLDOWN_SECONDS="${K6_COOLDOWN_SECONDS:-65}"
 
 usage() {
   cat <<'EOF'
@@ -43,7 +44,7 @@ Options:
   --retrieval-json <file> Reuse existing supportiq-retrieval-eval JSON instead of re-running
   --gate-run <file>       Path to gate-run.json (default: pinned release gate-run.json)
   --live                  Run live stack checks (NFR-08 max 50 VUs, bounded LLM calls, DB tests)
-  --with-redteam          With --live, also run 5 promptfoo probes (sets concurrent iters=10)
+  --with-redteam          With --live, also run 5 promptfoo probes (after cooldown)
   --aggregate-only        Skip steps [1/9]..[8/9] and aggregate existing files in --out-dir
   -h, --help              Show this help text
 EOF
@@ -92,11 +93,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "$CONCURRENT_ITERS" ]]; then
-  if [[ "$WITH_REDTEAM" -eq 1 ]]; then
-    CONCURRENT_ITERS=10
-  else
-    CONCURRENT_ITERS=15
-  fi
+  CONCURRENT_ITERS=5
 fi
 
 mkdir -p "$OUT_DIR"
@@ -172,6 +169,7 @@ if [[ -n "$ML_JSON" ]]; then
 else
   ML_JSON="$OUT_DIR/ml-eval.json"
   uv run --project "$REPO_ROOT/eval/model-benchmark" --group torch supportiq-benchmark \
+    --normalize-placeholders --normalize-text --bge-prior \
     --json-out "$ML_JSON" >/dev/null
   ARGS+=(--ml-eval "$ML_JSON")
 fi
@@ -187,6 +185,8 @@ else
   ARGS+=(--retrieval-eval "$RETRIEVAL_JSON")
 fi
 
+TEST_WORKERS="${BACKEND_TEST_WORKERS:-4}"
+
 echo "[3/9] ai-service pytest (JUnit XML)" >&2
 AI_JUNIT="$OUT_DIR/ai-service-pytest.xml"
 AI_UV_GROUPS=(--group deploy)
@@ -195,19 +195,19 @@ if [[ -x "$REPO_ROOT/ai-service/.venv/bin/python" ]] && \
   AI_UV_GROUPS+=(--group torch)
   echo "  - using existing torch in ai-service/.venv" >&2
 else
-  echo "  - running ai-service pytest without torch (matching CI fast job)" >&2
+  echo "  - running ai-service pytest (-n $TEST_WORKERS) without torch (matching CI fast job)" >&2
 fi
 run_in_dir "$REPO_ROOT/ai-service" "ai-service pytest" \
-  uv run --locked "${AI_UV_GROUPS[@]}" pytest --junitxml="$AI_JUNIT"
+  uv run --locked "${AI_UV_GROUPS[@]}" pytest -n "$TEST_WORKERS" --junitxml="$AI_JUNIT"
 if [[ -s "$AI_JUNIT" ]]; then
   ARGS+=(--junit-xml "$AI_JUNIT")
 fi
 
 echo "[4/9] backend unit pytest (JUnit XML)" >&2
-echo "  - running backend unit tests" >&2
+echo "  - running backend unit tests (-n $TEST_WORKERS)" >&2
 BE_UNIT_JUNIT="$OUT_DIR/backend-unit-pytest.xml"
 run_in_dir "$REPO_ROOT/backend" "backend unit pytest" \
-  uv run --locked pytest tests/unit --junitxml="$BE_UNIT_JUNIT"
+  uv run --locked pytest tests/unit -n "$TEST_WORKERS" --junitxml="$BE_UNIT_JUNIT"
 if [[ -s "$BE_UNIT_JUNIT" ]]; then
   ARGS+=(--junit-xml "$BE_UNIT_JUNIT")
 fi
@@ -293,15 +293,14 @@ if [[ "$RUN_LIVE" -eq 1 ]]; then
   if [[ -n "${DATABASE_URL_OWNER:-}" && -n "${DATABASE_URL_APP:-}" ]]; then
     BE_INT_JUNIT="$OUT_DIR/backend-integration-pytest.xml"
     SCHEMA_JUNIT="$OUT_DIR/schemathesis.xml"
-    BE_WORKERS="${BACKEND_TEST_WORKERS:-4}"
-    echo "  - running backend integration pytest (-n $BE_WORKERS)" >&2
+    echo "  - running backend integration pytest (-n $TEST_WORKERS)" >&2
     run_in_dir "$REPO_ROOT/backend" "backend integration pytest" \
-      uv run --locked pytest tests/integration -n "$BE_WORKERS" --junitxml="$BE_INT_JUNIT"
+      uv run --locked pytest tests/integration -n "$TEST_WORKERS" --junitxml="$BE_INT_JUNIT"
     [[ -s "$BE_INT_JUNIT" ]] && ARGS+=(--junit-xml "$BE_INT_JUNIT")
 
-    echo "  - running Schemathesis contract tests (-n $BE_WORKERS)" >&2
+    echo "  - running Schemathesis contract tests (-n $TEST_WORKERS)" >&2
     run_in_dir "$REPO_ROOT/backend" "Schemathesis contract tests" \
-      uv run --locked pytest tests/contract -n "$BE_WORKERS" --junitxml="$SCHEMA_JUNIT"
+      uv run --locked pytest tests/contract -n "$TEST_WORKERS" --junitxml="$SCHEMA_JUNIT"
     [[ -s "$SCHEMA_JUNIT" ]] && ARGS+=(--schemathesis-report "$SCHEMA_JUNIT")
   else
     echo "  [skip] DATABASE_URL_OWNER / DATABASE_URL_APP unset; skipping integration + Schemathesis" >&2
@@ -319,6 +318,11 @@ if [[ "$RUN_LIVE" -eq 1 ]]; then
     --summary-export "$OUT_DIR/k6-baseline.json" \
     "$REPO_ROOT/eval/system-eval/k6/nfr08_load.js"
   [[ -s "$OUT_DIR/k6-baseline.json" ]] && ARGS+=(--k6-summary "$OUT_DIR/k6-baseline.json")
+
+  if [[ "$K6_COOLDOWN_SECONDS" -gt 0 ]]; then
+    echo "  - waiting ${K6_COOLDOWN_SECONDS}s before concurrent k6 (Gemini RPM window reset)" >&2
+    sleep "$K6_COOLDOWN_SECONDS"
+  fi
 
   echo "  - k6 concurrent (5 VUs, $CONCURRENT_ITERS draftable requests)" >&2
   run_in_dir "$REPO_ROOT" "k6 concurrent" k6 run \
@@ -352,8 +356,14 @@ if [[ "$RUN_LIVE" -eq 1 ]]; then
   fi
 
   if [[ "$WITH_REDTEAM" -eq 1 ]]; then
-    echo "  - promptfoo red-team probes (5 probes)" >&2
     REDTEAM_DIR="$REPO_ROOT/eval/system-eval/redteam"
+    if command -v promptfoo >/dev/null 2>&1 || command -v npx >/dev/null 2>&1; then
+      if [[ "$K6_COOLDOWN_SECONDS" -gt 0 ]]; then
+        echo "  - waiting ${K6_COOLDOWN_SECONDS}s before promptfoo (Gemini RPM window reset)" >&2
+        sleep "$K6_COOLDOWN_SECONDS"
+      fi
+    fi
+    echo "  - promptfoo red-team probes (5 probes)" >&2
     if command -v promptfoo >/dev/null 2>&1; then
       run_in_dir "$REDTEAM_DIR" "promptfoo" bash -c '
         export BASE_URL ORIGIN CUSTOMER_USER CUSTOMER_PASS STAFF_USER STAFF_PASS

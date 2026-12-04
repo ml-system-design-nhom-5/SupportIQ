@@ -9,6 +9,7 @@ dependencies, statement 2), and only its own tests, marked `torch`, run it.
 import importlib
 from typing import Protocol, cast
 
+from app.composition_root.intent_calibration import CalibratedIntentClassifier
 from app.composition_root.release_assets import ReleaseModels
 from app.intent.adapters.distilbert_model import load_distilbert_classifier
 from app.intent.adapters.model_artifact import ModelArtifact
@@ -37,6 +38,12 @@ def load_release_models(
         ReleaseInvalidError: The model library cannot load a model of the release.
     """
     cast("_Threads", importlib.import_module("torch")).set_num_threads(cpu_threads)
-    return ReleaseModels(
-        classifier=load_distilbert_classifier(artifact), encoder=load_bge_encoder(index)
+    base_classifier = load_distilbert_classifier(artifact)
+    encoder = load_bge_encoder(index)
+    calibrated = CalibratedIntentClassifier(
+        base_classifier,
+        encoder,
+        labels=artifact.labels,
+        word_ranks=base_classifier.vocabulary_ranks(),
     )
+    return ReleaseModels(classifier=calibrated, encoder=encoder)

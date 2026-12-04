@@ -50,6 +50,7 @@ An architecture decision record (ADR) captures one significant decision: its con
 | [0040](0040-shared-order-file-as-the-source-of-the-commerce-seed.md) | The shared order file as the source of the commerce seed | Accepted | 2026-12-03 |
 | [0041](0041-star-ratings-of-support-replies.md) | Star ratings of support replies in the shop | Proposed | 2026-12-03 |
 | [0042](0042-remove-nfr09-nfr10-from-system-eval.md) | Remove NFR-09 and NFR-10 from system evaluation | Proposed | 2026-12-04 |
+| [0043](0043-judge-budget-live-cadence-and-training-free-intent.md) | Runtime judge budget hardening, live NFR-08 cadence, and training-free intent normalization | Proposed | 2026-12-04 |
 
 Notes on the index:
 

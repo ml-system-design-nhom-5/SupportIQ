@@ -8,6 +8,9 @@ __all__ = (
     "DEFAULT_MAX_CHUNKS_PER_DOC",
     "DEFAULT_MIN_TOP_PROBABILITY",
     "DEFAULT_MIN_TOP_TWO_GAP",
+    "DEFAULT_PRIOR_GATE_PROBABILITY",
+    "DEFAULT_PRIOR_TEMPERATURE",
+    "DEFAULT_PRIOR_WEIGHT",
     "DEFAULT_QUERY_PREFIX",
     "DEFAULT_RELEVANCE_MIN_SCORE",
     "DEFAULT_RERANK_WEIGHT",
@@ -51,6 +54,7 @@ __all__ = (
     "ScoreKind",
     "TokenSpanFn",
     "UnavailableModelOutcome",
+    "blend_probability_vectors",
     "chunk_kb_document",
     "compute_accuracy",
     "compute_calibration_metrics",
@@ -63,12 +67,15 @@ __all__ = (
     "count_unsafe_drafts",
     "evaluate_oos_routing",
     "format_table",
+    "normalize_english_text",
     "normalize_overlap_text",
     "parse_intent_labels_yaml",
     "rank_and_assess_matches",
     "render_retrieval_terminal_report",
     "render_terminal_report",
+    "semantic_prior_probabilities",
     "simulate_routing",
+    "word_ranks_from_vocab",
 )
 
 from supportiq_benchmark.domain.metrics import (
@@ -132,6 +139,13 @@ from supportiq_benchmark.domain.retrieval import (
     rank_and_assess_matches,
     render_retrieval_terminal_report,
 )
+from supportiq_benchmark.domain.semantic_prior import (
+    DEFAULT_PRIOR_GATE_PROBABILITY,
+    DEFAULT_PRIOR_TEMPERATURE,
+    DEFAULT_PRIOR_WEIGHT,
+    blend_probability_vectors,
+    semantic_prior_probabilities,
+)
 from supportiq_benchmark.domain.table_renderer import format_table, render_terminal_report
 from supportiq_benchmark.domain.taxonomy import (
     DEFAULT_MIN_TOP_PROBABILITY,
@@ -145,4 +159,8 @@ from supportiq_benchmark.domain.taxonomy import (
     RoutingOutcome,
     ScoreKind,
     parse_intent_labels_yaml,
+)
+from supportiq_benchmark.domain.text_normalization import (
+    normalize_english_text,
+    word_ranks_from_vocab,
 )
