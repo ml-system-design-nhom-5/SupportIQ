@@ -12,6 +12,10 @@ import type {
   StaffMemberContract,
 } from "@/features/console/api/contract-types";
 import {
+  type SentDraftJudgment,
+  toSentDraftJudgment,
+} from "@/features/console/model/draft-judgment";
+import {
   type ShownStaffReasonCode,
   toStaffReasonCodes,
 } from "@/features/console/model/staff-reason-codes";
@@ -49,6 +53,8 @@ export type ReplyProposal = {
   readonly proposedBy: HandoffAuthor;
   /** When it was submitted, as an RFC 3339 timestamp. */
   readonly createdAt: string;
+  /** The deferred judgment of the draft that it is based on; absent when the draft had none. */
+  readonly draftJudgment?: SentDraftJudgment;
 };
 
 /** The escalation of a ticket to the manager queue. */
@@ -67,7 +73,7 @@ export type TicketEscalation = {
  *
  * @param proposal - A `ReplyProposalView`.
  * @returns The proposal, its text, its basis, the reasons and the note of staff, who submitted
- *   it, and when.
+ *   it, when, and the judgment of its draft.
  */
 export function toReplyProposal(proposal: ReplyProposalContract): ReplyProposal {
   requireMembers(proposal, [
@@ -86,6 +92,12 @@ export function toReplyProposal(proposal: ReplyProposalContract): ReplyProposal 
     ...optionalField("note", proposal.note),
     proposedBy: toHandoffAuthor(proposal.proposed_by),
     createdAt: proposal.created_at,
+    ...optionalField(
+      "draftJudgment",
+      proposal.draft_judgment === undefined
+        ? undefined
+        : toSentDraftJudgment(proposal.draft_judgment),
+    ),
   };
 }
 

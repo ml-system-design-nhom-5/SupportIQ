@@ -57,6 +57,7 @@ BACKEND_TABLE_NAMES = (
     "escalations",
     "staff_decisions",
     "reply_ratings",
+    "draft_judgments",
 )
 # The timeouts of the design's Settings table.
 DESIGN_TIMEOUTS = DatabaseTimeouts(

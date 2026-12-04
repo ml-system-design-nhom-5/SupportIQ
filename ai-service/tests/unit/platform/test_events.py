@@ -63,6 +63,11 @@ def test_event_message_is_one_sentence_without_trailing_period(event: EventName)
         # A failed draft step is degraded but handled: no draft, and staff may retry (LOG-15).
         (EventName.LLM_CALL_FAILED, EventLevel.WARNING),
         (EventName.GROUNDING_CHECK_FAILED, EventLevel.WARNING),
+        # A deferred judge keeps the draft for staff: a normal outcome (ADR-0043).
+        (EventName.DRAFT_JUDGE_DEFERRED, EventLevel.INFO),
+        (EventName.DRAFT_JUDGMENT_COMPLETED, EventLevel.INFO),
+        # A deferred judgment without a verdict is handled: backend repeats it (LOG-15).
+        (EventName.DRAFT_JUDGMENT_FAILED, EventLevel.WARNING),
     ],
 )
 def test_an_outcome_of_a_draft_has_the_level_of_its_meaning(

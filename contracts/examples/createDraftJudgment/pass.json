@@ -1,0 +1,33 @@
+{
+  "summary": "The judge passes the draft",
+  "description": "The deferred judgment accepts the draft, so it adds no warning.",
+  "value": {
+    "verdict": "pass",
+    "reason_codes": [],
+    "evaluation": {
+      "provider": "google",
+      "model": "gemini-2.5-flash",
+      "verdict": "pass",
+      "initial_verdict": "pass",
+      "has_critical_gate_override": false,
+      "scores": {
+        "factual_grounding": 0.95,
+        "intent_alignment": 0.9,
+        "completeness": 0.85,
+        "consistency": 0.95,
+        "policy_compliance": 0.95
+      },
+      "has_critical_policy_violation": false,
+      "can_pass_critical_gates": true,
+      "regeneration_count": 0,
+      "execution_duration_ms": 1120,
+      "evaluated_at": "2026-11-05T08:12:46Z",
+      "final_decision": "draft_ready"
+    },
+    "llm_usage": {
+      "input_token_count": 1240,
+      "output_token_count": 88,
+      "cost_micro_usd": 215
+    }
+  }
+}

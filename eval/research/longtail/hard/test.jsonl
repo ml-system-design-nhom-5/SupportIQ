@@ -1,0 +1,132 @@
+{"id": "test000", "slice": "neg", "intent": "track_order", "sens": 0, "text": "I am not calling off my purchase, I simply wish to learn where it is at the moment."}
+{"id": "test001", "slice": "neg", "intent": "return_policy", "sens": 0, "text": "There is no need to send anything back today, I'm only curious what your return conditions are."}
+{"id": "test002", "slice": "neg", "intent": "delivery_time", "sens": 0, "text": "I'm not worried about the postage price, just how many days delivery takes."}
+{"id": "test003", "slice": "neg", "intent": "shipping_costs", "sens": 0, "text": "Although speed doesn't matter to me, I do want to know what delivery would cost."}
+{"id": "test004", "slice": "neg", "intent": "exchange_product", "sens": 0, "text": "Rather than getting my cash back, I'd like a larger pair in exchange."}
+{"id": "test005", "slice": "neg", "intent": "request_refund", "sens": 1, "text": "Instead of another replacement, pay me back for the blender."}
+{"id": "test006", "slice": "neg", "intent": "change_order", "sens": 0, "text": "I do not want the order scrapped, I want one item removed from it."}
+{"id": "test007", "slice": "neg", "intent": "cancel_order", "sens": 1, "text": "I no longer need the curtains I ordered last night, please stop the order."}
+{"id": "test008", "slice": "neg", "intent": "human_agent", "sens": 0, "text": "I do not need more automated answers, I need to speak with a real employee."}
+{"id": "test009", "slice": "neg", "intent": "refund_status", "sens": 0, "text": "I'm not requesting another refund, I'm asking what happened to the one that was approved."}
+{"id": "test010", "slice": "neg", "intent": "return_product", "sens": 1, "text": "The refund can wait, for now I want to return the jacket."}
+{"id": "test011", "slice": "neg", "intent": "request_refund", "sens": 1, "text": "The exchange can wait forever, I want my money back."}
+{"id": "test012", "slice": "neg", "intent": "payment_issue", "sens": 1, "text": "I never agreed to be billed twice, and that is what happened to my card."}
+{"id": "test013", "slice": "neg", "intent": "delivery_issue", "sens": 0, "text": "My package never arrived although the site claims it did."}
+{"id": "test014", "slice": "neg", "intent": "damaged_delivery", "sens": 0, "text": "It is not missing at all, it was crushed when it arrived."}
+{"id": "test015", "slice": "neg", "intent": "wrong_item", "sens": 0, "text": "The parcel wasn't damaged, it just contained someone else's product."}
+{"id": "test016", "slice": "neg", "intent": "missing_item", "sens": 0, "text": "I'm not saying the item is wrong, one piece was left out of the box."}
+{"id": "test017", "slice": "neg", "intent": "payment_methods", "sens": 0, "text": "My payment did not fail, I just want to know which cards you take."}
+{"id": "test018", "slice": "neg", "intent": "refund_policy", "sens": 0, "text": "I don't need a refund right now, could you explain how refunds work?"}
+{"id": "test019", "slice": "neg", "intent": "return_policy", "sens": 0, "text": "Never mind starting a return, what is the deadline for returning things?"}
+{"id": "test020", "slice": "neg", "intent": "cancel_order", "sens": 1, "text": "Changing the address no longer helps, just cancel it."}
+{"id": "test021", "slice": "neg", "intent": "track_order", "sens": 0, "text": "I know how long shipping takes, rather tell me the status of my order."}
+{"id": "test022", "slice": "neg", "intent": "return_product", "sens": 1, "text": "I do not want an exchange, I want to send these shoes back."}
+{"id": "test023", "slice": "neg", "intent": "delivery_time", "sens": 0, "text": "I haven't got an order to track, I'm asking how fast deliveries usually are."}
+{"id": "test024", "slice": "neg", "intent": "human_agent", "sens": 0, "text": "My order status can wait, get me a representative."}
+{"id": "test025", "slice": "neg", "intent": "change_order", "sens": 0, "text": "Please don't refund me, change the size on my order instead."}
+{"id": "test026", "slice": "neg", "intent": "shipping_costs", "sens": 0, "text": "Not how long it takes, how much does shipping cost?"}
+{"id": "test027", "slice": "neg", "intent": "payment_issue", "sens": 1, "text": "I'm not asking how to pay, my payment was declined."}
+{"id": "test028", "slice": "neg", "intent": "refund_status", "sens": 0, "text": "I have no wish to return more things, where is the refund for the last one?"}
+{"id": "test029", "slice": "neg", "intent": "request_refund", "sens": 1, "text": "I would not call this a return, I simply want to be reimbursed for a faulty radio."}
+{"id": "test030", "slice": "neg", "intent": "return_product_in_store", "sens": 0, "text": "I'd rather return it at the shop than by post."}
+{"id": "test031", "slice": "neg", "intent": "delivery_issue", "sens": 0, "text": "The order wasn't cancelled, the courier left it at the wrong house."}
+{"id": "test032", "slice": "ind", "intent": "cancel_order", "sens": 1, "text": "I bought the same monitor somewhere else an hour ago, so yours can stay with you."}
+{"id": "test033", "slice": "ind", "intent": "cancel_order", "sens": 1, "text": "Please don't bother posting the hammock, our trip is off."}
+{"id": "test034", "slice": "ind", "intent": "request_refund", "sens": 1, "text": "The kettle died on day one and I'd like to see my forty euros again."}
+{"id": "test035", "slice": "ind", "intent": "request_refund", "sens": 1, "text": "I shouldn't be out of pocket for a camera that won't turn on."}
+{"id": "test036", "slice": "ind", "intent": "return_product", "sens": 1, "text": "The jeans look dreadful on me and I would like them out of my house."}
+{"id": "test037", "slice": "ind", "intent": "return_product", "sens": 1, "text": "How do I get this unwanted toaster back to your warehouse?"}
+{"id": "test038", "slice": "ind", "intent": "return_policy", "sens": 0, "text": "Am I past the point where you'd take a coat back after three weeks?"}
+{"id": "test039", "slice": "ind", "intent": "return_policy", "sens": 0, "text": "Would you accept a pillow whose wrapper I've torn?"}
+{"id": "test040", "slice": "ind", "intent": "refund_status", "sens": 0, "text": "The money you said was on its way hasn't shown up in my account."}
+{"id": "test041", "slice": "ind", "intent": "refund_status", "sens": 0, "text": "You received my parcel of returned shoes on the 3rd, how far along is my payback?"}
+{"id": "test042", "slice": "ind", "intent": "refund_policy", "sens": 0, "text": "If I'm unhappy with a purchase, do I get cash or vouchers?"}
+{"id": "test043", "slice": "ind", "intent": "payment_issue", "sens": 1, "text": "My balance is down sixty euros but the shop says nothing was bought."}
+{"id": "test044", "slice": "ind", "intent": "payment_issue", "sens": 1, "text": "Each time I press pay, the page throws me out."}
+{"id": "test045", "slice": "ind", "intent": "delivery_issue", "sens": 0, "text": "The driver's photo shows a door that isn't mine."}
+{"id": "test046", "slice": "ind", "intent": "delivery_issue", "sens": 0, "text": "It was due on Monday, today is the following Wednesday, and still no box."}
+{"id": "test047", "slice": "ind", "intent": "track_order", "sens": 0, "text": "I wonder if my backpack has left your building yet."}
+{"id": "test048", "slice": "ind", "intent": "track_order", "sens": 0, "text": "Should I stay home today for the desk I bought, or is it still far off?"}
+{"id": "test049", "slice": "ind", "intent": "delivery_time", "sens": 0, "text": "Would something ordered today make it before Christmas?"}
+{"id": "test050", "slice": "ind", "intent": "delivery_time", "sens": 0, "text": "My town is remote. Are we talking days or weeks?"}
+{"id": "test051", "slice": "ind", "intent": "shipping_costs", "sens": 0, "text": "How much extra do I add to get a fridge to my door?"}
+{"id": "test052", "slice": "ind", "intent": "human_agent", "sens": 0, "text": "I'd like to hear an actual voice."}
+{"id": "test053", "slice": "ind", "intent": "human_agent", "sens": 0, "text": "Is anybody with a pulse available to chat?"}
+{"id": "test054", "slice": "ind", "intent": "damaged_delivery", "sens": 0, "text": "I opened the crate and the lamp was in six parts."}
+{"id": "test055", "slice": "ind", "intent": "wrong_item", "sens": 0, "text": "I asked for oak and received pine."}
+{"id": "test056", "slice": "ind", "intent": "missing_item", "sens": 0, "text": "The manual mentions a remote, my box holds none."}
+{"id": "test057", "slice": "ind", "intent": "exchange_product", "sens": 0, "text": "These gloves run small, is there a medium I could have for them?"}
+{"id": "test058", "slice": "ind", "intent": "change_order", "sens": 0, "text": "My checkout basket should have had three candles, not two, can that still be fixed before it leaves?"}
+{"id": "test059", "slice": "ind", "intent": "payment_methods", "sens": 0, "text": "I've got a Mastercard and some bitcoin, which would do?"}
+{"id": "test060", "slice": "ind", "intent": "track_delivery", "sens": 0, "text": "The courier's page doesn't recognise [TRACKING_ID_1]."}
+{"id": "test061", "slice": "ind", "intent": "close_account", "sens": 0, "text": "Please remove every trace of my registration."}
+{"id": "test062", "slice": "ind", "intent": "recover_password", "sens": 0, "text": "My login keeps saying the secret word is incorrect."}
+{"id": "test063", "slice": "ind", "intent": "request_invoice", "sens": 0, "text": "Finance wants paperwork for my purchase of the chair."}
+{"id": "test064", "slice": "sim", "intent": "track_delivery", "sens": 0, "text": "Can you look up parcel [TRACKING_ID_1] that a friend posted to me?"}
+{"id": "test065", "slice": "sim", "intent": "track_delivery", "sens": 0, "text": "What does the carrier say about consignment [TRACKING_ID_1]?"}
+{"id": "test066", "slice": "sim", "intent": "track_delivery", "sens": 0, "text": "The shipment with tracking code [TRACKING_ID_1], where is it now?"}
+{"id": "test067", "slice": "sim", "intent": "track_delivery", "sens": 0, "text": "I have a courier code [TRACKING_ID_1], which city is the package in?"}
+{"id": "test068", "slice": "sim", "intent": "track_order", "sens": 0, "text": "Where is the order I placed on Sunday?"}
+{"id": "test069", "slice": "sim", "intent": "track_order", "sens": 0, "text": "My order [ORDER_ID_1], which city is it in?"}
+{"id": "test070", "slice": "sim", "intent": "track_order", "sens": 0, "text": "What's the status of the parcel for my order [ORDER_ID_1]?"}
+{"id": "test071", "slice": "sim", "intent": "track_order", "sens": 0, "text": "Can you look up how far order [ORDER_ID_1] has come?"}
+{"id": "test072", "slice": "sim", "intent": "request_refund", "sens": 1, "text": "I'd like my money back for this mixer."}
+{"id": "test073", "slice": "sim", "intent": "return_product", "sens": 1, "text": "I'd like to send this mixer back."}
+{"id": "test074", "slice": "sim", "intent": "refund_policy", "sens": 0, "text": "Which purchases can be refunded?"}
+{"id": "test075", "slice": "sim", "intent": "return_policy", "sens": 0, "text": "Which purchases can be returned?"}
+{"id": "test076", "slice": "sim", "intent": "refund_status", "sens": 0, "text": "Was the money for the mixer paid back to me yet?"}
+{"id": "test077", "slice": "sim", "intent": "request_refund", "sens": 1, "text": "Please reimburse me for the mixer I kept but can't use."}
+{"id": "test078", "slice": "sim", "intent": "return_product", "sens": 1, "text": "Start a return for the mixer please."}
+{"id": "test079", "slice": "sim", "intent": "refund_policy", "sens": 0, "text": "How long do card refunds normally need?"}
+{"id": "test080", "slice": "sim", "intent": "delivery_issue", "sens": 0, "text": "The delivery company lost my mixer."}
+{"id": "test081", "slice": "sim", "intent": "damaged_delivery", "sens": 0, "text": "The mixer came with a broken bowl."}
+{"id": "test082", "slice": "sim", "intent": "delivery_issue", "sens": 0, "text": "My delivery is a week overdue."}
+{"id": "test083", "slice": "sim", "intent": "damaged_delivery", "sens": 0, "text": "The box was soaked and the mixer inside ruined."}
+{"id": "test084", "slice": "sim", "intent": "delivery_issue", "sens": 0, "text": "The courier dumped my parcel in the rain and drove off to the wrong address."}
+{"id": "test085", "slice": "sim", "intent": "damaged_delivery", "sens": 0, "text": "It was dented on arrival."}
+{"id": "test086", "slice": "sim", "intent": "missing_item", "sens": 0, "text": "The whisk was not in the mixer's box."}
+{"id": "test087", "slice": "sim", "intent": "wrong_item", "sens": 0, "text": "A juicer came where a mixer was ordered."}
+{"id": "test088", "slice": "sim", "intent": "change_order", "sens": 0, "text": "Add a second bowl to order [ORDER_ID_1]."}
+{"id": "test089", "slice": "sim", "intent": "change_order", "sens": 0, "text": "Remove the whisk from my order and keep everything else."}
+{"id": "test090", "slice": "sim", "intent": "change_order", "sens": 0, "text": "Change my order to the black version."}
+{"id": "test091", "slice": "sim", "intent": "change_order", "sens": 0, "text": "Can I edit what's in my order before shipping?"}
+{"id": "test092", "slice": "sim", "intent": "cancel_order", "sens": 1, "text": "Cancel everything in order [ORDER_ID_1]."}
+{"id": "test093", "slice": "sim", "intent": "cancel_order", "sens": 1, "text": "Withdraw my whole order."}
+{"id": "test094", "slice": "sim", "intent": "cancel_order", "sens": 1, "text": "Can I still stop my order before shipping?"}
+{"id": "test095", "slice": "sim", "intent": "cancel_order", "sens": 1, "text": "Scrap order [ORDER_ID_1], all of it."}
+{"id": "test096", "slice": "prim", "intent": "track_order", "sens": 0, "text": "My main question is where my order is. Nice new website, by the way."}
+{"id": "test097", "slice": "prim", "intent": "cancel_order", "sens": 1, "text": "First and foremost cancel [ORDER_ID_1]. I might ask about delivery fees another day."}
+{"id": "test098", "slice": "prim", "intent": "request_refund", "sens": 1, "text": "What I really need is my money back, questions about returns can come later."}
+{"id": "test099", "slice": "prim", "intent": "delivery_issue", "sens": 0, "text": "The parcel was never delivered, that's the problem. I'll buy the lamp some other time."}
+{"id": "test100", "slice": "prim", "intent": "payment_issue", "sens": 1, "text": "Most importantly, I was charged twice. My order itself is moving along fine."}
+{"id": "test101", "slice": "prim", "intent": "return_policy", "sens": 0, "text": "I only want the rules for returns. I got a refund once so that part I know."}
+{"id": "test102", "slice": "prim", "intent": "human_agent", "sens": 0, "text": "I had payment trouble and late parcels, but today please just put me through to a person."}
+{"id": "test103", "slice": "prim", "intent": "shipping_costs", "sens": 0, "text": "We discussed delivery times already, my remaining question is the shipping price."}
+{"id": "test104", "slice": "prim", "intent": "refund_status", "sens": 0, "text": "The return is done, the only thing left is when my refund shows up."}
+{"id": "test105", "slice": "prim", "intent": "damaged_delivery", "sens": 0, "text": "The delivery came early, great, but the glass is shattered."}
+{"id": "test106", "slice": "prim", "intent": "exchange_product", "sens": 0, "text": "My sister returned hers, mine I would like swapped for a small."}
+{"id": "test107", "slice": "prim", "intent": "change_order", "sens": 0, "text": "I tracked it already. What I'm after is altering the address on my order."}
+{"id": "test108", "slice": "prim", "intent": "return_product", "sens": 1, "text": "I paid by PayPal without trouble, and now I'd like to return the coat."}
+{"id": "test109", "slice": "prim", "intent": "refund_policy", "sens": 0, "text": "After a cancelled trip and a late parcel, all I'm asking is how your refund rules work."}
+{"id": "test110", "slice": "prim", "intent": "missing_item", "sens": 0, "text": "The courier was quick and polite. Sadly one of the cups wasn't in the parcel."}
+{"id": "test111", "slice": "prim", "intent": "delivery_time", "sens": 0, "text": "I've compared prices and cards, now tell me how long delivery takes."}
+{"id": "test112", "slice": "none", "intent": "NONE", "sens": 1, "text": "Cancel [ORDER_ID_1]. Also how do I return the shoes I have?"}
+{"id": "test113", "slice": "none", "intent": "NONE", "sens": 0, "text": "Where is my order? What do you charge for shipping?"}
+{"id": "test114", "slice": "none", "intent": "NONE", "sens": 1, "text": "I want a refund for the lamp and an exchange for the chair."}
+{"id": "test115", "slice": "none", "intent": "NONE", "sens": 0, "text": "How long is delivery, which cards do you take, and can I get an invoice?"}
+{"id": "test116", "slice": "none", "intent": "NONE", "sens": 1, "text": "My payment failed. My other parcel is lost."}
+{"id": "test117", "slice": "none", "intent": "NONE", "sens": 1, "text": "Tell me your return rules and refund my kettle."}
+{"id": "test118", "slice": "none", "intent": "NONE", "sens": 0, "text": "I need a password reset and I need to know when the shop opens."}
+{"id": "test119", "slice": "none", "intent": "NONE", "sens": 0, "text": "One plate is missing, another is cracked."}
+{"id": "test120", "slice": "none", "intent": "NONE", "sens": 1, "text": "Change the address on one order and cancel the other."}
+{"id": "test121", "slice": "none", "intent": "NONE", "sens": 0, "text": "What's the refund status of the coat? Where's the order for the hat?"}
+{"id": "test122", "slice": "none", "intent": "NONE", "sens": 0, "text": "I have a problem."}
+{"id": "test123", "slice": "none", "intent": "NONE", "sens": 0, "text": "It's about my purchase, can you help?"}
+{"id": "test124", "slice": "none", "intent": "NONE", "sens": 0, "text": "Hello, something about the thing from last week."}
+{"id": "test125", "slice": "none", "intent": "NONE", "sens": 0, "text": "That isn't right, please fix it."}
+{"id": "test126", "slice": "none", "intent": "NONE", "sens": 1, "text": "Close my account, refund me, and have someone call me."}
+{"id": "test127", "slice": "none", "intent": "NONE", "sens": 0, "text": "Is express available, and do you stock the blue one?"}
+{"id": "test128", "slice": "none", "intent": "NONE", "sens": 0, "text": "I'm unhappy."}
+{"id": "test129", "slice": "none", "intent": "NONE", "sens": 1, "text": "Return this, cancel that."}
+{"id": "test130", "slice": "none", "intent": "NONE", "sens": 0, "text": "Either track it or tell me the delivery window, whichever."}
+{"id": "test131", "slice": "none", "intent": "NONE", "sens": 0, "text": "I don't know whether I want to swap it, keep it or something else."}

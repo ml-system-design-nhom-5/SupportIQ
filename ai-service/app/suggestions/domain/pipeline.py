@@ -1,4 +1,4 @@
-"""The port of the pipeline that computes analyses and drafts, and the errors of suggestions."""
+"""The port of the pipeline that computes analyses, drafts, and judgments, and its errors."""
 
 from typing import Protocol
 
@@ -6,6 +6,7 @@ from app.platform import InvalidRequestError
 from app.release import LoadedRelease
 from app.suggestions.domain.analysis import Analysis
 from app.suggestions.domain.draft import DraftOutcome
+from app.suggestions.domain.judgment import DraftJudgmentInput, DraftJudgmentResult
 from app.suggestions.domain.request import SuggestionInput
 
 
@@ -33,6 +34,24 @@ class SuggestionPipeline(Protocol):
 
         Returns:
             The draft outcome. A failure of the LLM step is an outcome, never an error.
+        """
+        ...
+
+    async def judge_draft(
+        self, request: DraftJudgmentInput, release: LoadedRelease
+    ) -> DraftJudgmentResult:
+        """Judge a draft whose judgment `draft` deferred, once, without regenerating it.
+
+        Args:
+            request: The validated request, for the loaded release.
+            release: The loaded release whose assets the pipeline uses.
+
+        Returns:
+            The verdict after the critical gates.
+
+        Raises:
+            UnmatchedCitationError: A citation matches no source of the request.
+            JudgeUnavailableError: The judge call failed technically.
         """
         ...
 

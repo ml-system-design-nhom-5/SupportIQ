@@ -25,6 +25,27 @@ describe("toReplyProposal", () => {
     expect(mapped?.body).toMatch(/^Hello Lan Tran, thank you for your patience\./);
   });
 
+  it("maps the judgment of a draft submitted before its verdict (ADR-0043)", () => {
+    const { proposal } = readOperationExample("getConsoleTicket", 200, "awaiting-approval");
+    const mapped =
+      proposal === undefined
+        ? undefined
+        : toReplyProposal({
+            ...proposal,
+            draft_judgment: {
+              status: "flag",
+              is_sent_before_verdict: true,
+              is_review_needed: true,
+            },
+          });
+
+    expect(mapped?.draftJudgment).toEqual({
+      status: "flag",
+      isSentBeforeVerdict: true,
+      isReviewNeeded: true,
+    });
+  });
+
   it("maps the reasons and the note of staff, in the order of the contract", () => {
     const { proposal } = readOperationExample("getConsoleTicket", 200, "awaiting-approval");
     const rejected =

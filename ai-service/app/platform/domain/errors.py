@@ -27,6 +27,9 @@ class AiServiceError(Exception):
     """
 
     code: ClassVar[ErrorCode] = ErrorCode.INTERNAL_ERROR
+    # Whether the code that raised the error already recorded the one event of its failure,
+    # with the reason code that only it knows, so the exception handler records none (ERR-05).
+    is_recorded_where_raised: ClassVar[bool] = False
 
     def __init__(self, detail: str) -> None:
         """Keep the safe detail of the error.

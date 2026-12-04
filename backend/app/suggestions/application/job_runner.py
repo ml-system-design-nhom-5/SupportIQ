@@ -52,6 +52,7 @@ from app.suggestions.domain import (
     AiService,
     AiServiceUnavailableError,
     ClaimedJob,
+    DraftReady,
     MessagePseudonymizer,
     PartCompletion,
     ProgressNotifier,
@@ -285,13 +286,24 @@ class SuggestionJobRunner:
         )
         draft = build_draft_completion(received, now)
         completions = (build_embedded_analysis_completion(received, now), draft)
-        if await self._store_and_finish(job, completions):
+        # A draft whose judge could not finish is stored as ready, and its judgment is queued in
+        # the same transaction (ADR-0043, statement 3).
+        is_deferred = isinstance(received.outcome, DraftReady) and (
+            received.outcome.is_judgment_pending
+        )
+        if await self._store_and_finish(job, completions, is_judgment_deferred=is_deferred):
             self._ports.events.record(
                 EventName.SUGGESTION_COMPLETED,
                 ticket_id=job.ticket_id,
                 suggestion_id=job.suggestion_id,
                 draft_status=draft.status.value,
             )
+            if is_deferred:
+                self._ports.events.record(
+                    EventName.JUDGMENT_QUEUED,
+                    ticket_id=job.ticket_id,
+                    suggestion_id=job.suggestion_id,
+                )
             record_draft_response(self._ports.ai_service_metrics, received.outcome.details)
             record_draft_part_end(
                 self._ports.suggestion_metrics, build_draft_part_end(suggestion, draft)
@@ -333,7 +345,11 @@ class SuggestionJobRunner:
         return True
 
     async def _store_and_finish(
-        self, job: ClaimedJob, completions: tuple[PartCompletion, ...]
+        self,
+        job: ClaimedJob,
+        completions: tuple[PartCompletion, ...],
+        *,
+        is_judgment_deferred: bool = False,
     ) -> bool:
         # The last results and the end of the job commit together, so a job is done only
         # when no part of its suggestion is pending.
@@ -341,7 +357,10 @@ class SuggestionJobRunner:
             stores = transaction.stores
             if not await self._store_parts(stores, job, completions):
                 return False
-            await stores.jobs.finish_job(job.suggestion_id, self._ports.clock.now())
+            now = self._ports.clock.now()
+            if is_judgment_deferred:
+                await stores.jobs.queue_judgment(job.suggestion_id, now)
+            await stores.jobs.finish_job(job.suggestion_id, now)
             await transaction.commit()
         self._ports.progress.notify_progress(job.ticket_id)
         return True

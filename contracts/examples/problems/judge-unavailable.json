@@ -1,0 +1,10 @@
+{
+  "summary": "The judge call failed",
+  "value": {
+    "type": "urn:supportiq:problem:not-ready",
+    "title": "Not ready",
+    "status": 503,
+    "detail": "The runtime judge did not return a verdict.",
+    "trace_id": "0af7651916cd43dd8448eb211c80319c"
+  }
+}

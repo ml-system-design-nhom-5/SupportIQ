@@ -1,4 +1,4 @@
-"""The mapping from the domain results to the contract's `Analysis` and `DraftOutcome`.
+"""The mapping from the domain results to `Analysis`, `DraftOutcome`, and `DraftJudgment`.
 
 An optional field that the domain leaves as None stays absent, never `null` (CON-08), and no
 field outside the contract is sent (CON-21). A value that the contract does not allow, such
@@ -14,12 +14,17 @@ from pydantic import MISSING
 from app import generated as contract
 from app.platform.web import format_timestamp
 from app.release.api import asset_versions_body
-from app.suggestions.api.trace_bodies import judge_evaluation_body, pipeline_trace_body
+from app.suggestions.api.trace_bodies import (
+    judge_evaluation_body,
+    pipeline_trace_body,
+    verdict_body,
+)
 from app.suggestions.domain import (
     Analysis,
     AnalysisWarning,
     Citation,
     Draft,
+    DraftJudgmentResult,
     DraftOutcome,
     DraftReady,
     IntentCandidate,
@@ -95,6 +100,10 @@ def draft_outcome_body(outcome: DraftOutcome) -> contract.DraftOutcome:
                     llm_usage=_llm_usage_body(details.llm_usage),
                     evaluation=_evaluation_body(details),
                     pipeline_trace=_pipeline_trace_body(details),
+                    # Absent means `completed`, so a judged draft is as in version 1.1.0.
+                    judgment_status=(
+                        contract.JudgmentStatus.pending if outcome.is_judgment_pending else MISSING
+                    ),
                 )
             )
         case NoDraft():
@@ -112,6 +121,24 @@ def draft_outcome_body(outcome: DraftOutcome) -> contract.DraftOutcome:
                     pipeline_trace=_pipeline_trace_body(details),
                 )
             )
+
+
+def draft_judgment_body(result: DraftJudgmentResult) -> contract.DraftJudgment:
+    """Map the verdict of a deferred judgment to the contract's `DraftJudgment`.
+
+    Args:
+        result: The verdict.
+
+    Returns:
+        The body of `createDraftJudgment`.
+    """
+    return contract.DraftJudgment(
+        verdict=verdict_body(result.verdict),
+        reason_codes=_reason_codes_body(result.reason_codes),
+        staff_note=MISSING if result.staff_note is None else result.staff_note,
+        evaluation=judge_evaluation_body(result.evaluation),
+        llm_usage=_llm_usage_body(result.llm_usage),
+    )
 
 
 def _evaluation_body(details: OutcomeDetails) -> contract.JudgeEvaluation | MISSING:

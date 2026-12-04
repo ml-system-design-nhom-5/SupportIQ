@@ -61,3 +61,25 @@ class SuggestionJobRow(SuggestionsTables):
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class DraftJudgmentRow(SuggestionsTables):
+    """A row of `draft_judgments`: final once its status leaves `pending` (ADR-0043)."""
+
+    __tablename__ = "draft_judgments"
+
+    suggestion_id: Mapped[UUID] = mapped_column(primary_key=True)
+    status: Mapped[str] = mapped_column(Text)
+    reason_codes: Mapped[list[str]] = mapped_column(JSONB)
+    staff_note: Mapped[str | None] = mapped_column(Text)
+    evaluation: Mapped[object | None] = mapped_column(_NULLABLE_JSONB)
+    llm_input_token_count: Mapped[int | None] = mapped_column(Integer)
+    llm_output_token_count: Mapped[int | None] = mapped_column(Integer)
+    llm_cost_micro_usd: Mapped[int | None] = mapped_column(Integer)
+    job_state: Mapped[str] = mapped_column(Text)
+    attempt_number: Mapped[int] = mapped_column(Integer)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_before_verdict_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

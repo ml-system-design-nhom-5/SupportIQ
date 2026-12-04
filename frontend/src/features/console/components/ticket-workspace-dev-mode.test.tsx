@@ -207,6 +207,53 @@ describe("The developer details of a suggestion (UI-35)", () => {
     expect(within(panel).getByText("Attempt 1: fail")).toBeVisible();
   });
 
+  it("says that a deferred judgment is pending instead of not evaluated (ADR-0043)", async () => {
+    const { user } = openConsole(TICKET_PATH, {
+      settings: devModeSettings,
+      preferenceStorage: createMemoryStorage({ [STAFF_KEY]: "on" }).storage,
+      workspace: [workspaceExample("judgment-pending")],
+      developerDetails: [exampleAnswer(200, "getSuggestionDeveloperDetails", "ready")],
+    });
+    await openDeveloperDetails(user);
+    const dialog = await screen.findByRole("dialog", { name: "Developer details" });
+
+    await user.click(within(dialog).getByRole("tab", { name: "LLM Judge" }));
+
+    const panel = within(dialog).getByRole("tabpanel");
+    expect(await within(panel).findByText("Judgment pending")).toBeVisible();
+    expect(within(panel).queryByText("Not evaluated")).not.toBeInTheDocument();
+  });
+
+  it("shows the evaluation of a deferred judgment once its verdict is final", async () => {
+    const { user } = openConsole(TICKET_PATH, {
+      settings: devModeSettings,
+      preferenceStorage: createMemoryStorage({ [STAFF_KEY]: "on" }).storage,
+      workspace: [workspaceExample("judgment-failed")],
+      developerDetails: [exampleAnswer(200, "getSuggestionDeveloperDetails", "judged-later")],
+    });
+    await openDeveloperDetails(user);
+    const dialog = await screen.findByRole("dialog", { name: "Developer details" });
+
+    await user.click(within(dialog).getByRole("tab", { name: "LLM Judge" }));
+
+    const panel = within(dialog).getByRole("tabpanel");
+    expect(await within(panel).findByText("gemini-2.5-flash")).toBeVisible();
+    expect(within(panel).queryByText("Judgment pending")).not.toBeInTheDocument();
+  });
+
+  it("shows the status of a deferred judgment in the draft details of the sidebar", async () => {
+    openConsole(TICKET_PATH, {
+      settings: devModeSettings,
+      preferenceStorage: createMemoryStorage({ [STAFF_KEY]: "on" }).storage,
+      workspace: [workspaceExample("judgment-pending")],
+    });
+
+    const draft = await screen.findByRole("region", { name: "Draft" });
+
+    expect(within(draft).getByText("Judgment")).toBeVisible();
+    expect(within(draft).getByText("pending")).toBeVisible();
+  });
+
   it("moves between the tabs with the arrow keys", async () => {
     const { user } = openWithDevMode(createMemoryStorage({ [STAFF_KEY]: "on" }));
     await openDeveloperDetails(user);

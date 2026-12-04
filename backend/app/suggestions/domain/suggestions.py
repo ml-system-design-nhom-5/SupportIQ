@@ -25,6 +25,7 @@ from app.suggestions.domain.errors import (
     NothingToRetryError,
     SuggestionPendingError,
 )
+from app.suggestions.domain.judgments import DraftJudgment
 from app.suggestions.domain.labels import AiReasonCode, IntentLabel
 
 # A suggestion, as a canonical UUID text. Internal.
@@ -98,6 +99,8 @@ class Suggestion:
         created_at: When it was created.
         sent_order_context: The order context sent to ai-service; absent before the request
             was stored, or for a ticket without an order. Confidential.
+        judgment: The deferred judgment of its ready draft; absent when the judge evaluated
+            the draft before it was stored, or there is no ready draft (ADR-0043).
     """
 
     suggestion_id: SuggestionId
@@ -110,11 +113,21 @@ class Suggestion:
     analysis: AnalysisState
     draft: DraftState
     sent_order_context: OrderContext | None
+    judgment: DraftJudgment | None = None
 
     @property
     def has_pending_part(self) -> bool:
-        """Tell whether a part still waits for its result."""
+        """Tell whether a part still waits for its result.
+
+        A pending judgment is no pending part: the draft is final, and staff may use it after
+        acknowledging the judgment's warning (ADR-0043).
+        """
         return isinstance(self.analysis, PendingPart) or isinstance(self.draft, PendingPart)
+
+    @property
+    def has_pending_judgment(self) -> bool:
+        """Tell whether the deferred judgment of its draft still waits for its verdict."""
+        return self.judgment is not None and self.judgment.is_pending
 
     @property
     def known_intent(self) -> IntentLabel | None:

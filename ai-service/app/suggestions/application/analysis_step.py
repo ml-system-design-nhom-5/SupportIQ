@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from app.intent import IntentClassifier, IntentDistribution
 from app.platform import EventName, EventRecorder, SpanCount, SpanName, StepTracer
 from app.release import LoadedRelease
-from app.retrieval import DocumentSearch
+from app.retrieval import DocumentMatch, DocumentSearch
 from app.suggestions.application.outcomes import elapsed_ms, joined
 from app.suggestions.application.trace_builder import StageTimings
 from app.suggestions.domain import (
@@ -78,22 +78,14 @@ class AnalysisStep:
             The analysis, the evidence, the authority flag, and the timings.
         """
         distilbert_started = self.monotonic()
-        with self.tracer.step(SpanName.CLASSIFY_INTENT):
-            distribution = await asyncio.to_thread(self.classifier.classify, request.message)
+        distribution = await self._classified(request.message)
         distilbert_ms = elapsed_ms(self.monotonic, distilbert_started)
 
         retrieval_started = self.monotonic()
-        with self.tracer.step(SpanName.RETRIEVE_DOCUMENTS):
-            matches = await asyncio.to_thread(self.search.search, request.message)
-            self.tracer.record_count(SpanCount.CANDIDATE_COUNT, len(matches))
+        matches = await self._searched(request.message)
         intent_started = self.monotonic()
         intent = assess_intent(distribution, request.intent_override, self.routing)
-        with self.tracer.step(SpanName.FILTER_VALID_DOCUMENTS):
-            validated = assess_validity(matches, request.as_of)
-            self.tracer.record_count(SpanCount.DOCUMENT_COUNT, len(validated))
-        with self.tracer.step(SpanName.RERANK_DOCUMENTS):
-            evidence = rank_evidence(validated, self._ranking(request, distribution, intent))
-            self.tracer.record_count(SpanCount.DOCUMENT_COUNT, len(evidence.documents))
+        evidence = self._evidence(request, distribution, intent, matches)
         retrieval_ms = elapsed_ms(self.monotonic, retrieval_started)
         with self.tracer.step(SpanName.ROUTE_TICKET):
             authority = requires_authority(
@@ -144,6 +136,60 @@ class AnalysisStep:
             distilbert_ms=distilbert_ms, intent_ms=intent_ms, retrieval_ms=retrieval_ms
         )
         return Analyzed(analysis, evidence, authority, timings)
+
+    async def evidence_candidates(
+        self, request: SuggestionInput, intent: IntentName
+    ) -> tuple[Evidence, ...]:
+        """Rebuild the evidence that `run` found for a draft of `intent`, without an event.
+
+        A deferred judgment knows the intent of the draft but not whether staff chose it
+        (ADR-0043). When the model gives the same intent, `run` ranked with the distribution
+        of the model, as for a message without a staff choice; that evidence comes first. The
+        evidence ranked with `intent` as the staff choice always follows, for a draft whose
+        intent staff chose.
+
+        Args:
+            request: The message and `as_of` of the draft, without a staff choice.
+            intent: The intent of the analysis of the draft.
+
+        Returns:
+            One or two candidate evidences, in the order to try them.
+        """
+        distribution = await self._classified(request.message)
+        matches = await self._searched(request.message)
+        model = assess_intent(distribution, None, self.routing)
+        chosen = dataclasses.replace(request, intent_override=intent)
+        staff = self._evidence(
+            chosen, distribution, assess_intent(distribution, intent, self.routing), matches
+        )
+        if model.intent.label != intent:
+            return (staff,)
+        return (self._evidence(request, distribution, model, matches), staff)
+
+    async def _classified(self, message: str) -> IntentDistribution:
+        with self.tracer.step(SpanName.CLASSIFY_INTENT):
+            return await asyncio.to_thread(self.classifier.classify, message)
+
+    async def _searched(self, message: str) -> tuple[DocumentMatch, ...]:
+        with self.tracer.step(SpanName.RETRIEVE_DOCUMENTS):
+            matches = await asyncio.to_thread(self.search.search, message)
+            self.tracer.record_count(SpanCount.CANDIDATE_COUNT, len(matches))
+        return matches
+
+    def _evidence(
+        self,
+        request: SuggestionInput,
+        distribution: IntentDistribution,
+        intent: IntentAssessment,
+        matches: tuple[DocumentMatch, ...],
+    ) -> Evidence:
+        with self.tracer.step(SpanName.FILTER_VALID_DOCUMENTS):
+            validated = assess_validity(matches, request.as_of)
+            self.tracer.record_count(SpanCount.DOCUMENT_COUNT, len(validated))
+        with self.tracer.step(SpanName.RERANK_DOCUMENTS):
+            evidence = rank_evidence(validated, self._ranking(request, distribution, intent))
+            self.tracer.record_count(SpanCount.DOCUMENT_COUNT, len(evidence.documents))
+        return evidence
 
     def _ranking(
         self, request: SuggestionInput, distribution: IntentDistribution, intent: IntentAssessment
