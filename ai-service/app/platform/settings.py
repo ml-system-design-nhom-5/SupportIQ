@@ -91,7 +91,7 @@ class Settings(BaseSettings):
     # The temperature of a draft, which only Gemini 2.5 models take; the value of `main`.
     llm_temperature: Annotated[float, Field(ge=0, le=_MAX_TEMPERATURE)] = 0.1
     # Runtime LLM-as-a-Judge settings within the shared NFR-07 budget.
-    judge_attempt_timeout_ms: Annotated[int, Field(ge=1, le=_MAX_LLM_BUDGET_MS)] = 2_500
+    judge_attempt_timeout_ms: Annotated[int, Field(ge=1, le=_MAX_LLM_BUDGET_MS)] = 4_500
     judge_min_regen_remaining_ms: Annotated[int, Field(ge=1, le=_MAX_LLM_BUDGET_MS)] = 4_000
     judge_critical_score_min: Annotated[float, Field(ge=0.0, le=1.0)] = 0.7
     judge_max_output_tokens: Annotated[int, Field(ge=1)] = 256
