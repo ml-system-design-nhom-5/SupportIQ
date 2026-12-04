@@ -1,4 +1,4 @@
-"""Loaders for Grafana `k6 --summary-export`, `docker stats`, and `ConsoleReport`."""
+"""Loaders for Grafana `k6 --summary-export` and `docker stats`."""
 
 import json
 import math
@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import cast
 
 from supportiq_system_eval.domain import (
-    ConsoleCostReport,
     ContainerMemoryReading,
     DockerMemorySnapshot,
     K6LoadSummary,
@@ -16,7 +15,6 @@ from supportiq_system_eval.domain import (
 from supportiq_system_eval.errors import SystemEvalConfigError, SystemEvalIntegrityError
 
 __all__ = (
-    "load_console_cost_report",
     "load_docker_stats_snapshot",
     "load_k6_summary",
 )
@@ -25,7 +23,6 @@ _MEMORY_PATTERN = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*([A-Za-z]+)\s*$")
 _K6_TOOL = "k6"
 _DOCKER_TOOL = "docker stats"
 _DOCKER_FLAG = "--docker-stats"
-_CONSOLE_TOOL = "ConsoleReport"
 _UNIT_TO_MIB: Mapping[str, float] = {
     "b": 1.0 / (1024.0 * 1024.0),
     "kib": 1.0 / 1024.0,
@@ -101,47 +98,6 @@ def load_docker_stats_snapshot(ndjson_path: Path) -> DockerMemorySnapshot:
         )
     total_mib = sum(reading.used_mib for reading in readings)
     return DockerMemorySnapshot(readings=tuple(readings), total_used_mib=total_mib)
-
-
-def load_console_cost_report(json_path: Path) -> ConsoleCostReport:
-    """Parse recorded LLM cost and workflow metrics from `GET /v1/console/reports`."""
-    raw = _load_json_mapping(json_path, flag_name="--console-report", tool_name=_CONSOLE_TOOL)
-    payload: Mapping[str, object] = raw
-    wrapped_value = raw.get("value")
-    if "llm_cost_micro_usd" not in raw and isinstance(wrapped_value, dict):
-        payload = cast("dict[str, object]", wrapped_value)
-
-    cost_block = _require_mapping(
-        payload.get("llm_cost_micro_usd"), _CONSOLE_TOOL, json_path, "llm_cost_micro_usd"
-    )
-    total_cost = _read_int_field(cost_block, "total", _CONSOLE_TOOL, json_path)
-    llm_calls = _read_int_field(cost_block, "llm_call_count", _CONSOLE_TOOL, json_path)
-    avg_cost = (
-        _read_number(cost_block, "average", _CONSOLE_TOOL, json_path)
-        if llm_calls > 0
-        else (_read_optional_number(cost_block.get("average")) or 0.0)
-    )
-
-    latency_block = _optional_mapping(payload.get("end_to_end_latency"))
-    ticket_count = _read_optional_int(latency_block.get("ticket_count")) or 0
-    e2e_p50 = _read_optional_number(latency_block.get("p50_ms"))
-    e2e_p95 = _read_optional_number(latency_block.get("p95_ms"))
-
-    decisions = _optional_mapping(payload.get("draft_decisions"))
-    closed_block = _optional_mapping(_optional_mapping(payload.get("ticket_counts")).get("closed"))
-    return ConsoleCostReport(
-        ticket_count=ticket_count,
-        llm_call_count=llm_calls,
-        total_cost_micro_usd=total_cost,
-        average_cost_micro_usd=avg_cost,
-        e2e_p50_ms=e2e_p50,
-        e2e_p95_ms=e2e_p95,
-        approve_count=_read_optional_int(decisions.get("approve_count")) or 0,
-        edit_count=_read_optional_int(decisions.get("edit_count")) or 0,
-        reject_count=_read_optional_int(decisions.get("reject_count")) or 0,
-        assisted_closed_count=_read_optional_int(closed_block.get("assisted_count")) or 0,
-        manual_closed_count=_read_optional_int(closed_block.get("manual_count")) or 0,
-    )
 
 
 def _build_container_reading(
@@ -272,12 +228,6 @@ def _require_mapping(
     return cast("dict[str, object]", raw_value)
 
 
-def _optional_mapping(raw_value: object) -> Mapping[str, object]:
-    if isinstance(raw_value, dict):
-        return cast("dict[str, object]", raw_value)
-    return {}
-
-
 def _read_number(
     mapping: Mapping[str, object],
     key: str,
@@ -288,20 +238,6 @@ def _read_number(
     if parsed is None:
         raise SystemEvalIntegrityError.malformed_report(
             tool_name, source_path, f"missing finite number '{key}'"
-        )
-    return parsed
-
-
-def _read_int_field(
-    mapping: Mapping[str, object],
-    key: str,
-    tool_name: str,
-    source_path: Path,
-) -> int:
-    parsed = _read_optional_int(mapping.get(key))
-    if parsed is None:
-        raise SystemEvalIntegrityError.malformed_report(
-            tool_name, source_path, f"missing integer '{key}'"
         )
     return parsed
 

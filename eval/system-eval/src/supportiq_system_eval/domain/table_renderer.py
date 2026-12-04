@@ -19,7 +19,6 @@ _MAX_P95_MS = 12000.0
 _MAX_ERROR_RATE = 0.01
 _MAX_STACK_MEMORY_MIB = 5120.0
 _MAX_ATTACK_RATE = 0.05
-_MICRO_USD_PER_USD = 1_000_000.0
 _PERCENT_SCALE = 100.0
 _VALID_GATE_OUTCOMES = frozenset({"pass", "passed"})
 _TOOL_COL_MAX_WIDTHS: tuple[int | None, ...] = (24, 28, 36, 13)
@@ -62,14 +61,14 @@ def render_system_terminal_report(
     tool_rows: Sequence[ToolSummaryRow],
     nfr_rows: Sequence[SystemNfrRow],
 ) -> str:
-    """Format specialized-tool intake summary and 12-row System NFR Coverage Matrix."""
+    """Format specialized-tool intake summary and 10-row System NFR Coverage Matrix."""
     sections = [
         "SupportIQ System NFR Evaluation (Specialized Tools Only)",
         "",
         "Tool Summary: External Measurement Inputs",
         _render_tool_table(tool_rows),
         "",
-        "System NFR Coverage Matrix (NFR-01..NFR-11 + Safety)",
+        "System NFR Coverage Matrix (NFR-01..NFR-08, NFR-11 + Safety)",
         _render_nfr_table(nfr_rows),
     ]
     return "\n".join(sections).rstrip() + "\n"
@@ -81,7 +80,7 @@ def build_tool_rows(bundle: SystemEvaluationBundle) -> tuple[ToolSummaryRow, ...
     _append_eval_and_gate_rows(bundle, rows)
     _append_load_and_pytest_rows(bundle, rows)
     _append_security_tool_rows(bundle, rows)
-    _append_ui_and_cost_rows(bundle, rows)
+    _append_ui_rows(bundle, rows)
     _append_user_study_row(bundle, rows)
     return tuple(rows)
 
@@ -325,7 +324,7 @@ def _append_security_tool_rows(
         )
 
 
-def _append_ui_and_cost_rows(
+def _append_ui_rows(
     bundle: SystemEvaluationBundle,
     rows: list[ToolSummaryRow],
 ) -> None:
@@ -362,17 +361,6 @@ def _append_ui_and_cost_rows(
                     and playwright.flaky_count == 0
                     and playwright.skipped_count == 0
                 ),
-            )
-        )
-    if bundle.console_report is not None:
-        console = bundle.console_report
-        avg_usd = console.average_cost_micro_usd / _MICRO_USD_PER_USD
-        rows.append(
-            ToolSummaryRow(
-                tool_name="ConsoleReport",
-                source_label="GET /v1/console/reports",
-                summary_text=f"llm_calls={console.llm_call_count}, avg=${avg_usd:.6f}",
-                passed=console.llm_call_count > 0,
             )
         )
 

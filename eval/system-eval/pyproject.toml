@@ -1,7 +1,7 @@
 [project]
 name = "supportiq-system-eval"
 version = "0.1.0"
-description = "Standalone specialized-tool NFR aggregator for SupportIQ system evaluation (NFR-01..NFR-11)."
+description = "Standalone specialized-tool NFR aggregator for SupportIQ system evaluation (NFR-01..NFR-08, NFR-11)."
 readme = "README.md"
 # Pinned to match ../../.python-version (PY-01).
 requires-python = "~=3.14.4"

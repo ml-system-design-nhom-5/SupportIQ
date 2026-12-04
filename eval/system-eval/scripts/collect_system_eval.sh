@@ -3,7 +3,7 @@
 #
 # Runs non-live static/security/unit/Playwright checks by default; pass `--live`
 # against an already-started local stack (e.g. `deploy/local/local-run.sh start`)
-# to measure NFR-08 (max 50 VUs), NFR-10 (~20 real LLM calls), and DB guardrails.
+# to measure NFR-08 (max 50 VUs) and DB guardrails.
 #
 # Never reads `.env`, `.local-run/secrets.env`, or `.local-run/gemini.env` (SEC-01).
 set -euo pipefail
@@ -29,7 +29,6 @@ BASE_URL="${BASE_URL:-http://127.0.0.1:8000}"
 ORIGIN="${ORIGIN:-http://127.0.0.1:5173}"
 CUSTOMER_USER="${CUSTOMER_USER:-customer-1}"
 STAFF_USER="${STAFF_USER:-staff-1}"
-MANAGER_USER="${MANAGER_USER:-manager-1}"
 BASELINE_ITERS="${K6_BASELINE_ITERS:-5}"
 CONCURRENT_ITERS="${K6_CONCURRENT_ITERS:-}"
 PEAK50_ITERS="${K6_PEAK50_ITERS:-50}"
@@ -43,7 +42,7 @@ Options:
   --ml-json <file>        Reuse existing supportiq-benchmark JSON instead of re-running
   --retrieval-json <file> Reuse existing supportiq-retrieval-eval JSON instead of re-running
   --gate-run <file>       Path to gate-run.json (default: pinned release gate-run.json)
-  --live                  Run live stack checks (NFR-08 max 50 VUs, NFR-10 ~20 LLM calls, DB tests)
+  --live                  Run live stack checks (NFR-08 max 50 VUs, bounded LLM calls, DB tests)
   --with-redteam          With --live, also run 5 promptfoo probes (sets concurrent iters=10)
   --aggregate-only        Skip steps [1/9]..[8/9] and aggregate existing files in --out-dir
   -h, --help              Show this help text
@@ -104,7 +103,7 @@ mkdir -p "$OUT_DIR"
 OUT_DIR=$(cd "$OUT_DIR" && pwd)
 
 if [[ "$RUN_LIVE" -eq 1 && "$AGGREGATE_ONLY" -eq 0 ]]; then
-  for required_var in CUSTOMER_PASS STAFF_PASS MANAGER_PASS; do
+  for required_var in CUSTOMER_PASS STAFF_PASS; do
     if [[ -z "${!required_var:-}" ]]; then
       echo "Error: --live requires $required_var in environment variables (SEC-01)." >&2
       exit 2
@@ -164,7 +163,6 @@ if [[ "$AGGREGATE_ONLY" -eq 1 ]]; then
     "$OUT_DIR/k6-peak50.json"
   append_if_nonempty --docker-stats "$OUT_DIR/docker-stats.ndjson"
   append_if_nonempty --redteam-report "$OUT_DIR/promptfoo.json"
-  append_if_nonempty --console-report "$OUT_DIR/console-report.json"
 else
 
 echo "[1/9] ML evaluation (supportiq-benchmark)" >&2
@@ -310,12 +308,6 @@ if [[ "$RUN_LIVE" -eq 1 ]]; then
   fi
 
   MESSAGES_FILE="$REPO_ROOT/data/benchmarks/intent/v2/cases.jsonl"
-  DEFAULT_START_AT=$(
-    uv run --project "$REPO_ROOT/eval/system-eval" python -c \
-      'from datetime import UTC, datetime, timedelta; print((datetime.now(UTC) - timedelta(seconds=10)).strftime("%Y-%m-%dT%H:%M:%SZ"))'
-  )
-  REPORT_START_AT="${REPORT_START_AT:-$DEFAULT_START_AT}"
-  REPORT_END_AT="${REPORT_END_AT:-2030-01-01T00:00:00Z}"
 
   echo "  - k6 baseline (1 VU, $BASELINE_ITERS draftable requests)" >&2
   run_in_dir "$REPO_ROOT" "k6 baseline" k6 run \
@@ -391,37 +383,6 @@ if [[ "$RUN_LIVE" -eq 1 ]]; then
     fi
     [[ -s "$OUT_DIR/promptfoo.json" ]] && ARGS+=(--redteam-report "$OUT_DIR/promptfoo.json")
   fi
-
-  echo "  - Fetching GET /v1/console/reports (NFR-10, window $REPORT_START_AT .. $REPORT_END_AT)" >&2
-  COOKIE_JAR="$OUT_DIR/.manager.cookies"
-  rm -f "$COOKIE_JAR"
-  LOGIN_BODY=$(
-    MANAGER_USER="$MANAGER_USER" MANAGER_PASS="$MANAGER_PASS" \
-      uv run --project "$REPO_ROOT/eval/system-eval" python -c \
-      'import json, os; print(json.dumps({"login_name": os.environ["MANAGER_USER"], "password": os.environ["MANAGER_PASS"]}))'
-  )
-  SIGNIN_STATUS=$(
-    curl -sS -o /dev/null -w "%{http_code}" \
-      -c "$COOKIE_JAR" \
-      -H "Content-Type: application/json" \
-      -H "Origin: $ORIGIN" \
-      -d "$LOGIN_BODY" \
-      "$BASE_URL/v1/sessions" || true
-  )
-  unset LOGIN_BODY
-  if [[ "$SIGNIN_STATUS" == "201" ]]; then
-    if curl -sSf -b "$COOKIE_JAR" \
-      "$BASE_URL/v1/console/reports?start_at=$REPORT_START_AT&end_at=$REPORT_END_AT" \
-      > "$OUT_DIR/console-report.json"; then
-      [[ -s "$OUT_DIR/console-report.json" ]] && ARGS+=(--console-report "$OUT_DIR/console-report.json")
-    else
-      rm -f "$OUT_DIR/console-report.json"
-      echo "  [warn] GET /v1/console/reports failed; skipping ConsoleReport" >&2
-    fi
-  else
-    echo "  [warn] Manager sign-in returned HTTP ${SIGNIN_STATUS:-000}; skipping ConsoleReport" >&2
-  fi
-  rm -f "$COOKIE_JAR"
 else
   echo "[8/9] Skipping live stack checks (pass --live when stack is running)" >&2
 fi

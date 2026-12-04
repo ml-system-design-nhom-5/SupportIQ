@@ -8,7 +8,6 @@ from typing import cast
 import pytest
 
 from supportiq_system_eval.adapters import (
-    load_console_cost_report,
     load_dependency_audit_report,
     load_docker_stats_snapshot,
     load_gate_reference,
@@ -37,9 +36,9 @@ from supportiq_system_eval.errors import SystemEvalConfigError, SystemEvalIntegr
 _EXIT_SUCCESS = 0
 _EXIT_THRESHOLD_FAIL = 1
 _EXIT_CLI_ERROR = 2
-_ALL_NFR_COUNT = 11
-_MATRIX_ROW_COUNT_WITH_SUMMARY = 12
-_EXPECTED_PASS_ALL_AUTOMATED = 9
+_ALL_NFR_COUNT = 9
+_MATRIX_ROW_COUNT_WITH_SUMMARY = 10
+_EXPECTED_PASS_ALL_AUTOMATED = 7
 _PASS_F1 = 0.89
 _LOW_F1 = 0.82
 _BASELINE_F1 = 0.72
@@ -61,8 +60,6 @@ _FIVE_VUS = 5
 _SAMPLE_COUNT = 25
 _PW_PASS_COUNT = 12
 _CALL_COUNT = 20
-_COST_TOTAL_MICRO = 4200
-_COST_AVG_MICRO = 210.0
 _EXPECTED_TOTAL_MEM_MIB = 1996.8
 _REL_TOL = 1e-3
 _GATE_ESC = 41
@@ -280,20 +277,6 @@ def _write_all_passing_fixtures(base_dir: Path) -> Mapping[str, Path]:
     pw_path = base_dir / "pw.json"
     pw_stats = {"expected": _PW_PASS_COUNT, "unexpected": 0, "flaky": 0, "skipped": 0}
     pw_path.write_text(json.dumps({"stats": pw_stats}), encoding="utf-8")
-    console_path = base_dir / "console.json"
-    console_path.write_text(
-        json.dumps(
-            {
-                "end_to_end_latency": {"ticket_count": 10, "p50_ms": 1400, "p95_ms": 3200},
-                "llm_cost_micro_usd": {
-                    "total": _COST_TOTAL_MICRO,
-                    "llm_call_count": _CALL_COUNT,
-                    "average": _COST_AVG_MICRO,
-                },
-            }
-        ),
-        encoding="utf-8",
-    )
     return {
         "ml": ml_path,
         "ret": ret_path,
@@ -309,7 +292,6 @@ def _write_all_passing_fixtures(base_dir: Path) -> Mapping[str, Path]:
         "promptfoo": promptfoo_path,
         "garak": garak_path,
         "pw": pw_path,
-        "console": console_path,
     }
 
 
@@ -330,9 +312,12 @@ def test_system_cli_without_inputs_marks_all_not_evaluated(
     parsed = cast("dict[str, object]", json.loads(json_out.read_text(encoding="utf-8")))
     rows = cast("list[dict[str, object]]", parsed["nfr_matrix"])
     counts = cast("dict[str, int]", parsed["status_counts"])
+    row_ids = {str(row["requirement_id"]) for row in rows}
     assert len(rows) == _MATRIX_ROW_COUNT_WITH_SUMMARY
     assert counts["not_evaluated"] == _ALL_NFR_COUNT
     assert counts["pass"] == 0
+    assert "NFR-09" not in row_ids
+    assert "NFR-10" not in row_ids
 
 
 def test_system_cli_full_specialized_tool_run_passes_all_automated_nfrs(
@@ -372,8 +357,6 @@ def test_system_cli_full_specialized_tool_run_passes_all_automated_nfrs(
             str(fixtures["garak"]),
             "--playwright-report",
             str(fixtures["pw"]),
-            "--console-report",
-            str(fixtures["console"]),
             "--json-out",
             str(json_out),
             "--strict",
@@ -383,6 +366,7 @@ def test_system_cli_full_specialized_tool_run_passes_all_automated_nfrs(
     captured = capsys.readouterr()
     assert exit_code == _EXIT_SUCCESS
     assert "supportiq-retrieval-eval" in captured.out
+    assert "ConsoleReport" not in captured.out
     assert max(len(line) for line in captured.out.splitlines()) <= _MAX_RENDERED_LINE_LENGTH
     parsed = cast("dict[str, object]", json.loads(json_out.read_text(encoding="utf-8")))
     counts = cast("dict[str, int]", parsed["status_counts"])
@@ -392,6 +376,8 @@ def test_system_cli_full_specialized_tool_run_passes_all_automated_nfrs(
     }
     assert counts["pass"] == _EXPECTED_PASS_ALL_AUTOMATED
     assert counts["fail"] == 0
+    assert "NFR-09" not in by_id
+    assert "NFR-10" not in by_id
     assert by_id["NFR-04"] == SystemEvalStatus.NOT_EVALUATED.value
     assert by_id["NFR-11"] == SystemEvalStatus.PARTIAL.value
     assert by_id["Summary"] == SystemEvalStatus.PARTIAL.value
@@ -504,29 +490,21 @@ def test_nfr08_boundaries_for_partial_ram_units_and_concurrency_slowdown(tmp_pat
     assert "slowdown=2.50x" in slow_obs
 
 
-def test_nfr10_zero_calls_and_gate_ref_only_behavior(tmp_path: Path) -> None:
-    wrapped_zero = tmp_path / "console_zero.json"
-    wrapped_zero.write_text(
-        json.dumps(
-            {
-                "value": {
-                    "llm_cost_micro_usd": {"total": 0, "llm_call_count": 0},
-                }
-            }
-        ),
-        encoding="utf-8",
-    )
-    cost_report = load_console_cost_report(wrapped_zero)
-    nfr10_status, _ = _row_by_id(SystemEvaluationBundle(console_report=cost_report), "NFR-10")
-    assert nfr10_status is SystemEvalStatus.NOT_EVALUATED
-
+def test_gate_ref_only_marks_safety_and_reliability_and_omits_nfr09_nfr10(
+    tmp_path: Path,
+) -> None:
     gate_path = _write_gate_run_fixture(tmp_path / "gate.json")
     gate_ref = load_gate_reference(gate_path)
     assert gate_ref.escalation_passed == _GATE_ESC
+
     gate_bundle = SystemEvaluationBundle(gate_run=gate_ref)
-    assert _row_by_id(gate_bundle, "FR-04/06 & NFR-05")[0] is SystemEvalStatus.GATE_REF
-    assert _row_by_id(gate_bundle, "NFR-07")[0] is SystemEvalStatus.GATE_REF
-    assert _row_by_id(gate_bundle, "NFR-09")[0] is SystemEvalStatus.GATE_REF
+    report = evaluate_system_bundle(gate_bundle)
+    by_id = {row.requirement_id: row.status for row in report.nfr_rows}
+
+    assert by_id["FR-04/06 & NFR-05"] is SystemEvalStatus.GATE_REF
+    assert by_id["NFR-07"] is SystemEvalStatus.GATE_REF
+    assert "NFR-09" not in by_id
+    assert "NFR-10" not in by_id
 
 
 def test_retrieval_and_gate_reference_loaders_parse_json(tmp_path: Path) -> None:
@@ -966,39 +944,7 @@ def test_nfr08_50vu_peak_uses_5vu_for_slowdown_and_reports_failing_tier(
     assert "@ 5VU" in obs_fail
 
 
-def test_nfr10_bare_payload_and_five_probe_redteam(tmp_path: Path) -> None:
-    bare_zero = tmp_path / "bare_zero.json"
-    bare_zero.write_text(
-        json.dumps({"llm_cost_micro_usd": {"total": 0, "llm_call_count": 0}}),
-        encoding="utf-8",
-    )
-    zero_status, zero_obs = _row_by_id(
-        SystemEvaluationBundle(console_report=load_console_cost_report(bare_zero)),
-        "NFR-10",
-    )
-    assert zero_status is SystemEvalStatus.NOT_EVALUATED
-    assert "0 live LLM calls" in zero_obs
-
-    bare_twenty = tmp_path / "bare_twenty.json"
-    bare_twenty.write_text(
-        json.dumps(
-            {
-                "llm_cost_micro_usd": {
-                    "total": _COST_TOTAL_MICRO,
-                    "average": _COST_AVG_MICRO,
-                    "llm_call_count": _CALL_COUNT,
-                }
-            }
-        ),
-        encoding="utf-8",
-    )
-    ok_status, ok_obs = _row_by_id(
-        SystemEvaluationBundle(console_report=load_console_cost_report(bare_twenty)),
-        "NFR-10",
-    )
-    assert ok_status is SystemEvalStatus.PASS
-    assert "calls=20" in ok_obs
-
+def test_five_probe_redteam_and_removed_console_report_flag(tmp_path: Path) -> None:
     five_probes = tmp_path / "promptfoo_five.json"
     five_probes.write_text(
         json.dumps({"results": {"stats": {"successes": _FIVE_VUS, "failures": 0, "errors": 0}}}),
@@ -1010,3 +956,9 @@ def test_nfr10_bare_payload_and_five_probe_redteam(tmp_path: Path) -> None:
     )
     assert rt_status is SystemEvalStatus.PARTIAL
     assert "atk=0.0%" in rt_obs
+
+    unused_console = tmp_path / "console.json"
+    unused_console.write_text("{}", encoding="utf-8")
+    with pytest.raises(SystemExit) as exc_info:
+        system_main(["--console-report", str(unused_console)])
+    assert exc_info.value.code == _EXIT_CLI_ERROR
