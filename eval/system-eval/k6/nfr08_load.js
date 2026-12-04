@@ -4,7 +4,7 @@ import http from "k6/http";
 import { Rate, Trend } from "k6/metrics";
 
 /**
- * NFR-08 & NFR-10 End-to-End Load & Capacity Script for SupportIQ (Grafana k6).
+ * NFR-08 End-to-End Load & Capacity Script for SupportIQ (Grafana k6).
  *
  * Measures true NFR-08 latency (from POST /v1/shop/tickets until the draft part
  * of the suggestion in GET /v1/console/tickets/{id} leaves `pending`).
