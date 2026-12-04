@@ -99,15 +99,14 @@ class ScriptedJudge:
     def __init__(self, outcomes: list[JudgeVerdict | Exception]) -> None:
         self._outcomes = list(outcomes)
         self.requests: list[JudgeRequest] = []
-        self.timeouts_seconds: list[float] = []
 
     @property
     def model_name(self) -> str:
         return "gemini-fake-judge"
 
     def evaluate(self, request: JudgeRequest, timeout_seconds: float) -> JudgeVerdict:
+        del timeout_seconds
         self.requests.append(request)
-        self.timeouts_seconds.append(timeout_seconds)
         item = self._outcomes.pop(0)
         if isinstance(item, Exception):
             raise item
@@ -148,30 +147,6 @@ def verdict(
     )
 
 
-def judged_ports(
-    writer: DraftWriter, judge: ScriptedJudge, dist: IntentDistribution | None = None
-) -> PipelinePorts:
-    return PipelinePorts(
-        classifier=FakeClassifier(dist or distribution((TRACK_ORDER, 0.9), (REFUND_INTENT, 0.05))),
-        search=FakeSearch(),
-        writer=writer,
-        count_tokens=lambda text: len(text.split()),
-        judge=judge,
-    )
-
-
-def judged_values(*, is_judge_deferral_enabled: bool = False) -> PipelineValues:
-    return PipelineValues(
-        routing=ROUTING,
-        mapping=MAPPING,
-        top_k_documents=3,
-        token_budget_tokens=1_500,
-        uncited_segment_max_chars=120,
-        prices=PRICES,
-        is_judge_deferral_enabled=is_judge_deferral_enabled,
-    )
-
-
 def judged_pipeline(
     writer: DraftWriter,
     judge: ScriptedJudge,
@@ -180,11 +155,25 @@ def judged_pipeline(
     clock: SteppingClock | None = None,
     events: RecordingEventRecorder | None = None,
     tracer: RecordingStepTracer | None = None,
-    is_judge_deferral_enabled: bool = False,
 ) -> ReleasePipeline:
     return ReleasePipeline(
-        judged_ports(writer, judge, dist),
-        judged_values(is_judge_deferral_enabled=is_judge_deferral_enabled),
+        PipelinePorts(
+            classifier=FakeClassifier(
+                dist or distribution((TRACK_ORDER, 0.9), (REFUND_INTENT, 0.05))
+            ),
+            search=FakeSearch(),
+            writer=writer,
+            count_tokens=lambda text: len(text.split()),
+            judge=judge,
+        ),
+        PipelineValues(
+            routing=ROUTING,
+            mapping=MAPPING,
+            top_k_documents=3,
+            token_budget_tokens=1_500,
+            uncited_segment_max_chars=120,
+            prices=PRICES,
+        ),
         events or RecordingEventRecorder(),
         clock or SteppingClock(),
         tracer=tracer or RecordingStepTracer(),

@@ -9,11 +9,8 @@ from hypothesis import strategies as st
 from app.accounts import ForbiddenRoleError, SupportRole
 from app.suggestions import (
     AiReasonCode,
-    DraftJudgment,
     InvalidTicketStateError,
-    JudgmentStatus,
     NoDraftStatus,
-    Suggestion,
     SuggestionId,
     SuggestionPendingError,
     SuggestionSupersededError,
@@ -41,7 +38,6 @@ from app.tickets import (
     derive_decision,
     validate_reply_body,
 )
-from tests.unit.platform.fakes import FAKE_CLOCK_START
 from tests.unit.suggestions.builders import (
     PREDICTED_INTENT,
     SUGGESTION_ID,
@@ -242,69 +238,6 @@ def test_a_warning_of_the_analysis_inside_the_draft_response_is_not_the_one_show
             suggestion,
             ai_draft_reply(acknowledged_warning_ids=frozenset({"draft-w1"})),
         )
-
-
-def _with_judgment(status: JudgmentStatus) -> Suggestion:
-    # A ready suggestion whose draft has a deferred judgment of a status (ADR-0045).
-    return replace(
-        build_suggestion(analysis=build_analysis(warning_ids=("w1",)), draft=build_draft_ready()),
-        judgment=DraftJudgment(
-            status=status,
-            staff_note=None,
-            created_at=FAKE_CLOCK_START,
-            completed_at=None if status is JudgmentStatus.PENDING else FAKE_CLOCK_START,
-            sent_before_verdict_at=None,
-        ),
-    )
-
-
-@pytest.mark.parametrize(
-    ("status", "warning_id"),
-    [
-        (JudgmentStatus.PENDING, "judgment-pending"),
-        (JudgmentStatus.FAIL, "judgment-fail"),
-        (JudgmentStatus.FLAG, "judgment-flag"),
-        (JudgmentStatus.INSUFFICIENT, "judgment-insufficient"),
-        (JudgmentStatus.UNAVAILABLE, "judgment-unavailable"),
-    ],
-)
-def test_the_warning_of_a_deferred_judgment_must_be_acknowledged(
-    status: JudgmentStatus, warning_id: str
-) -> None:
-    suggestion = _with_judgment(status)
-
-    with pytest.raises(WarningsNotAcknowledgedError):
-        validate_reply_body(
-            build_ticket(), suggestion, ai_draft_reply(acknowledged_warning_ids=frozenset({"w1"}))
-        )
-    validate_reply_body(
-        build_ticket(),
-        suggestion,
-        ai_draft_reply(acknowledged_warning_ids=frozenset({"w1", warning_id})),
-    )
-
-
-def test_an_acknowledged_pending_warning_never_covers_a_verdict_that_arrived_since() -> None:
-    suggestion = _with_judgment(JudgmentStatus.FAIL)
-
-    with pytest.raises(WarningsNotAcknowledgedError):
-        validate_reply_body(
-            build_ticket(),
-            suggestion,
-            ai_draft_reply(acknowledged_warning_ids=frozenset({"w1", "judgment-pending"})),
-        )
-
-
-def test_a_passed_judgment_adds_no_warning() -> None:
-    validate_reply_body(
-        build_ticket(),
-        _with_judgment(JudgmentStatus.PASS),
-        ai_draft_reply(acknowledged_warning_ids=frozenset({"w1"})),
-    )
-
-
-def test_a_pending_judgment_is_no_pending_part() -> None:
-    check_reply_allowed(build_ticket(), _with_judgment(JudgmentStatus.PENDING), STAFF)
 
 
 def test_other_needs_a_note() -> None:

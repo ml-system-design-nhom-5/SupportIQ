@@ -36,8 +36,6 @@ APP_URL = TEST_APP_URL
 SEED_PASSWORD = "seed-test-password"
 IDLE_TIMEOUT_MS = 60_000
 DRAFT_TIMEOUT_MS = 11_000
-# Longer than the draft timeout, so only the judgment timeout decides the lease.
-JUDGMENT_TIMEOUT_MS = 20_000
 build_settings = build_test_settings
 
 
@@ -72,7 +70,6 @@ build_settings = build_test_settings
         ("ai_service_analysis_timeout_ms", 3_000),
         ("ai_service_draft_timeout_ms", 11_000),
         ("ai_service_read_timeout_ms", 3_000),
-        ("ai_service_judgment_timeout_ms", 10_000),
         ("suggestion_workers_per_replica", 5),
         ("suggestion_job_lease_ms", 15_000),
         ("suggestion_job_max_attempts", 3),
@@ -287,27 +284,3 @@ def test_malformed_origins_of_the_environment_name_their_setting(
         Settings.model_validate({})
 
     assert invalid_setting_names(caught.value) == ("allowed_origins",)
-
-
-@pytest.mark.parametrize("lease_ms", [JUDGMENT_TIMEOUT_MS, JUDGMENT_TIMEOUT_MS - 1])
-def test_settings_refuse_a_lease_that_is_not_longer_than_the_judgment_timeout(
-    lease_ms: int,
-) -> None:
-    names = names_of_invalid_settings(
-        **REQUIRED_VALUES,
-        suggestion_job_lease_ms=lease_ms,
-        ai_service_draft_timeout_ms=DRAFT_TIMEOUT_MS,
-        ai_service_judgment_timeout_ms=JUDGMENT_TIMEOUT_MS,
-    )
-
-    assert names == ("suggestion_job_lease_ms",)
-
-
-def test_settings_accept_a_lease_one_millisecond_longer_than_the_judgment_timeout() -> None:
-    settings = build_settings(
-        suggestion_job_lease_ms=JUDGMENT_TIMEOUT_MS + 1,
-        ai_service_draft_timeout_ms=DRAFT_TIMEOUT_MS,
-        ai_service_judgment_timeout_ms=JUDGMENT_TIMEOUT_MS,
-    )
-
-    assert settings.suggestion_job_lease_ms == JUDGMENT_TIMEOUT_MS + 1

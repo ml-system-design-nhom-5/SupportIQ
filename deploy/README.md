@@ -155,18 +155,12 @@ The app `supportiq-ai` of the trial stays until the whole flow works on `support
    - in AI Studio, the Projects page shows a paid tier (Tier 1, Tier 2, or Tier 3), not Free, in the column "Billing Tier" for the key's project; or the API keys page shows "Paid" under "Plan";
    - a project on the Free tier gets billing through the button "Set up billing" in that column;
    - record "paid tier checked" with the date in [Runs by hand](#runs-by-hand), step 5. Never record the key or a part of it.
-
-   Create a second key, the key of the runtime judge, the same way, in **another** Google Cloud project with an active billing account. Gemini counts its rate limits per project, not per key, so a second key in the same project shares the limit of the drafts ([ADR-0044](../docs/decisions/0044-a-gemini-api-key-of-its-own-for-the-runtime-judge.md)). `ai-service` refuses to start when the two keys are equal.
-4. **Modal Secret.** Create the Secret `supportiq-ai-service` with the three keys `GEMINI_API_KEY`, `JUDGE_GEMINI_API_KEY`, and `SERVICE_TOKEN`. The app reads only this Secret and requires every key; it never sets a value, a default, or a stand-in. The same Secret also takes three optional keys of the telemetry export, `TELEMETRY_EXPORTER`, `OTLP_ENDPOINT`, and `OTLP_AUTHORIZATION_HEADER`, which are added only when the export of `ai-service` is turned on ([Setup order](#setup-order), step 9.8); without them `ai-service` exports nothing. Choose one of two ways. Neither writes a value to a file or to the shell history.
+4. **Modal Secret.** Create the Secret `supportiq-ai-service` with the two keys `GEMINI_API_KEY` and `SERVICE_TOKEN`. The app reads only this Secret and requires both keys; it never sets a value, a default, or a stand-in. The same Secret also takes three optional keys of the telemetry export, `TELEMETRY_EXPORTER`, `OTLP_ENDPOINT`, and `OTLP_AUTHORIZATION_HEADER`, which are added only when the export of `ai-service` is turned on ([Setup order](#setup-order), step 9.8); without them `ai-service` exports nothing. Choose one of two ways. Neither writes a value to a file or to the shell history.
    - **In the Modal dashboard** ([Modal: Secrets](https://modal.com/docs/guide/secrets)). Paste each value into its field. Make the service token with `openssl rand -hex 32 | pbcopy`, which copies it without showing it on macOS; on Linux, pipe it into `xclip -selection clipboard` instead.
-   - **With the command line**, in `ai-service/`. The shell expands the values, so the history holds only their names. While `modal secret create` runs, its arguments hold the values, so `ps` on that machine shows them for that time.
+   - **With the command line**, in `ai-service/`. The shell expands both values, so the history holds only their names. While `modal secret create` runs, its arguments hold the values, so `ps` on that machine shows them for that time.
 
      ```bash
      read -rs GEMINI_API_KEY
-     ```
-
-     ```bash
-     read -rs JUDGE_GEMINI_API_KEY
      ```
 
      ```bash
@@ -174,13 +168,13 @@ The app `supportiq-ai` of the trial stays until the whole flow works on `support
      ```
 
      ```bash
-     uv run --locked --group deploy modal secret create supportiq-ai-service GEMINI_API_KEY="$GEMINI_API_KEY" JUDGE_GEMINI_API_KEY="$JUDGE_GEMINI_API_KEY" SERVICE_TOKEN="$SERVICE_TOKEN"
+     uv run --locked --group deploy modal secret create supportiq-ai-service GEMINI_API_KEY="$GEMINI_API_KEY" SERVICE_TOKEN="$SERVICE_TOKEN"
      ```
 
      Copy the service token for Render with `printf '%s' "$SERVICE_TOKEN" | pbcopy` on macOS, or into `xclip -selection clipboard` on Linux, then:
 
      ```bash
-     unset GEMINI_API_KEY JUDGE_GEMINI_API_KEY SERVICE_TOKEN
+     unset GEMINI_API_KEY SERVICE_TOKEN
      ```
 
 5. **Render.** Paste the same service token into the Render setting `AI_SERVICE_TOKEN` ([Render settings](#render-settings)). On the first setup, the Render service does not exist yet: keep the token for [Setup order](#setup-order), step 4.

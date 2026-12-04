@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SupportIQ backend API
-  version: 1.7.0
+  version: 1.6.0
   description: |
     The contract between `frontend` and `backend` for sign-in, the read-only shop, the review
     console of staff and managers, and the admin area. Version 1.0.1 holds the operations of
@@ -20,11 +20,7 @@ info:
     `getSuggestionDeveloperDetails` of the
     [developer observability design](../docs/design/developer-observability.md). Version
     1.6.0 adds `createShopTicketRating` and the reply ratings of the report, from the
-    [reply ratings design](../docs/design/reply-ratings.md) (ADR-0041). Version 1.7.0 adds the
-    deferred judgment of a draft of
-    [ADR-0045](../docs/decisions/0045-deferred-runtime-judge.md): `judgment` on a ready draft,
-    `judgment_status` on a progress event, the reason codes `judge_pending` and
-    `judge_unavailable`, and the judgment of the draft of a reply or a proposal.
+    [reply ratings design](../docs/design/reply-ratings.md) (ADR-0041).
 
     ## Responsibility
 
@@ -770,10 +766,6 @@ paths:
               examples:
                 draft-ready:
                   $ref: ./examples/getConsoleTicket/draft-ready.json
-                judgment-pending:
-                  $ref: ./examples/getConsoleTicket/judgment-pending.json
-                judgment-failed:
-                  $ref: ./examples/getConsoleTicket/judgment-failed.json
                 suggestion-pending:
                   $ref: ./examples/getConsoleTicket/suggestion-pending.json
                 abstained-low-confidence:
@@ -958,8 +950,6 @@ paths:
                   $ref: ./examples/getSuggestionDeveloperDetails/ready.json
                 regenerated:
                   $ref: ./examples/getSuggestionDeveloperDetails/regenerated.json
-                judged-later:
-                  $ref: ./examples/getSuggestionDeveloperDetails/judged-later.json
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -978,23 +968,21 @@ paths:
       summary: Follow the progress of the current suggestion
       description: >-
         Streams the progress of the current suggestion of an `open` ticket in `assisted` mode
-        as server-sent events while one of its parts or the deferred judgment of its draft is
-        `pending` (ADR-0022, ADR-0045). Roles: `staff` and `manager`. Like every read, it has
-        no `Origin` check, because a same-origin `EventSource` sends no `Origin` header. A
-        ticket that is not `open`, a ticket in `manual` mode, and a ticket whose current
-        suggestion has no `pending` part and no `pending` judgment get `204`, which stops
-        `EventSource`. The stream first sends `retry: 3000` and the current state, then one
-        event whenever the current suggestion, the status of one of its parts, or the status of
-        the judgment changes. Each event is named `suggestion`, and its `data` is a
-        `SuggestionProgressEvent`: the suggestion ID, the two part statuses, and the status of a
-        deferred judgment, all Internal. An event holds no text; after each one, the console
-        reloads the workspace with `getConsoleTicket`. When nothing was sent for 15 s, the
-        stream sends the comment `: ping`. The stream ends right after the event that shows no
-        `pending` part and no `pending` judgment, when the ticket leaves `open`, after at most
-        `suggestion_events_max_ms` (600 000 by default), and when the replica shuts down.
-        `EventSource` then reconnects and gets `204` once nothing is `pending`.
-        `Last-Event-ID` is ignored, because each connection starts with the current state.
-        Consumers map an unknown status as `getConsoleTicket` does (CON-22).
+        as server-sent events while one of its parts is `pending` (ADR-0022). Roles: `staff`
+        and `manager`. Like every read, it has no `Origin` check, because a same-origin
+        `EventSource` sends no `Origin` header. A ticket that is not `open`, a ticket in
+        `manual` mode, and a ticket whose current suggestion has no `pending` part get `204`,
+        which stops `EventSource`. The stream first sends `retry: 3000` and the current state,
+        then one event whenever the current suggestion or the status of one of its parts
+        changes. Each event is named `suggestion`, and its `data` is a
+        `SuggestionProgressEvent`: the suggestion ID and the two part statuses, all Internal.
+        An event holds no text; after each one, the console reloads the workspace with
+        `getConsoleTicket`. When nothing was sent for 15 s, the stream sends the comment
+        `: ping`. The stream ends right after the event that shows no `pending` part, when the
+        ticket leaves `open`, after at most `suggestion_events_max_ms` (600 000 by default),
+        and when the replica shuts down. `EventSource` then reconnects and gets `204` once no
+        part is `pending`. `Last-Event-ID` is ignored, because each connection starts with the
+        current state. Consumers map an unknown status as `getConsoleTicket` does (CON-22).
       security:
         - sessionCookie: []
       x-supportiq-roles:
@@ -1006,7 +994,7 @@ paths:
       responses:
         '200':
           description: >-
-            The stream of `suggestion` events, until no part and no judgment is `pending`.
+            The stream of `suggestion` events, until no part is `pending`.
           content:
             text/event-stream:
               schema:
@@ -1038,12 +1026,10 @@ paths:
               examples:
                 draft-ready:
                   $ref: ./examples/getSuggestionEvents/draft-ready.json
-                judgment-pending:
-                  $ref: ./examples/getSuggestionEvents/judgment-pending.json
         '204':
           description: >-
-            Nothing to follow: the ticket is not `open`, is in `manual` mode, or no part and no
-            judgment of its current suggestion is `pending`.
+            Nothing to follow: the ticket is not `open`, is in `manual` mode, or no part of its
+            current suggestion is `pending`.
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -1068,9 +1054,7 @@ paths:
         `Idempotency-Key`; the ticket is `open` (`409 invalid-ticket-state`); no part of the
         current suggestion is `pending` (`409 suggestion-pending`); a `suggestion_id` names the
         current suggestion (`409 suggestion-superseded`); then the body rules of the basis
-        (`422`). A `pending` judgment of the draft is no `pending` part: a proposal based on
-        the draft acknowledges its warning `judge_pending` instead (ADR-0045). A retry with the
-        same `Idempotency-Key` and body returns the original `201`.
+        (`422`). A retry with the same `Idempotency-Key` and body returns the original `201`.
       security:
         - sessionCookie: []
       x-supportiq-roles:
@@ -1131,10 +1115,7 @@ paths:
         (`409 suggestion-superseded`); then the body rules of the basis (`422`). A body that
         contains a placeholder is refused, so no placeholder reaches a customer (SEC-38). The
         reply is sent at most once: a retry with the same `Idempotency-Key` and body returns the
-        original `201` (ERR-16). A `pending` judgment of the draft is no `pending` part: a
-        reply based on the draft acknowledges its warning `judge_pending` instead, and is
-        recorded as sent before the verdict (ADR-0045). `frontend` never retries this operation
-        automatically (TS-29).
+        original `201` (ERR-16). `frontend` never retries this operation automatically (TS-29).
       security:
         - sessionCookie: []
       x-supportiq-roles:
@@ -2211,8 +2192,8 @@ components:
         `invalid-request`: the request fails validation against this contract, as for
         `InvalidRequest`, or it breaks a rule of its basis: the basis is not valid for the
         ticket (for example `no_ai_draft` while the current draft is `draft_ready`, or
-        `reply_proposal` with another proposal), a warning of the suggestion, the warning of
-        its judgment included, is not acknowledged, a required reason code or note is missing, or the body contains a
+        `reply_proposal` with another proposal), a warning of the suggestion is not
+        acknowledged, a required reason code or note is missing, or the body contains a
         placeholder (SEC-38). Nothing changed.
       content:
         application/problem+json:
@@ -3487,12 +3468,6 @@ components:
           $ref: '#/components/schemas/DraftStatus'
           description: >-
             The status of the draft part. Data class: Internal.
-        judgment_status:
-          $ref: '#/components/schemas/DraftJudgmentStatus'
-          description: >-
-            The status of the deferred judgment of a ready draft, as `judgment.status` of
-            `ReadyDraftPart`. Absent when the draft has no deferred judgment (ADR-0045). Data
-            class: Internal.
     SuggestionView:
       description: >-
         One run of the AI for a ticket, as `backend` recorded it, with the pseudonyms of its AI
@@ -3905,62 +3880,6 @@ components:
           $ref: '#/components/schemas/StepLatencies'
           description: >-
             The time that `ai-service` spent on the draft call. Data class: Internal.
-        judgment:
-          $ref: '#/components/schemas/DraftJudgmentView'
-          description: >-
-            The deferred judgment of the draft. Absent when the runtime judge evaluated the
-            draft before it was stored, as before version 1.7.0 (ADR-0045). Data class:
-            Confidential.
-    DraftJudgmentStatus:
-      description: >-
-        The status of the deferred judgment of a draft (ADR-0045).
-        `pending`: the AI judge has not checked the draft yet.
-        `pass`: the judge accepted the draft.
-        `flag`: the judge flagged issues for staff attention.
-        `fail`: the judge rejected the draft.
-        `insufficient`: the judge found the evidence insufficient for a verdict.
-        `unavailable`: no verdict could be obtained, so the draft stays unchecked.
-        Consumers map an unknown value to `pending` (CON-22). Data class: Internal.
-      type: string
-      enum:
-        - pending
-        - pass
-        - flag
-        - fail
-        - insufficient
-        - unavailable
-    DraftJudgmentView:
-      description: >-
-        The deferred judgment of a ready draft. Every status except `pass` carries a warning
-        that a reply or a proposal based on the draft acknowledges in
-        `acknowledged_warning_ids`, like the warnings of the analysis: `judge_pending` while the
-        judgment is `pending`, then `judge_flagged`, `judge_rejected`, `missing_information`, or
-        `judge_unavailable`. Each status has its own `warning_id`, so an acknowledgement of the
-        `pending` warning never covers a verdict that arrived since. Data class: Confidential.
-      type: object
-      required:
-        - status
-      properties:
-        status:
-          $ref: '#/components/schemas/DraftJudgmentStatus'
-          description: >-
-            The status of the judgment. Data class: Internal.
-        warning:
-          $ref: '#/components/schemas/Warning'
-          description: >-
-            The warning to acknowledge. Absent exactly when `status` is `pass`. Data class:
-            Internal.
-        staff_note:
-          description: >-
-            AI-written text for staff only about the issues that the judge found, with
-            pseudonyms restored. It is never sent to a customer. Absent when the judge added
-            none. Data class: Confidential.
-          type: string
-          minLength: 1
-        completed_at:
-          $ref: '#/components/schemas/Timestamp'
-          description: >-
-            When the judgment ended. Absent while it is `pending`. Data class: Internal.
     NoDraftPart:
       description: >-
         A draft outcome without a draft: `abstained`, `escalation_recommended`, or
@@ -4202,11 +4121,6 @@ components:
           $ref: '#/components/schemas/Timestamp'
           description: >-
             When it was submitted. Data class: Internal.
-        draft_judgment:
-          $ref: '#/components/schemas/SentDraftJudgment'
-          description: >-
-            The deferred judgment of the draft that the proposal is based on. Absent when the
-            draft had none. Data class: Internal.
     EscalationView:
       description: >-
         The escalation of a ticket to the manager queue. Data class: Confidential.
@@ -4293,36 +4207,6 @@ components:
           $ref: '#/components/schemas/Timestamp'
           description: >-
             When it was sent. Data class: Internal.
-        draft_judgment:
-          $ref: '#/components/schemas/SentDraftJudgment'
-          description: >-
-            The deferred judgment of the draft that the reply is based on. Absent when the
-            draft had none. Data class: Internal.
-    SentDraftJudgment:
-      description: >-
-        The deferred judgment of the draft of a reply or a proposal (ADR-0045). A reply or a
-        proposal that was sent before the verdict and whose judgment then ended with another
-        status than `pass` needs review. Data class: Internal.
-      type: object
-      required:
-        - status
-        - is_sent_before_verdict
-        - is_review_needed
-      properties:
-        status:
-          $ref: '#/components/schemas/DraftJudgmentStatus'
-          description: >-
-            The current status of the judgment. Data class: Internal.
-        is_sent_before_verdict:
-          description: >-
-            Whether staff sent or proposed the draft while its judgment was `pending`, after
-            acknowledging `judge_pending`. Data class: Internal.
-          type: boolean
-        is_review_needed:
-          description: >-
-            Whether `is_sent_before_verdict` holds and the judgment ended with another status than
-            `pass`. Data class: Internal.
-          type: boolean
     CreateSuggestionRequest:
       description: >-
         An intent correction, or a retry when `intent_override` is absent. Data class: Internal.
@@ -4395,9 +4279,8 @@ components:
           minLength: 1
         acknowledged_warning_ids:
           description: >-
-            The `warning_id` of every warning of that suggestion, the warning of the judgment of
-            its draft included, without repeats; empty when it has none. A missing or unknown ID
-            returns `422`. Data class: Internal.
+            The `warning_id` of every warning of that suggestion, without repeats; empty when it
+            has none. A missing or unknown ID returns `422`. Data class: Internal.
           type: array
           maxItems: 10
           uniqueItems: true
@@ -5050,10 +4933,8 @@ components:
         evaluation:
           $ref: '#/components/schemas/JudgeEvaluation'
           description: >-
-            The evaluation of the runtime judge. For a draft whose judgment was deferred
-            (ADR-0045), the evaluation of that judgment once its verdict is final. Absent when
-            the judge did not run or its call failed, while a deferred judgment is pending, and
-            when `has_defect` is true. Data class: Confidential.
+            The evaluation of the runtime judge. Absent when the judge did not run or its call
+            failed, and when `has_defect` is true. Data class: Confidential.
         pipeline_trace:
           $ref: '#/components/schemas/PipelineTrace'
           description: >-

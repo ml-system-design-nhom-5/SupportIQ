@@ -44,7 +44,7 @@ flowchart LR
 `local-run.sh` creates `.local-run/` secrets, builds images, migrates PostgreSQL 17, downloads the pinned AI release when enabled, and seeds simulated demo data on first start:
 
 ```bash
-# With AI (reads GEMINI_API_KEY and JUDGE_GEMINI_API_KEY env vars, or prompts once into .local-run/gemini.env)
+# With AI (reads GEMINI_API_KEY env var or prompts once into .local-run/gemini.env)
 deploy/local/local-run.sh start
 
 # Without AI (no Gemini key, lower RAM; all tickets enter manual handling)

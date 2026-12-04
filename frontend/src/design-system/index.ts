@@ -41,7 +41,6 @@ export type {
   DeveloperModalTab,
 } from "@/design-system/components/developer-modal";
 export { DeveloperModal } from "@/design-system/components/developer-modal";
-export { DialogWarning } from "@/design-system/components/dialog-warning";
 export type { DisclosurePanelProps } from "@/design-system/components/disclosure-panel";
 export { DisclosurePanel } from "@/design-system/components/disclosure-panel";
 export type { DraftTextTone } from "@/design-system/components/draft-text";
@@ -101,7 +100,6 @@ export type {
   CompletedDraftStatusName,
   ConsoleTicketStatusName,
   DocumentValidityName,
-  DraftJudgmentStatusName,
   HandlingModeName,
   InternalRoleName,
   OrderStatusName,
@@ -119,7 +117,6 @@ export {
   presentationByCompletedDraftStatus,
   presentationByConsoleTicketStatus,
   presentationByDocumentValidity,
-  presentationByDraftJudgmentStatus,
   presentationByHandlingMode,
   presentationByInternalRole,
   presentationByOrderStatus,

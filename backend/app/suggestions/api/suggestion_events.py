@@ -3,8 +3,7 @@
 The handler checks the role first, reads the current state, and answers `204` when there is
 nothing to follow, so every refusal is sent before the stream starts. The stream asks
 `EventSource` to reconnect after 3 s, then sends one `suggestion` event per item, or a ping
-comment. An event holds only the suggestion ID, the two part statuses, and the status of a
-deferred judgment (SEC-01, ADR-0045).
+comment. An event holds only the suggestion ID and the two part statuses (SEC-01).
 """
 
 from collections.abc import AsyncIterator
@@ -14,22 +13,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
 from fastapi.sse import EventSourceResponse
-from pydantic import MISSING
 
 from app.accounts import AuthenticatedSession
-from app.generated import (
-    AnalysisStatus,
-    DraftJudgmentStatus,
-    DraftStatus,
-    SuggestionProgressEvent,
-)
+from app.generated import AnalysisStatus, DraftStatus, SuggestionProgressEvent
 from app.platform.web import WebGuards, provide
 from app.suggestions.application import WatchSuggestionProgress
-from app.suggestions.domain import (
-    JudgmentStatus,
-    SuggestionProgress,
-    SuggestionTicketId,
-)
+from app.suggestions.domain import SuggestionProgress, SuggestionTicketId
 
 SUGGESTION_EVENTS_PATH = "/v1/console/tickets/{ticket_id}/suggestion-events"
 RETRY_FRAME = b"retry: 3000\n\n"
@@ -64,7 +53,6 @@ def to_event_frame(progress: SuggestionProgress) -> bytes:
         suggestion_id=progress.suggestion_id,
         analysis_status=AnalysisStatus(progress.analysis_status.value),
         draft_status=DraftStatus(progress.draft_status.value),
-        judgment_status=_to_judgment_status(progress.judgment_status),
     ).model_dump_json()
     return f"event: suggestion\ndata: {data}\n\n".encode()
 
@@ -101,12 +89,3 @@ async def _frames(stream: AsyncIterator[SuggestionProgress | None]) -> AsyncIter
     yield RETRY_FRAME
     async for progress in stream:
         yield PING_FRAME if progress is None else to_event_frame(progress)
-
-
-def _to_judgment_status(status: JudgmentStatus | None) -> DraftJudgmentStatus | MISSING:
-    # A stream sends only the current suggestion, whose judgment is never cancelled; a
-    # cancelled one would read as `unavailable`, as on the ready draft (ADR-0045).
-    if status is None:
-        return MISSING
-    shown = JudgmentStatus.UNAVAILABLE if status is JudgmentStatus.CANCELLED else status
-    return DraftJudgmentStatus(shown.value)

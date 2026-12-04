@@ -1,4 +1,4 @@
-"""The mapping from the contract's `SuggestionRequest` and `DraftJudgmentRequest` to the domain.
+"""The mapping from the contract's `SuggestionRequest` to the domain request.
 
 The generated model has already checked every field against its schema in strict mode. This
 module adds what the generated model cannot check: every timestamp, `as_of` included, is a
@@ -6,24 +6,15 @@ contract `Timestamp` in UTC with `Z`, and a time without a time zone is rejected
 """
 
 from datetime import datetime
-from typing import assert_never
 
 from pydantic import MISSING
 
-from app import generated as contract
-from app.generated import DraftJudgmentRequest, Money, OrderContext, SuggestionRequest
+from app.generated import Money, OrderContext, SuggestionRequest
 from app.platform.web import parse_timestamp
 from app.suggestions.domain import (
-    Citation,
-    Draft,
-    DraftJudgmentInput,
-    DraftSegment,
     IntentName,
-    KbDocumentCitation,
     MoneyAmount,
-    OrderContextCitation,
     OrderFacts,
-    OrderFieldName,
     SuggestionInput,
 )
 
@@ -50,30 +41,6 @@ def suggestion_input(body: SuggestionRequest) -> SuggestionInput:
         intent_override=(
             None if body.intent_override is MISSING else IntentName(body.intent_override.value)
         ),
-    )
-
-
-def draft_judgment_input(body: DraftJudgmentRequest) -> DraftJudgmentInput:
-    """Map the body of `createDraftJudgment` to the domain request.
-
-    Args:
-        body: The body, parsed strictly into the generated model.
-
-    Returns:
-        The domain request.
-
-    Raises:
-        RequestContractError: A timestamp is not a contract `Timestamp`.
-    """
-    return DraftJudgmentInput(
-        release_id=body.release_id,
-        message=body.message.root,
-        as_of=parse_timestamp(body.as_of, "body.as_of"),
-        intent=IntentName(body.intent.value),
-        is_authority_required=body.is_authority_required,
-        is_clarification=body.is_clarification,
-        draft=_draft_of(body.draft),
-        order_facts=None if body.order_context is MISSING else order_facts(body.order_context),
     )
 
 
@@ -115,38 +82,3 @@ def _money_of(value: Money | MISSING) -> MoneyAmount | None:
     if value is MISSING:
         return None
     return MoneyAmount(amount_minor=value.amount_minor, currency=value.currency)
-
-
-def _draft_of(draft: contract.JudgedDraft) -> Draft:
-    return Draft(
-        segments=tuple(
-            DraftSegment(
-                segment_id=segment.segment_id.root.root,
-                paragraph_index=segment.paragraph_index.root,
-                text=segment.text.root,
-                citation_ids=tuple(citation.root for citation in segment.citation_ids.root),
-            )
-            for segment in draft.segments
-        ),
-        citations=tuple(_citation_of(citation.root) for citation in draft.citations),
-    )
-
-
-def _citation_of(
-    citation: contract.KbDocumentCitation | contract.OrderContextCitation,
-) -> Citation:
-    match citation:
-        case contract.KbDocumentCitation():
-            return KbDocumentCitation(
-                citation_id=citation.citation_id.root,
-                document_id=citation.document_id.root,
-                version=citation.version.root,
-                snippet=citation.snippet,
-            )
-        case contract.OrderContextCitation():
-            return OrderContextCitation(
-                citation_id=citation.citation_id.root,
-                field=OrderFieldName(citation.field.value),
-            )
-        case _:
-            assert_never(citation)

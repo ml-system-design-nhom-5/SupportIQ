@@ -44,7 +44,6 @@ EVERY_TABLE = (
     "escalations",
     "staff_decisions",
     "reply_ratings",
-    "draft_judgments",
 )
 WRITES_OF_COMMERCE_DATA = (
     "INSERT INTO customers DEFAULT VALUES",

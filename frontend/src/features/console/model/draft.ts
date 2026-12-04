@@ -11,7 +11,6 @@ import type {
   DraftPartContract,
   ReadyDraftContract,
 } from "@/features/console/api/contract-types";
-import { type DraftJudgment, toDraftJudgment } from "@/features/console/model/draft-judgment";
 import {
   type OrderCitationFact,
   toOrderCitationFact,
@@ -54,8 +53,6 @@ export type ReadyDraft = {
   readonly text: string;
   readonly reasonCodes: readonly AiReasonCodeName[];
   readonly staffNote?: string;
-  /** The deferred judgment (ADR-0045); absent when the AI judge checked the draft in time. */
-  readonly judgment?: DraftJudgment;
 };
 
 /** A draft outcome without a draft. */
@@ -120,10 +117,6 @@ function toReadyDraft(draft: ReadyDraftContract): ReadyDraft {
     text: draft.text,
     reasonCodes: toAiReasonCodes(draft.reason_codes),
     ...optionalField("staffNote", draft.staff_note),
-    ...optionalField(
-      "judgment",
-      draft.judgment === undefined ? undefined : toDraftJudgment(draft.judgment),
-    ),
   };
 }
 

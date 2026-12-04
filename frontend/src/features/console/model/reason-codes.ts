@@ -19,8 +19,6 @@ const knownReasonCodes: ReadonlySet<string> = new Set([
   "grounding_failed",
   "judge_rejected",
   "judge_flagged",
-  "judge_pending",
-  "judge_unavailable",
   "llm_unavailable",
   "llm_invalid_output",
   "budget_exceeded",
@@ -28,14 +26,7 @@ const knownReasonCodes: ReadonlySet<string> = new Set([
   "pseudonymization_failed",
 ]);
 
-/**
- * What staff read before they send a draft that the AI judge has not checked yet (ADR-0045): the
- * text of the warning `judge_pending` and of the confirmation that acknowledges it.
- */
-export const PENDING_JUDGMENT_TEXT =
-  "The AI judge has not checked this draft yet. Read the claims and their sources before you send it.";
-
-/** What staff check for each warning that the contract names (`Warning`, ESC-04, ADR-0045). */
+/** What staff check for each warning that the contract names (`Warning`, ESC-04). */
 const warningTextByReasonCode: Readonly<Partial<Record<AiReasonCodeName, string>>> = {
   signal_disagreement:
     "The intent and the sources point to different topics. Check the intent and the sources.",
@@ -46,11 +37,6 @@ const warningTextByReasonCode: Readonly<Partial<Record<AiReasonCodeName, string>
     "The request needs information that is in neither the message nor the order. See the note for staff.",
   requires_authority: "A manager decides this ticket. Check the reply with a manager in mind.",
   judge_flagged: "The quality check flagged issues in this draft. Check the draft and its sources.",
-  judge_rejected:
-    "The AI judge rejected this draft. Read the note for staff, then check every claim and its source.",
-  judge_pending: PENDING_JUDGMENT_TEXT,
-  judge_unavailable:
-    "The AI judge could not check this draft. Read the claims and their sources before you send it.",
 };
 
 /** The text of a warning that has no text of its own. */
@@ -117,7 +103,7 @@ export function toSuggestionWarning(warning: {
  * Tell whether a value is a reason code of the contract.
  *
  * @param value - An `AiReasonCode` from `backend`.
- * @returns True for one of the codes of the contract.
+ * @returns True for one of the 17 codes.
  */
 function isKnownReasonCode(value: string): value is Exclude<AiReasonCodeName, "unknown"> {
   return knownReasonCodes.has(value);

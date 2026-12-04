@@ -184,8 +184,6 @@ class AiReasonCode(StrEnum):
     grounding_failed = "grounding_failed"
     judge_rejected = "judge_rejected"
     judge_flagged = "judge_flagged"
-    judge_pending = "judge_pending"
-    judge_unavailable = "judge_unavailable"
     llm_unavailable = "llm_unavailable"
     llm_invalid_output = "llm_invalid_output"
     budget_exceeded = "budget_exceeded"
@@ -835,15 +833,6 @@ class DraftStatus2(StrEnum):
     draft_ready = "draft_ready"
 
 
-class DraftJudgmentStatus(StrEnum):
-    pending = "pending"
-    pass_ = "pass"
-    flag = "flag"
-    fail = "fail"
-    insufficient = "insufficient"
-    unavailable = "unavailable"
-
-
 class DraftStatus3(StrEnum):
     abstained = "abstained"
     escalation_recommended = "escalation_recommended"
@@ -874,25 +863,6 @@ class StaffNoteText(RootModel[str]):
             description="A note that staff write for their own records, from 1 to 1 000 characters. It is never sent to a customer. Data class: Confidential.",
             max_length=1000,
             min_length=1,
-        ),
-    ]
-
-
-class SentDraftJudgment(BaseModel):
-    status: Annotated[
-        DraftJudgmentStatus,
-        Field(description="The current status of the judgment. Data class: Internal."),
-    ]
-    is_sent_before_verdict: Annotated[
-        bool,
-        Field(
-            description="Whether staff sent or proposed the draft while its judgment was `pending`, after acknowledging `judge_pending`. Data class: Internal."
-        ),
-    ]
-    is_review_needed: Annotated[
-        bool,
-        Field(
-            description="Whether `is_sent_before_verdict` holds and the judgment ended with another status than `pass`. Data class: Internal."
         ),
     ]
 
@@ -2137,12 +2107,6 @@ class SuggestionProgressEvent(BaseModel):
     draft_status: Annotated[
         DraftStatus, Field(description="The status of the draft part. Data class: Internal.")
     ]
-    judgment_status: Annotated[
-        DraftJudgmentStatus | MISSING,
-        Field(
-            description="The status of the deferred judgment of a ready draft, as `judgment.status` of `ReadyDraftPart`. Absent when the draft has no deferred judgment (ADR-0045). Data class: Internal."
-        ),
-    ] = MISSING
 
 
 class UnavailableAnalysisPart(BaseModel):
@@ -2210,31 +2174,6 @@ class ConsoleRouting(BaseModel):
             max_length=16,
         ),
     ]
-
-
-class DraftJudgmentView(BaseModel):
-    status: Annotated[
-        DraftJudgmentStatus, Field(description="The status of the judgment. Data class: Internal.")
-    ]
-    warning: Annotated[
-        Warning | MISSING,
-        Field(
-            description="The warning to acknowledge. Absent exactly when `status` is `pass`. Data class: Internal."
-        ),
-    ] = MISSING
-    staff_note: Annotated[
-        str | MISSING,
-        Field(
-            description="AI-written text for staff only about the issues that the judge found, with pseudonyms restored. It is never sent to a customer. Absent when the judge added none. Data class: Confidential.",
-            min_length=1,
-        ),
-    ] = MISSING
-    completed_at: Annotated[
-        str | MISSING,
-        Field(
-            description="When the judgment ended. Absent while it is `pending`. Data class: Internal."
-        ),
-    ] = MISSING
 
 
 class UnavailableDraftPart(BaseModel):
@@ -2339,12 +2278,6 @@ class ReplyProposalView(BaseModel):
         Field(description="The staff member who submitted it. Data class: Confidential."),
     ]
     created_at: Annotated[str, Field(description="When it was submitted. Data class: Internal.")]
-    draft_judgment: Annotated[
-        SentDraftJudgment | MISSING,
-        Field(
-            description="The deferred judgment of the draft that the proposal is based on. Absent when the draft had none. Data class: Internal."
-        ),
-    ] = MISSING
 
 
 class EscalationView(BaseModel):
@@ -2418,12 +2351,6 @@ class ConsoleReplyView(BaseModel):
         Field(description="The staff member or manager who sent it. Data class: Confidential."),
     ]
     sent_at: Annotated[str, Field(description="When it was sent. Data class: Internal.")]
-    draft_judgment: Annotated[
-        SentDraftJudgment | MISSING,
-        Field(
-            description="The deferred judgment of the draft that the reply is based on. Absent when the draft had none. Data class: Internal."
-        ),
-    ] = MISSING
 
 
 class CreateSuggestionRequest(BaseModel):
@@ -2462,7 +2389,7 @@ class AiDraftReplyRequest(BaseModel):
     acknowledged_warning_ids: Annotated[
         list[AiItemId],
         Field(
-            description="The `warning_id` of every warning of that suggestion, the warning of the judgment of its draft included, without repeats; empty when it has none. A missing or unknown ID returns `422`. Data class: Internal.",
+            description="The `warning_id` of every warning of that suggestion, without repeats; empty when it has none. A missing or unknown ID returns `422`. Data class: Internal.",
             max_length=10,
         ),
     ]
@@ -2699,7 +2626,7 @@ class SuggestionDeveloperDetails(BaseModel):
     evaluation: Annotated[
         JudgeEvaluation | MISSING,
         Field(
-            description="The evaluation of the runtime judge. For a draft whose judgment was deferred (ADR-0045), the evaluation of that judgment once its verdict is final. Absent when the judge did not run or its call failed, while a deferred judgment is pending, and when `has_defect` is true. Data class: Confidential."
+            description="The evaluation of the runtime judge. Absent when the judge did not run or its call failed, and when `has_defect` is true. Data class: Confidential."
         ),
     ] = MISSING
     pipeline_trace: Annotated[
@@ -3060,12 +2987,6 @@ class ReadyDraftPart(BaseModel):
             description="The time that `ai-service` spent on the draft call. Data class: Internal."
         ),
     ]
-    judgment: Annotated[
-        DraftJudgmentView | MISSING,
-        Field(
-            description="The deferred judgment of the draft. Absent when the runtime judge evaluated the draft before it was stored, as before version 1.7.0 (ADR-0045). Data class: Confidential."
-        ),
-    ] = MISSING
 
 
 class DraftPart(RootModel[PendingDraftPart | ReadyDraftPart | NoDraftPart | UnavailableDraftPart]):

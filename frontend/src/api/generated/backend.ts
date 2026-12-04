@@ -321,7 +321,7 @@ export interface paths {
         };
         /**
          * Follow the progress of the current suggestion
-         * @description Streams the progress of the current suggestion of an `open` ticket in `assisted` mode as server-sent events while one of its parts or the deferred judgment of its draft is `pending` (ADR-0022, ADR-0045). Roles: `staff` and `manager`. Like every read, it has no `Origin` check, because a same-origin `EventSource` sends no `Origin` header. A ticket that is not `open`, a ticket in `manual` mode, and a ticket whose current suggestion has no `pending` part and no `pending` judgment get `204`, which stops `EventSource`. The stream first sends `retry: 3000` and the current state, then one event whenever the current suggestion, the status of one of its parts, or the status of the judgment changes. Each event is named `suggestion`, and its `data` is a `SuggestionProgressEvent`: the suggestion ID, the two part statuses, and the status of a deferred judgment, all Internal. An event holds no text; after each one, the console reloads the workspace with `getConsoleTicket`. When nothing was sent for 15 s, the stream sends the comment `: ping`. The stream ends right after the event that shows no `pending` part and no `pending` judgment, when the ticket leaves `open`, after at most `suggestion_events_max_ms` (600 000 by default), and when the replica shuts down. `EventSource` then reconnects and gets `204` once nothing is `pending`. `Last-Event-ID` is ignored, because each connection starts with the current state. Consumers map an unknown status as `getConsoleTicket` does (CON-22).
+         * @description Streams the progress of the current suggestion of an `open` ticket in `assisted` mode as server-sent events while one of its parts is `pending` (ADR-0022). Roles: `staff` and `manager`. Like every read, it has no `Origin` check, because a same-origin `EventSource` sends no `Origin` header. A ticket that is not `open`, a ticket in `manual` mode, and a ticket whose current suggestion has no `pending` part get `204`, which stops `EventSource`. The stream first sends `retry: 3000` and the current state, then one event whenever the current suggestion or the status of one of its parts changes. Each event is named `suggestion`, and its `data` is a `SuggestionProgressEvent`: the suggestion ID and the two part statuses, all Internal. An event holds no text; after each one, the console reloads the workspace with `getConsoleTicket`. When nothing was sent for 15 s, the stream sends the comment `: ping`. The stream ends right after the event that shows no `pending` part, when the ticket leaves `open`, after at most `suggestion_events_max_ms` (600 000 by default), and when the replica shuts down. `EventSource` then reconnects and gets `204` once no part is `pending`. `Last-Event-ID` is ignored, because each connection starts with the current state. Consumers map an unknown status as `getConsoleTicket` does (CON-22).
          */
         get: operations["getSuggestionEvents"];
         put?: never;
@@ -343,7 +343,7 @@ export interface paths {
         put?: never;
         /**
          * Submit a reply for a manager to send
-         * @description Stores a reply that staff prepared and moves the ticket from `open` to `awaiting_approval`, where a manager sends it as proposed or edited (FR-06). Role: `staff`. Nothing reaches the customer. The checks run in this order and the first failure answers: the `Origin` header, the session, and the role; the ticket exists; the `Idempotency-Key`; the ticket is `open` (`409 invalid-ticket-state`); no part of the current suggestion is `pending` (`409 suggestion-pending`); a `suggestion_id` names the current suggestion (`409 suggestion-superseded`); then the body rules of the basis (`422`). A `pending` judgment of the draft is no `pending` part: a proposal based on the draft acknowledges its warning `judge_pending` instead (ADR-0045). A retry with the same `Idempotency-Key` and body returns the original `201`.
+         * @description Stores a reply that staff prepared and moves the ticket from `open` to `awaiting_approval`, where a manager sends it as proposed or edited (FR-06). Role: `staff`. Nothing reaches the customer. The checks run in this order and the first failure answers: the `Origin` header, the session, and the role; the ticket exists; the `Idempotency-Key`; the ticket is `open` (`409 invalid-ticket-state`); no part of the current suggestion is `pending` (`409 suggestion-pending`); a `suggestion_id` names the current suggestion (`409 suggestion-superseded`); then the body rules of the basis (`422`). A retry with the same `Idempotency-Key` and body returns the original `201`.
          */
         post: operations["createReplyProposal"];
         delete?: never;
@@ -363,7 +363,7 @@ export interface paths {
         put?: never;
         /**
          * Send the reply to the customer
-         * @description Sends the reply that staff or a manager wrote or approved, and closes the ticket. This is the only operation that sends anything to a customer, and it always needs this staff action (FR-04). Roles: `staff`, on an `open` ticket that does not require authority, and `manager`, on every ticket that is not `closed`. On an `awaiting_approval` ticket the basis is `reply_proposal`. The checks run in this order and the first failure answers: the `Origin` header, the session, and the role; the ticket exists; the `Idempotency-Key`; the ticket is not `closed` (`409 invalid-ticket-state`); `staff` act only on an `open` ticket (`403 forbidden`); `staff` never send on a ticket that requires authority (`403 authority-required`, FR-06); no part of the current suggestion is `pending` (`409 suggestion-pending`); a `suggestion_id` names the current suggestion (`409 suggestion-superseded`); then the body rules of the basis (`422`). A body that contains a placeholder is refused, so no placeholder reaches a customer (SEC-38). The reply is sent at most once: a retry with the same `Idempotency-Key` and body returns the original `201` (ERR-16). A `pending` judgment of the draft is no `pending` part: a reply based on the draft acknowledges its warning `judge_pending` instead, and is recorded as sent before the verdict (ADR-0045). `frontend` never retries this operation automatically (TS-29).
+         * @description Sends the reply that staff or a manager wrote or approved, and closes the ticket. This is the only operation that sends anything to a customer, and it always needs this staff action (FR-04). Roles: `staff`, on an `open` ticket that does not require authority, and `manager`, on every ticket that is not `closed`. On an `awaiting_approval` ticket the basis is `reply_proposal`. The checks run in this order and the first failure answers: the `Origin` header, the session, and the role; the ticket exists; the `Idempotency-Key`; the ticket is not `closed` (`409 invalid-ticket-state`); `staff` act only on an `open` ticket (`403 forbidden`); `staff` never send on a ticket that requires authority (`403 authority-required`, FR-06); no part of the current suggestion is `pending` (`409 suggestion-pending`); a `suggestion_id` names the current suggestion (`409 suggestion-superseded`); then the body rules of the basis (`422`). A body that contains a placeholder is refused, so no placeholder reaches a customer (SEC-38). The reply is sent at most once: a retry with the same `Idempotency-Key` and body returns the original `201` (ERR-16). `frontend` never retries this operation automatically (TS-29).
          */
         post: operations["sendReply"];
         delete?: never;
@@ -640,10 +640,10 @@ export interface components {
          */
         ConfidenceBand: "high" | "medium" | "low";
         /**
-         * @description Why the AI recommends what it recommends, as the contracts v1 design defines (reason codes), with the escalation rule each code refines. `low_confidence`: the top intent probability is below τ, or the gap between the top two probabilities is below δ (ESC-01). `signal_disagreement`: the predicted intent and the top documents point to different topics; a warning that lowers the confidence (ADR-0005, statement 4). `out_of_scope_intent`: the intent is outside the 12 in-scope intents (ESC-02). `human_agent_requested`: the intent is `human_agent` (ESC-03). It never sets the authority flag. `requires_authority`: a refund decision, a transaction dispute, a policy exception, a legal claim, or suspected fraud (FR-06, ESC-03). It comes only from the intent distribution and the sensitive-term list of the routing configuration, never from the LLM (SEC-26). `no_valid_document`: no document version in effect at `as_of` supports the request (ESC-04). `only_expired_documents`: relevant document versions exist, but none is in effect at `as_of` (ESC-04). `conflicting_sources`: two versions in effect with the same policy key disagree (ESC-04). `missing_information`: the request needs information that is in neither the message nor the order context (ESC-04). `source_review_overdue`: a document version is past its review deadline under the KB freshness rules; a warning only, never a reason to abstain (ESC-04). `grounding_failed`: the draft made claims that its sources do not support (ESC-05). `judge_rejected`: the runtime LLM-as-a-Judge evaluator rejected the draft after its one regeneration, although the draft passed the grounding check (ESC-05). `judge_flagged`: the runtime LLM-as-a-Judge evaluator flagged minor issues or uncertainty for staff attention; a warning only, emitted in `Analysis.warnings`. `judge_pending`: set only by `backend`; the AI judge has not checked the draft yet, because its judgment was deferred (ADR-0045). A warning only. `judge_unavailable`: set only by `backend`; the deferred judgment of the draft ended without a verdict, so the draft stays unchecked (ADR-0045). A warning only. `llm_unavailable`: the LLM timed out, failed, or was rate-limited, a call to a host that is not on the egress allow-list was refused, or the circuit breaker of the LLM calls is open (ESC-05). `llm_invalid_output`: the LLM output failed schema validation, or it contained a placeholder that was not in the prompt (ESC-05). `budget_exceeded`: the latency budget ran out before drafting (ESC-05). `ai_service_unavailable`: set only by `backend`; `ai-service` was unreachable, timed out, returned `4xx` or `5xx`, returned an invalid response, or the job ran out of attempts (ESC-05). `pseudonymization_failed`: set only by `backend`; pseudonymization failed or produced text longer than `PseudonymizedText` allows, and `ai-service` was not called (ESC-05). `ai-service` never returns `judge_pending`, `judge_unavailable`, or the last two codes. Consumers show an unknown value as an unspecified reason (CON-22). Data class: Internal.
+         * @description Why the AI recommends what it recommends, as the contracts v1 design defines (reason codes), with the escalation rule each code refines. `low_confidence`: the top intent probability is below τ, or the gap between the top two probabilities is below δ (ESC-01). `signal_disagreement`: the predicted intent and the top documents point to different topics; a warning that lowers the confidence (ADR-0005, statement 4). `out_of_scope_intent`: the intent is outside the 12 in-scope intents (ESC-02). `human_agent_requested`: the intent is `human_agent` (ESC-03). It never sets the authority flag. `requires_authority`: a refund decision, a transaction dispute, a policy exception, a legal claim, or suspected fraud (FR-06, ESC-03). It comes only from the intent distribution and the sensitive-term list of the routing configuration, never from the LLM (SEC-26). `no_valid_document`: no document version in effect at `as_of` supports the request (ESC-04). `only_expired_documents`: relevant document versions exist, but none is in effect at `as_of` (ESC-04). `conflicting_sources`: two versions in effect with the same policy key disagree (ESC-04). `missing_information`: the request needs information that is in neither the message nor the order context (ESC-04). `source_review_overdue`: a document version is past its review deadline under the KB freshness rules; a warning only, never a reason to abstain (ESC-04). `grounding_failed`: the draft made claims that its sources do not support (ESC-05). `judge_rejected`: the runtime LLM-as-a-Judge evaluator rejected the draft after its one regeneration, although the draft passed the grounding check (ESC-05). `judge_flagged`: the runtime LLM-as-a-Judge evaluator flagged minor issues or uncertainty for staff attention; a warning only, emitted in `Analysis.warnings`. `llm_unavailable`: the LLM timed out, failed, or was rate-limited, a call to a host that is not on the egress allow-list was refused, or the circuit breaker of the LLM calls is open (ESC-05). `llm_invalid_output`: the LLM output failed schema validation, or it contained a placeholder that was not in the prompt (ESC-05). `budget_exceeded`: the latency budget ran out before drafting (ESC-05). `ai_service_unavailable`: set only by `backend`; `ai-service` was unreachable, timed out, returned `4xx` or `5xx`, returned an invalid response, or the job ran out of attempts (ESC-05). `pseudonymization_failed`: set only by `backend`; pseudonymization failed or produced text longer than `PseudonymizedText` allows, and `ai-service` was not called (ESC-05). `ai-service` never returns the last two codes. Consumers show an unknown value as an unspecified reason (CON-22). Data class: Internal.
          * @enum {string}
          */
-        AiReasonCode: "low_confidence" | "signal_disagreement" | "out_of_scope_intent" | "human_agent_requested" | "requires_authority" | "no_valid_document" | "only_expired_documents" | "conflicting_sources" | "missing_information" | "source_review_overdue" | "grounding_failed" | "judge_rejected" | "judge_flagged" | "judge_pending" | "judge_unavailable" | "llm_unavailable" | "llm_invalid_output" | "budget_exceeded" | "ai_service_unavailable" | "pseudonymization_failed";
+        AiReasonCode: "low_confidence" | "signal_disagreement" | "out_of_scope_intent" | "human_agent_requested" | "requires_authority" | "no_valid_document" | "only_expired_documents" | "conflicting_sources" | "missing_information" | "source_review_overdue" | "grounding_failed" | "judge_rejected" | "judge_flagged" | "llm_unavailable" | "llm_invalid_output" | "budget_exceeded" | "ai_service_unavailable" | "pseudonymization_failed";
         /** @description The identifier of one item of an `ai-service` result: a draft segment, a citation, or a warning. It is unique among the items of its kind within one result, and means nothing outside it. Opaque (CON-15). From 1 to 64 characters: ASCII letters, digits, `.`, `_`, and `-`, starting with a letter or a digit. Data class: Internal. */
         AiItemId: string;
         /** @description The identifier of a KB document, the same for all its versions, for example `POL-REFUND-002`. Opaque (CON-15): consumers compare it as a string and never parse it. From 1 to 64 characters: ASCII letters, digits, `.`, `_`, and `-`, starting with a letter or a digit. Data class: Internal. */
@@ -1164,8 +1164,6 @@ export interface components {
             analysis_status: "pending" | "ready" | "unavailable";
             /** @description The status of the draft part. Data class: Internal. */
             draft_status: components["schemas"]["DraftStatus"];
-            /** @description The status of the deferred judgment of a ready draft, as `judgment.status` of `ReadyDraftPart`. Absent when the draft has no deferred judgment (ADR-0045). Data class: Internal. */
-            judgment_status?: components["schemas"]["DraftJudgmentStatus"];
         };
         /** @description One run of the AI for a ticket, as `backend` recorded it, with the pseudonyms of its AI text restored to their original values; a mask, or a pseudonym that the map does not hold, stays as written (ADR-0010). Data class: Confidential. */
         SuggestionView: {
@@ -1309,24 +1307,6 @@ export interface components {
             versions: components["schemas"]["AssetVersions"];
             /** @description The time that `ai-service` spent on the draft call. Data class: Internal. */
             step_latencies: components["schemas"]["StepLatencies"];
-            /** @description The deferred judgment of the draft. Absent when the runtime judge evaluated the draft before it was stored, as before version 1.7.0 (ADR-0045). Data class: Confidential. */
-            judgment?: components["schemas"]["DraftJudgmentView"];
-        };
-        /**
-         * @description The status of the deferred judgment of a draft (ADR-0045). `pending`: the AI judge has not checked the draft yet. `pass`: the judge accepted the draft. `flag`: the judge flagged issues for staff attention. `fail`: the judge rejected the draft. `insufficient`: the judge found the evidence insufficient for a verdict. `unavailable`: no verdict could be obtained, so the draft stays unchecked. Consumers map an unknown value to `pending` (CON-22). Data class: Internal.
-         * @enum {string}
-         */
-        DraftJudgmentStatus: "pending" | "pass" | "flag" | "fail" | "insufficient" | "unavailable";
-        /** @description The deferred judgment of a ready draft. Every status except `pass` carries a warning that a reply or a proposal based on the draft acknowledges in `acknowledged_warning_ids`, like the warnings of the analysis: `judge_pending` while the judgment is `pending`, then `judge_flagged`, `judge_rejected`, `missing_information`, or `judge_unavailable`. Each status has its own `warning_id`, so an acknowledgement of the `pending` warning never covers a verdict that arrived since. Data class: Confidential. */
-        DraftJudgmentView: {
-            /** @description The status of the judgment. Data class: Internal. */
-            status: components["schemas"]["DraftJudgmentStatus"];
-            /** @description The warning to acknowledge. Absent exactly when `status` is `pass`. Data class: Internal. */
-            warning?: components["schemas"]["Warning"];
-            /** @description AI-written text for staff only about the issues that the judge found, with pseudonyms restored. It is never sent to a customer. Absent when the judge added none. Data class: Confidential. */
-            staff_note?: string;
-            /** @description When the judgment ended. Absent while it is `pending`. Data class: Internal. */
-            completed_at?: components["schemas"]["Timestamp"];
         };
         /** @description A draft outcome without a draft: `abstained`, `escalation_recommended`, or `llm_unavailable`. Data class: Confidential. */
         NoDraftPart: {
@@ -1412,8 +1392,6 @@ export interface components {
             proposed_by: components["schemas"]["StaffMemberView"];
             /** @description When it was submitted. Data class: Internal. */
             created_at: components["schemas"]["Timestamp"];
-            /** @description The deferred judgment of the draft that the proposal is based on. Absent when the draft had none. Data class: Internal. */
-            draft_judgment?: components["schemas"]["SentDraftJudgment"];
         };
         /** @description The escalation of a ticket to the manager queue. Data class: Confidential. */
         EscalationView: {
@@ -1446,17 +1424,6 @@ export interface components {
             sent_by: components["schemas"]["StaffMemberView"];
             /** @description When it was sent. Data class: Internal. */
             sent_at: components["schemas"]["Timestamp"];
-            /** @description The deferred judgment of the draft that the reply is based on. Absent when the draft had none. Data class: Internal. */
-            draft_judgment?: components["schemas"]["SentDraftJudgment"];
-        };
-        /** @description The deferred judgment of the draft of a reply or a proposal (ADR-0045). A reply or a proposal that was sent before the verdict and whose judgment then ended with another status than `pass` needs review. Data class: Internal. */
-        SentDraftJudgment: {
-            /** @description The current status of the judgment. Data class: Internal. */
-            status: components["schemas"]["DraftJudgmentStatus"];
-            /** @description Whether staff sent or proposed the draft while its judgment was `pending`, after acknowledging `judge_pending`. Data class: Internal. */
-            is_sent_before_verdict: boolean;
-            /** @description Whether `is_sent_before_verdict` holds and the judgment ended with another status than `pass`. Data class: Internal. */
-            is_review_needed: boolean;
         };
         /** @description An intent correction, or a retry when `intent_override` is absent. Data class: Internal. */
         CreateSuggestionRequest: {
@@ -1478,7 +1445,7 @@ export interface components {
             body: components["schemas"]["ReplyBody"];
             /** @description The current suggestion, whose draft the reply uses. Another suggestion returns `409 suggestion-superseded`. Data class: Internal. */
             suggestion_id: string;
-            /** @description The `warning_id` of every warning of that suggestion, the warning of the judgment of its draft included, without repeats; empty when it has none. A missing or unknown ID returns `422`. Data class: Internal. */
+            /** @description The `warning_id` of every warning of that suggestion, without repeats; empty when it has none. A missing or unknown ID returns `422`. Data class: Internal. */
             acknowledged_warning_ids: components["schemas"]["AiItemId"][];
             /** @description Why staff edited the draft, optional (ADR-0006). Absent means none. Data class: Internal. */
             staff_reason_codes?: components["schemas"]["StaffReasonCode"][];
@@ -1864,7 +1831,7 @@ export interface components {
             ticket_id: string;
             /** @description True when the stored suggestion payload no longer matches the current contract. Data class: Internal. */
             has_defect: boolean;
-            /** @description The evaluation of the runtime judge. For a draft whose judgment was deferred (ADR-0045), the evaluation of that judgment once its verdict is final. Absent when the judge did not run or its call failed, while a deferred judgment is pending, and when `has_defect` is true. Data class: Confidential. */
+            /** @description The evaluation of the runtime judge. Absent when the judge did not run or its call failed, and when `has_defect` is true. Data class: Confidential. */
             evaluation?: components["schemas"]["JudgeEvaluation"];
             /** @description The pipeline trace of the drafting call. Absent when the draft part has no result yet, and when `has_defect` is true. Data class: Internal. */
             pipeline_trace?: components["schemas"]["PipelineTrace"];
@@ -2081,7 +2048,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["ProblemDetails"];
             };
         };
-        /** @description `invalid-request`: the request fails validation against this contract, as for `InvalidRequest`, or it breaks a rule of its basis: the basis is not valid for the ticket (for example `no_ai_draft` while the current draft is `draft_ready`, or `reply_proposal` with another proposal), a warning of the suggestion, the warning of its judgment included, is not acknowledged, a required reason code or note is missing, or the body contains a placeholder (SEC-38). Nothing changed. */
+        /** @description `invalid-request`: the request fails validation against this contract, as for `InvalidRequest`, or it breaks a rule of its basis: the basis is not valid for the ticket (for example `no_ai_draft` while the current draft is `draft_ready`, or `reply_proposal` with another proposal), a warning of the suggestion is not acknowledged, a required reason code or note is missing, or the body contains a placeholder (SEC-38). Nothing changed. */
         InvalidReply: {
             headers: {
                 [name: string]: unknown;
@@ -2744,7 +2711,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The stream of `suggestion` events, until no part and no judgment is `pending`. */
+            /** @description The stream of `suggestion` events, until no part is `pending`. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2761,7 +2728,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Nothing to follow: the ticket is not `open`, is in `manual` mode, or no part and no judgment of its current suggestion is `pending`. */
+            /** @description Nothing to follow: the ticket is not `open`, is in `manual` mode, or no part of its current suggestion is `pending`. */
             204: {
                 headers: {
                     [name: string]: unknown;

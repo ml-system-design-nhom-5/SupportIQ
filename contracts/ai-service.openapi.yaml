@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SupportIQ ai-service API
-  version: 1.2.0
+  version: 1.1.0
   description: |
     The contract between `backend` and `ai-service`: intent analysis, drafting with citations,
     KB document versions, and the versions of the loaded release. Version 1.0.0 is contract PR 1
@@ -51,11 +51,9 @@ info:
     - `traceparent` is optional on every request. `backend` sends it on every call, so the work
       of `ai-service` belongs to the trace of the suggestion job (LOG-05). `ai-service` starts a
       new trace when it is absent or invalid, and returns the trace ID in every error body.
-    - No operation takes an `Idempotency-Key`. `createAnalysis`, `createDraft`, and
-      `createDraftJudgment` have no side effects, so `backend` may repeat a call: it retries
-      once after a connection error, `502`, or `503`, never after a timeout (ADR-0011,
-      `ai-service` replicas, item 2). The judgment job of `backend` also repeats
-      `createDraftJudgment` within its own attempts (ADR-0045).
+    - No operation takes an `Idempotency-Key`. `createAnalysis` and `createDraft` have no side
+      effects, so `backend` may repeat a call: it retries once after a connection error, `502`,
+      or `503`, never after a timeout (ADR-0011, `ai-service` replicas, item 2).
     - No operation uses a custom `X-` header (CON-13).
 
     ## Timeouts
@@ -64,9 +62,8 @@ info:
       ERR-10).
     - **Caller's timeouts:** `backend` stops waiting after `ai_service_analysis_timeout_ms` for
       `createAnalysis` and `ai_service_draft_timeout_ms` for `createDraft`, initially 3 000 ms and
-      11 000 ms (contracts v1 design, suggestion lifecycle), and
-      `ai_service_judgment_timeout_ms` for `createDraftJudgment`, initially 10 000 ms. The other
-      operations use the analysis timeout.
+      11 000 ms (contracts v1 design, suggestion lifecycle). The other operations use the
+      analysis timeout.
     - **Provider bounds:** the LLM step, retries included, has a budget of at most 10 000 ms
       (NFR-07). When the budget runs out, `createDraft` answers `200` with the status
       `llm_unavailable` and a reason code instead of running late (ERR-11). The `ai-service`
@@ -82,10 +79,7 @@ info:
     [judge alignment design](../docs/design/judge-alignment-and-honest-outcomes.md), and the
     optional `evaluation` and `pipeline_trace` of a draft outcome of the
     [runtime LLM-as-a-Judge design](../docs/design/runtime-llm-evaluator.md): compatible new
-    enum values and response fields. Version 1.2.0 adds the deferred judgment of
-    [ADR-0045](../docs/decisions/0045-deferred-runtime-judge.md): the optional `judgment_status`
-    of a draft outcome and the operation `createDraftJudgment`, a compatible new response field
-    and a new operation.
+    enum values and response fields.
 servers:
   - url: /
     description: >-
@@ -206,8 +200,6 @@ paths:
                   $ref: ./examples/createDraft/judge-rejected.json
                 judge-flagged:
                   $ref: ./examples/createDraft/judge-flagged.json
-                judgment-pending:
-                  $ref: ./examples/createDraft/judgment-pending.json
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '422':
@@ -216,52 +208,6 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/NotReady'
-  /v1/draft-judgments:
-    post:
-      operationId: createDraftJudgment
-      tags:
-        - suggestions
-      summary: Judge a draft whose judgment was deferred
-      description: >-
-        Judges one draft that `createDraft` returned with `judgment_status` `pending`
-        ([deferred runtime judge design](../docs/design/deferred-runtime-judge.md)). It refuses
-        a request for another release than the loaded one. It rebuilds the policy sources with
-        the same retrieval as `createDraft` for the same `as_of`, message, and intent, checks
-        that every cited KB document version is among them, masks personal-data patterns that
-        are still present (SEC-06), calls the runtime judge once within its own timeout, and
-        applies the critical gates. It never regenerates the draft and never changes it. It has
-        no side effects. Callable by `backend` with the service token.
-      security:
-        - serviceToken: []
-      parameters:
-        - $ref: '#/components/parameters/Traceparent'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DraftJudgmentRequest'
-      responses:
-        '200':
-          description: >-
-            The verdict of the judge, after the critical gates.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DraftJudgment'
-              examples:
-                pass:
-                  $ref: ./examples/createDraftJudgment/pass.json
-                fail:
-                  $ref: ./examples/createDraftJudgment/fail.json
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '422':
-          $ref: '#/components/responses/InvalidDraftJudgmentRequest'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/JudgeUnavailable'
   /v1/kb-documents/{document_id}/versions/{version}:
     get:
       operationId: getKbDocumentVersion
@@ -468,35 +414,6 @@ components:
           examples:
             release-not-loaded:
               $ref: ./examples/problems/release-not-loaded.json
-    InvalidDraftJudgmentRequest:
-      description: >-
-        `invalid-request`: the body is not valid JSON or breaks the schema, `release_id` is not
-        the release that `ai-service` serves, or a cited KB document version is not among the
-        policy sources that the same retrieval finds. Nothing was judged, and a repeat of the
-        same request fails the same way, so `backend` ends the judgment as `unavailable` at once.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ProblemDetails'
-          examples:
-            invalid-request:
-              $ref: ./examples/problems/invalid-request.json
-            release-mismatch:
-              $ref: ./examples/problems/release-mismatch.json
-    JudgeUnavailable:
-      description: >-
-        `not-ready`: the release is not loaded, or the judge call failed technically: a timeout,
-        an error of the provider, or an answer that is not a valid verdict. `backend` repeats the
-        judgment within the attempts of its job.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ProblemDetails'
-          examples:
-            release-not-loaded:
-              $ref: ./examples/problems/release-not-loaded.json
-            judge-unavailable:
-              $ref: ./examples/problems/judge-unavailable.json
     InternalError:
       description: >-
         `internal-error`: an unexpected failure in `ai-service`, logged at `error` level with the
@@ -805,7 +722,7 @@ components:
         - escalate
     AiServiceReasonCode:
       description: >-
-        A reason code that `ai-service` may return: any `AiReasonCode` except the four that only
+        A reason code that `ai-service` may return: any `AiReasonCode` except the two that only
         `backend` sets. Data class: Internal.
       allOf:
         - $ref: '#/components/schemas/AiReasonCode'
@@ -815,8 +732,6 @@ components:
         enum:
           - ai_service_unavailable
           - pseudonymization_failed
-          - judge_pending
-          - judge_unavailable
     DraftOutcome:
       description: >-
         The `200` body of `createDraft`, discriminated by `status`, so a draft exists only when it
@@ -860,18 +775,6 @@ components:
               $ref: '#/components/schemas/Draft'
               description: >-
                 The draft. Data class: Confidential.
-            judgment_status:
-              description: >-
-                Whether the runtime judge evaluated the draft in this call. `completed`: it did,
-                as in version 1.1.0. `pending`: the draft passed the placeholder and grounding
-                checks, but the judge could not start or failed technically within the budget,
-                so `evaluation` is absent and `backend` asks for the verdict later with
-                `createDraftJudgment` (ADR-0045). Absent means `completed`. Consumers treat an
-                unknown value as `pending` (CON-22). Data class: Internal.
-              type: string
-              enum:
-                - completed
-                - pending
     NoDraftOutcome:
       description: >-
         A draft outcome without a draft. Data class: Confidential.
@@ -1000,158 +903,6 @@ components:
           maxItems: 20
           items:
             $ref: '#/components/schemas/Citation'
-    DraftJudgmentRequest:
-      description: >-
-        The body of `createDraftJudgment`: what `createDraft` received and the draft it
-        returned, so `ai-service` rebuilds the same policy sources without state. It carries no
-        ticket ID, no customer identity, and no staff identity (SEC-04). Data class:
-        Confidential.
-      type: object
-      additionalProperties: false
-      required:
-        - release_id
-        - message
-        - as_of
-        - intent
-        - is_authority_required
-        - is_clarification
-        - draft
-      properties:
-        release_id:
-          description: >-
-            The release that produced the draft, `versions.release_id` of the draft outcome.
-            Another release than the loaded one returns `422 invalid-request`. Data class:
-            Internal.
-          type: string
-          minLength: 1
-        message:
-          $ref: '#/components/schemas/PseudonymizedText'
-          description: >-
-            The pseudonymized message that `createDraft` received. Data class: Confidential.
-        order_context:
-          $ref: '#/components/schemas/OrderContext'
-          description: >-
-            The order context that `createDraft` received. Absent when it received none. Data
-            class: Confidential.
-        as_of:
-          $ref: '#/components/schemas/Timestamp'
-          description: >-
-            The `as_of` that `createDraft` received. Data class: Internal.
-        intent:
-          $ref: '#/components/schemas/IntentLabel'
-          description: >-
-            The intent of the analysis of the draft outcome, `analysis.intent.label`. Retrieval
-            uses it as `createDraft` did. Data class: Internal.
-        is_authority_required:
-          description: >-
-            Whether the reason codes of the draft outcome hold `requires_authority`. Data class:
-            Internal.
-          type: boolean
-        is_clarification:
-          description: >-
-            Whether the reason codes of the draft outcome hold `missing_information`, which marks
-            a draft that asks the customer for missing information. Data class: Internal.
-          type: boolean
-        draft:
-          $ref: '#/components/schemas/JudgedDraft'
-          description: >-
-            The draft that `createDraft` returned, unchanged. Data class: Confidential.
-    JudgedDraft:
-      description: >-
-        The draft of a `DraftJudgmentRequest`: a `Draft` as `createDraft` returned it, with the
-        same rules, closed for a request body (CON-07). Data class: Confidential.
-      type: object
-      additionalProperties: false
-      required:
-        - segments
-        - citations
-      properties:
-        segments:
-          description: >-
-            The segments in reading order, at least one and at most 50. Data class:
-            Confidential.
-          type: array
-          minItems: 1
-          maxItems: 50
-          items:
-            $ref: '#/components/schemas/JudgedDraftSegment'
-        citations:
-          description: >-
-            The sources that the segments cite, at most 20. Data class: Internal.
-          type: array
-          maxItems: 20
-          items:
-            $ref: '#/components/schemas/Citation'
-    JudgedDraftSegment:
-      description: >-
-        One segment of a `JudgedDraft`, as `DraftSegment` defines it, closed for a request body
-        (CON-07). Data class: Confidential.
-      type: object
-      additionalProperties: false
-      required:
-        - segment_id
-        - paragraph_index
-        - text
-        - citation_ids
-      properties:
-        segment_id:
-          $ref: ./schemas/DraftSegment.yaml#/properties/segment_id
-          description: >-
-            The identifier of the segment, as in the draft. Data class: Internal.
-        paragraph_index:
-          $ref: ./schemas/DraftSegment.yaml#/properties/paragraph_index
-          description: >-
-            The paragraph of the segment, as in the draft. Data class: Internal.
-        text:
-          $ref: ./schemas/DraftSegment.yaml#/properties/text
-          description: >-
-            The text of the segment, as in the draft. Data class: Confidential.
-        citation_ids:
-          $ref: ./schemas/DraftSegment.yaml#/properties/citation_ids
-          description: >-
-            The citations of the segment, as in the draft. Data class: Internal.
-    DraftJudgment:
-      description: >-
-        The verdict of `createDraftJudgment`. Data class: Confidential.
-      type: object
-      required:
-        - verdict
-        - reason_codes
-        - evaluation
-      properties:
-        verdict:
-          $ref: '#/components/schemas/JudgeVerdict'
-          description: >-
-            The verdict after the critical gates. `pass` adds no warning; `flag` adds
-            `judge_flagged`, `fail` adds `judge_rejected`, and `insufficient` adds
-            `missing_information` (ADR-0045). Data class: Internal.
-        reason_codes:
-          description: >-
-            The reason code of the verdict: empty for `pass`, else the one code that the verdict
-            adds. Data class: Internal.
-          type: array
-          maxItems: 1
-          uniqueItems: true
-          items:
-            $ref: '#/components/schemas/AiServiceReasonCode'
-        staff_note:
-          description: >-
-            AI-written text for staff only, about the issues that the judge found, from 1 to
-            1 000 characters. It is never sent to a customer and may contain only the
-            placeholders of the message (ADR-0010). Absent for `pass`, and when the judge named
-            no issue. Data class: Confidential.
-          type: string
-          minLength: 1
-          maxLength: 1000
-        evaluation:
-          $ref: '#/components/schemas/JudgeEvaluation'
-          description: >-
-            The evaluation of the draft by the judge. Data class: Confidential.
-        llm_usage:
-          $ref: '#/components/schemas/LlmUsage'
-          description: >-
-            The LLM usage of the judge call. Absent when the provider reported none. Data class:
-            Internal.
     MaskCountByType:
       description: >-
         The number of masks that `ai-service` applied by type, before the LLM call, to

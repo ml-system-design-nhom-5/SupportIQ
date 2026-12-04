@@ -3,8 +3,7 @@
  * state-awaiting-approval-staff.png): the staff proposal next to the AI draft, which is shown for
  * comparison. A manager sends the proposal as is, or turns it into the editor with Edit proposal
  * and sends the edited text; both use the basis `reply_proposal` (FR-06). Staff read it, with
- * every action disabled. A proposal submitted before the verdict of the AI judge says so, and says
- * when it needs review (ADR-0045). Text is rendered as text (SEC-22).
+ * every action disabled. Text is rendered as text (SEC-22).
  */
 import { Clock, Pencil, X } from "lucide-react";
 
@@ -22,7 +21,6 @@ import type { DraftContext } from "@/features/console/components/draft-reply-pan
 import { ProposalStaffInput } from "@/features/console/components/proposal-staff-input";
 import { ReplyActionBar } from "@/features/console/components/reply-action-bar";
 import { ReplyEditorField } from "@/features/console/components/reply-editor-field";
-import { SentDraftJudgmentTags } from "@/features/console/components/sent-draft-judgment-tags";
 import type { ReplyComposer } from "@/features/console/components/use-reply-composer";
 import { describeHandoffAuthor } from "@/features/console/model/manager-handoff";
 import {
@@ -77,9 +75,6 @@ export function ProposalPanel({ composer, state, context }: ProposalPanelProps) 
             submittedAt: proposal.createdAt,
             content: (
               <Stack gap="3">
-                {proposal.draftJudgment === undefined ? null : (
-                  <SentDraftJudgmentTags judgment={proposal.draftJudgment} action="submitted" />
-                )}
                 {isEditing ? (
                   <ReplyEditorField
                     value={composer.state.body}
