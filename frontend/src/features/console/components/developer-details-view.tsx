@@ -13,6 +13,7 @@ import { useDeveloperDetails } from "@/features/console/api/use-developer-detail
 import { DeveloperDetailsModal } from "@/features/console/components/developer-details-modal";
 import {
   buildDetailLines,
+  buildJudgmentLines,
   type DetailLine,
   type DeveloperDetails,
 } from "@/features/console/model/developer-details";
@@ -37,11 +38,15 @@ export function DeveloperDetailsView({ details, ticketId, traceHref }: Developer
   const query = useDeveloperDetails({
     ticketId,
     suggestionId: details.suggestionId,
+    ...optionalField("judgmentStatus", details.judgmentStatus),
     isEnabled: isOpen,
   });
   const parts = [
     { title: "Analysis", lines: buildDetailLines(details.analysis, details.analysisWarningCodes) },
-    { title: "Draft", lines: buildDetailLines(details.draft) },
+    {
+      title: "Draft",
+      lines: [...buildDetailLines(details.draft), ...buildJudgmentLines(details.judgmentStatus)],
+    },
   ];
   return (
     <Stack as="section" label="Developer details" gap="3">

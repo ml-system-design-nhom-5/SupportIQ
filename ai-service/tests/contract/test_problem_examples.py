@@ -14,7 +14,11 @@ from app.platform import (
 )
 from app.platform.web import build_problem_response
 from app.release import ReleaseNotLoadedError
-from app.suggestions import UnknownKbVersionError
+from app.suggestions import (
+    JudgeUnavailableError,
+    ReleaseMismatchError,
+    UnknownKbVersionError,
+)
 
 PROBLEM_EXAMPLES = Path(__file__).parents[3] / "contracts/examples/problems"
 
@@ -27,6 +31,8 @@ PROBLEM_EXAMPLES = Path(__file__).parents[3] / "contracts/examples/problems"
         ("not-found", ResourceNotFoundError()),
         ("release-not-loaded", ReleaseNotLoadedError()),
         ("internal-error", UnexpectedFailureError()),
+        ("release-mismatch", ReleaseMismatchError()),
+        ("judge-unavailable", JudgeUnavailableError()),
     ],
 )
 def test_the_problem_of_an_error_is_its_contract_example(

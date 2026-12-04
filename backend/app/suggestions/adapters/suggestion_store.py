@@ -1,8 +1,10 @@
-"""The suggestion ports on `suggestions`, `suggestion_parts`, and `suggestion_jobs`.
+"""The suggestion ports on `suggestions`, `suggestion_parts`, `suggestion_jobs`, and judgments.
 
 A trigger rejects every update of a part whose status is no longer `pending`, and every
 second write of `suggestions.request`, so every statement here changes only pending parts and
-absent requests (backend ticket workflow design, Tables).
+absent requests (backend ticket workflow design, Tables). `draft_judgments` has the same
+trigger for a final judgment, so every statement on it changes only pending judgments
+(ADR-0045).
 """
 
 import json
@@ -25,10 +27,12 @@ from app.suggestions.adapters.ai_service_payloads import (
     parse_stored_analysis,
     parse_stored_draft_outcome,
     parse_stored_order_context,
+    parse_stored_request,
     to_request_body,
 )
 from app.suggestions.adapters.developer_details_payload import developer_details
 from app.suggestions.adapters.tables import (
+    DraftJudgmentRow,
     SuggestionJobRow,
     SuggestionPartRow,
     SuggestionRow,
@@ -39,9 +43,13 @@ from app.suggestions.domain import (
     AnalysisState,
     CancelledPart,
     ClaimedJob,
+    DraftJudgment,
     DraftState,
     IntentLabel,
+    JobKind,
     JobState,
+    JudgmentCompletion,
+    JudgmentStatus,
     LockedJob,
     NewSuggestion,
     PartCompletion,
@@ -60,6 +68,7 @@ from app.suggestions.domain import (
 )
 
 _PENDING = PartStatus.PENDING.value
+_JUDGMENT_PENDING = JudgmentStatus.PENDING.value
 
 
 class PostgresSuggestionStore:
@@ -115,6 +124,21 @@ class PostgresSuggestionStore:
             )
             .values(state=JobState.DONE.value, updated_at=completed_at)
         )
+        # A pending judgment of an older draft ends with its job, in the same transaction, so
+        # no verdict of a superseded draft is asked for again (ADR-0045, statement 3).
+        await self._session.execute(
+            update(DraftJudgmentRow)
+            .where(
+                DraftJudgmentRow.suggestion_id.in_(of_ticket),
+                DraftJudgmentRow.status == _JUDGMENT_PENDING,
+            )
+            .values(
+                status=JudgmentStatus.CANCELLED.value,
+                job_state=JobState.DONE.value,
+                completed_at=completed_at,
+                updated_at=completed_at,
+            )
+        )
         return tuple(
             SupersededSuggestion(
                 SuggestionId(suggestion_id),
@@ -163,6 +187,25 @@ class PostgresSuggestionStore:
         )
         await self._session.flush()
 
+    async def mark_sent_before_verdict(
+        self, suggestion_id: SuggestionId, sent_at: datetime
+    ) -> None:
+        """Mark a pending judgment without a mark: a reply or a proposal came before the verdict.
+
+        Args:
+            suggestion_id: The suggestion of the draft.
+            sent_at: When the reply was sent or the proposal submitted.
+        """
+        await self._session.execute(
+            update(DraftJudgmentRow)
+            .where(
+                DraftJudgmentRow.suggestion_id == UUID(suggestion_id),
+                DraftJudgmentRow.status == _JUDGMENT_PENDING,
+                DraftJudgmentRow.sent_before_verdict_at.is_(None),
+            )
+            .values(sent_before_verdict_at=sent_at)
+        )
+
     async def load_suggestion(self, suggestion_id: SuggestionId) -> Suggestion | None:
         """Load one suggestion with both parts.
 
@@ -199,16 +242,22 @@ class PostgresSuggestionStore:
         status_of_part = {row.part: parse_stored_enum(PartStatus, row.status) for row in rows}
         if not status_of_part:
             return None
+        judgment_status = await self._session.scalar(
+            select(DraftJudgmentRow.status).where(
+                DraftJudgmentRow.suggestion_id == UUID(suggestion_id)
+            )
+        )
         return SuggestionProgress(
             suggestion_id,
             status_of_part[SuggestionPart.ANALYSIS.value],
             status_of_part[SuggestionPart.DRAFT.value],
+            parse_optional_stored_enum(JudgmentStatus, judgment_status),
         )
 
     async def load_suggestions(
         self, suggestion_ids: frozenset[SuggestionId]
     ) -> Mapping[SuggestionId, Suggestion]:
-        """Load several suggestions in two queries.
+        """Load several suggestions in three queries, with the judgments of their drafts.
 
         Returns:
             Each known suggestion by its ID.
@@ -231,9 +280,17 @@ class PostgresSuggestionStore:
             )
         ).all()
         part_by_key = {(part.suggestion_id, part.part): part for part in parts}
+        judgments = (
+            await self._session.scalars(
+                select(DraftJudgmentRow).where(DraftJudgmentRow.suggestion_id.in_(keys))
+            )
+        ).all()
+        judgment_by_key = {judgment.suggestion_id: judgment for judgment in judgments}
         try:
             return {
-                SuggestionId(str(row.suggestion_id)): _to_suggestion(row, part_by_key)
+                SuggestionId(str(row.suggestion_id)): _to_suggestion(
+                    row, part_by_key, judgment_by_key.get(row.suggestion_id)
+                )
                 for row in rows
             }
         except AiServiceContractError as error:
@@ -252,6 +309,8 @@ class PostgresSuggestionStore:
 
         Returns:
             The details, or None when the suggestion is unknown or belongs to another ticket.
+            The evaluation of a final deferred judgment stands in for the one that the draft
+            result lacks (ADR-0045).
         """
         try:
             suggestion_uuid = UUID(str(suggestion_id))
@@ -276,11 +335,20 @@ class PostgresSuggestionStore:
             )
         ).scalar_one_or_none()
         result = None if draft_part is None else draft_part.result
+        judgment_evaluation = (
+            await self._session.execute(
+                select(DraftJudgmentRow.evaluation).where(
+                    DraftJudgmentRow.suggestion_id == suggestion_uuid,
+                    DraftJudgmentRow.status != _JUDGMENT_PENDING,
+                )
+            )
+        ).scalar_one_or_none()
         return developer_details(
             SuggestionId(str(row.suggestion_id)),
             TraceId(row.trace_id),
             SuggestionTicketId(row.ticket_id),
             result,
+            judgment_evaluation,
         )
 
 
@@ -407,9 +475,142 @@ class PostgresSuggestionJobStore:
             .values(state=JobState.DONE.value, updated_at=now)
         )
 
+    async def queue_judgment(self, suggestion_id: SuggestionId, created_at: datetime) -> None:
+        """Insert the pending judgment of a ready draft with its queued job."""
+        self._session.add(
+            DraftJudgmentRow(
+                suggestion_id=UUID(suggestion_id),
+                status=_JUDGMENT_PENDING,
+                reason_codes=[],
+                job_state=JobState.QUEUED.value,
+                attempt_number=0,
+                lease_expires_at=None,
+                created_at=created_at,
+                updated_at=created_at,
+            )
+        )
+        await self._session.flush()
+
+    async def claim_next_judgment(
+        self, now: datetime, lease_expires_at: datetime
+    ) -> ClaimedJob | None:
+        """Claim the oldest claimable judgment job in one statement, with `FOR UPDATE SKIP LOCKED`.
+
+        Args:
+            now: The current time.
+            lease_expires_at: When the new lease expires.
+
+        Returns:
+            The claimed job, of kind `judgment`, or None when nothing is claimable.
+        """
+        claimed = (
+            await self._session.execute(
+                update(DraftJudgmentRow)
+                .where(DraftJudgmentRow.suggestion_id == _oldest_claimable_judgment(now))
+                .values(
+                    job_state=JobState.RUNNING.value,
+                    attempt_number=DraftJudgmentRow.attempt_number + 1,
+                    lease_expires_at=lease_expires_at,
+                    updated_at=now,
+                )
+                .returning(DraftJudgmentRow.suggestion_id, DraftJudgmentRow.attempt_number)
+            )
+        ).one_or_none()
+        if claimed is None:
+            return None
+        ticket_id = await self._session.scalar(
+            select(SuggestionRow.ticket_id).where(
+                SuggestionRow.suggestion_id == claimed.suggestion_id
+            )
+        )
+        return ClaimedJob(
+            SuggestionId(str(claimed.suggestion_id)),
+            SuggestionTicketId(str(ticket_id)),
+            claimed.attempt_number,
+            JobKind.JUDGMENT,
+        )
+
+    async def lock_judgment(self, suggestion_id: SuggestionId) -> LockedJob | None:
+        """Lock the job of a judgment for the rest of the transaction.
+
+        Returns:
+            The job, or None when the suggestion has no judgment.
+
+        Raises:
+            UnexpectedFailureError: The stored state is no value of `JobState`: a defect.
+        """
+        row = (
+            await self._session.execute(
+                select(DraftJudgmentRow.job_state, DraftJudgmentRow.attempt_number)
+                .where(DraftJudgmentRow.suggestion_id == UUID(suggestion_id))
+                .with_for_update()
+            )
+        ).one_or_none()
+        if row is None:
+            return None
+        return LockedJob(parse_stored_enum(JobState, row.job_state), row.attempt_number)
+
+    async def load_request(self, suggestion_id: SuggestionId) -> SuggestionRequest | None:
+        """Load the request that the suggestion sent, as stored.
+
+        Returns:
+            The request, or None while it is absent.
+
+        Raises:
+            UnexpectedFailureError: The stored request no longer matches the contract: a
+                defect.
+        """
+        request = await self._session.scalar(
+            select(SuggestionRow.request).where(SuggestionRow.suggestion_id == UUID(suggestion_id))
+        )
+        if request is None:
+            return None
+        try:
+            return parse_stored_request(request)
+        except AiServiceContractError as error:
+            # Backend stored only a request that matched the contract: a defect (ERR-05).
+            raise UnexpectedFailureError from error
+
+    async def complete_judgment(
+        self, suggestion_id: SuggestionId, completion: JudgmentCompletion
+    ) -> bool:
+        """Write the final state of a judgment that is still `pending`, and end its job.
+
+        Returns:
+            True when the judgment was pending and is now final.
+        """
+        usage = completion.llm_usage
+        written = await self._session.scalars(
+            update(DraftJudgmentRow)
+            .where(
+                DraftJudgmentRow.suggestion_id == UUID(suggestion_id),
+                DraftJudgmentRow.status == _JUDGMENT_PENDING,
+            )
+            .values(
+                status=completion.status.value,
+                reason_codes=[code.value for code in completion.reason_codes],
+                staff_note=completion.staff_note,
+                evaluation=(
+                    None
+                    if completion.evaluation_body is None
+                    else json.loads(completion.evaluation_body)
+                ),
+                llm_input_token_count=None if usage is None else usage.input_token_count,
+                llm_output_token_count=None if usage is None else usage.output_token_count,
+                llm_cost_micro_usd=None if usage is None else usage.cost_micro_usd,
+                job_state=JobState.DONE.value,
+                completed_at=completion.completed_at,
+                updated_at=completion.completed_at,
+            )
+            .returning(DraftJudgmentRow.suggestion_id)
+        )
+        return written.first() is not None
+
 
 def _to_suggestion(
-    row: SuggestionRow, part_by_key: Mapping[tuple[UUID, str], SuggestionPartRow]
+    row: SuggestionRow,
+    part_by_key: Mapping[tuple[UUID, str], SuggestionPartRow],
+    judgment: DraftJudgmentRow | None,
 ) -> Suggestion:
     analysis = part_by_key[(row.suggestion_id, SuggestionPart.ANALYSIS.value)]
     draft = part_by_key[(row.suggestion_id, SuggestionPart.DRAFT.value)]
@@ -428,6 +629,17 @@ def _to_suggestion(
         analysis=_to_analysis_state(analysis),
         draft=_to_draft_state(draft),
         sent_order_context=None if row.request is None else parse_stored_order_context(row.request),
+        judgment=None if judgment is None else _to_judgment(judgment),
+    )
+
+
+def _to_judgment(row: DraftJudgmentRow) -> DraftJudgment:
+    return DraftJudgment(
+        status=parse_stored_enum(JudgmentStatus, row.status),
+        staff_note=row.staff_note,
+        created_at=row.created_at,
+        completed_at=row.completed_at,
+        sent_before_verdict_at=row.sent_before_verdict_at,
     )
 
 
@@ -482,6 +694,27 @@ def _oldest_claimable_job(now: datetime) -> ScalarSelect[UUID]:
                 candidate.state == JobState.QUEUED.value,
                 and_(
                     candidate.state == JobState.RUNNING.value,
+                    candidate.lease_expires_at <= now,
+                ),
+            )
+        )
+        .order_by(candidate.created_at, candidate.suggestion_id)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+        .scalar_subquery()
+    )
+
+
+def _oldest_claimable_judgment(now: datetime) -> ScalarSelect[UUID]:
+    # The judgment jobs follow the claim of the suggestion jobs (ADR-0045, statement 3).
+    candidate = aliased(DraftJudgmentRow)
+    return (
+        select(candidate.suggestion_id)
+        .where(
+            or_(
+                candidate.job_state == JobState.QUEUED.value,
+                and_(
+                    candidate.job_state == JobState.RUNNING.value,
                     candidate.lease_expires_at <= now,
                 ),
             )

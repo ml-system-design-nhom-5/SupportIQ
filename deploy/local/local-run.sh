@@ -14,7 +14,8 @@
 # It checks every requirement first. With AI, it takes the release that
 # eval/releases/pinned-release.txt names, or the one of --release, from the release cache, where
 # `supportiq-release download-release` of eval/release downloads and checks it when it is missing;
-# the Gemini key comes from the environment, from .local-run/gemini.env, or from a hidden prompt.
+# the two Gemini keys, of the drafts and of the judge, come from the environment, from
+# .local-run/gemini.env, or from a hidden prompt.
 # When this start downloads or creates something, or moves PostgreSQL to another host port, it
 # prints its plan and asks one question, which --yes answers; otherwise it starts without a
 # question. It never installs system software, never runs as root, and never runs sudo: a missing
@@ -102,7 +103,11 @@ readonly RELEASE_MANIFEST=release-manifest.json
 readonly GEMINI_KEY_PATTERN='^(AIza[0-9A-Za-z_-]{35}|AQ\.[0-9A-Za-z_.-]{30,70})$'
 readonly GEMINI_KEY_ADDRESS=https://aistudio.google.com/apikey
 # The placeholder of ai-service/.env.example, and a common one. Each counts as no key.
-readonly GEMINI_KEY_PLACEHOLDERS="replace-with-a-gemini-api-key YOUR_GEMINI_API_KEY"
+readonly GEMINI_KEY_PLACEHOLDERS="replace-with-a-gemini-api-key YOUR_GEMINI_API_KEY \
+replace-with-a-judge-gemini-api-key YOUR_JUDGE_GEMINI_API_KEY"
+# The two keys of ai-service: the key of the drafts, and the key of the judge, which must differ
+# (docs/design/local-run.md, Gemini key).
+readonly KEY_NAMES="GEMINI_API_KEY JUDGE_GEMINI_API_KEY"
 readonly PRICE_NAMES="GEMINI_MODEL LLM_INPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS \
 LLM_OUTPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS"
 readonly SECRET_NAMES="LOCAL_DB_SUPERUSER_PASSWORD LOCAL_DB_OWNER_PASSWORD LOCAL_DB_APP_PASSWORD \
@@ -126,8 +131,8 @@ readonly GRAFANA_AI_PIPELINE_PATH=/d/supportiq-ai-pipeline/ai-pipeline
 # environment without a value, and the model and prices of the price file. A value of the
 # environment would win over the env files when Compose interpolates, and would reach a container
 # through a name without a value, so the script clears them first. LOCAL_DB_PORT,
-# LOCAL_GRAFANA_ADMIN_PASSWORD, GEMINI_API_KEY, SUPPORTIQ_RELEASE_TOKEN, and SUPPORTIQ_RELEASE_CACHE
-# stay: the guide documents them as settings of the user.
+# LOCAL_GRAFANA_ADMIN_PASSWORD, GEMINI_API_KEY, JUDGE_GEMINI_API_KEY, SUPPORTIQ_RELEASE_TOKEN, and
+# SUPPORTIQ_RELEASE_CACHE stay: the guide documents them as settings of the user.
 readonly OWNED_NAMES="$SECRET_NAMES $PRICE_NAMES $TELEMETRY_SETTING_NAMES $GRAFANA_LINK_NAMES \
 LOCAL_ALLOWED_ORIGINS LOCAL_BACKEND_BUILD_VERSION LOCAL_RELEASE_FOLDER LOCAL_RUN_UID LOCAL_RUN_GID \
 COMPOSE_PROFILES COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES"
@@ -158,7 +163,8 @@ usage() {
                     telemetry of backend and ai-service
   --yes             answer the question of start with yes; it never enters a Gemini key
   releases          list the published releases, the default one, and those in the cache
-  set-key           enter or replace the Gemini API key in .local-run/gemini.env
+  set-key           enter or replace the two Gemini API keys, of the drafts and of the
+                    judge, in .local-run/gemini.env
   part              one of: $PARTS"
   exit 2
 }
@@ -183,6 +189,7 @@ clear_owned_names() {
   if [ -z "${LOCAL_GRAFANA_ADMIN_PASSWORD:-}" ]; then unset LOCAL_GRAFANA_ADMIN_PASSWORD; fi
   # An empty key or a placeholder counts as no key, and must not win over gemini.env.
   if is_missing_key "${GEMINI_API_KEY:-}"; then unset GEMINI_API_KEY; fi
+  if is_missing_key "${JUDGE_GEMINI_API_KEY:-}"; then unset JUDGE_GEMINI_API_KEY; fi
 }
 
 # Whether a dotted version, such as 2.29.1, is at least another one. A suffix such as
@@ -403,7 +410,12 @@ release_id_option=""
 release_cache=""
 is_release_cached=false
 is_download_due=false
-gemini_key_source=""
+# For each key of KEY_NAMES: where this start takes it from (environment, saved, or prompt), and
+# the key entered at the prompt, in memory until the question is answered. They are read and
+# written by name, through ${!name} and printf -v.
+# shellcheck disable=SC2034 # used through their names only
+key_source_GEMINI_API_KEY="" key_source_JUDGE_GEMINI_API_KEY="" \
+  entered_GEMINI_API_KEY="" entered_JUDGE_GEMINI_API_KEY=""
 entered_key=""
 frontend_port=""
 backend_port=""
@@ -710,61 +722,137 @@ warn_when_cpus_are_few() {
   fi
 }
 
+# How the messages name a key of KEY_NAMES.
+key_label() {
+  case "$1" in
+    JUDGE_GEMINI_API_KEY) printf 'the Gemini key of the judge' ;;
+    *) printf 'the Gemini key' ;;
+  esac
+}
+
 # Warn, once, on a key that holds a paste mistake or that has another form than a key of Google
 # AI Studio. The warning never shows the key or a part of it, and the start goes on.
 warn_on_key_form() {
-  case "$1" in
-    *[[:space:]\"\']*) say "Warning: the Gemini key holds a space, a quote, or a line break, which is often a paste mistake; set it again with: $SCRIPT_NAME set-key" ;;
+  local label
+  label=$(key_label "$1")
+  case "$2" in
+    *[[:space:]\"\']*) say "Warning: $label holds a space, a quote, or a line break, which is often a paste mistake; set it again with: $SCRIPT_NAME set-key" ;;
   esac
-  if ! [[ $1 =~ $GEMINI_KEY_PATTERN ]]; then
-    say "Warning: the Gemini key does not look like an AI Studio key; ignore this if you are sure."
+  if ! [[ $2 =~ $GEMINI_KEY_PATTERN ]]; then
+    say "Warning: $label does not look like an AI Studio key; ignore this if you are sure."
   fi
 }
 
 saved_key() {
-  if [ -f "$GEMINI_FILE" ]; then env_value GEMINI_API_KEY "$GEMINI_FILE"; fi
+  if [ -f "$GEMINI_FILE" ]; then env_value "$1" "$GEMINI_FILE"; fi
 }
 
-# Ask for the key with hidden input. It is never shown, echoed, or part of a command line.
+# Ask for one key with hidden input. It is never shown, echoed, or part of a command line.
 prompt_for_key() {
-  say "ai-service needs a Gemini API key. Create a free one at $GEMINI_KEY_ADDRESS"
-  say "Under the free plan, Google may use and read the requests: enter only the simulated demo data, never real data (SEC-07; the guide, With AI)."
-  printf 'Gemini API key (hidden; press Enter alone to %s): ' "$1" >&2
+  if [ "$1" = JUDGE_GEMINI_API_KEY ]; then
+    say "The judge of ai-service needs a Gemini API key of its own, other than the key of the drafts. Google counts the rate limits per project, so create it in another project, at $GEMINI_KEY_ADDRESS"
+    printf 'Gemini API key of the judge (hidden; press Enter alone to %s): ' "$2" >&2
+  else
+    say "ai-service needs a Gemini API key. Create a free one at $GEMINI_KEY_ADDRESS"
+    say "Under the free plan, Google may use and read the requests: enter only the simulated demo data, never real data (SEC-07; the guide, With AI)."
+    printf 'Gemini API key (hidden; press Enter alone to %s): ' "$2" >&2
+  fi
   entered_key=""
   IFS= read -r -s entered_key || entered_key=""
   printf '\n' >&2
   if is_missing_key "$entered_key"; then entered_key=""; fi
 }
 
-# The key of this start: the environment, then gemini.env, then the prompt on a terminal. An
-# empty answer runs this start without AI. A key from the prompt stays in memory until the
-# question is answered, and is saved only after y (docs/design/local-run.md, Gemini key).
-resolve_gemini_key() {
-  local key
+# The key of this start for one name of KEY_NAMES, from the source that resolve_gemini_keys chose.
+resolved_key() {
+  local source_name="key_source_$1" entered_name="entered_$1"
+  case "${!source_name}" in
+    environment) printf '%s' "${!1:-}" ;;
+    saved) saved_key "$1" ;;
+    prompt) printf '%s' "${!entered_name}" ;;
+  esac
+}
+
+# Whether a key of this start comes from gemini.env, now or once the entered keys are saved.
+uses_the_key_file() {
+  local name source_name
+  for name in $KEY_NAMES; do
+    source_name="key_source_$name"
+    [ "${!source_name}" = environment ] || return 0
+  done
+  return 1
+}
+
+# The number of keys that this start took from the prompt.
+entered_key_count() {
+  local name source_name count=0
+  for name in $KEY_NAMES; do
+    source_name="key_source_$name"
+    if [ "${!source_name}" = prompt ]; then count=$((count + 1)); fi
+  done
+  printf '%s' "$count"
+}
+
+missing_key_message() {
+  if [ "$1" = JUDGE_GEMINI_API_KEY ]; then
+    printf '%s' "nothing changed: the judge of ai-service needs a Gemini API key of its own, and none is set or saved. Create one in another Google Cloud project than the key of the drafts at $GEMINI_KEY_ADDRESS, then save it with $SCRIPT_NAME set-key in a terminal, or set JUDGE_GEMINI_API_KEY; or start with --without-ai"
+  else
+    printf '%s' "nothing changed: ai-service needs a Gemini API key, and none is set or saved. Create a free key at $GEMINI_KEY_ADDRESS, then save it with $SCRIPT_NAME set-key in a terminal, or set GEMINI_API_KEY; or start with --without-ai"
+  fi
+}
+
+# ai-service refuses a judge key equal to the key of the drafts, so the start and set-key stop
+# before it, and nothing is saved.
+refuse_equal_keys() {
+  if [ "$1" = "$2" ]; then
+    fail "nothing changed: the Gemini key of the judge is the same as the Gemini key of the drafts; the judge needs a key of its own, from another Google Cloud project, at $GEMINI_KEY_ADDRESS"
+  fi
+}
+
+# The keys of this start: for each key, the environment, then gemini.env, then the prompt on a
+# terminal. An empty answer runs this start without AI. A key from the prompt stays in memory
+# until the question is answered, and is saved only after y (docs/design/local-run.md, Gemini
+# key).
+resolve_gemini_keys() {
+  local name key cleared missing=""
   [ "$is_with_ai" = true ] || return 0
-  if [ -n "${GEMINI_API_KEY:-}" ]; then
-    gemini_key_source=environment
-    warn_on_key_form "$GEMINI_API_KEY"
-    return 0
+  for name in $KEY_NAMES; do
+    if [ -n "${!name:-}" ]; then
+      printf -v "key_source_$name" '%s' environment
+      warn_on_key_form "$name" "${!name}"
+      continue
+    fi
+    key=$(saved_key "$name")
+    if ! is_missing_key "$key"; then
+      printf -v "key_source_$name" '%s' saved
+      warn_on_key_form "$name" "$key"
+      continue
+    fi
+    missing="$missing $name"
+  done
+  if [ -n "$missing" ] && { [ ! -t 0 ] || [ "$is_confirmed" = true ]; }; then
+    # shellcheck disable=SC2086 # the first name of the list
+    set -- $missing
+    fail "$(missing_key_message "$1")"
   fi
-  key=$(saved_key)
-  if ! is_missing_key "$key"; then
-    gemini_key_source=saved
-    warn_on_key_form "$key"
-    return 0
-  fi
-  if [ ! -t 0 ] || [ "$is_confirmed" = true ]; then
-    fail "nothing changed: ai-service needs a Gemini API key, and none is set or saved. Create a free key at $GEMINI_KEY_ADDRESS, then save it with $SCRIPT_NAME set-key in a terminal, or set GEMINI_API_KEY; or start with --without-ai"
-  fi
-  prompt_for_key "start without AI"
-  if [ -z "$entered_key" ]; then
-    is_with_ai=false
-    say "This start runs without AI, and nothing is saved."
-    return 0
-  fi
-  gemini_key_source=prompt
-  warn_on_key_form "$entered_key"
-  refuse_a_key_with_a_single_quote "$entered_key"
+  for name in $missing; do
+    prompt_for_key "$name" "start without AI"
+    if [ -z "$entered_key" ]; then
+      is_with_ai=false
+      for cleared in $KEY_NAMES; do
+        printf -v "key_source_$cleared" '%s' ""
+        printf -v "entered_$cleared" '%s' ""
+      done
+      say "This start runs without AI, and nothing is saved."
+      return 0
+    fi
+    warn_on_key_form "$name" "$entered_key"
+    refuse_a_key_with_a_single_quote "$entered_key"
+    printf -v "key_source_$name" '%s' prompt
+    printf -v "entered_$name" '%s' "$entered_key"
+    entered_key=""
+  done
+  refuse_equal_keys "$(resolved_key GEMINI_API_KEY)" "$(resolved_key JUDGE_GEMINI_API_KEY)"
 }
 
 needs_grafana_password() {
@@ -861,9 +949,11 @@ build_plan() {
   if needs_grafana_password; then
     add_plan_with_question "add $GRAFANA_PASSWORD_NAME, generated, to .local-run/secrets.env"
   fi
-  if [ "$gemini_key_source" = prompt ]; then
-    add_plan_with_question "save the Gemini key that you entered in .local-run/gemini.env, mode 0600"
-  fi
+  case "$(entered_key_count)" in
+    0) ;;
+    1) add_plan_with_question "save the Gemini key that you entered in .local-run/gemini.env, mode 0600" ;;
+    *) add_plan_with_question "save the Gemini keys that you entered in .local-run/gemini.env, mode 0600" ;;
+  esac
   if [ "$is_with_ai" = true ]; then
     images="$images $AI_SERVICE_IMAGE"
     parts="$parts, ai-service"
@@ -934,14 +1024,14 @@ mode_parts() {
 
 # The progress is plain text: with the progress of a terminal, Compose 5.0.0 in a process group
 # of its own did not end within 60 s of an INT or a TERM, and with plain text it ends within 1 s.
-# With AI, Compose also reads the model and prices of the price file, and the saved key unless
-# the environment sets one, which would win anyway.
+# With AI, Compose also reads the model and prices of the price file, and the saved keys unless
+# the environment sets both, which would win anyway.
 compose() {
   local -a env_files
   env_files=(--env-file "$SHARED_ENV_FILE" --env-file "$SECRETS_FILE")
   if [ "$is_with_ai" = true ]; then
     env_files+=(--env-file "$PRICES_FILE")
-    if [ "$gemini_key_source" != environment ] && [ -f "$GEMINI_FILE" ]; then
+    if uses_the_key_file && [ -f "$GEMINI_FILE" ]; then
       env_files+=(--env-file "$GEMINI_FILE")
     fi
   fi
@@ -1032,10 +1122,13 @@ secrets_text_with_grafana_password() {
   secret_line "$GRAFANA_PASSWORD_NAME"
 }
 
-# In single quotes, so Compose reads a $ of the key as it is. printf is a builtin of bash, so the
-# key never becomes part of a command line.
+# Pairs of a name and a key, one line each, in single quotes, so Compose reads a $ of a key as it
+# is. printf is a builtin of bash, so a key never becomes part of a command line.
 gemini_env_text() {
-  printf "GEMINI_API_KEY='%s'\n" "$1"
+  while [ "$#" -ge 2 ]; do
+    printf "%s='%s'\n" "$1" "$2"
+    shift 2
+  done
 }
 
 write_secrets() {
@@ -1047,8 +1140,22 @@ write_secrets() {
   fi
 }
 
-write_gemini_key() {
-  write_private_file "$GEMINI_FILE" gemini_env_text "$1"
+# Write gemini.env with a key for each name of KEY_NAMES: the one entered at the prompt, or else
+# the saved one. A key of the environment is never written.
+write_gemini_keys() {
+  local name source_name entered_name key
+  local -a pairs=()
+  for name in $KEY_NAMES; do
+    source_name="key_source_$name"
+    entered_name="entered_$name"
+    if [ "${!source_name}" = prompt ]; then
+      key=${!entered_name}
+    else
+      key=$(saved_key "$name")
+    fi
+    if ! is_missing_key "$key"; then pairs+=("$name" "$key"); fi
+  done
+  write_private_file "$GEMINI_FILE" gemini_env_text "${pairs[@]}"
 }
 
 # A key in single quotes cannot hold a single quote, and no key of AI Studio holds one.
@@ -1280,12 +1387,12 @@ start() {
   fi
   warn_when_cpus_are_few
   # After every check, so nobody is asked for a key by a start that would stop anyway.
-  resolve_gemini_key
+  resolve_gemini_keys
   build_plan
   ask_when_due
   take_lock
   write_secrets
-  if [ "$gemini_key_source" = prompt ]; then write_gemini_key "$entered_key"; fi
+  if [ "$(entered_key_count)" -gt 0 ]; then write_gemini_keys; fi
   start_compose
   report_started
 }
@@ -1359,29 +1466,49 @@ releases() {
   say "Start with another one with: $SCRIPT_NAME start --release <id>"
 }
 
-# Enter or replace the saved key at once: the command itself is the user's request. It needs a
-# terminal, because a key on a command line or in a pipe could end up in the shell history or
-# the process list.
+# Enter or replace the saved keys at once: the command itself is the user's request. It asks for
+# the key of the drafts, then for the key of the judge; an empty answer keeps the saved key. It
+# needs a terminal, because a key on a command line or in a pipe could end up in the shell
+# history or the process list.
 set_key() {
+  local name
   [ "$#" -eq 0 ] || usage
   if [ ! -t 0 ]; then
-    fail "set-key needs a terminal, so that the key is typed hidden and never passes through a command line or a pipe; .local-run/gemini.env is unchanged"
+    fail "set-key needs a terminal, so that the keys are typed hidden and never pass through a command line or a pipe; .local-run/gemini.env is unchanged"
   fi
-  prompt_for_key "keep the saved key"
-  entered_key="${entered_key#\"}"
-  entered_key="${entered_key%\"}"
-  entered_key="${entered_key#\'}"
-  entered_key="${entered_key%\'}"
-  if [ -z "$entered_key" ]; then
+  for name in $KEY_NAMES; do
+    prompt_for_key "$name" "keep the saved key"
+    entered_key="${entered_key#\"}"
+    entered_key="${entered_key%\"}"
+    entered_key="${entered_key#\'}"
+    entered_key="${entered_key%\'}"
+    if [ -n "$entered_key" ]; then
+      warn_on_key_form "$name" "$entered_key"
+      refuse_a_key_with_a_single_quote "$entered_key"
+      printf -v "key_source_$name" '%s' prompt
+      printf -v "entered_$name" '%s' "$entered_key"
+    fi
+    entered_key=""
+  done
+  if [ "$(entered_key_count)" -eq 0 ]; then
     say "Nothing changed."
     return 0
   fi
-  warn_on_key_form "$entered_key"
-  refuse_a_key_with_a_single_quote "$entered_key"
+  refuse_equal_keys "$(set_key_result GEMINI_API_KEY)" "$(set_key_result JUDGE_GEMINI_API_KEY)"
   mkdir -p "$STATE_DIR"
   chmod 700 "$STATE_DIR"
-  write_gemini_key "$entered_key"
-  say "Saved in .local-run/gemini.env, which git ignores. Remove that file to forget the key. A running ai-service keeps its old key until the next start: run $SCRIPT_NAME stop, then start."
+  write_gemini_keys
+  say "Saved in .local-run/gemini.env, which git ignores. Remove that file to forget the keys. A running ai-service keeps its old keys until the next start: run $SCRIPT_NAME stop, then start."
+}
+
+# The key that set-key leaves for one name: the entered one, or else the saved one.
+set_key_result() {
+  local source_name="key_source_$1" entered_name="entered_$1"
+  if [ "${!source_name}" = prompt ]; then
+    printf '%s' "${!entered_name}"
+  else
+    saved_key "$1"
+  fi
 }
 
 main() {

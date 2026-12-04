@@ -35,6 +35,9 @@ class EventName(StrEnum):
     DRAFT_JUDGED = "draft.judged"
     DRAFT_JUDGE_FAILED = "draft.judge_failed"
     DRAFT_JUDGE_REJECTED = "draft.judge_rejected"
+    DRAFT_JUDGE_DEFERRED = "draft.judge_deferred"
+    DRAFT_JUDGMENT_COMPLETED = "draft.judgment_completed"
+    DRAFT_JUDGMENT_FAILED = "draft.judgment_failed"
     DRAFT_REGENERATED = "draft.regenerated"
     DRAFT_ABSTAINED = "draft.abstained"
     ESCALATION_RECOMMENDED = "escalation.recommended"
@@ -118,6 +121,17 @@ EVENT_DESCRIPTIONS: Mapping[EventName, EventDescription] = MappingProxyType(
         ),
         EventName.DRAFT_JUDGE_REJECTED: EventDescription(
             EventLevel.WARNING, "No draft, because the runtime LLM judge rejected it"
+        ),
+        EventName.DRAFT_JUDGE_DEFERRED: EventDescription(
+            EventLevel.INFO,
+            "Runtime LLM judge deferred, so the draft is returned with a pending judgment",
+        ),
+        EventName.DRAFT_JUDGMENT_COMPLETED: EventDescription(
+            EventLevel.INFO, "Deferred judgment of a draft completed"
+        ),
+        EventName.DRAFT_JUDGMENT_FAILED: EventDescription(
+            EventLevel.WARNING,
+            "Deferred judgment of a draft failed technically, so no verdict is returned",
         ),
         EventName.DRAFT_REGENERATED: EventDescription(
             EventLevel.INFO, "Draft regenerated once after failing runtime LLM judge"

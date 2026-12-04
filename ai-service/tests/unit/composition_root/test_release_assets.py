@@ -211,6 +211,29 @@ async def test_the_llm_settings_shape_the_call_and_the_prices_give_its_cost(
 
 
 @pytest.mark.anyio
+async def test_the_judge_calls_with_its_own_key_and_the_drafts_with_theirs(
+    source: VerifiedReleaseSource,
+) -> None:
+    network = ScriptedNetwork(
+        [
+            gemini_response(answer("Refunds go to the card [S1].", ("S1",))),
+            gemini_response(
+                judge_pass_payload(),
+                usage={"promptTokenCount": 0, "candidatesTokenCount": 0},
+            ),
+        ]
+    )
+    services = _services(source, _settings(), network)
+
+    outcome = await services.pipeline.draft(REQUEST, source.current())
+
+    assert isinstance(outcome, DraftReady)
+    draft_request, judge_request = network.requests
+    assert draft_request.headers["x-goog-api-key"] == LLM_ENVIRONMENT["GEMINI_API_KEY"]
+    assert judge_request.headers["x-goog-api-key"] == LLM_ENVIRONMENT["JUDGE_GEMINI_API_KEY"]
+
+
+@pytest.mark.anyio
 async def test_the_llm_is_called_at_most_the_attempts_of_the_setting(
     source: VerifiedReleaseSource,
 ) -> None:

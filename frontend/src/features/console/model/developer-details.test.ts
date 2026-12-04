@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { buildDetailLines, toDeveloperDetails } from "@/features/console/model/developer-details";
+import {
+  buildDetailLines,
+  buildJudgmentLines,
+  toDeveloperDetails,
+} from "@/features/console/model/developer-details";
 import { readExampleSuggestion } from "@/test/console-screen";
 
 /** The versions of every call of the examples. */
@@ -61,6 +65,21 @@ describe("toDeveloperDetails", () => {
       reasonCodes: ["human_agent_requested"],
       latencies: { totalMs: 174, analysisMs: 172 },
     });
+  });
+
+  it("keeps the status of a deferred judgment as sent (ADR-0045)", () => {
+    expect(toDeveloperDetails(readExampleSuggestion("judgment-pending")).judgmentStatus).toBe(
+      "pending",
+    );
+    expect(toDeveloperDetails(readExampleSuggestion("judgment-failed")).judgmentStatus).toBe(
+      "fail",
+    );
+  });
+
+  it("has no judgment status for a draft that was judged in time", () => {
+    expect(toDeveloperDetails(readExampleSuggestion("draft-ready"))).not.toHaveProperty(
+      "judgmentStatus",
+    );
   });
 
   it("has only the status of parts that are pending", () => {
@@ -129,5 +148,17 @@ describe("buildDetailLines", () => {
     const { draft } = toDeveloperDetails(readExampleSuggestion("ai-service-unavailable"));
 
     expect(readTerms(buildDetailLines(draft))).toEqual(["Status", "Reason codes"]);
+  });
+});
+
+describe("buildJudgmentLines", () => {
+  it("has one line with the status of a deferred judgment", () => {
+    expect(buildJudgmentLines("pending")).toEqual([
+      { term: "Judgment", value: "pending", isIdentifier: false },
+    ]);
+  });
+
+  it("has no line without a deferred judgment", () => {
+    expect(buildJudgmentLines(undefined)).toEqual([]);
   });
 });

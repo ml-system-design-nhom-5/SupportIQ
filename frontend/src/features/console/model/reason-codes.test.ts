@@ -54,6 +54,18 @@ describe("toSuggestionWarning", () => {
       "The request needs information that is in neither the message nor the order. See the note for staff.",
     ],
     ["grounding_failed", "Check the draft and its sources before you send it."],
+    [
+      "judge_pending",
+      "The AI judge has not checked this draft yet. Read the claims and their sources before you send it.",
+    ],
+    [
+      "judge_rejected",
+      "The AI judge rejected this draft. Read the note for staff, then check every claim and its source.",
+    ],
+    [
+      "judge_unavailable",
+      "The AI judge could not check this draft. Read the claims and their sources before you send it.",
+    ],
   ])("says what to check for %s", (reasonCode, text) => {
     expect(toSuggestionWarning({ warning_id: "w1", reason_code: reasonCode })).toEqual({
       warningId: "w1",

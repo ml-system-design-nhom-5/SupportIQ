@@ -96,6 +96,7 @@ def test_the_settings_of_the_gate_are_a_service_token_and_llm_settings_that_no_c
     assert first != second
     assert settings == {
         "GEMINI_API_KEY": "unused-by-the-gate",
+        "JUDGE_GEMINI_API_KEY": "unused-by-the-gate-judge",
         "GEMINI_MODEL": "gemini-unused-by-the-gate",
         "LLM_INPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS": "0",
         "LLM_OUTPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS": "0",

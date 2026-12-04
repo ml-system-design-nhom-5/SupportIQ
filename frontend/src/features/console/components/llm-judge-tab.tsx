@@ -3,9 +3,10 @@
  * evaluation of the runtime judge, its scores, the critical gates, its findings, and the one
  * regeneration. Values are shown as `backend` sent them, also one that this version does not
  * know. A rejected draft is never shown (ESC-05), so a regeneration shows the lengths of its
- * drafts, never their text.
+ * drafts, never their text. While the deferred judgment of the draft is pending (ADR-0045), the
+ * tab says so; its evaluation shows once the verdict arrives.
  */
-import { Info, MinusCircle } from "lucide-react";
+import { Clock, Info, MinusCircle } from "lucide-react";
 
 import {
   CodeBlock,
@@ -200,15 +201,28 @@ function JudgeEvaluationView({ judge }: { readonly judge: JudgeEvaluationContrac
 export type LlmJudgeTabProps = {
   /** The evaluation as sent; undefined when the judge did not run or its call failed. */
   readonly judge: JudgeEvaluationContract | undefined;
+  /** True while the deferred judgment of the draft has no verdict. */
+  readonly isJudgmentPending: boolean;
 };
 
 /**
  * Render the evaluation of the runtime judge, or that there is none.
  *
- * @param props - The evaluation.
+ * @param props - The evaluation, and whether the deferred judgment is pending.
  * @returns The tab content.
  */
-export function LlmJudgeTab({ judge }: LlmJudgeTabProps) {
+export function LlmJudgeTab({ judge, isJudgmentPending }: LlmJudgeTabProps) {
+  if (judge === undefined && isJudgmentPending) {
+    return (
+      <Stack gap="3">
+        <StatusBadge presentation={{ tone: "info", icon: Clock, label: "Judgment pending" }} />
+        <InlineMessage tone="muted" icon={Info}>
+          The judge could not finish within the time of the draft, so it checks the draft
+          afterwards. Its evaluation shows here once the verdict arrives.
+        </InlineMessage>
+      </Stack>
+    );
+  }
   if (judge === undefined) {
     return (
       <Stack gap="3">

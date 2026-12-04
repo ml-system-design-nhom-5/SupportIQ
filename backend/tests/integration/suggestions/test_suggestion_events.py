@@ -15,12 +15,16 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.platform import EventName
+from app.platform.adapters.database import create_session_factory
 from app.suggestions import (
+    JudgmentStatus,
     SuggestionId,
     SuggestionTicketId,
     build_analysis_completion,
     build_draft_completion,
 )
+from app.suggestions.adapters.suggestion_store import PostgresSuggestionJobStore
+from app.suggestions.domain.judgments import build_ended_completion
 from tests.integration.application import build_settings, running_client
 from tests.integration.builders import DatabaseBuilder
 from tests.integration.database import WorkerDatabase, create_owner_engine
@@ -203,6 +207,71 @@ async def test_a_suggestion_without_a_pending_part_gets_204(
 ) -> None:
     ticket_id, suggestion_id = await pending_ticket(app_engine, builder)
     await complete_both_parts(app_engine, suggestion_id)
+    headers = (await sign_in_as_support(builder)).headers
+
+    response, _ = await follow(worker_database, events_path(ticket_id), headers)
+
+    assert response.status_code == HTTPStatus.NO_CONTENT
+
+
+def judgment_event(suggestion_id: SuggestionId, judgment_status: str) -> str:
+    data = json.dumps(
+        {
+            "suggestion_id": suggestion_id,
+            "analysis_status": "ready",
+            "draft_status": "draft_ready",
+            "judgment_status": judgment_status,
+        },
+        separators=(",", ":"),
+    )
+    return f"event: suggestion\ndata: {data}\n\n"
+
+
+async def queue_judgment(app_engine: AsyncEngine, suggestion_id: SuggestionId) -> None:
+    async with create_session_factory(app_engine)() as session:
+        await PostgresSuggestionJobStore(session).queue_judgment(suggestion_id, FAKE_CLOCK_START)
+        await session.commit()
+
+
+async def end_judgment(app_engine: AsyncEngine, suggestion_id: SuggestionId) -> None:
+    async with create_session_factory(app_engine)() as session:
+        await PostgresSuggestionJobStore(session).complete_judgment(
+            suggestion_id, build_ended_completion(JudgmentStatus.UNAVAILABLE, FAKE_CLOCK_START)
+        )
+        await session.commit()
+
+
+async def test_a_pending_judgment_keeps_the_stream_open_until_it_ends(
+    worker_database: WorkerDatabase, app_engine: AsyncEngine, builder: DatabaseBuilder
+) -> None:
+    ticket_id, suggestion_id = await pending_ticket(app_engine, builder)
+    await complete_both_parts(app_engine, suggestion_id)
+    await queue_judgment(app_engine, suggestion_id)
+    headers = (await sign_in_as_support(builder)).headers
+    events = RecordingEventRecorder()
+    clock = HeldClock()
+
+    async with running_client(build_settings(worker_database), events, clock) as client:
+        request = asyncio.create_task(client.get(events_path(ticket_id), headers=headers))
+        await clock.waiting.wait()
+        await end_judgment(app_engine, suggestion_id)
+        clock.release.set()
+        response = await request
+
+    assert response.text == (
+        RETRY
+        + judgment_event(suggestion_id, "pending")
+        + judgment_event(suggestion_id, "unavailable")
+    )
+
+
+async def test_a_suggestion_whose_judgment_ended_gets_204(
+    worker_database: WorkerDatabase, app_engine: AsyncEngine, builder: DatabaseBuilder
+) -> None:
+    ticket_id, suggestion_id = await pending_ticket(app_engine, builder)
+    await complete_both_parts(app_engine, suggestion_id)
+    await queue_judgment(app_engine, suggestion_id)
+    await end_judgment(app_engine, suggestion_id)
     headers = (await sign_in_as_support(builder)).headers
 
     response, _ = await follow(worker_database, events_path(ticket_id), headers)
