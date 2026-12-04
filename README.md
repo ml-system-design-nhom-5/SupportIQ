@@ -93,7 +93,8 @@ uv run --locked pytest -n 4
 ```bash
 # 1. ML & retrieval benchmarks (NFR-01..03)
 uv sync --locked --project eval/model-benchmark --group torch
-uv run --project eval/model-benchmark --group torch supportiq-benchmark --json-out /tmp/ml-eval.json
+uv run --project eval/model-benchmark --group torch supportiq-benchmark \
+  --normalize-placeholders --normalize-text --bge-prior --json-out /tmp/ml-eval.json
 uv run --project eval/model-benchmark --group torch supportiq-retrieval-eval --json-out /tmp/retrieval-nfr03.json
 
 # 2. Offline system evaluation
