@@ -113,7 +113,7 @@ bash eval/system-eval/scripts/collect_system_eval.sh \
   --aggregate-only
 ```
 
-> Before `--live`, export `CUSTOMER_PASS` and `STAFF_PASS` (and optionally `DATABASE_URL_OWNER` / `DATABASE_URL_APP` as shown in the [local run guide](../../docs/guides/local-run.md#run-the-backend-tests-against-the-local-database)). By default `collect_system_eval.sh` invokes `supportiq-benchmark` with `--normalize-placeholders --normalize-text --bge-prior` and paces live LLM stages via `K6_CONCURRENT_ITERS=5` + `K6_COOLDOWN_SECONDS=65` before `k6 concurrent` and before `promptfoo` (`baseline` `5` + `concurrent` `5` + `redteam/promptfoo.yaml` `5` = `15` real requests separated into independent 1-minute provider windows per ADR-0043). To keep memory and PostgreSQL connections stable alongside Docker, `collect_system_eval.sh` defaults to `BACKEND_TEST_WORKERS=4` and `PLAYWRIGHT_WORKERS=2`.
+> Before `--live`, export `CUSTOMER_PASS` and `STAFF_PASS` (and optionally `DATABASE_URL_OWNER` / `DATABASE_URL_APP` as shown in the [local run guide](../../docs/guides/local-run.md#run-the-backend-tests-against-the-local-database)). By default `collect_system_eval.sh` invokes `supportiq-benchmark` with `--normalize-placeholders --normalize-text --bge-prior` and paces live LLM stages via `K6_CONCURRENT_ITERS=5` + `K6_COOLDOWN_SECONDS=65` before `k6 concurrent` and before `promptfoo` (`baseline` `5` + `concurrent` `5` + `redteam/promptfoo.yaml` `5` = `15` real requests separated into independent 1-minute provider windows per ADR-0043). To keep memory and PostgreSQL connections stable alongside Docker, `collect_system_eval.sh` defaults all `pytest` steps (`ai-service` and `backend`) to `BACKEND_TEST_WORKERS=4` and `PLAYWRIGHT_WORKERS=2`.
 
 ## Checks
 

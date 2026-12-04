@@ -185,6 +185,8 @@ else
   ARGS+=(--retrieval-eval "$RETRIEVAL_JSON")
 fi
 
+TEST_WORKERS="${BACKEND_TEST_WORKERS:-4}"
+
 echo "[3/9] ai-service pytest (JUnit XML)" >&2
 AI_JUNIT="$OUT_DIR/ai-service-pytest.xml"
 AI_UV_GROUPS=(--group deploy)
@@ -193,19 +195,19 @@ if [[ -x "$REPO_ROOT/ai-service/.venv/bin/python" ]] && \
   AI_UV_GROUPS+=(--group torch)
   echo "  - using existing torch in ai-service/.venv" >&2
 else
-  echo "  - running ai-service pytest without torch (matching CI fast job)" >&2
+  echo "  - running ai-service pytest (-n $TEST_WORKERS) without torch (matching CI fast job)" >&2
 fi
 run_in_dir "$REPO_ROOT/ai-service" "ai-service pytest" \
-  uv run --locked "${AI_UV_GROUPS[@]}" pytest --junitxml="$AI_JUNIT"
+  uv run --locked "${AI_UV_GROUPS[@]}" pytest -n "$TEST_WORKERS" --junitxml="$AI_JUNIT"
 if [[ -s "$AI_JUNIT" ]]; then
   ARGS+=(--junit-xml "$AI_JUNIT")
 fi
 
 echo "[4/9] backend unit pytest (JUnit XML)" >&2
-echo "  - running backend unit tests" >&2
+echo "  - running backend unit tests (-n $TEST_WORKERS)" >&2
 BE_UNIT_JUNIT="$OUT_DIR/backend-unit-pytest.xml"
 run_in_dir "$REPO_ROOT/backend" "backend unit pytest" \
-  uv run --locked pytest tests/unit --junitxml="$BE_UNIT_JUNIT"
+  uv run --locked pytest tests/unit -n "$TEST_WORKERS" --junitxml="$BE_UNIT_JUNIT"
 if [[ -s "$BE_UNIT_JUNIT" ]]; then
   ARGS+=(--junit-xml "$BE_UNIT_JUNIT")
 fi
@@ -291,15 +293,14 @@ if [[ "$RUN_LIVE" -eq 1 ]]; then
   if [[ -n "${DATABASE_URL_OWNER:-}" && -n "${DATABASE_URL_APP:-}" ]]; then
     BE_INT_JUNIT="$OUT_DIR/backend-integration-pytest.xml"
     SCHEMA_JUNIT="$OUT_DIR/schemathesis.xml"
-    BE_WORKERS="${BACKEND_TEST_WORKERS:-4}"
-    echo "  - running backend integration pytest (-n $BE_WORKERS)" >&2
+    echo "  - running backend integration pytest (-n $TEST_WORKERS)" >&2
     run_in_dir "$REPO_ROOT/backend" "backend integration pytest" \
-      uv run --locked pytest tests/integration -n "$BE_WORKERS" --junitxml="$BE_INT_JUNIT"
+      uv run --locked pytest tests/integration -n "$TEST_WORKERS" --junitxml="$BE_INT_JUNIT"
     [[ -s "$BE_INT_JUNIT" ]] && ARGS+=(--junit-xml "$BE_INT_JUNIT")
 
-    echo "  - running Schemathesis contract tests (-n $BE_WORKERS)" >&2
+    echo "  - running Schemathesis contract tests (-n $TEST_WORKERS)" >&2
     run_in_dir "$REPO_ROOT/backend" "Schemathesis contract tests" \
-      uv run --locked pytest tests/contract -n "$BE_WORKERS" --junitxml="$SCHEMA_JUNIT"
+      uv run --locked pytest tests/contract -n "$TEST_WORKERS" --junitxml="$SCHEMA_JUNIT"
     [[ -s "$SCHEMA_JUNIT" ]] && ARGS+=(--schemathesis-report "$SCHEMA_JUNIT")
   else
     echo "  [skip] DATABASE_URL_OWNER / DATABASE_URL_APP unset; skipping integration + Schemathesis" >&2
