@@ -55,7 +55,7 @@ info:
       `createDraftJudgment` have no side effects, so `backend` may repeat a call: it retries
       once after a connection error, `502`, or `503`, never after a timeout (ADR-0011,
       `ai-service` replicas, item 2). The judgment job of `backend` also repeats
-      `createDraftJudgment` within its own attempts (ADR-0043).
+      `createDraftJudgment` within its own attempts (ADR-0045).
     - No operation uses a custom `X-` header (CON-13).
 
     ## Timeouts
@@ -83,7 +83,7 @@ info:
     optional `evaluation` and `pipeline_trace` of a draft outcome of the
     [runtime LLM-as-a-Judge design](../docs/design/runtime-llm-evaluator.md): compatible new
     enum values and response fields. Version 1.2.0 adds the deferred judgment of
-    [ADR-0043](../docs/decisions/0043-deferred-runtime-judge.md): the optional `judgment_status`
+    [ADR-0045](../docs/decisions/0045-deferred-runtime-judge.md): the optional `judgment_status`
     of a draft outcome and the operation `createDraftJudgment`, a compatible new response field
     and a new operation.
 servers:
@@ -866,7 +866,7 @@ components:
                 as in version 1.1.0. `pending`: the draft passed the placeholder and grounding
                 checks, but the judge could not start or failed technically within the budget,
                 so `evaluation` is absent and `backend` asks for the verdict later with
-                `createDraftJudgment` (ADR-0043). Absent means `completed`. Consumers treat an
+                `createDraftJudgment` (ADR-0045). Absent means `completed`. Consumers treat an
                 unknown value as `pending` (CON-22). Data class: Internal.
               type: string
               enum:
@@ -1124,7 +1124,7 @@ components:
           description: >-
             The verdict after the critical gates. `pass` adds no warning; `flag` adds
             `judge_flagged`, `fail` adds `judge_rejected`, and `insufficient` adds
-            `missing_information` (ADR-0043). Data class: Internal.
+            `missing_information` (ADR-0045). Data class: Internal.
         reason_codes:
           description: >-
             The reason code of the verdict: empty for `pass`, else the one code that the verdict

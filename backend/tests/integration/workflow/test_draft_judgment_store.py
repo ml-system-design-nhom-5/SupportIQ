@@ -1,4 +1,4 @@
-"""Adapter tests of the deferred judgments of drafts against PostgreSQL 17 (ADR-0043).
+"""Adapter tests of the deferred judgments of drafts against PostgreSQL 17 (ADR-0045).
 
 A judgment is queued with its job, claimed like a suggestion job, written once from `pending`,
 marked when a reply or a proposal is stored before the verdict, and cancelled with its

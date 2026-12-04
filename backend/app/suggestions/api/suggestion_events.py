@@ -4,7 +4,7 @@ The handler checks the role first, reads the current state, and answers `204` wh
 nothing to follow, so every refusal is sent before the stream starts. The stream asks
 `EventSource` to reconnect after 3 s, then sends one `suggestion` event per item, or a ping
 comment. An event holds only the suggestion ID, the two part statuses, and the status of a
-deferred judgment (SEC-01, ADR-0043).
+deferred judgment (SEC-01, ADR-0045).
 """
 
 from collections.abc import AsyncIterator
@@ -105,7 +105,7 @@ async def _frames(stream: AsyncIterator[SuggestionProgress | None]) -> AsyncIter
 
 def _to_judgment_status(status: JudgmentStatus | None) -> DraftJudgmentStatus | MISSING:
     # A stream sends only the current suggestion, whose judgment is never cancelled; a
-    # cancelled one would read as `unavailable`, as on the ready draft (ADR-0043).
+    # cancelled one would read as `unavailable`, as on the ready draft (ADR-0045).
     if status is None:
         return MISSING
     shown = JudgmentStatus.UNAVAILABLE if status is JudgmentStatus.CANCELLED else status

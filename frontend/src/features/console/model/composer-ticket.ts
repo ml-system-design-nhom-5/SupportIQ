@@ -34,7 +34,7 @@ export type ComposerDraft =
 type ComposerSituation = "manual_handling" | "escalation_recommended";
 
 /**
- * The deferred judgment of the AI draft while the AI judge has not checked it (ADR-0043). Its
+ * The deferred judgment of the AI draft while the AI judge has not checked it (ADR-0045). Its
  * warning is acknowledged through the confirmation of Send reply or Submit for approval.
  */
 export type PendingJudgment = {
@@ -145,7 +145,7 @@ export function getWarningIdsToAcknowledge(ticket: ComposerTicket): readonly str
 
 /**
  * Acknowledge the warning of a pending judgment, once staff confirmed that they send or submit a
- * draft that the AI judge has not checked (ADR-0043). The state that staff keep is unchanged, so
+ * draft that the AI judge has not checked (ADR-0045). The state that staff keep is unchanged, so
  * the next send asks again.
  *
  * @param ticket - The ticket.

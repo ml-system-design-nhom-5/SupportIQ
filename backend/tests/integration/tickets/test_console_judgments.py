@@ -1,4 +1,4 @@
-"""The deferred judgment of a draft over HTTP against PostgreSQL (ADR-0043).
+"""The deferred judgment of a draft over HTTP against PostgreSQL (ADR-0045).
 
 A pending judgment is no pending part: staff may send or propose the draft after they
 acknowledge its warning `judgment-pending`, and the reply is then recorded as sent before the

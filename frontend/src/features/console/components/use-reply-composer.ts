@@ -2,7 +2,7 @@
  * The reply area of one opened ticket (console UI design, Actions and Dialogs): what staff
  * composed, the main action and why it is disabled, Send reply with its confirmation (UI-17),
  * Submit for approval, with its confirmation while the AI judge has not checked the draft
- * (ADR-0043), and Escalate ticket. The state lives as long as the ticket is open, so a
+ * (ADR-0045), and Escalate ticket. The state lives as long as the ticket is open, so a
  * reload of the workspace keeps the text that staff typed; it is never written to browser storage,
  * because it is Confidential. It follows the ready text of the ticket: a new suggestion or a new
  * proposal resets what belonged to the old one. While Submit for approval or Escalate ticket is

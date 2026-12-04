@@ -1,7 +1,7 @@
 /**
  * The dialogs of the reply area while one is open (console UI design, Dialogs): the confirmation of
  * Send reply (UI-17), the confirmation of Submit for approval while the AI judge has not checked the
- * draft (ADR-0043), and Escalate ticket. When a dialog closes, the focus returns to the button
+ * draft (ADR-0045), and Escalate ticket. When a dialog closes, the focus returns to the button
  * that opened it, or to the ticket heading when that button is gone or disabled (UI-30).
  */
 import { optionalField } from "@/features/backend-requests";

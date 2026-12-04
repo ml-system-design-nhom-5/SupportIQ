@@ -1,6 +1,6 @@
 {
   "summary": "A grounded draft whose judgment was deferred",
-  "description": "The draft passed the placeholder and grounding checks, but the runtime judge could not finish within the LLM budget, so the outcome has no `evaluation` and `backend` asks for the verdict later with `createDraftJudgment` (ADR-0043).",
+  "description": "The draft passed the placeholder and grounding checks, but the runtime judge could not finish within the LLM budget, so the outcome has no `evaluation` and `backend` asks for the verdict later with `createDraftJudgment` (ADR-0045).",
   "value": {
     "status": "draft_ready",
     "reason_codes": [],

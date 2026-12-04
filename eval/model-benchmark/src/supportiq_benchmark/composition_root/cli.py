@@ -7,12 +7,17 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from supportiq_benchmark.adapters import (
+    CalibratedIntentAdapter,
+    DistilBertAdapter,
+    VectorEncoderPort,
     find_baseline_model_dir,
+    load_bge_embedding_index,
     load_bitext_holdout_suite,
     load_intent_v2_suite,
     load_legacy_baseline_model,
     load_transformer_model,
     resolve_baselines_root,
+    resolve_bge_encoder_directory,
     resolve_fit3_directory,
     resolve_v1_directory,
 )
@@ -47,6 +52,7 @@ from supportiq_benchmark.domain.ports import (
     ModelInventoryEntry,
 )
 from supportiq_benchmark.errors import (
+    BenchmarkConfigError,
     BenchmarkError,
     BundleLoadError,
     ChecksumMismatchError,
@@ -56,6 +62,7 @@ from supportiq_benchmark.errors import (
 
 __all__ = ("main",)
 
+_DEFAULT_BGE_MODEL = "BAAI/bge-small-en-v1.5"
 _DEFAULT_HF_MODEL = "abdulmuinnn/supportpilot-distilbert"
 _BASELINE_SPECS = (
     ("multinomial_nb", "MultinomialNB (03-11)"),
@@ -75,6 +82,9 @@ class _BenchmarkNamespace(argparse.Namespace):
     v1_path: str | None = None
     bitext_test: str | None = None
     normalize_placeholders: bool = False
+    normalize_text: bool = False
+    bge_prior: bool = False
+    encoder_path: str | None = None
     threads: int = DEFAULT_THREADS
     offline: bool = False
     verbose: bool = False
@@ -187,7 +197,7 @@ def _build_inventory(
         )
     entries.append(
         _load_fit3_candidate(
-            args.fit3_path,
+            args,
             labels=labels,
             cpu_threads=args.threads,
             fetch_policy=fetch_policy,
@@ -301,7 +311,7 @@ def _load_v1_candidate(
 
 
 def _load_fit3_candidate(
-    explicit_dir: str | None,
+    args: _BenchmarkNamespace,
     *,
     labels: tuple[IntentName, ...],
     cpu_threads: int,
@@ -309,7 +319,7 @@ def _load_fit3_candidate(
     release_token: str | None,
 ) -> ModelInventoryEntry:
     spec = ModelSpec("fit3-v19", "Fit3 (fit3-v19)", ModelProvenanceKind.DOMAIN_AND_OOD_REFINED)
-    explicit_path = Path(explicit_dir) if explicit_dir else None
+    explicit_path = Path(args.fit3_path) if args.fit3_path else None
     try:
         model_dir = resolve_fit3_directory(
             explicit_path,
@@ -320,10 +330,64 @@ def _load_fit3_candidate(
         return MissingModelEntry(spec, "missing", str(error))
     if model_dir is None:
         return MissingModelEntry(spec, "missing", "fit3-v19 archive not cached offline")
-    return _safe_load_transformer(
+    entry = _safe_load_transformer(
         spec,
         model_dir,
         labels=labels,
+        cpu_threads=cpu_threads,
+        fetch_policy=FetchPolicy.CACHE_ONLY,
+    )
+    if not isinstance(entry, LoadedModelEntry):
+        return entry
+    if not args.normalize_text and not args.bge_prior:
+        return entry
+    word_ranks = (
+        entry.classifier.vocabulary_ranks()
+        if args.normalize_text and isinstance(entry.classifier, DistilBertAdapter)
+        else None
+    )
+    encoder = (
+        _load_bge_prior_encoder(
+            args,
+            cpu_threads=cpu_threads,
+            fetch_policy=fetch_policy,
+            release_token=release_token,
+        )
+        if args.bge_prior
+        else None
+    )
+    calibrated = CalibratedIntentAdapter(
+        entry.classifier,
+        labels=labels,
+        normalize_text=args.normalize_text,
+        word_ranks=word_ranks,
+        encoder=encoder,
+    )
+    return LoadedModelEntry(
+        spec=entry.spec,
+        classifier=calibrated,
+        training_texts=entry.training_texts,
+    )
+
+
+def _load_bge_prior_encoder(
+    args: _BenchmarkNamespace,
+    *,
+    cpu_threads: int,
+    fetch_policy: FetchPolicy,
+    release_token: str | None,
+) -> VectorEncoderPort:
+    explicit_encoder = Path(args.encoder_path) if args.encoder_path else None
+    encoder_dir = resolve_bge_encoder_directory(
+        explicit_encoder,
+        fetch_policy=fetch_policy,
+        release_token=release_token,
+    )
+    if encoder_dir is None:
+        raise BenchmarkConfigError.missing_bge_encoder(explicit_encoder or _DEFAULT_BGE_MODEL)
+    return load_bge_embedding_index(
+        _DEFAULT_BGE_MODEL,
+        encoder_dir,
         cpu_threads=cpu_threads,
         fetch_policy=FetchPolicy.CACHE_ONLY,
     )
@@ -367,6 +431,21 @@ def _build_parser() -> argparse.ArgumentParser:
         "--normalize-placeholders",
         action="store_true",
         help="Strip numbered suffixes like [ORDER_ID_1] -> [ORDER_ID] for all models",
+    )
+    parser.add_argument(
+        "--normalize-text",
+        action="store_true",
+        help="Normalize smart quotes, elongated repeats, and safe 1-edit typos before fit3-v19",
+    )
+    parser.add_argument(
+        "--bge-prior",
+        action="store_true",
+        help="Fuse uncertain fit3-v19 predictions (<0.70) with zero-shot BGE label similarity",
+    )
+    parser.add_argument(
+        "--encoder-path",
+        default=None,
+        help="Extracted BAAI/bge-small-en-v1.5 folder when using --bge-prior",
     )
     parser.add_argument("--threads", type=int, default=DEFAULT_THREADS, help="CPU thread count")
     parser.add_argument("--offline", action="store_true", help="Use local cache only")

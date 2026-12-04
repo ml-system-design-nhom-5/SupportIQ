@@ -1,4 +1,4 @@
-"""Analyses, drafts, and judgments need a loaded release and its versions (DATA-56, ADR-0043)."""
+"""Analyses, drafts, and judgments need a loaded release and its versions (DATA-56, ADR-0045)."""
 
 import dataclasses
 from datetime import UTC, datetime

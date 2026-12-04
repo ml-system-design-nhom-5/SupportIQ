@@ -207,7 +207,7 @@ describe("The developer details of a suggestion (UI-35)", () => {
     expect(within(panel).getByText("Attempt 1: fail")).toBeVisible();
   });
 
-  it("says that a deferred judgment is pending instead of not evaluated (ADR-0043)", async () => {
+  it("says that a deferred judgment is pending instead of not evaluated (ADR-0045)", async () => {
     const { user } = openConsole(TICKET_PATH, {
       settings: devModeSettings,
       preferenceStorage: createMemoryStorage({ [STAFF_KEY]: "on" }).storage,

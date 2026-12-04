@@ -143,7 +143,7 @@ class AnalysisStep:
         """Rebuild the evidence that `run` found for a draft of `intent`, without an event.
 
         A deferred judgment knows the intent of the draft but not whether staff chose it
-        (ADR-0043). When the model gives the same intent, `run` ranked with the distribution
+        (ADR-0045). When the model gives the same intent, `run` ranked with the distribution
         of the model, as for a message without a staff choice; that evidence comes first. The
         evidence ranked with `intent` as the staff choice always follows, for a draft whose
         intent staff chose.

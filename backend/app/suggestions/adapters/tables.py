@@ -64,7 +64,7 @@ class SuggestionJobRow(SuggestionsTables):
 
 
 class DraftJudgmentRow(SuggestionsTables):
-    """A row of `draft_judgments`: final once its status leaves `pending` (ADR-0043)."""
+    """A row of `draft_judgments`: final once its status leaves `pending` (ADR-0045)."""
 
     __tablename__ = "draft_judgments"
 

@@ -1,4 +1,4 @@
-"""The deferred judgment of the draft of a reply or a proposal (ADR-0043, statement 4).
+"""The deferred judgment of the draft of a reply or a proposal (ADR-0045, statement 4).
 
 A reply or a proposal that sends the draft while its judgment is pending marks the judgment in
 its own transaction, so a later verdict other than `pass` shows that it needs review. The views

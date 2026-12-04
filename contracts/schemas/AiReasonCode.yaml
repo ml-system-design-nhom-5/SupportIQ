@@ -25,9 +25,9 @@ description: >-
   `judge_flagged`: the runtime LLM-as-a-Judge evaluator flagged minor issues or uncertainty for
   staff attention; a warning only, emitted in `Analysis.warnings`.
   `judge_pending`: set only by `backend`; the AI judge has not checked the draft yet, because its
-  judgment was deferred (ADR-0043). A warning only.
+  judgment was deferred (ADR-0045). A warning only.
   `judge_unavailable`: set only by `backend`; the deferred judgment of the draft ended without a
-  verdict, so the draft stays unchecked (ADR-0043). A warning only.
+  verdict, so the draft stays unchecked (ADR-0045). A warning only.
   `llm_unavailable`: the LLM timed out, failed, or was rate-limited, a call to a host that is not
   on the egress allow-list was refused, or the circuit breaker of the LLM calls is open (ESC-05).
   `llm_invalid_output`: the LLM output failed schema validation, or it contained a placeholder

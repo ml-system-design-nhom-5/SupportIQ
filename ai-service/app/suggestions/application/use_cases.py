@@ -1,7 +1,7 @@
 """The use cases of `createAnalysis`, `createDraft`, and `createDraftJudgment` (ADR-0005).
 
 Each one needs a verified release, refuses a KB version or a release other than the loaded one
-(DATA-56, ADR-0043), and then runs the pipeline of that release. None has a side effect, so
+(DATA-56, ADR-0045), and then runs the pipeline of that release. None has a side effect, so
 `backend` may repeat a call.
 """
 

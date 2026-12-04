@@ -1,4 +1,4 @@
-"""The deferred judgment of a draft, `createDraftJudgment` (ADR-0043).
+"""The deferred judgment of a draft, `createDraftJudgment` (ADR-0045).
 
 It rebuilds the sources of the draft with the analysis and the source selection of
 `createDraft`, maps every citation of the draft back to its source, and calls the runtime judge
@@ -52,7 +52,7 @@ from app.suggestions.domain import (
 from app.suggestions.domain.trace import FinalDecision
 from app.suggestions.domain.usage import UsageOutOfRangeError, contract_usage
 
-# What each verdict decides for the draft that staff already see (ADR-0043, statement 5).
+# What each verdict decides for the draft that staff already see (ADR-0045, statement 5).
 _DECISIONS: Mapping[JudgeStatus, tuple[FinalDecision, tuple[ReasonCode, ...]]] = MappingProxyType(
     {
         JudgeStatus.PASS: (FinalDecision.DRAFT_READY, ()),
@@ -270,7 +270,7 @@ def judged_text(draft: Draft, source_id_by_citation: Mapping[str, str]) -> str:
     without their markers, so the markers of each segment follow its text, the segments of one
     paragraph are joined by a space, and the paragraphs by a blank line. The words and the
     sources are those of the written text; only where a marker stood inside a paragraph, and
-    the spaces that the grounding check folded, can differ (ADR-0043).
+    the spaces that the grounding check folded, can differ (ADR-0045).
 
     Args:
         draft: The draft.

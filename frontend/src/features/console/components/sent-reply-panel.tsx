@@ -2,7 +2,7 @@
  * The reply area of a closed ticket (console UI design, Closed state; state-closed.png): the sent
  * reply, read-only, with who sent it and when, above the action bar whose actions are disabled with
  * the reason. A reply sent before the verdict of the AI judge says so, and says when it needs
- * review (ADR-0043). Text is rendered as text (SEC-22).
+ * review (ADR-0045). Text is rendered as text (SEC-22).
  */
 import { CircleCheck } from "lucide-react";
 import type { ReactNode } from "react";

@@ -1,4 +1,4 @@
-"""The judgment job: the deferred judgment of a ready draft (ADR-0043, statement 3).
+"""The judgment job: the deferred judgment of a ready draft (ADR-0045, statement 3).
 
 The job sends the stored, pseudonymized request and draft to `createDraftJudgment`, stores the
 verdict once, repeats a call that `ai-service` could not answer within the job's attempts, and

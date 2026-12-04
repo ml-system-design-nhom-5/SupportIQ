@@ -1,5 +1,5 @@
 /**
- * What a sent reply or a proposal says of the deferred judgment of its draft (ADR-0043; deferred
+ * What a sent reply or a proposal says of the deferred judgment of its draft (ADR-0045; deferred
  * runtime judge design, Data and contracts): that staff sent or submitted it before the verdict of
  * the AI judge, and, when that verdict was not `pass`, that it needs review, with the verdict. The
  * tags carry an icon and a label, so color is not the only signal (UI-11).

@@ -287,7 +287,7 @@ class SuggestionJobRunner:
         draft = build_draft_completion(received, now)
         completions = (build_embedded_analysis_completion(received, now), draft)
         # A draft whose judge could not finish is stored as ready, and its judgment is queued in
-        # the same transaction (ADR-0043, statement 3).
+        # the same transaction (ADR-0045, statement 3).
         is_deferred = isinstance(received.outcome, DraftReady) and (
             received.outcome.is_judgment_pending
         )

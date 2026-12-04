@@ -1,4 +1,4 @@
-"""The rules of a deferred judgment (ADR-0043): its warning, its status, and its marks."""
+"""The rules of a deferred judgment (ADR-0045): its warning, its status, and its marks."""
 
 from datetime import timedelta
 

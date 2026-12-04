@@ -4,7 +4,7 @@ A trigger rejects every update of a part whose status is no longer `pending`, an
 second write of `suggestions.request`, so every statement here changes only pending parts and
 absent requests (backend ticket workflow design, Tables). `draft_judgments` has the same
 trigger for a final judgment, so every statement on it changes only pending judgments
-(ADR-0043).
+(ADR-0045).
 """
 
 import json
@@ -125,7 +125,7 @@ class PostgresSuggestionStore:
             .values(state=JobState.DONE.value, updated_at=completed_at)
         )
         # A pending judgment of an older draft ends with its job, in the same transaction, so
-        # no verdict of a superseded draft is asked for again (ADR-0043, statement 3).
+        # no verdict of a superseded draft is asked for again (ADR-0045, statement 3).
         await self._session.execute(
             update(DraftJudgmentRow)
             .where(
@@ -310,7 +310,7 @@ class PostgresSuggestionStore:
         Returns:
             The details, or None when the suggestion is unknown or belongs to another ticket.
             The evaluation of a final deferred judgment stands in for the one that the draft
-            result lacks (ADR-0043).
+            result lacks (ADR-0045).
         """
         try:
             suggestion_uuid = UUID(str(suggestion_id))
@@ -706,7 +706,7 @@ def _oldest_claimable_job(now: datetime) -> ScalarSelect[UUID]:
 
 
 def _oldest_claimable_judgment(now: datetime) -> ScalarSelect[UUID]:
-    # The judgment jobs follow the claim of the suggestion jobs (ADR-0043, statement 3).
+    # The judgment jobs follow the claim of the suggestion jobs (ADR-0045, statement 3).
     candidate = aliased(DraftJudgmentRow)
     return (
         select(candidate.suggestion_id)

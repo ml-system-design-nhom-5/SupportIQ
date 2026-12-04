@@ -2,7 +2,7 @@
 
 A stream sends the current state first, then one item whenever the current suggestion, the
 status of one of its parts, or the status of the deferred judgment of its draft changes; it
-stays open while a part or the judgment is pending (ADR-0043, statement 6). It learns of a
+stays open while a part or the judgment is pending (ADR-0045, statement 6). It learns of a
 change as the claim loop does: from an in-process wake-up after a use case of this replica
 commits, and from a re-read every `suggestion_events_poll_ms` for a job that another replica
 finished. Each read is one short

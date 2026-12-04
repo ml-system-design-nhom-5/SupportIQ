@@ -79,7 +79,7 @@ class TraceContext:
     Attributes:
         failure_reason_code: Why the writer or the judge failed, for the stage that failed.
         is_judgment_pending: Whether the judge could not evaluate the returned draft, so its
-            judgment is deferred (ADR-0043).
+            judgment is deferred (ADR-0045).
     """
 
     analysis: Analysis
@@ -367,5 +367,5 @@ def _judge_not_run(ctx: TraceContext, t: StageTimings) -> tuple[TraceStage, ...]
 
 def _pending_judgment(ctx: TraceContext) -> dict[str, TraceValue]:
     # A deferred judgment is named where the judge failed and in the final decision, so the
-    # trace never shows a returned draft as judged (ADR-0043).
+    # trace never shows a returned draft as judged (ADR-0045).
     return {_JUDGMENT_STATUS: _PENDING} if ctx.is_judgment_pending else {}

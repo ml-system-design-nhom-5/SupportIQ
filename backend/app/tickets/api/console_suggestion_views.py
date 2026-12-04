@@ -253,7 +253,7 @@ def _to_ready_draft(
 
 def _to_judgment(judgment: DraftJudgment, staff_note: str | None) -> DraftJudgmentView:
     # The status that consumers see, its warning, and the restored note of the verdict
-    # (ADR-0043); `cancelled` reads as `unavailable` (`DraftJudgment.shown_status`).
+    # (ADR-0045); `cancelled` reads as `unavailable` (`DraftJudgment.shown_status`).
     warning = judgment.warning
     return DraftJudgmentView(
         status=ContractDraftJudgmentStatus(judgment.shown_status.value),

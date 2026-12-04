@@ -161,7 +161,7 @@ class SendReply:
         decision = derive_decision(reply, suggestion, draft_text)
         sent = _build_sent_reply(ReplyId(self._ports.ids.generate()), action, reply)
         await stores.replies.insert_reply(sent)
-        # A reply that sends the draft before its verdict is recorded as such (ADR-0043).
+        # A reply that sends the draft before its verdict is recorded as such (ADR-0045).
         suggestion = await mark_sent_before_verdict(stores, suggestion, reply, action.acted_at)
         await stores.ticket_states.close_ticket(action.ticket_id, action.acted_at)
         await stores.audit.append(

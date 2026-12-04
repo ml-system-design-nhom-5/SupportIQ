@@ -24,7 +24,7 @@ import type { FakeEventSources } from "@/test/fake-event-source";
 /** The tag of a draft that the AI judge has not checked yet. */
 const PENDING_TAG = "AI judge is checking this draft";
 
-/** What the confirmations say while the judgment is pending (ADR-0043). */
+/** What the confirmations say while the judgment is pending (ADR-0045). */
 const PENDING_TEXT =
   "The AI judge has not checked this draft yet. Read the claims and their sources before you send it.";
 
@@ -102,7 +102,7 @@ function workspaceWithDraftJudgment(
   return workspaceWith(name, { [member]: { ...value, draft_judgment: draftJudgment } });
 }
 
-describe("A draft that the AI judge has not checked yet (ADR-0043)", () => {
+describe("A draft that the AI judge has not checked yet (ADR-0045)", () => {
   it("shows the tag on the draft and keeps Send reply and Submit for approval enabled", async () => {
     const { user, main } = await openReplyArea({ workspace: [pendingWorkspace] });
     const draft = within(main).getByRole("region", { name: "AI draft" });
@@ -196,7 +196,7 @@ describe("A draft that the AI judge has not checked yet (ADR-0043)", () => {
   });
 });
 
-describe("The verdict of the AI judge (ADR-0043)", () => {
+describe("The verdict of the AI judge (ADR-0045)", () => {
   it("removes the tag and asks to acknowledge the warning of a rejection", async () => {
     const { user, main, eventSources } = await openReplyArea({
       workspace: [pendingWorkspace, failedWorkspace],
@@ -303,7 +303,7 @@ describe("The verdict of the AI judge (ADR-0043)", () => {
   });
 });
 
-describe("A reply or a proposal sent before the verdict (ADR-0043)", () => {
+describe("A reply or a proposal sent before the verdict (ADR-0045)", () => {
   it("marks a sent reply whose verdict was not pass as needing review", async () => {
     const { main } = await openReplyArea({
       workspace: [

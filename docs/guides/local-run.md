@@ -72,7 +72,7 @@ This is the default. `ai-service` runs with one release folder and two Gemini ke
 
 - `ai-service` checks every file of the release folder against its manifest and stops when one differs or when the folder holds another file, such as a `.DS_Store` of macOS. `start` then stops before `backend` starts.
 - With the first release, `release-2026-11-18-02`, no request gets a draft, so a wrong key gives no sign. With the release in use, `release-2026-11-23-01`, a request can get a draft, when the routing recommends one or after staff choose the intent, and a draft step with a wrong key ends `llm_unavailable`, and staff handle the ticket manually ([ai-service README, Known limits](../../ai-service/README.md#known-limits)).
-- The deferred judgment of [ADR-0043](../decisions/0043-deferred-runtime-judge.md) is off by default. To turn it on, start with `JUDGE_DEFERRAL_ENABLED=true deploy/local/local-run.sh start`. A draft whose judge cannot finish within the LLM budget then reaches staff with the tag "AI judge is checking this draft", and `backend` gets the verdict later ([deferred runtime judge design](../design/deferred-runtime-judge.md)).
+- The deferred judgment of [ADR-0045](../decisions/0045-deferred-runtime-judge.md) is off by default. To turn it on, start with `JUDGE_DEFERRAL_ENABLED=true deploy/local/local-run.sh start`. A draft whose judge cannot finish within the LLM budget then reaches staff with the tag "AI judge is checking this draft", and `backend` gets the verdict later ([deferred runtime judge design](../design/deferred-runtime-judge.md)).
 - On a virtual machine with 2 CPUs and 4 GiB, the first analysis after a start took 6.4 s in one test run and 6.8 s in another, and the later ones under 1 s. `backend` waits 3 s for an analysis, so the first suggestion can show its analysis as unavailable. Staff can run the AI again on that ticket with Try AI again in the console.
 
 ### Without AI
@@ -149,7 +149,7 @@ The measurements of the [telemetry design, Testing and evaluation](../design/tel
 
 ## The Gemini keys
 
-`ai-service` needs two keys of the Gemini API: the key of the drafts, and the key of the runtime judge, which must differ ([ADR-0042](../decisions/0042-a-gemini-api-key-of-its-own-for-the-runtime-judge.md)). Gemini counts its rate limits per project, not per key, so create the key of the judge in another Google Cloud project; otherwise the judge shares the limit of the drafts. For each key, `start` takes the first one of these:
+`ai-service` needs two keys of the Gemini API: the key of the drafts, and the key of the runtime judge, which must differ ([ADR-0044](../decisions/0044-a-gemini-api-key-of-its-own-for-the-runtime-judge.md)). Gemini counts its rate limits per project, not per key, so create the key of the judge in another Google Cloud project; otherwise the judge shares the limit of the drafts. For each key, `start` takes the first one of these:
 
 1. `GEMINI_API_KEY` or `JUDGE_GEMINI_API_KEY` of your shell. It goes only to `ai-service` and is never written to a file.
 2. The key saved in `.local-run/gemini.env`, which git ignores and only you can read.

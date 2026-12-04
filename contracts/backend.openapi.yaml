@@ -22,7 +22,7 @@ info:
     1.6.0 adds `createShopTicketRating` and the reply ratings of the report, from the
     [reply ratings design](../docs/design/reply-ratings.md) (ADR-0041). Version 1.7.0 adds the
     deferred judgment of a draft of
-    [ADR-0043](../docs/decisions/0043-deferred-runtime-judge.md): `judgment` on a ready draft,
+    [ADR-0045](../docs/decisions/0045-deferred-runtime-judge.md): `judgment` on a ready draft,
     `judgment_status` on a progress event, the reason codes `judge_pending` and
     `judge_unavailable`, and the judgment of the draft of a reply or a proposal.
 
@@ -979,7 +979,7 @@ paths:
       description: >-
         Streams the progress of the current suggestion of an `open` ticket in `assisted` mode
         as server-sent events while one of its parts or the deferred judgment of its draft is
-        `pending` (ADR-0022, ADR-0043). Roles: `staff` and `manager`. Like every read, it has
+        `pending` (ADR-0022, ADR-0045). Roles: `staff` and `manager`. Like every read, it has
         no `Origin` check, because a same-origin `EventSource` sends no `Origin` header. A
         ticket that is not `open`, a ticket in `manual` mode, and a ticket whose current
         suggestion has no `pending` part and no `pending` judgment get `204`, which stops
@@ -1069,7 +1069,7 @@ paths:
         current suggestion is `pending` (`409 suggestion-pending`); a `suggestion_id` names the
         current suggestion (`409 suggestion-superseded`); then the body rules of the basis
         (`422`). A `pending` judgment of the draft is no `pending` part: a proposal based on
-        the draft acknowledges its warning `judge_pending` instead (ADR-0043). A retry with the
+        the draft acknowledges its warning `judge_pending` instead (ADR-0045). A retry with the
         same `Idempotency-Key` and body returns the original `201`.
       security:
         - sessionCookie: []
@@ -1133,7 +1133,7 @@ paths:
         reply is sent at most once: a retry with the same `Idempotency-Key` and body returns the
         original `201` (ERR-16). A `pending` judgment of the draft is no `pending` part: a
         reply based on the draft acknowledges its warning `judge_pending` instead, and is
-        recorded as sent before the verdict (ADR-0043). `frontend` never retries this operation
+        recorded as sent before the verdict (ADR-0045). `frontend` never retries this operation
         automatically (TS-29).
       security:
         - sessionCookie: []
@@ -3491,7 +3491,7 @@ components:
           $ref: '#/components/schemas/DraftJudgmentStatus'
           description: >-
             The status of the deferred judgment of a ready draft, as `judgment.status` of
-            `ReadyDraftPart`. Absent when the draft has no deferred judgment (ADR-0043). Data
+            `ReadyDraftPart`. Absent when the draft has no deferred judgment (ADR-0045). Data
             class: Internal.
     SuggestionView:
       description: >-
@@ -3909,11 +3909,11 @@ components:
           $ref: '#/components/schemas/DraftJudgmentView'
           description: >-
             The deferred judgment of the draft. Absent when the runtime judge evaluated the
-            draft before it was stored, as before version 1.7.0 (ADR-0043). Data class:
+            draft before it was stored, as before version 1.7.0 (ADR-0045). Data class:
             Confidential.
     DraftJudgmentStatus:
       description: >-
-        The status of the deferred judgment of a draft (ADR-0043).
+        The status of the deferred judgment of a draft (ADR-0045).
         `pending`: the AI judge has not checked the draft yet.
         `pass`: the judge accepted the draft.
         `flag`: the judge flagged issues for staff attention.
@@ -4300,7 +4300,7 @@ components:
             draft had none. Data class: Internal.
     SentDraftJudgment:
       description: >-
-        The deferred judgment of the draft of a reply or a proposal (ADR-0043). A reply or a
+        The deferred judgment of the draft of a reply or a proposal (ADR-0045). A reply or a
         proposal that was sent before the verdict and whose judgment then ended with another
         status than `pass` needs review. Data class: Internal.
       type: object
@@ -5051,7 +5051,7 @@ components:
           $ref: '#/components/schemas/JudgeEvaluation'
           description: >-
             The evaluation of the runtime judge. For a draft whose judgment was deferred
-            (ADR-0043), the evaluation of that judgment once its verdict is final. Absent when
+            (ADR-0045), the evaluation of that judgment once its verdict is final. Absent when
             the judge did not run or its call failed, while a deferred judgment is pending, and
             when `has_defect` is true. Data class: Confidential.
         pipeline_trace:

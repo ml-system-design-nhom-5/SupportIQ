@@ -11,7 +11,13 @@ from typing import Protocol, cast
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 from transformers.utils import logging as transformers_logging
 
-from supportiq_benchmark.domain import FetchPolicy, IntentName, ModelPrediction, ScoreKind
+from supportiq_benchmark.domain import (
+    FetchPolicy,
+    IntentName,
+    ModelPrediction,
+    ScoreKind,
+    word_ranks_from_vocab,
+)
 from supportiq_benchmark.errors import BundleLoadError, TaxonomyMismatchError
 
 __all__ = ("DistilBertAdapter", "load_transformer_model", "silence_transformers_logs")
@@ -55,6 +61,8 @@ class _BatchTokenizer(Protocol):
         return_tensors: str,
     ) -> Mapping[str, object]: ...
 
+    def get_vocab(self) -> Mapping[str, int]: ...
+
 
 class _PretrainedFactory(Protocol):
     def from_pretrained(
@@ -88,6 +96,10 @@ class DistilBertAdapter:
         self._canonical_to_model_indices = canonical_to_model_indices
         self._temperature = max(temperature, _MIN_TEMPERATURE)
         self._max_length = max_length
+
+    def vocabulary_ranks(self) -> Mapping[str, int]:
+        """Return WordPiece corpus-frequency ranks for clean alphabetic words."""
+        return word_ranks_from_vocab(self._tokenizer.get_vocab())
 
     @property
     def score_kind(self) -> ScoreKind:

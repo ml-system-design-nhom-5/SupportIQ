@@ -1,4 +1,4 @@
-"""The deferral of the runtime judge inside `createDraft` (ADR-0043).
+"""The deferral of the runtime judge inside `createDraft` (ADR-0045).
 
 With the deferral on, a first draft whose judge cannot start within the budget, or fails
 technically, is returned with a pending judgment instead of no draft. A regenerated draft is

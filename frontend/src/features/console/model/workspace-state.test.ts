@@ -166,7 +166,7 @@ describe("hasPendingPart", () => {
   });
 });
 
-describe("hasPendingJudgment (ADR-0043)", () => {
+describe("hasPendingJudgment (ADR-0045)", () => {
   it.each([
     ["judgment-pending", true],
     ["judgment-failed", false],
@@ -181,7 +181,7 @@ describe("hasPendingJudgment (ADR-0043)", () => {
   });
 });
 
-describe("getSidebarState of a draft with a verdict (ADR-0043)", () => {
+describe("getSidebarState of a draft with a verdict (ADR-0045)", () => {
   it("shows the staff note of the AI judge", () => {
     expect(getSidebarState(readWorkspace("judgment-failed"))).toMatchObject({
       kind: "analysis",

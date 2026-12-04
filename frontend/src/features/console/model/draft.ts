@@ -54,7 +54,7 @@ export type ReadyDraft = {
   readonly text: string;
   readonly reasonCodes: readonly AiReasonCodeName[];
   readonly staffNote?: string;
-  /** The deferred judgment (ADR-0043); absent when the AI judge checked the draft in time. */
+  /** The deferred judgment (ADR-0045); absent when the AI judge checked the draft in time. */
   readonly judgment?: DraftJudgment;
 };
 

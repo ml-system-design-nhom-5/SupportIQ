@@ -3,7 +3,7 @@
  * Dialogs). Only a confirmation sends a reply (FR-04), and it sends exactly the reply that the
  * confirmation shows: the request and its `Idempotency-Key` are fixed when it opens. While the AI
  * judge has not checked the draft, the confirmation says so, and confirming it acknowledges the
- * warning of the pending judgment (ADR-0043). The confirmation closes without a send when the
+ * warning of the pending judgment (ADR-0045). The confirmation closes without a send when the
  * suggestion, the proposal, or the pending judgment changes, or Send reply becomes disabled, while
  * it is open, so a new verdict is acknowledged anew. Send reply is never retried automatically; confirming the
  * same reply again after a failure reuses its key (TS-29).
@@ -33,7 +33,7 @@ export type OpenConfirmation = {
   readonly opener: HTMLElement;
   /** The text that the customer receives. */
   readonly body: string;
-  /** True when the AI judge has not checked the draft, which the confirmation says (ADR-0043). */
+  /** True when the AI judge has not checked the draft, which the confirmation says (ADR-0045). */
   readonly isJudgmentPending: boolean;
 };
 

@@ -179,7 +179,7 @@ services:
       # receives them.
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       JUDGE_GEMINI_API_KEY: ${JUDGE_GEMINI_API_KEY:-}
-      # The deferred judgment of ADR-0043, off unless the user's environment turns it on.
+      # The deferred judgment of ADR-0045, off unless the user's environment turns it on.
       JUDGE_DEFERRAL_ENABLED: ${JUDGE_DEFERRAL_ENABLED:-false}
       # From deploy/llm-prices.env, so the model and its prices change together. local-run.sh
       # checks all three before it asks anything; the defaults only let Compose read this file

@@ -98,7 +98,7 @@ class AiServiceContractError(AiServiceUnavailableError):
 
 
 class AiServiceRequestRefusedError(AiServiceContractError):
-    """`ai-service` refused a judgment with `422 invalid-request` (ADR-0043).
+    """`ai-service` refused a judgment with `422 invalid-request` (ADR-0045).
 
     The release of the draft is no longer the loaded one, or a cited KB version is not among
     the policy sources of that release. A repeat would fail the same way, so the judgment ends

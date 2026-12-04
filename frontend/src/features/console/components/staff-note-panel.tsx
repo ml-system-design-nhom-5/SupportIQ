@@ -1,7 +1,7 @@
 /**
  * The note for staff only (UI-21; console UI design, For staff only): AI text, so it carries the
  * `ai` marker (UI-13), in its own panel and never in the draft. It is never sent to the customer.
- * The note of a verdict of the AI judge (ADR-0043) follows the note of the draft, under a label
+ * The note of a verdict of the AI judge (ADR-0045) follows the note of the draft, under a label
  * that names its author. Text is rendered as text (SEC-22).
  */
 import { Info } from "lucide-react";

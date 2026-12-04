@@ -5,7 +5,7 @@ The seed is the only writer of the commerce tables, and it runs as `supportiq_ow
 """
 
 import re
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -124,48 +124,6 @@ class CommerceSeed(_SeedModel):
     customers: tuple[SeedCustomer, ...]
     products: tuple[SeedProduct, ...]
     orders: tuple[SeedOrder, ...]
-
-
-def shift_commerce_times(seed: CommerceSeed, offset: timedelta) -> CommerceSeed:
-    """Move every time of the orders, shipments, and refunds by the same offset.
-
-    The same offset keeps the order of the events and the gaps between them, such as the
-    30-day window of `POL-RET-001` (ADR-0040, statement 7).
-
-    Args:
-        seed: The commerce section as the file holds it.
-        offset: How far to move each time.
-
-    Returns:
-        The commerce section with every time moved.
-    """
-    return seed.model_copy(update={"orders": tuple(_shift_order(o, offset) for o in seed.orders)})
-
-
-def _shift_order(order: SeedOrder, offset: timedelta) -> SeedOrder:
-    shipment = order.shipment
-    if shipment is not None:
-        shipment = shipment.model_copy(
-            update={
-                "estimated_delivery_at": _shift(shipment.estimated_delivery_at, offset),
-                "delivered_at": _shift(shipment.delivered_at, offset),
-            }
-        )
-    refund = order.refund
-    if refund is not None:
-        refund = refund.model_copy(
-            update={
-                "refund_requested_at": refund.refund_requested_at + offset,
-                "updated_at": refund.updated_at + offset,
-            }
-        )
-    return order.model_copy(
-        update={"placed_at": order.placed_at + offset, "shipment": shipment, "refund": refund}
-    )
-
-
-def _shift(moment: datetime | None, offset: timedelta) -> datetime | None:
-    return None if moment is None else moment + offset
 
 
 async def insert_customers(connection: AsyncConnection, seed: CommerceSeed) -> None:

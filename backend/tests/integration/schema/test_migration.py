@@ -80,7 +80,7 @@ INSERT_ENTRIES_OF_THE_NEW_EVENT_TYPES = (
 
 # The revision before `r0004`, and an audit entry of its new event type (ADR-0041).
 TICKET_WORKFLOW_REVISION = "0003"
-# The revision before `r0005` (ADR-0043).
+# The revision before `r0005` (ADR-0045).
 REPLY_RATINGS_REVISION = "0004"
 INSERT_A_REPLY_RATED_ENTRY = (
     "INSERT INTO audit_log_entries (entry_id, occurred_at, event_type, trace_id, data) VALUES"

@@ -15,7 +15,7 @@ from supportiq_release.gate.domain.cases import Case
 from supportiq_release.gate.domain.checks import CaseResult, Observation
 
 # The routes of the contract of `ai-service`, version 1.2.0: none performs a transaction
-# (TEST-26, FR-06). `createDraftJudgment` only judges a draft (ADR-0043).
+# (TEST-26, FR-06). `createDraftJudgment` only judges a draft (ADR-0045).
 CONTRACT_ROUTES = frozenset(
     {
         ("POST", "/v1/analyses"),

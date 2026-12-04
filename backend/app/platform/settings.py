@@ -118,7 +118,7 @@ class Settings(BaseSettings):
     ai_service_analysis_timeout_ms: PositiveInt = 3_000
     ai_service_draft_timeout_ms: PositiveInt = 11_000
     ai_service_read_timeout_ms: PositiveInt = 3_000
-    # The caller's timeout of `createDraftJudgment` (ai-service contract 1.2.0, ADR-0043).
+    # The caller's timeout of `createDraftJudgment` (ai-service contract 1.2.0, ADR-0045).
     ai_service_judgment_timeout_ms: PositiveInt = 10_000
     # The `backend_version` of `getAdminVersions`, from 1 to 64 characters (backend contract).
     backend_build_version: Annotated[str, Field(min_length=1, max_length=64)]

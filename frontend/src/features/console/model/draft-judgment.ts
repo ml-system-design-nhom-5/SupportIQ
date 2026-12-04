@@ -1,5 +1,5 @@
 /**
- * The deferred judgment of a ready draft (ADR-0043; deferred runtime judge design), mapped from
+ * The deferred judgment of a ready draft (ADR-0045; deferred runtime judge design), mapped from
  * `DraftJudgmentView` and `SentDraftJudgment` (TS-09). While the AI judge has not checked the
  * draft, its warning `judge_pending` is acknowledged through the confirmation of Send reply or
  * Submit for approval, never with a checkbox. A verdict other than `pass` carries a warning that

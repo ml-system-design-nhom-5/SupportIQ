@@ -31,6 +31,9 @@ Useful ML flags:
 - `--baselines-path <dir>` / `--fit3-path <dir>`: Use already-extracted local folders instead of downloading from GitHub Releases.
 - `--include-v1` / `--v1-path <dir>`: Also evaluate `v1.0.0` DistilBERT.
 - `--normalize-placeholders`: Strip numbered placeholder suffixes (for example `[ORDER_ID_1]` to `[ORDER_ID]`, per DATA-59) symmetrically.
+- `--normalize-text`: Apply safe English smart-quote cleanup, 3+ repeat collapsing, and conservative 1-edit WordPiece spelling normalization before `fit3-v19` scoring (per ADR-0043).
+- `--bge-prior`: Fuse uncertain `fit3-v19` predictions (`top_prob < 0.70`) with temperature-scaled (`tau=0.05`, `w=0.40`) zero-shot `BAAI/bge-small-en-v1.5` label similarity (per ADR-0043).
+- `--encoder-path <dir>`: Point directly at an extracted local `BAAI/bge-small-en-v1.5` folder when using `--bge-prior`.
 - `--threads <int>`: Lock CPU threads for PyTorch inference (default `4`).
 - `--bitext-test <csv>`: Optional path to local Bitext hold-out CSV for additional hold-out metrics.
 - `--offline`: Fail rather than download missing remote models.

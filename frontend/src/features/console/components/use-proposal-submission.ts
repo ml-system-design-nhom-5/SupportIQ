@@ -3,7 +3,7 @@
  * submits what staff composed for a manager, with no confirmation, because nothing reaches the
  * customer (UI-17 asks it only of Send reply). While the AI judge has not checked the draft, the
  * click opens a confirmation that says so instead, and only its Submit for approval submits, with
- * the warning of the pending judgment acknowledged (ADR-0043). The body is built from the reply
+ * the warning of the pending judgment acknowledged (ADR-0045). The body is built from the reply
  * area as it is, and the button is disabled while the AI runs or a new suggestion starts, so the
  * proposal is always based on the current suggestion. The confirmation closes without a
  * submission when the suggestion or the pending judgment changes, or Submit for approval becomes

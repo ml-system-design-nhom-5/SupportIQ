@@ -4,7 +4,7 @@
  * comparison. A manager sends the proposal as is, or turns it into the editor with Edit proposal
  * and sends the edited text; both use the basis `reply_proposal` (FR-06). Staff read it, with
  * every action disabled. A proposal submitted before the verdict of the AI judge says so, and says
- * when it needs review (ADR-0043). Text is rendered as text (SEC-22).
+ * when it needs review (ADR-0045). Text is rendered as text (SEC-22).
  */
 import { Clock, Pencil, X } from "lucide-react";
 

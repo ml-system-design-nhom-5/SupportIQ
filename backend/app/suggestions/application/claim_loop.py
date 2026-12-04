@@ -3,7 +3,7 @@
 While a slot is free, the loop claims the oldest claimable job in one statement and runs it.
 It runs two kinds of job with the same slots, lease, and attempts: suggestion jobs first,
 because staff wait for their drafts, then the deferred judgments of drafts that staff can
-already read (ADR-0043, statement 3).
+already read (ADR-0045, statement 3).
 When nothing is claimable, it sleeps `suggestion_queue_poll_ms`, or less when a use case of
 this replica wakes it after a commit. The wake-up holds no state: a lost one only delays the
 job until the next poll. Nothing re-queues jobs at startup: an expired lease recovers the jobs

@@ -1,7 +1,7 @@
 /**
  * Read per-suggestion developer details (`getSuggestionDeveloperDetails`):
  * unified pipeline trace and LLM-as-a-Judge evaluation. The status of a deferred judgment is part
- * of the query key, so the details load again when its verdict arrives (ADR-0043).
+ * of the query key, so the details load again when its verdict arrives (ADR-0045).
  */
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 

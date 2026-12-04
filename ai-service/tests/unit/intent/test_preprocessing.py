@@ -78,6 +78,9 @@ class _FakeTokenizer:
         del encoded_inputs, padding, return_tensors
         raise NotImplementedError
 
+    def get_vocab(self) -> Mapping[str, int]:
+        return {}
+
 
 def test_numbered_placeholders_map_to_their_type() -> None:
     assert (

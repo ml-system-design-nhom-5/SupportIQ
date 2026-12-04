@@ -1,4 +1,4 @@
-"""The deferred judgment of a draft, `createDraftJudgment` (ADR-0043).
+"""The deferred judgment of a draft, `createDraftJudgment` (ADR-0045).
 
 The judgment rebuilds the sources of the draft as `createDraft` does, maps each citation back to
 its source, calls the judge once within its own timeout, and applies the critical gates. It
@@ -18,6 +18,7 @@ from app.drafting import (
 )
 from app.platform import EventName, SpanName
 from app.suggestions.api.responses import draft_judgment_body
+from app.suggestions.application.release_pipeline import ReleasePipeline
 from app.suggestions.domain import (
     Draft,
     DraftJudgmentInput,
@@ -42,7 +43,10 @@ from tests.unit.suggestions.judge_fakes import (
     TRACK_ORDER,
     ScriptedJudge,
     ScriptedWriter,
+    SteppingClock,
     judged_pipeline,
+    judged_ports,
+    judged_values,
     verdict,
 )
 
@@ -167,6 +171,25 @@ async def test_the_judge_gets_the_deferred_timeout() -> None:
     judge, _ = await judged(verdict(JudgeStatus.PASS))
 
     assert judge.timeouts_seconds == [DEFERRED_TIMEOUT_SECONDS]
+
+
+async def test_a_deferred_judge_of_its_own_judges_instead_of_the_inline_judge() -> None:
+    # `serve` wires the Gemini judge without the retries of the inline judge, called once.
+    inline = ScriptedJudge([])
+    deferred = ScriptedJudge([verdict(JudgeStatus.PASS)])
+    ports = dataclasses.replace(judged_ports(ScriptedWriter([]), inline), deferred_judge=deferred)
+    pipeline = ReleasePipeline(
+        ports,
+        judged_values(),
+        RecordingEventRecorder(),
+        SteppingClock(),
+        tracer=RecordingStepTracer(),
+    )
+
+    await pipeline.judge_draft(JUDGMENT, EXAMPLE_RELEASE)
+
+    assert inline.requests == []
+    assert deferred.timeouts_seconds == [DEFERRED_TIMEOUT_SECONDS]
 
 
 async def test_the_flags_of_the_request_reach_the_judge() -> None:

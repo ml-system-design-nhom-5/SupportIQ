@@ -15,7 +15,7 @@ class JobState(StrEnum):
 
 
 class JobKind(StrEnum):
-    """The two kinds of job of the claim loop (ADR-0043, statement 3).
+    """The two kinds of job of the claim loop (ADR-0045, statement 3).
 
     `suggestion`: a row of `suggestion_jobs`, which pseudonymizes and calls `createAnalysis`
     and `createDraft`. `judgment`: a row of `draft_judgments`, which calls

@@ -22,7 +22,7 @@ type WorkspaceRegions = {
   readonly sidebar: SidebarState;
   /**
    * The warnings that staff acknowledge with a checkbox: those of the analysis, then the warning of
-   * the verdict of a deferred judgment of the shown draft (ADR-0043); empty without a ready
+   * the verdict of a deferred judgment of the shown draft (ADR-0045); empty without a ready
    * analysis.
    */
   readonly warnings: readonly SuggestionWarning[];

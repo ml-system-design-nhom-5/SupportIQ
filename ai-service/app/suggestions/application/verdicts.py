@@ -1,6 +1,6 @@
 """The records of a verdict of the runtime judge: its event, its note, and its feedback.
 
-`createDraft` and `createDraftJudgment` record and explain a verdict the same way (ADR-0043).
+`createDraft` and `createDraftJudgment` record and explain a verdict the same way (ADR-0045).
 """
 
 from collections.abc import Callable
