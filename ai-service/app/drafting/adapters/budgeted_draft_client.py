@@ -16,10 +16,15 @@ stated the same limit (README.md, Known limits).
 
 import dataclasses
 from collections.abc import Callable
-from dataclasses import dataclass
 from typing import Protocol
 
 from app.drafting.adapters.gemini import GeminiCallError, GeminiFailure
+from app.drafting.adapters.retry_budget import (
+    AttemptFailure,
+    RetryExecutor,
+    RetryPolicy,
+    RetryTarget,
+)
 from app.drafting.domain import (
     DraftReply,
     DraftRequest,
@@ -34,23 +39,7 @@ class _ModelCall(Protocol):
     def call(self, request: DraftRequest, timeout_seconds: float) -> DraftReply: ...
 
 
-@dataclass(frozen=True, slots=True)
-class RetryPolicy:
-    """The budget and the retries of the LLM step (settings: `llm_*`).
-
-    Attributes:
-        budget_seconds: The budget of the whole step, retries and waits included.
-        attempt_timeout_seconds: The timeout of one attempt.
-        max_attempts: The number of attempts, the first one included.
-        backoff_base_seconds: The backoff before the second attempt; it doubles after.
-        backoff_max_seconds: The longest backoff.
-    """
-
-    budget_seconds: float
-    attempt_timeout_seconds: float
-    max_attempts: int
-    backoff_base_seconds: float
-    backoff_max_seconds: float
+__all__ = ["BudgetedDraftWriter", "RetryPolicy"]
 
 
 class BudgetedDraftWriter:
@@ -101,59 +90,35 @@ class BudgetedDraftWriter:
         Raises:
             LlmCallError: The step gave no reply within the budget and the attempts.
         """
-        policy = self._policy
-        active_budget = (
-            budget
-            if budget is not None
-            else RequestBudget(self._monotonic() + policy.budget_seconds, self._monotonic)
+        runner = RetryExecutor(self._policy, self._monotonic, self._sleep, self._random)
+        target = RetryTarget[DraftReply, GeminiCallError](
+            call=lambda timeout_seconds: self._model.call(request, timeout_seconds),
+            error_type=GeminiCallError,
+            classify_error=_classify_gemini_error,
+            read_usage=lambda reply: reply.usage,
+            attach_usage=_with_usage,
+            build_terminal_error=_terminal_llm_error,
         )
-        usage: TokenUsage | None = None
-        for attempt in range(policy.max_attempts):
-            remaining = active_budget.remaining()
-            if remaining <= 0:
-                break
-            try:
-                reply = self._model.call(request, min(policy.attempt_timeout_seconds, remaining))
-            except GeminiCallError as error:
-                usage = _added(usage, error.usage)
-                active_budget.add_usage(error.usage)
-                delay = self._retry_delay(error, attempt)
-                last_attempt = attempt + 1 >= policy.max_attempts
-                remaining_after = active_budget.remaining()
-                if (
-                    delay is None
-                    or last_attempt
-                    or delay >= remaining_after
-                    or (remaining_after - delay) <= min_reserve_seconds
-                ):
-                    raise LlmCallError(error.failure.llm_failure, usage) from error
-                self._sleep(delay)
-            else:
-                active_budget.add_usage(reply.usage)
-                return _with_usage(reply, _added(usage, reply.usage))
-        raise LlmCallError(LlmFailure.UNAVAILABLE, usage)
-
-    def _retry_delay(self, error: GeminiCallError, attempt: int) -> float | None:
-        # None when no attempt may follow.
-        if not error.failure.retryable or error.retry_forbidden:
-            return None
-        if error.retry_after_seconds is not None:
-            return error.retry_after_seconds
-        if error.failure is GeminiFailure.RATE_LIMITED:
-            # A rate limit without a delay is never retried at once, as in `main`.
-            return None
-        backoff = min(
-            self._policy.backoff_base_seconds * 2**attempt, self._policy.backoff_max_seconds
-        )
-        return self._random() * backoff
+        return runner.execute(target, budget, min_reserve_seconds=min_reserve_seconds)
 
 
-def _added(total: TokenUsage | None, more: TokenUsage | None) -> TokenUsage | None:
-    if total is None:
-        return more
-    if more is None:
-        return total
-    return total + more
+def _classify_gemini_error(error: GeminiCallError) -> AttemptFailure[GeminiCallError]:
+    return AttemptFailure(
+        cause=error,
+        usage=error.usage,
+        retryable=error.failure.retryable,
+        retry_after_seconds=error.retry_after_seconds,
+        retry_forbidden=error.retry_forbidden,
+        requires_retry_after=error.failure is GeminiFailure.RATE_LIMITED,
+    )
+
+
+def _terminal_llm_error(
+    failure: AttemptFailure[GeminiCallError] | None, usage: TokenUsage | None
+) -> LlmCallError:
+    if failure is None:
+        return LlmCallError(LlmFailure.UNAVAILABLE, usage)
+    return LlmCallError(failure.cause.failure.llm_failure, usage)
 
 
 def _with_usage(reply: DraftReply, usage: TokenUsage | None) -> DraftReply:

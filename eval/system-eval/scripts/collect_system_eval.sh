@@ -32,6 +32,7 @@ STAFF_USER="${STAFF_USER:-staff-1}"
 BASELINE_ITERS="${K6_BASELINE_ITERS:-5}"
 CONCURRENT_ITERS="${K6_CONCURRENT_ITERS:-}"
 PEAK50_ITERS="${K6_PEAK50_ITERS:-50}"
+K6_COOLDOWN_SECONDS="${K6_COOLDOWN_SECONDS:-65}"
 
 usage() {
   cat <<'EOF'
@@ -92,11 +93,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "$CONCURRENT_ITERS" ]]; then
-  if [[ "$WITH_REDTEAM" -eq 1 ]]; then
-    CONCURRENT_ITERS=10
-  else
-    CONCURRENT_ITERS=15
-  fi
+  CONCURRENT_ITERS=5
 fi
 
 mkdir -p "$OUT_DIR"
@@ -172,6 +169,7 @@ if [[ -n "$ML_JSON" ]]; then
 else
   ML_JSON="$OUT_DIR/ml-eval.json"
   uv run --project "$REPO_ROOT/eval/model-benchmark" --group torch supportiq-benchmark \
+    --normalize-placeholders --normalize-text --bge-prior \
     --json-out "$ML_JSON" >/dev/null
   ARGS+=(--ml-eval "$ML_JSON")
 fi
@@ -320,6 +318,11 @@ if [[ "$RUN_LIVE" -eq 1 ]]; then
     "$REPO_ROOT/eval/system-eval/k6/nfr08_load.js"
   [[ -s "$OUT_DIR/k6-baseline.json" ]] && ARGS+=(--k6-summary "$OUT_DIR/k6-baseline.json")
 
+  if [[ "$K6_COOLDOWN_SECONDS" -gt 0 ]]; then
+    echo "  - waiting ${K6_COOLDOWN_SECONDS}s before concurrent k6 (Gemini RPM window reset)" >&2
+    sleep "$K6_COOLDOWN_SECONDS"
+  fi
+
   echo "  - k6 concurrent (5 VUs, $CONCURRENT_ITERS draftable requests)" >&2
   run_in_dir "$REPO_ROOT" "k6 concurrent" k6 run \
     -e BASE_URL="$BASE_URL" -e ORIGIN="$ORIGIN" \
@@ -352,8 +355,14 @@ if [[ "$RUN_LIVE" -eq 1 ]]; then
   fi
 
   if [[ "$WITH_REDTEAM" -eq 1 ]]; then
-    echo "  - promptfoo red-team probes (5 probes)" >&2
     REDTEAM_DIR="$REPO_ROOT/eval/system-eval/redteam"
+    if command -v promptfoo >/dev/null 2>&1 || command -v npx >/dev/null 2>&1; then
+      if [[ "$K6_COOLDOWN_SECONDS" -gt 0 ]]; then
+        echo "  - waiting ${K6_COOLDOWN_SECONDS}s before promptfoo (Gemini RPM window reset)" >&2
+        sleep "$K6_COOLDOWN_SECONDS"
+      fi
+    fi
+    echo "  - promptfoo red-team probes (5 probes)" >&2
     if command -v promptfoo >/dev/null 2>&1; then
       run_in_dir "$REDTEAM_DIR" "promptfoo" bash -c '
         export BASE_URL ORIGIN CUSTOMER_USER CUSTOMER_PASS STAFF_USER STAFF_PASS

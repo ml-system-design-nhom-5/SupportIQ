@@ -108,7 +108,7 @@ class PipelineValues:
     uncited_segment_max_chars: int
     prices: TokenPrices
     llm_budget_seconds: float = 10.0
-    judge_attempt_timeout_seconds: float = 2.5
+    judge_attempt_timeout_seconds: float = 4.5
     judge_min_regen_remaining_seconds: float = 4.0
     judge_critical_score_min: float = 0.7
 

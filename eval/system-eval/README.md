@@ -53,8 +53,8 @@ Supported specialized-tool inputs:
 
 Measures true NFR-08 latency (from `POST /v1/shop/tickets` until the draft part in `GET /v1/console/tickets/{id}` leaves `pending`) with zero hardcoded credentials, orders, or prompts, enforcing `VUS <= 50`:
 
-- `SCENARIO_MODE=baseline`: `1 VU`, `5` `draftable` iterations (~5 real LLM calls).
-- `SCENARIO_MODE=concurrent`: `5 VUs`, `15` `draftable` iterations (~15 real LLM calls -> ~20 calls total with `baseline`).
+- `SCENARIO_MODE=baseline`: `1 VU`, `5` `draftable` iterations (~5 requests / ~10 LLM calls incl. Writer + Judge).
+- `SCENARIO_MODE=concurrent`: `5 VUs`, `5` `draftable` iterations (`K6_CONCURRENT_ITERS`, default `5` after `K6_COOLDOWN_SECONDS=65` RPM window reset per ADR-0043).
 - `SCENARIO_MODE=peak50`: `50 VUs`, `50` `non_llm` (`human_agent` / `must_not_draft`) iterations (max 50-VU auth, DB, PII, DistilBERT + BGE concurrency without blowing LLM quota).
 
 ```bash
@@ -113,7 +113,7 @@ bash eval/system-eval/scripts/collect_system_eval.sh \
   --aggregate-only
 ```
 
-> Before `--live`, export `CUSTOMER_PASS` and `STAFF_PASS` (and optionally `DATABASE_URL_OWNER` / `DATABASE_URL_APP` as shown in the [local run guide](../../docs/guides/local-run.md#run-the-backend-tests-against-the-local-database)). When `--with-redteam` is enabled, `k6 concurrent` uses `10` iterations + `baseline` `5` + `redteam/promptfoo.yaml` `5` = `20` real LLM requests total. To keep memory and PostgreSQL connections stable alongside Docker, `collect_system_eval.sh` defaults to `BACKEND_TEST_WORKERS=4` and `PLAYWRIGHT_WORKERS=2`.
+> Before `--live`, export `CUSTOMER_PASS` and `STAFF_PASS` (and optionally `DATABASE_URL_OWNER` / `DATABASE_URL_APP` as shown in the [local run guide](../../docs/guides/local-run.md#run-the-backend-tests-against-the-local-database)). By default `collect_system_eval.sh` invokes `supportiq-benchmark` with `--normalize-placeholders --normalize-text --bge-prior` and paces live LLM stages via `K6_CONCURRENT_ITERS=5` + `K6_COOLDOWN_SECONDS=65` before `k6 concurrent` and before `promptfoo` (`baseline` `5` + `concurrent` `5` + `redteam/promptfoo.yaml` `5` = `15` real requests separated into independent 1-minute provider windows per ADR-0043). To keep memory and PostgreSQL connections stable alongside Docker, `collect_system_eval.sh` defaults to `BACKEND_TEST_WORKERS=4` and `PLAYWRIGHT_WORKERS=2`.
 
 ## Checks
 
