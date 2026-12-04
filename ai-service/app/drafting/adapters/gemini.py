@@ -105,7 +105,12 @@ class GeminiClient:
         return {
             "systemInstruction": {"parts": [{"text": instructions}]},
             "contents": [
-                {"role": "user", "parts": [{"text": json.dumps(data, ensure_ascii=False)}]}
+                {
+                    "role": "user",
+                    "parts": [
+                        {"text": json.dumps(data, ensure_ascii=False, separators=(",", ":"))}
+                    ],
+                }
             ],
             "generationConfig": generation_config(self._options, _RESPONSE_SCHEMA),
         }

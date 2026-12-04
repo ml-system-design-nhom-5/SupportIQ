@@ -1,4 +1,4 @@
-"""The deferred judgment of a ready draft (ADR-0043, deferred runtime judge design).
+"""The deferred judgment of a ready draft (ADR-0045, deferred runtime judge design).
 
 When the runtime judge could not finish inside `createDraft`, the draft is stored at once and a
 job of backend asks `ai-service` for the verdict later with `createDraftJudgment`. The verdict

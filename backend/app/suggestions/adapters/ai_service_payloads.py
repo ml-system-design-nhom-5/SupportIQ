@@ -4,7 +4,7 @@ Responses are parsed in strict mode with the generated models. A value outside t
 such as an unknown status or reason code, is a contract error: the part becomes `unavailable`,
 because an unknown reason code could be one that requires authority (CON-22). The one value
 that the contract tells consumers to map instead is an unknown `judgment_status` of a draft
-outcome, which reads as `pending` (ADR-0043). Three rules of the contract that the generator
+outcome, which reads as `pending` (ADR-0045). Three rules of the contract that the generator
 cannot express are checked here: `ai-service` never sends the reason codes that only backend
 sets, an outcome without a draft never carries `draft`, and a KB document version is the one
 that its path named.

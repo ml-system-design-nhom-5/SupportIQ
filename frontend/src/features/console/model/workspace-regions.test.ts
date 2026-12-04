@@ -25,7 +25,7 @@ describe("buildWorkspaceRegions", () => {
     expect(regions.generatedAt).toBe("2026-11-05T08:12:30Z");
   });
 
-  it("adds the warning of a verdict of the AI judge after those of the analysis (ADR-0043)", () => {
+  it("adds the warning of a verdict of the AI judge after those of the analysis (ADR-0045)", () => {
     expect(readRegions("judgment-failed").warnings).toMatchObject([
       { warningId: "w1" },
       { warningId: "judgment-fail", reasonCode: "judge_rejected" },

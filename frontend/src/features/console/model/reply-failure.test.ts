@@ -43,7 +43,7 @@ describe("describeReplyFailure of Send reply, a refusal that means the ticket ch
 });
 
 describe("describeReplyFailure of Send reply, other failures", () => {
-  it("reloads after a 422, because the AI judge may have added a warning (ADR-0043)", () => {
+  it("reloads after a 422, because the AI judge may have added a warning (ADR-0045)", () => {
     expect(
       describeReplyFailure(
         {

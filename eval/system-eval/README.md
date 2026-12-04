@@ -1,6 +1,6 @@
 # Standalone Whole-System NFR Evaluation (`supportiq-system-eval`)
 
-`eval/system-eval/` runs `supportiq-system-eval`, a zero-runtime-dependency Python stdlib package that aggregates authentic reports emitted by specialized external tools (`supportiq-benchmark`, `supportiq-retrieval-eval`, `k6`, `docker stats`, `pytest --junitxml`, `Schemathesis`, `gitleaks`, `pip-audit`, `pnpm audit`, `promptfoo`, `garak`, `Playwright`, `GET /v1/console/reports`, and `supportiq-release` `gate-run.json`) into the 12-row System NFR Coverage Matrix ([design doc](../../docs/design/three-tier-nfr-evaluation.md)).
+`eval/system-eval/` runs `supportiq-system-eval`, a zero-runtime-dependency Python stdlib package that aggregates authentic reports emitted by specialized external tools (`supportiq-benchmark`, `supportiq-retrieval-eval`, `k6`, `docker stats`, `pytest --junitxml`, `Schemathesis`, `gitleaks`, `pip-audit`, `pnpm audit`, `promptfoo`, `garak`, `Playwright`, and `supportiq-release` `gate-run.json`) into the 10-row System NFR Coverage Matrix ([design doc](../../docs/design/three-tier-nfr-evaluation.md), [ADR-0042](../../docs/decisions/0042-remove-nfr09-nfr10-from-system-eval.md)).
 
 ## Setup (WSL2 / Linux)
 
@@ -28,7 +28,6 @@ uv run --project eval/system-eval supportiq-system-eval \
   --audit-report /tmp/pip-audit.json \
   --audit-report /tmp/pnpm-audit.json \
   --playwright-report /tmp/playwright.json \
-  --console-report /tmp/console-report.json \
   --user-study-decisions exports/decisions.jsonl \
   --json-out /tmp/system-eval.json
 ```
@@ -37,26 +36,25 @@ Supported specialized-tool inputs:
 
 - `--ml-eval <json>`: `supportiq-benchmark --json-out` (`NFR-01`, `NFR-02`).
 - `--retrieval-eval <json>`: `supportiq-retrieval-eval --json-out` (`NFR-03`).
-- `--gate-run <json>`: `supportiq-release` `gate-run.json` (`GATE_REF` evidence for `NFR-05`, `NFR-07`, `NFR-09`).
+- `--gate-run <json>`: `supportiq-release` `gate-run.json` (`GATE_REF` evidence for `NFR-05`, `NFR-07`).
 - `--k6-summary <json>`: Repeatable `k6 --summary-export` output from `k6/nfr08_load.js` (`NFR-08`).
 - `--docker-stats <ndjson>`: `docker stats --no-stream --format json` snapshot (`NFR-08` RAM).
-- `--junit-xml <xml>`: Repeatable `pytest --junitxml` XML reports (`NFR-05`, `NFR-06`, `NFR-07`, `NFR-09`; fails on any skipped test per TEST-20).
+- `--junit-xml <xml>`: Repeatable `pytest --junitxml` XML reports (`NFR-05`, `NFR-06`, `NFR-07`; fails on any skipped test per TEST-20).
 - `--schemathesis-report <xml|json>`: Schemathesis JUnit XML or JSON report (`NFR-06`, `NFR-07`).
 - `--gitleaks-report <json>`: `gitleaks --report-format json` array (`NFR-06`).
 - `--audit-report <json>`: Repeatable `pip-audit --format json` or `pnpm audit --json` report (`NFR-06`).
 - `--redteam-report <json|jsonl>`: Repeatable `promptfoo` JSON or `garak` `.report.jsonl` report (`NFR-06`; omitting keeps `NFR-06` `PARTIAL`).
 - `--playwright-report <json|xml>`: Playwright JSON/JUnit E2E report (`NFR-11` UI action count; keeps `NFR-11` `PARTIAL` until `--user-study-decisions` is provided).
 - `--user-study-decisions <jsonl>`: `backend` `export_decisions` JSONL with `study_pair_id` pairs (`NFR-11` `>=30` pairs, `>=20%` median time reduction, Wilcoxon signed-rank `p < 0.05`, and `approve`/`edit`/`reject` rates).
-- `--console-report <json>`: Exported `GET /v1/console/reports` response (`NFR-10`).
-- `--json-out <path>`: Write machine-readable Tool Summary and 12-row NFR Matrix to JSON.
+- `--json-out <path>`: Write machine-readable Tool Summary and 10-row NFR Matrix to JSON.
 - `--strict`: Exit with code `1` if any System NFR row fails.
 
-## `k6/nfr08_load.js` (`NFR-08` max 50 VUs & `NFR-10` ~20 real LLM calls)
+## `k6/nfr08_load.js` (`NFR-08` max 50 VUs)
 
 Measures true NFR-08 latency (from `POST /v1/shop/tickets` until the draft part in `GET /v1/console/tickets/{id}` leaves `pending`) with zero hardcoded credentials, orders, or prompts, enforcing `VUS <= 50`:
 
-- `SCENARIO_MODE=baseline`: `1 VU`, `5` `draftable` iterations (~5 real LLM calls).
-- `SCENARIO_MODE=concurrent`: `5 VUs`, `15` `draftable` iterations (~15 real LLM calls -> ~20 calls total with `baseline`).
+- `SCENARIO_MODE=baseline`: `1 VU`, `5` `draftable` iterations (~5 requests / ~10 LLM calls incl. Writer + Judge).
+- `SCENARIO_MODE=concurrent`: `5 VUs`, `5` `draftable` iterations (`K6_CONCURRENT_ITERS`, default `5` after `K6_COOLDOWN_SECONDS=65` RPM window reset per ADR-0043).
 - `SCENARIO_MODE=peak50`: `50 VUs`, `50` `non_llm` (`human_agent` / `must_not_draft`) iterations (max 50-VU auth, DB, PII, DistilBERT + BGE concurrency without blowing LLM quota).
 
 ```bash
@@ -115,7 +113,7 @@ bash eval/system-eval/scripts/collect_system_eval.sh \
   --aggregate-only
 ```
 
-> Before `--live`, export `CUSTOMER_PASS`, `STAFF_PASS`, `MANAGER_PASS` (and optionally `DATABASE_URL_OWNER` / `DATABASE_URL_APP` as shown in the [local run guide](../../docs/guides/local-run.md#run-the-backend-tests-against-the-local-database)). When `--with-redteam` is enabled, `k6 concurrent` uses `10` iterations + `baseline` `5` + `redteam/promptfoo.yaml` `5` = `20` real LLM requests total. To keep memory and PostgreSQL connections stable alongside Docker, `collect_system_eval.sh` defaults to `BACKEND_TEST_WORKERS=4` and `PLAYWRIGHT_WORKERS=2`.
+> Before `--live`, export `CUSTOMER_PASS` and `STAFF_PASS` (and optionally `DATABASE_URL_OWNER` / `DATABASE_URL_APP` as shown in the [local run guide](../../docs/guides/local-run.md#run-the-backend-tests-against-the-local-database)). By default `collect_system_eval.sh` invokes `supportiq-benchmark` with `--normalize-placeholders --normalize-text --bge-prior` and paces live LLM stages via `K6_CONCURRENT_ITERS=5` + `K6_COOLDOWN_SECONDS=65` before `k6 concurrent` and before `promptfoo` (`baseline` `5` + `concurrent` `5` + `redteam/promptfoo.yaml` `5` = `15` real requests separated into independent 1-minute provider windows per ADR-0043). To keep memory and PostgreSQL connections stable alongside Docker, `collect_system_eval.sh` defaults all `pytest` steps (`ai-service` and `backend`) to `BACKEND_TEST_WORKERS=4` and `PLAYWRIGHT_WORKERS=2`.
 
 ## Checks
 

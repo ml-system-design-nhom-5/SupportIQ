@@ -154,7 +154,7 @@ class CreateReplyProposal:
                 {"proposal_id": str(proposal.proposal_id), "basis": request.basis.value},
             )
         )
-        # A proposal of the draft before its verdict is recorded as such (ADR-0043).
+        # A proposal of the draft before its verdict is recorded as such (ADR-0045).
         suggestion = await mark_sent_before_verdict(stores, suggestion, request, action.acted_at)
         return ProposalRecord(
             proposal,

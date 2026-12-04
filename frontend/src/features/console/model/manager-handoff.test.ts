@@ -25,7 +25,7 @@ describe("toReplyProposal", () => {
     expect(mapped?.body).toMatch(/^Hello Lan Tran, thank you for your patience\./);
   });
 
-  it("maps the judgment of a draft submitted before its verdict (ADR-0043)", () => {
+  it("maps the judgment of a draft submitted before its verdict (ADR-0045)", () => {
     const { proposal } = readOperationExample("getConsoleTicket", 200, "awaiting-approval");
     const mapped =
       proposal === undefined

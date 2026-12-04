@@ -1,6 +1,6 @@
 {
   "summary": "An open ticket with a ready draft that the AI judge has not checked yet",
-  "description": "The runtime judge could not finish within the LLM budget, so the draft is shown at once and judged later (ADR-0043). A reply or a proposal based on it acknowledges the warning `judgment-pending` too.",
+  "description": "The runtime judge could not finish within the LLM budget, so the draft is shown at once and judged later (ADR-0045). A reply or a proposal based on it acknowledges the warning `judgment-pending` too.",
   "value": {
     "ticket_id": "TCK-1042",
     "status": "open",

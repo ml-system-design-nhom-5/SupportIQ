@@ -50,7 +50,7 @@ export type SidebarState =
       /** The reason of a draft that failed after the analysis (`llm_unavailable`). */
       readonly draftFailure?: AiReasonCodeName;
       readonly staffNote?: string;
-      /** The staff note of the verdict of a deferred judgment (ADR-0043). */
+      /** The staff note of the verdict of a deferred judgment (ADR-0045). */
       readonly judgmentNote?: string;
     };
 
@@ -206,7 +206,7 @@ export function hasPendingPart(workspace: TicketWorkspace): boolean {
 
 /**
  * Tell whether the AI judge has not checked the ready draft of the current suggestion yet
- * (ADR-0043). Unlike a pending part, a pending judgment blocks no reply: staff confirm that they
+ * (ADR-0045). Unlike a pending part, a pending judgment blocks no reply: staff confirm that they
  * send an unchecked draft.
  *
  * @param workspace - The ticket.

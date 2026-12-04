@@ -52,7 +52,7 @@ describe("parseSuggestionProgress", () => {
     });
   });
 
-  it("reads the event of a draft whose judgment is pending (ADR-0043)", () => {
+  it("reads the event of a draft whose judgment is pending (ADR-0045)", () => {
     const data = readField(readExample("getSuggestionEvents", "judgment-pending"), "data");
 
     expect(typeof data === "string" ? parseSuggestionProgress(data) : undefined).toEqual({
@@ -125,7 +125,7 @@ describe("canFollowProgress", () => {
     expect(canFollowProgress(workspaceOf("suggestion-pending"))).toBe(true);
   });
 
-  it("follows a ready draft whose judgment is pending (ADR-0043)", () => {
+  it("follows a ready draft whose judgment is pending (ADR-0045)", () => {
     expect(canFollowProgress(workspaceOf("judgment-pending"))).toBe(true);
   });
 

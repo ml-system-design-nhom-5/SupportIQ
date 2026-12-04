@@ -81,7 +81,7 @@ describe("toTicketWorkspace of a closed ticket", () => {
     });
   });
 
-  it("maps the judgment of a draft that was sent before its verdict (ADR-0043)", () => {
+  it("maps the judgment of a draft that was sent before its verdict (ADR-0045)", () => {
     const { reply } = readOperationExample("getConsoleTicket", 200, "closed");
     const mapped =
       reply === undefined
@@ -102,7 +102,7 @@ describe("toTicketWorkspace of a closed ticket", () => {
     });
   });
 
-  it("maps the judgment of a ready draft (ADR-0043)", () => {
+  it("maps the judgment of a ready draft (ADR-0045)", () => {
     const workspace = toTicketWorkspace(
       readOperationExample("getConsoleTicket", 200, "judgment-pending"),
     );

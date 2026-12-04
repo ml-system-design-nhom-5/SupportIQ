@@ -6,7 +6,7 @@ All notable changes to the contracts in this folder. The format follows [Keep a 
 
 ### [1.7.0] - 2026-12-04
 
-Adds the deferred judgment of a draft of [ADR-0043](../docs/decisions/0043-deferred-runtime-judge.md) and the [deferred runtime judge design](../docs/design/deferred-runtime-judge.md). The change is compatible (CON-19): new optional response fields and new enum values in responses, which consumers map to an unspecified reason (CON-22).
+Adds the deferred judgment of a draft of [ADR-0045](../docs/decisions/0045-deferred-runtime-judge.md) and the [deferred runtime judge design](../docs/design/deferred-runtime-judge.md). The change is compatible (CON-19): new optional response fields and new enum values in responses, which consumers map to an unspecified reason (CON-22).
 
 #### Added
 
@@ -161,7 +161,7 @@ Contract PR 2. The first version of the `frontend` ↔ `backend` contract, for t
 
 ### [1.2.0] - 2026-12-04
 
-Adds the deferred judgment of [ADR-0043](../docs/decisions/0043-deferred-runtime-judge.md). The change is compatible (CON-19): a new optional response field and a new operation.
+Adds the deferred judgment of [ADR-0045](../docs/decisions/0045-deferred-runtime-judge.md). The change is compatible (CON-19): a new optional response field and a new operation.
 
 #### Added
 

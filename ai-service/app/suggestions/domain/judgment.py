@@ -1,4 +1,4 @@
-"""The deferred judgment of a draft: its request, its result, and its errors (ADR-0043).
+"""The deferred judgment of a draft: its request, its result, and its errors (ADR-0045).
 
 `createDraft` returns a draft with a pending judgment when the runtime judge could not finish
 within the budget. `createDraftJudgment` judges that draft later, without state: the request
@@ -66,7 +66,7 @@ class DraftJudgmentResult:
 
 
 class ReleaseMismatchError(InvalidRequestError):
-    """The draft belongs to another release than the loaded one (ADR-0043)."""
+    """The draft belongs to another release than the loaded one (ADR-0045)."""
 
     def __init__(self) -> None:
         """Build the error with the detail of the contract's example."""

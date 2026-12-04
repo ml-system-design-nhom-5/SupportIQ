@@ -1,4 +1,4 @@
-"""`createDraftJudgment` and the pending judgment of `createDraft` over HTTP (ADR-0043)."""
+"""`createDraftJudgment` and the pending judgment of `createDraft` over HTTP (ADR-0045)."""
 
 import json
 from http import HTTPStatus

@@ -6,15 +6,17 @@ one regeneration when the budget allows it; a second `FAIL` discards the draft w
 `judge_rejected`. A judge call that fails technically discards the draft too, so the judge never
 lets a draft through by failing (fail closed). Every outcome is recorded by one event (LOG-17).
 
-With the deferral of ADR-0043 on, a first draft whose judge cannot start within the budget, or
+With the deferral of ADR-0045 on, a first draft whose judge cannot start within the budget, or
 fails technically, is returned with a pending judgment instead, and `backend` asks for the
 verdict later. A regenerated draft is never deferred: its first version already failed.
 """
 
 import asyncio
 import dataclasses
+import inspect
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import Protocol, cast
 
 from app.drafting import (
     DraftJudge,
@@ -165,7 +167,8 @@ class JudgeStep:
         try:
             gated = await self._evaluate_in_span(ctx, judge_request, timeout)
         except JudgeCallError as error:
-            ctx.budget.add_usage(error.usage)
+            if not _judge_tracks_budget(ctx.judge):
+                ctx.budget.add_usage(error.usage)
             code = ReasonCode(error.failure.value)
             if can_defer:
                 return self._deferred(ctx, code, code, judge_started)
@@ -195,16 +198,25 @@ class JudgeStep:
     async def _evaluate_in_span(
         self, ctx: JudgeContext, request: JudgeRequest, attempt_seconds: float
     ) -> _GatedVerdict:
-        # One call of the judge and its critical gates, in the span `judge_draft` with the
-        # verdict that `draft.judged` records, or the reason code of a failure, which goes on up
-        # (LOG-22). A budget spent by the call is a failure of the judge step, as before.
+        # One call of the judge (with bounded retries when supported) and its critical gates, in
+        # the span `judge_draft`. A budget spent by the call is a failure of the judge step.
+        tracks_budget = _judge_tracks_budget(ctx.judge)
         with self.tracer.step(SpanName.JUDGE_DRAFT):
             try:
-                raw_verdict = await asyncio.to_thread(ctx.judge.evaluate, request, attempt_seconds)
+                if tracks_budget:
+                    budgeted = cast("_BudgetedJudge", ctx.judge)
+                    raw_verdict = await asyncio.to_thread(
+                        budgeted.evaluate, request, attempt_seconds, ctx.budget
+                    )
+                else:
+                    raw_verdict = await asyncio.to_thread(
+                        ctx.judge.evaluate, request, attempt_seconds
+                    )
             except JudgeCallError as error:
                 self.tracer.record_failure(error.failure.value)
                 raise
-            ctx.budget.add_usage(raw_verdict.usage)
+            if not tracks_budget:
+                ctx.budget.add_usage(raw_verdict.usage)
             if ctx.budget.exhausted():
                 self.tracer.record_failure(BUDGET_EXCEEDED)
                 raise JudgeCallError(JudgeFailure.BUDGET_EXCEEDED)
@@ -482,3 +494,16 @@ class JudgeStep:
         decision: FinalDecision,
     ) -> JudgeEvaluation:
         return self.traces.judge_evaluation(judge_res, judge_ms, ctx.judge, decision)
+
+
+class _BudgetedJudge(Protocol):
+    def evaluate(
+        self,
+        request: JudgeRequest,
+        timeout_seconds: float,
+        budget: RequestBudget | None = None,
+    ) -> JudgeVerdict: ...
+
+
+def _judge_tracks_budget(judge: DraftJudge) -> bool:
+    return "budget" in inspect.signature(judge.evaluate).parameters

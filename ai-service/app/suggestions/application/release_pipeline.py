@@ -91,6 +91,8 @@ class PipelinePorts:
         writer: The LLM step, within its budget.
         count_tokens: The number of tokens of a text, as the encoder counts them.
         judge: The runtime judge; None only where no judge is wired, such as some tests.
+        deferred_judge: The judge of `createDraftJudgment`, called once with its own timeout
+            (ADR-0045, deferred runtime judge design); None to use `judge`.
     """
 
     classifier: IntentClassifier
@@ -98,6 +100,7 @@ class PipelinePorts:
     writer: DraftWriter
     count_tokens: Callable[[str], int]
     judge: DraftJudge | None = None
+    deferred_judge: DraftJudge | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,7 +114,7 @@ class PipelineValues:
     uncited_segment_max_chars: int
     prices: TokenPrices
     llm_budget_seconds: float = 10.0
-    judge_attempt_timeout_seconds: float = 2.5
+    judge_attempt_timeout_seconds: float = 4.5
     judge_min_regen_remaining_seconds: float = 4.0
     judge_critical_score_min: float = 0.7
     is_judge_deferral_enabled: bool = False
@@ -186,7 +189,7 @@ class ReleasePipeline:
         self._judgment_step = DraftJudgmentStep(
             analysis=self._analysis,
             sources=self._sources,
-            judge=ports.judge,
+            judge=ports.deferred_judge or ports.judge,
             settings=JudgmentSettings(
                 timeout_seconds=values.judge_deferred_timeout_seconds,
                 critical_score_min=values.judge_critical_score_min,

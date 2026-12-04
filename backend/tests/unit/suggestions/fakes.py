@@ -73,7 +73,7 @@ class FakeSuggestionData:
         suggestions: The suggestions by ID.
         jobs: The jobs by suggestion ID.
         requests: The stored requests by suggestion ID.
-        judgment_jobs: The jobs of the deferred judgments by suggestion ID (ADR-0043).
+        judgment_jobs: The jobs of the deferred judgments by suggestion ID (ADR-0045).
         judgment_completions: Every final judgment state that was written, in order.
         completions: Every completion that was written, in order.
         state_by_body: The state that a stored result body stands for, as the adapter would

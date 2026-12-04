@@ -3,7 +3,7 @@
  * ID, and for each part its raw status and reason codes, the release and asset versions, and the
  * time that `ai-service` spent. Values stay as `backend` sent them, also a status or a code that
  * this version does not know, because developers compare them with the logs. A ready draft whose
- * judgment was deferred (ADR-0043) adds the status of that judgment. All of it is Internal data.
+ * judgment was deferred (ADR-0045) adds the status of that judgment. All of it is Internal data.
  */
 import { formatMilliseconds } from "@/design-system";
 import { optionalField } from "@/features/backend-requests";
@@ -117,7 +117,7 @@ export function toDeveloperDetails(suggestion: SuggestionContract): DeveloperDet
 }
 
 /**
- * Build the line of the deferred judgment of a ready draft (ADR-0043).
+ * Build the line of the deferred judgment of a ready draft (ADR-0045).
  *
  * @param judgmentStatus - The status of the judgment as sent; absent without one.
  * @returns The line "Judgment", or no line when the draft has no deferred judgment.

@@ -1,7 +1,7 @@
 """The sources of a prompt: the passages of the valid documents, then the order facts (ADR-0014).
 
 `createDraft` and `createDraftJudgment` choose them the same way, so a deferred judge sees the
-sources that the writer of the draft saw (ADR-0043).
+sources that the writer of the draft saw (ADR-0045).
 """
 
 from collections.abc import Callable

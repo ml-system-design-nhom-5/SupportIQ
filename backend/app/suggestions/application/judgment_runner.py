@@ -1,4 +1,4 @@
-"""Run one claimed judgment job: the deferred judgment of a ready draft (ADR-0043).
+"""Run one claimed judgment job: the deferred judgment of a ready draft (ADR-0045).
 
 The job sends `createDraftJudgment` with the request that the suggestion stored, which is
 pseudonymized, and with the draft as `ai-service` returned it, with placeholders, so no restored
@@ -154,7 +154,7 @@ class DraftJudgmentRunner:
                 received = await self._ports.ai_service.judge(request)
             except AiServiceRequestRefusedError:
                 # A release mismatch or an unknown citation: handled input, which a repeat
-                # would get again, so it ends the judgment and is no defect (ADR-0043).
+                # would get again, so it ends the judgment and is no defect (ADR-0045).
                 return JudgmentEndCause.REQUEST_REFUSED
             except AiServiceContractError as error:
                 self._record_call_failure(job, error)
@@ -223,7 +223,7 @@ class DraftJudgmentRunner:
             status = completion.status
             if ticket.current_suggestion_id != job.suggestion_id:
                 # A newer suggestion became current since the call: the verdict changes
-                # nothing in the console, so the judgment ends cancelled (ADR-0043, Flow).
+                # nothing in the console, so the judgment ends cancelled (ADR-0045, Flow).
                 completion = build_ended_completion(
                     JudgmentStatus.CANCELLED, completion.completed_at
                 )

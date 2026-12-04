@@ -16,7 +16,7 @@ class SuggestionProgress:
         analysis_status: The status of its analysis part.
         draft_status: The status of its draft part.
         judgment_status: The status of the deferred judgment of its draft; absent without one
-            (ADR-0043).
+            (ADR-0045).
     """
 
     suggestion_id: SuggestionId

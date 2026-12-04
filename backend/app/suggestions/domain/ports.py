@@ -198,7 +198,7 @@ class SuggestionStore(Protocol):
         """Record that a reply or a proposal based on the draft was stored before the verdict.
 
         Only a pending judgment that has no mark yet gets one; any other judgment, and a
-        suggestion without one, stay as they are (ADR-0043, statement 4).
+        suggestion without one, stay as they are (ADR-0045, statement 4).
 
         Args:
             suggestion_id: The suggestion of the draft.
@@ -311,7 +311,7 @@ class SuggestionJobStore(Protocol):
         ...
 
     async def queue_judgment(self, suggestion_id: SuggestionId, created_at: datetime) -> None:
-        """Insert the pending judgment of a ready draft with its queued job (ADR-0043).
+        """Insert the pending judgment of a ready draft with its queued job (ADR-0045).
 
         Args:
             suggestion_id: The suggestion whose draft part was just stored.
@@ -396,7 +396,7 @@ class AiService(Protocol):
         ...
 
     async def judge(self, request: JudgmentRequest) -> ReceivedJudgment:
-        """Judge a draft whose judgment was deferred (`createDraftJudgment`, ADR-0043).
+        """Judge a draft whose judgment was deferred (`createDraftJudgment`, ADR-0045).
 
         Returns:
             The verdict as received.

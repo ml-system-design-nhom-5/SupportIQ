@@ -53,7 +53,7 @@ export type DraftPartContract = Schemas["DraftPart"];
 /** `ReadyDraftPart`: a draft for staff to review. */
 export type ReadyDraftContract = Schemas["ReadyDraftPart"];
 
-/** `DraftJudgmentView`: the deferred judgment of a ready draft (ADR-0043). */
+/** `DraftJudgmentView`: the deferred judgment of a ready draft (ADR-0045). */
 export type DraftJudgmentContract = Schemas["DraftJudgmentView"];
 
 /** `DraftJudgmentStatus`: the status of a deferred judgment. */

@@ -4,7 +4,7 @@
 - **Owner:** project lead
 - **Reviewers:** ML engineer, backend engineer, frontend engineer, contracts gatekeeper, and a second reviewer for [SEC-35](../rules/security-and-privacy.md#security-review)
 - **Last reviewed:** 2026-12-04
-- **Related:** [ADR-0043](../decisions/0043-deferred-runtime-judge.md), [runtime LLM evaluator design](runtime-llm-evaluator.md), [judge alignment design](judge-alignment-and-honest-outcomes.md), [backend ticket workflow design](backend-ticket-workflow.md), [console UI design](console-ui.md), [ADR-0022](../decisions/0022-server-sent-events-for-suggestion-progress.md), [ADR-0024](../decisions/0024-event-schema-of-the-suggestion-progress-stream.md), [ADR-0042](../decisions/0042-a-gemini-api-key-of-its-own-for-the-runtime-judge.md), FR-03, FR-04, FR-06, NFR-07
+- **Related:** [ADR-0045](../decisions/0045-deferred-runtime-judge.md), [runtime LLM evaluator design](runtime-llm-evaluator.md), [judge alignment design](judge-alignment-and-honest-outcomes.md), [backend ticket workflow design](backend-ticket-workflow.md), [console UI design](console-ui.md), [ADR-0022](../decisions/0022-server-sent-events-for-suggestion-progress.md), [ADR-0024](../decisions/0024-event-schema-of-the-suggestion-progress-stream.md), [ADR-0044](../decisions/0044-a-gemini-api-key-of-its-own-for-the-runtime-judge.md), FR-03, FR-04, FR-06, NFR-07
 
 ## Summary
 
@@ -16,7 +16,7 @@ Today `ai-service` judges every draft inside `createDraft`, within the one LLM b
 
 - A draft that passed `check_placeholders` and `check_grounding`, but whose judge could not run or finish within the budget, reaches staff instead of being discarded.
 - A draft whose judgment is pending is sent or submitted for approval only after staff confirm, in a pop-up dialog, that the AI judge has not checked it yet. `backend` enforces the confirmation through the warning `judge_pending`, which `acknowledged_warning_ids` must name.
-- The deferred judgment uses the same judge instructions, model, key ([ADR-0042](../decisions/0042-a-gemini-api-key-of-its-own-for-the-runtime-judge.md)), critical gates, release, and policy sources as the judge inside `createDraft`.
+- The deferred judgment uses the same judge instructions, model, key ([ADR-0044](../decisions/0044-a-gemini-api-key-of-its-own-for-the-runtime-judge.md)), critical gates, release, and policy sources as the judge inside `createDraft`.
 - The verdict reaches an open console through the suggestion progress stream, without a reload.
 - A `flag`, `fail`, or `insufficient` verdict, or a deferred judgment that finally fails, keeps the draft visible with a warning. Staff send it only after they acknowledge that warning, through the existing `acknowledged_warning_ids` of `sendReply` and `createReplyProposal`.
 - The judge inside `createDraft` stays as it is when it finishes in time: a draft judged in time is returned exactly as today.
@@ -112,7 +112,7 @@ The contract changes go first, in their own PR, through the [contract-first proc
 **`backend.openapi.yaml`, 1.7.0**
 
 - `ReadyDraftPart.judgment` (`DraftJudgmentView`): optional object with `status` (`DraftJudgmentStatus`: `pending | pass | flag | fail | insufficient | unavailable`), the `warning` to acknowledge for every status except `pass`, the verdict's `staff_note`, and `completed_at`. Absent means the draft was judged inside `createDraft`. Each status has its own warning ID (`judgment-pending`, `judgment-flag`, `judgment-fail`, `judgment-insufficient`, `judgment-unavailable`), so an acknowledgement of the pending warning never covers a verdict that arrived since: a send in that race gets `422`.
-- `SuggestionProgressEvent.judgment_status`: optional, the same values. The stream stays open while it is `pending` ([ADR-0024](../decisions/0024-event-schema-of-the-suggestion-progress-stream.md) is extended by ADR-0043).
+- `SuggestionProgressEvent.judgment_status`: optional, the same values. The stream stays open while it is `pending` ([ADR-0024](../decisions/0024-event-schema-of-the-suggestion-progress-stream.md) is extended by ADR-0045).
 - `AiReasonCode`: new value `judge_pending`, the warning of a pending judgment, which `acknowledged_warning_ids` must name for `sendReply` and `createReplyProposal`; and new value `judge_unavailable`, the warning of a deferred judgment that finally failed.
 - The reply and the reply proposal views gain `draft_judgment` (`SentDraftJudgment`): `status`, `is_sent_before_verdict`, and `is_review_needed`, so a reply sent before a non-`pass` verdict can be found and reviewed. `fail` adds `judge_rejected`, `flag` adds `judge_flagged`, and `insufficient` adds `missing_information`.
 
@@ -149,7 +149,7 @@ Guardrails:
 - **Staff action (guardrail 1, FR-04):** nothing is sent without a staff action and an explicit confirmation; the deferral never sends automatically.
 - **Evidence (guardrail 2, FR-03):** a deferred draft has passed `check_placeholders` and `check_grounding`, so every policy claim is cited. A draft without evidence still abstains.
 - **Authority (FR-06):** `403 authority-required` for staff on a ticket that requires authority does not change.
-- **Judge as a safeguard (guardrail 5):** with this design, staff can send a draft that the judge has not checked yet, after confirming the pop-up, and a draft whose judge says `fail`, after acknowledging the warning. Today neither reaches them. ADR-0043 records these choices of the requester for the team to accept or reject ([Open questions](#open-questions)).
+- **Judge as a safeguard (guardrail 5):** with this design, staff can send a draft that the judge has not checked yet, after confirming the pop-up, and a draft whose judge says `fail`, after acknowledging the warning. Today neither reaches them. ADR-0045 records these choices of the requester for the team to accept or reject ([Open questions](#open-questions)).
 
 ## Alternatives considered
 
@@ -180,7 +180,7 @@ Guardrails:
 
 - `createDraftJudgment` receives the same pseudonymized message and allow-listed order context as `createDraft`, and nothing else; `backend` reuses the stored pseudonymized request and never sends restored text (SEC-36). `ai-service` masks again before the LLM call (SEC-06).
 - The operation requires the service token, like every operation of `ai-service` except the health checks.
-- The judge uses its own Gemini key ([ADR-0042](../decisions/0042-a-gemini-api-key-of-its-own-for-the-runtime-judge.md)); no new external service.
+- The judge uses its own Gemini key ([ADR-0044](../decisions/0044-a-gemini-api-key-of-its-own-for-the-runtime-judge.md)); no new external service.
 - `evaluation` and `staff_note` are stored as the draft part stores them today, with the same data class.
 
 ## Rollout
@@ -195,7 +195,7 @@ Rollback: set `JUDGE_DEFERRAL_ENABLED=false`. `ai-service` returns to fail close
 
 ## Open questions
 
-- **Sending before the verdict (guardrail 5).** The requester chose to let staff send a draft that the judge has not checked yet, after a pop-up confirmation. The team decides in ADR-0043 whether this weakens a safeguard; if it does, send and proposal stay blocked until the verdict (the first version of this design).
+- **Sending before the verdict (guardrail 5).** The requester chose to let staff send a draft that the judge has not checked yet, after a pop-up confirmation. The team decides in ADR-0045 whether this weakens a safeguard; if it does, send and proposal stay blocked until the verdict (the first version of this design).
 - **Sending after `fail` (guardrail 5).** The requester chose to let staff send a draft whose judge says `fail`, after acknowledging the warning. The team decides the same way; if it weakens a safeguard, a `fail` draft stays read-only.
 - **Review of a reply sent before a `fail` verdict.** Who reviews it, and is the customer contacted again? This design only marks the reply.
 - **A judgment that finally fails.** This design treats it like `fail`: visible, sendable after acknowledgement. The team may prefer read-only.

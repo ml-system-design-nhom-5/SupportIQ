@@ -1,6 +1,6 @@
 /**
  * Follow the progress of the current suggestion while a part, or the deferred judgment of its
- * draft, is `pending` (ADR-0022, statements 6 and 7; ADR-0043; console UI design, Flow). The
+ * draft, is `pending` (ADR-0022, statements 6 and 7; ADR-0045; console UI design, Flow). The
  * workspace listens to the stream of the ticket and loads again with `getConsoleTicket` after each
  * event, which restores the pseudonyms and checks the role. When the stream cannot start, ends
  * for good, or sends no first event, the workspace loads once, then every 30 s, and opens a new

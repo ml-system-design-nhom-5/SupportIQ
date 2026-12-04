@@ -29,13 +29,13 @@ const knownReasonCodes: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * What staff read before they send a draft that the AI judge has not checked yet (ADR-0043): the
+ * What staff read before they send a draft that the AI judge has not checked yet (ADR-0045): the
  * text of the warning `judge_pending` and of the confirmation that acknowledges it.
  */
 export const PENDING_JUDGMENT_TEXT =
   "The AI judge has not checked this draft yet. Read the claims and their sources before you send it.";
 
-/** What staff check for each warning that the contract names (`Warning`, ESC-04, ADR-0043). */
+/** What staff check for each warning that the contract names (`Warning`, ESC-04, ADR-0045). */
 const warningTextByReasonCode: Readonly<Partial<Record<AiReasonCodeName, string>>> = {
   signal_disagreement:
     "The intent and the sources point to different topics. Check the intent and the sources.",

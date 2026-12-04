@@ -1,5 +1,5 @@
 /**
- * The confirmation of Submit for approval while the AI judge has not checked the draft (ADR-0043;
+ * The confirmation of Submit for approval while the AI judge has not checked the draft (ADR-0045;
  * deferred runtime judge design, Components and responsibilities): it says that the judge has not
  * checked the draft, and only its Submit for approval submits the reply, with that warning
  * acknowledged. Without a pending judgment, Submit for approval needs no confirmation (UI-17).

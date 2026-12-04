@@ -4,7 +4,7 @@ Revision ID: 0005
 Revises: 0004
 
 Every change comes from the deferred runtime judge design (Data and contracts), which
-implements ADR-0043: the table `draft_judgments`, keyed by the suggestion whose ready draft
+implements ADR-0045: the table `draft_judgments`, keyed by the suggestion whose ready draft
 waits for its verdict, with the job columns and the claimable index of `suggestion_jobs`, a
 trigger that keeps a final judgment unchanged, as `r0003` keeps a final part, and the
 privileges of `supportiq_app`. Earlier migrations are never changed (PY-40).
@@ -52,7 +52,7 @@ _UPGRADE = (
     CREATE INDEX draft_judgments_claimable
         ON draft_judgments (created_at, suggestion_id) WHERE job_state <> 'done'
     """,
-    # Every column of a final judgment is written once (ADR-0043, statement 3).
+    # Every column of a final judgment is written once (ADR-0045, statement 3).
     """
     CREATE FUNCTION reject_final_judgment_change() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN

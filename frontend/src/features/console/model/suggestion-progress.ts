@@ -1,6 +1,6 @@
 /**
  * The progress of the current suggestion, as the stream of `getSuggestionEvents` signals it, and
- * when the workspace follows it (ADR-0022, statements 2 and 6; ADR-0024; ADR-0043). An event holds
+ * when the workspace follows it (ADR-0022, statements 2 and 6; ADR-0024; ADR-0045). An event holds
  * only the suggestion ID, the statuses of its two parts, and the status of a deferred judgment of
  * its draft. Its `data` is JSON text from outside the page, so it is read as untrusted input: text
  * that is not such an event gives nothing.
@@ -70,7 +70,7 @@ export function canFollowProgress(workspace: TicketWorkspace): boolean {
 }
 
 /**
- * Tell whether the stream has nothing left to signal after an event (ADR-0043).
+ * Tell whether the stream has nothing left to signal after an event (ADR-0045).
  *
  * @param progress - The progress that the event signals.
  * @returns True when no part and no judgment is `pending` any more.

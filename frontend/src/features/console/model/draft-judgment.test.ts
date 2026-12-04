@@ -113,7 +113,7 @@ describe("isJudgmentPending and getVerdictWarnings", () => {
   });
 });
 
-describe("toComposerTicket of a draft whose judgment is pending (ADR-0043)", () => {
+describe("toComposerTicket of a draft whose judgment is pending (ADR-0045)", () => {
   it("asks for the analysis warning with a checkbox and keeps the judgment warning apart", () => {
     expect(pendingTicket).toMatchObject({
       warningIds: ["w1"],
@@ -151,7 +151,7 @@ describe("toComposerTicket of a draft whose judgment is pending (ADR-0043)", () 
   });
 });
 
-describe("toComposerTicket of a draft with a verdict (ADR-0043)", () => {
+describe("toComposerTicket of a draft with a verdict (ADR-0045)", () => {
   it("asks for the verdict warning with a checkbox, after the analysis warning", () => {
     expect(failedTicket.warningIds).toEqual(["w1", FAILED_WARNING_ID]);
     expect(failedTicket).not.toHaveProperty("pendingJudgment");

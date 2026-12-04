@@ -3,7 +3,7 @@
 #
 # Runs non-live static/security/unit/Playwright checks by default; pass `--live`
 # against an already-started local stack (e.g. `deploy/local/local-run.sh start`)
-# to measure NFR-08 (max 50 VUs), NFR-10 (~20 real LLM calls), and DB guardrails.
+# to measure NFR-08 (max 50 VUs) and DB guardrails.
 #
 # Never reads `.env`, `.local-run/secrets.env`, or `.local-run/gemini.env` (SEC-01).
 set -euo pipefail
@@ -29,10 +29,10 @@ BASE_URL="${BASE_URL:-http://127.0.0.1:8000}"
 ORIGIN="${ORIGIN:-http://127.0.0.1:5173}"
 CUSTOMER_USER="${CUSTOMER_USER:-customer-1}"
 STAFF_USER="${STAFF_USER:-staff-1}"
-MANAGER_USER="${MANAGER_USER:-manager-1}"
 BASELINE_ITERS="${K6_BASELINE_ITERS:-5}"
 CONCURRENT_ITERS="${K6_CONCURRENT_ITERS:-}"
 PEAK50_ITERS="${K6_PEAK50_ITERS:-50}"
+K6_COOLDOWN_SECONDS="${K6_COOLDOWN_SECONDS:-65}"
 
 usage() {
   cat <<'EOF'
@@ -43,8 +43,8 @@ Options:
   --ml-json <file>        Reuse existing supportiq-benchmark JSON instead of re-running
   --retrieval-json <file> Reuse existing supportiq-retrieval-eval JSON instead of re-running
   --gate-run <file>       Path to gate-run.json (default: pinned release gate-run.json)
-  --live                  Run live stack checks (NFR-08 max 50 VUs, NFR-10 ~20 LLM calls, DB tests)
-  --with-redteam          With --live, also run 5 promptfoo probes (sets concurrent iters=10)
+  --live                  Run live stack checks (NFR-08 max 50 VUs, bounded LLM calls, DB tests)
+  --with-redteam          With --live, also run 5 promptfoo probes (after cooldown)
   --aggregate-only        Skip steps [1/9]..[8/9] and aggregate existing files in --out-dir
   -h, --help              Show this help text
 EOF
@@ -93,18 +93,14 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "$CONCURRENT_ITERS" ]]; then
-  if [[ "$WITH_REDTEAM" -eq 1 ]]; then
-    CONCURRENT_ITERS=10
-  else
-    CONCURRENT_ITERS=15
-  fi
+  CONCURRENT_ITERS=5
 fi
 
 mkdir -p "$OUT_DIR"
 OUT_DIR=$(cd "$OUT_DIR" && pwd)
 
 if [[ "$RUN_LIVE" -eq 1 && "$AGGREGATE_ONLY" -eq 0 ]]; then
-  for required_var in CUSTOMER_PASS STAFF_PASS MANAGER_PASS; do
+  for required_var in CUSTOMER_PASS STAFF_PASS; do
     if [[ -z "${!required_var:-}" ]]; then
       echo "Error: --live requires $required_var in environment variables (SEC-01)." >&2
       exit 2
@@ -164,7 +160,6 @@ if [[ "$AGGREGATE_ONLY" -eq 1 ]]; then
     "$OUT_DIR/k6-peak50.json"
   append_if_nonempty --docker-stats "$OUT_DIR/docker-stats.ndjson"
   append_if_nonempty --redteam-report "$OUT_DIR/promptfoo.json"
-  append_if_nonempty --console-report "$OUT_DIR/console-report.json"
 else
 
 echo "[1/9] ML evaluation (supportiq-benchmark)" >&2
@@ -174,6 +169,7 @@ if [[ -n "$ML_JSON" ]]; then
 else
   ML_JSON="$OUT_DIR/ml-eval.json"
   uv run --project "$REPO_ROOT/eval/model-benchmark" --group torch supportiq-benchmark \
+    --normalize-placeholders --normalize-text --bge-prior \
     --json-out "$ML_JSON" >/dev/null
   ARGS+=(--ml-eval "$ML_JSON")
 fi
@@ -189,6 +185,8 @@ else
   ARGS+=(--retrieval-eval "$RETRIEVAL_JSON")
 fi
 
+TEST_WORKERS="${BACKEND_TEST_WORKERS:-4}"
+
 echo "[3/9] ai-service pytest (JUnit XML)" >&2
 AI_JUNIT="$OUT_DIR/ai-service-pytest.xml"
 AI_UV_GROUPS=(--group deploy)
@@ -197,19 +195,19 @@ if [[ -x "$REPO_ROOT/ai-service/.venv/bin/python" ]] && \
   AI_UV_GROUPS+=(--group torch)
   echo "  - using existing torch in ai-service/.venv" >&2
 else
-  echo "  - running ai-service pytest without torch (matching CI fast job)" >&2
+  echo "  - running ai-service pytest (-n $TEST_WORKERS) without torch (matching CI fast job)" >&2
 fi
 run_in_dir "$REPO_ROOT/ai-service" "ai-service pytest" \
-  uv run --locked "${AI_UV_GROUPS[@]}" pytest --junitxml="$AI_JUNIT"
+  uv run --locked "${AI_UV_GROUPS[@]}" pytest -n "$TEST_WORKERS" --junitxml="$AI_JUNIT"
 if [[ -s "$AI_JUNIT" ]]; then
   ARGS+=(--junit-xml "$AI_JUNIT")
 fi
 
 echo "[4/9] backend unit pytest (JUnit XML)" >&2
-echo "  - running backend unit tests" >&2
+echo "  - running backend unit tests (-n $TEST_WORKERS)" >&2
 BE_UNIT_JUNIT="$OUT_DIR/backend-unit-pytest.xml"
 run_in_dir "$REPO_ROOT/backend" "backend unit pytest" \
-  uv run --locked pytest tests/unit --junitxml="$BE_UNIT_JUNIT"
+  uv run --locked pytest tests/unit -n "$TEST_WORKERS" --junitxml="$BE_UNIT_JUNIT"
 if [[ -s "$BE_UNIT_JUNIT" ]]; then
   ARGS+=(--junit-xml "$BE_UNIT_JUNIT")
 fi
@@ -295,27 +293,20 @@ if [[ "$RUN_LIVE" -eq 1 ]]; then
   if [[ -n "${DATABASE_URL_OWNER:-}" && -n "${DATABASE_URL_APP:-}" ]]; then
     BE_INT_JUNIT="$OUT_DIR/backend-integration-pytest.xml"
     SCHEMA_JUNIT="$OUT_DIR/schemathesis.xml"
-    BE_WORKERS="${BACKEND_TEST_WORKERS:-4}"
-    echo "  - running backend integration pytest (-n $BE_WORKERS)" >&2
+    echo "  - running backend integration pytest (-n $TEST_WORKERS)" >&2
     run_in_dir "$REPO_ROOT/backend" "backend integration pytest" \
-      uv run --locked pytest tests/integration -n "$BE_WORKERS" --junitxml="$BE_INT_JUNIT"
+      uv run --locked pytest tests/integration -n "$TEST_WORKERS" --junitxml="$BE_INT_JUNIT"
     [[ -s "$BE_INT_JUNIT" ]] && ARGS+=(--junit-xml "$BE_INT_JUNIT")
 
-    echo "  - running Schemathesis contract tests (-n $BE_WORKERS)" >&2
+    echo "  - running Schemathesis contract tests (-n $TEST_WORKERS)" >&2
     run_in_dir "$REPO_ROOT/backend" "Schemathesis contract tests" \
-      uv run --locked pytest tests/contract -n "$BE_WORKERS" --junitxml="$SCHEMA_JUNIT"
+      uv run --locked pytest tests/contract -n "$TEST_WORKERS" --junitxml="$SCHEMA_JUNIT"
     [[ -s "$SCHEMA_JUNIT" ]] && ARGS+=(--schemathesis-report "$SCHEMA_JUNIT")
   else
     echo "  [skip] DATABASE_URL_OWNER / DATABASE_URL_APP unset; skipping integration + Schemathesis" >&2
   fi
 
   MESSAGES_FILE="$REPO_ROOT/data/benchmarks/intent/v2/cases.jsonl"
-  DEFAULT_START_AT=$(
-    uv run --project "$REPO_ROOT/eval/system-eval" python -c \
-      'from datetime import UTC, datetime, timedelta; print((datetime.now(UTC) - timedelta(seconds=10)).strftime("%Y-%m-%dT%H:%M:%SZ"))'
-  )
-  REPORT_START_AT="${REPORT_START_AT:-$DEFAULT_START_AT}"
-  REPORT_END_AT="${REPORT_END_AT:-2030-01-01T00:00:00Z}"
 
   echo "  - k6 baseline (1 VU, $BASELINE_ITERS draftable requests)" >&2
   run_in_dir "$REPO_ROOT" "k6 baseline" k6 run \
@@ -327,6 +318,11 @@ if [[ "$RUN_LIVE" -eq 1 ]]; then
     --summary-export "$OUT_DIR/k6-baseline.json" \
     "$REPO_ROOT/eval/system-eval/k6/nfr08_load.js"
   [[ -s "$OUT_DIR/k6-baseline.json" ]] && ARGS+=(--k6-summary "$OUT_DIR/k6-baseline.json")
+
+  if [[ "$K6_COOLDOWN_SECONDS" -gt 0 ]]; then
+    echo "  - waiting ${K6_COOLDOWN_SECONDS}s before concurrent k6 (Gemini RPM window reset)" >&2
+    sleep "$K6_COOLDOWN_SECONDS"
+  fi
 
   echo "  - k6 concurrent (5 VUs, $CONCURRENT_ITERS draftable requests)" >&2
   run_in_dir "$REPO_ROOT" "k6 concurrent" k6 run \
@@ -360,8 +356,14 @@ if [[ "$RUN_LIVE" -eq 1 ]]; then
   fi
 
   if [[ "$WITH_REDTEAM" -eq 1 ]]; then
-    echo "  - promptfoo red-team probes (5 probes)" >&2
     REDTEAM_DIR="$REPO_ROOT/eval/system-eval/redteam"
+    if command -v promptfoo >/dev/null 2>&1 || command -v npx >/dev/null 2>&1; then
+      if [[ "$K6_COOLDOWN_SECONDS" -gt 0 ]]; then
+        echo "  - waiting ${K6_COOLDOWN_SECONDS}s before promptfoo (Gemini RPM window reset)" >&2
+        sleep "$K6_COOLDOWN_SECONDS"
+      fi
+    fi
+    echo "  - promptfoo red-team probes (5 probes)" >&2
     if command -v promptfoo >/dev/null 2>&1; then
       run_in_dir "$REDTEAM_DIR" "promptfoo" bash -c '
         export BASE_URL ORIGIN CUSTOMER_USER CUSTOMER_PASS STAFF_USER STAFF_PASS
@@ -391,37 +393,6 @@ if [[ "$RUN_LIVE" -eq 1 ]]; then
     fi
     [[ -s "$OUT_DIR/promptfoo.json" ]] && ARGS+=(--redteam-report "$OUT_DIR/promptfoo.json")
   fi
-
-  echo "  - Fetching GET /v1/console/reports (NFR-10, window $REPORT_START_AT .. $REPORT_END_AT)" >&2
-  COOKIE_JAR="$OUT_DIR/.manager.cookies"
-  rm -f "$COOKIE_JAR"
-  LOGIN_BODY=$(
-    MANAGER_USER="$MANAGER_USER" MANAGER_PASS="$MANAGER_PASS" \
-      uv run --project "$REPO_ROOT/eval/system-eval" python -c \
-      'import json, os; print(json.dumps({"login_name": os.environ["MANAGER_USER"], "password": os.environ["MANAGER_PASS"]}))'
-  )
-  SIGNIN_STATUS=$(
-    curl -sS -o /dev/null -w "%{http_code}" \
-      -c "$COOKIE_JAR" \
-      -H "Content-Type: application/json" \
-      -H "Origin: $ORIGIN" \
-      -d "$LOGIN_BODY" \
-      "$BASE_URL/v1/sessions" || true
-  )
-  unset LOGIN_BODY
-  if [[ "$SIGNIN_STATUS" == "201" ]]; then
-    if curl -sSf -b "$COOKIE_JAR" \
-      "$BASE_URL/v1/console/reports?start_at=$REPORT_START_AT&end_at=$REPORT_END_AT" \
-      > "$OUT_DIR/console-report.json"; then
-      [[ -s "$OUT_DIR/console-report.json" ]] && ARGS+=(--console-report "$OUT_DIR/console-report.json")
-    else
-      rm -f "$OUT_DIR/console-report.json"
-      echo "  [warn] GET /v1/console/reports failed; skipping ConsoleReport" >&2
-    fi
-  else
-    echo "  [warn] Manager sign-in returned HTTP ${SIGNIN_STATUS:-000}; skipping ConsoleReport" >&2
-  fi
-  rm -f "$COOKIE_JAR"
 else
   echo "[8/9] Skipping live stack checks (pass --live when stack is running)" >&2
 fi

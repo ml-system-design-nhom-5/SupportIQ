@@ -1,6 +1,6 @@
 # SupportIQ overview
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-03
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-01
 
 The whole system on one page, for new members and for presentations. Each point is a short summary that links to its source, and the source wins when they differ ([documentation handbook](README.md#single-source-of-truth)).
 
@@ -79,7 +79,6 @@ These come from the requirements and rank above every other rule ([engineering r
 | Scope, requirements, and quality targets | [Requirements](product/requirements.md) |
 | The meaning of a term | [Glossary](glossary.md) |
 | Why the system is shaped this way | [Architecture decisions](decisions/README.md) |
-| The architecture, its components, and the key design decisions with their trade-offs | [System architecture and design](architecture/system-architecture.md) |
 | The ticket and suggestion lifecycles, and both contracts | [Contracts v1 design](design/contracts-v1.md), [contracts/README.md](../contracts/README.md) |
 | How `ai-service` classifies, retrieves, and routes | [ADR-0005](decisions/0005-intent-independent-retrieval.md), [ai-service/README.md](../ai-service/README.md) |
 | Pseudonymization and the egress allow-list | [ADR-0010](decisions/0010-pseudonymization-and-egress-control.md), [ADR-0029](decisions/0029-rule-based-detectors-and-a-pre-send-check.md) |

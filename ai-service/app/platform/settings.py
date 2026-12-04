@@ -96,15 +96,15 @@ class Settings(BaseSettings):
     # The temperature of a draft, which only Gemini 2.5 models take; the value of `main`.
     llm_temperature: Annotated[float, Field(ge=0, le=_MAX_TEMPERATURE)] = 0.1
     # Runtime LLM-as-a-Judge settings within the shared NFR-07 budget.
-    judge_attempt_timeout_ms: Annotated[int, Field(ge=1, le=_MAX_LLM_BUDGET_MS)] = 2_500
+    judge_attempt_timeout_ms: Annotated[int, Field(ge=1, le=_MAX_LLM_BUDGET_MS)] = 4_500
     judge_min_regen_remaining_ms: Annotated[int, Field(ge=1, le=_MAX_LLM_BUDGET_MS)] = 4_000
     judge_critical_score_min: Annotated[float, Field(ge=0.0, le=1.0)] = 0.7
     judge_max_output_tokens: Annotated[int, Field(ge=1)] = 256
     # Whether `createDraft` returns the first draft with a pending judgment, instead of no
-    # draft, when the judge cannot start or fails technically within the budget (ADR-0043).
+    # draft, when the judge cannot start or fails technically within the budget (ADR-0045).
     # Off by default, so the judge fails closed as before; turning it off is the rollback.
     judge_deferral_enabled: bool = False
-    # The timeout of the one judge call of `createDraftJudgment` (ADR-0043). At most the budget
+    # The timeout of the one judge call of `createDraftJudgment` (ADR-0045). At most the budget
     # of NFR-07, and at least `judge_attempt_timeout_ms`, so a deferred judge never gets less
     # time than the judge that it replaces. The default leaves `backend`, which waits 10 000 ms
     # for the operation, the time of the retrieval that comes first.

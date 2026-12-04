@@ -1,6 +1,6 @@
 """The developer details relay only a stored result of the current contract (CON-21, ESC-05).
 
-A draft whose judgment was deferred relays the evaluation of its final judgment (ADR-0043).
+A draft whose judgment was deferred relays the evaluation of its final judgment (ADR-0045).
 """
 
 import json

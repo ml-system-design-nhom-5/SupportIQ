@@ -3,7 +3,7 @@
  * UI design, Flow and Errors and guardrails). Every problem becomes plain language (UI-25), and the
  * text in the editor is never lost. A refusal that means the ticket changed reloads the workspace,
  * so staff see its current state. A reply or a proposal refused with `422` reloads it too: the
- * verdict of the AI judge may have added a warning since the screen showed the draft (ADR-0043),
+ * verdict of the AI judge may have added a warning since the screen showed the draft (ADR-0045),
  * and the problem type does not tell that case apart from the others, which the screen already
  * blocks before sending (UI-18, UI-43). After a timeout, a lost connection, `502`, or `504`, nobody
  * knows whether the write arrived; sending it again reuses its key, so it happens once (ERR-16).

@@ -1,4 +1,4 @@
-# ADR-0042: A Gemini API key of its own for the runtime judge
+# ADR-0044: A Gemini API key of its own for the runtime judge
 
 - **Status:** Accepted
 - **Date:** 2026-12-04

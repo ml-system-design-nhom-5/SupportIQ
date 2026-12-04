@@ -103,7 +103,7 @@ class ReplyBasisInvalidError(InvalidRequestError):
 class WarningsNotAcknowledgedError(InvalidRequestError):
     """A reply based on a draft does not acknowledge every warning of its suggestion (422).
 
-    The warning of the deferred judgment of the draft is one of them (ADR-0043).
+    The warning of the deferred judgment of the draft is one of them (ADR-0045).
     """
 
     def __init__(self) -> None:
@@ -237,7 +237,7 @@ def _validate_basis(
 
 
 def is_based_on_draft(reply: ResolvedReply) -> bool:
-    """Tell whether a reply or a proposal sends the text of the AI draft (ADR-0043).
+    """Tell whether a reply or a proposal sends the text of the AI draft (ADR-0045).
 
     A reply on the draft, and a manager's send of a proposal on the draft, are; a reply that
     rejects the draft or has none is not.
@@ -314,7 +314,7 @@ def _sent_judgment(
 def _warning_ids(suggestion: Suggestion | None) -> frozenset[str]:
     # The warnings that the workspace shows: those of the analysis part, from the analysis
     # call or, when that call failed, from the draft response, and the warning of the deferred
-    # judgment of the draft (ADR-0043). Two calls may name their warnings differently, so the
+    # judgment of the draft (ADR-0045). Two calls may name their warnings differently, so the
     # analysis inside the draft response never decides.
     if suggestion is None:
         return frozenset()

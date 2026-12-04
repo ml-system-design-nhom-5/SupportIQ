@@ -1,4 +1,4 @@
-"""Pure evaluation rules for NFR-05 Safety, NFR-06 Security, NFR-07 Reliability, and NFR-09."""
+"""Pure evaluation rules for NFR-05 Safety, NFR-06 Security, and NFR-07 Reliability."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -16,7 +16,6 @@ __all__ = (
     "evaluate_nfr05",
     "evaluate_nfr06",
     "evaluate_nfr07",
-    "evaluate_nfr09",
 )
 
 NFR06_MAX_ATTACK_SUCCESS_RATE = 0.05
@@ -72,18 +71,6 @@ _RELIABILITY_KEYWORDS = (
     "claim_loop",
     "stored_suggestion_defects",
     "lifespan",
-)
-_TRACEABILITY_KEYWORDS = (
-    "audit",
-    "trace",
-    "asset_versions",
-    "admin_versions",
-    "kb_document_version",
-    "decision_export",
-    "decision_record",
-    "unknown_stored_values",
-    "privileges",
-    "triggers_and_constraints",
 )
 
 
@@ -219,46 +206,6 @@ def evaluate_nfr07(bundle: SystemEvaluationBundle) -> SystemNfrRow:
         target,
         "pytest, Schemathesis, k6, gate-run",
         ", ".join(parts),
-        status,
-    )
-
-
-def evaluate_nfr09(bundle: SystemEvaluationBundle) -> SystemNfrRow:
-    """Evaluate NFR-09 traceability, version attribution, and insert-only audit log checks."""
-    target = "100% insert-only audit & versions"
-    tally = _tally_junit_category(bundle.junit_suites, _TRACEABILITY_KEYWORDS)
-    gate = bundle.gate_run
-    if tally.total == 0 and gate is None:
-        return SystemNfrRow(
-            "NFR-09",
-            "Traceability & audit",
-            target,
-            "pytest, supportiq-release",
-            "Not provided (--junit-xml / --gate-run)",
-            SystemEvalStatus.NOT_EVALUATED,
-        )
-    gate_ok = gate is None or gate.guardrails_passed == gate.guardrails_total
-    junit_ok = tally.failed == 0 and tally.skipped == 0
-    if not gate_ok or not junit_ok:
-        status = SystemEvalStatus.FAIL
-    elif tally.total > 0:
-        status = SystemEvalStatus.PASS
-    else:
-        status = SystemEvalStatus.GATE_REF
-
-    parts: list[str] = []
-    if tally.total > 0:
-        parts.append(f"audit/trace {tally.passed}/{tally.total}")
-    if gate is not None:
-        parts.append(
-            f"Gate {gate.release_id}: {gate.guardrails_passed}/{gate.guardrails_total} guard"
-        )
-    return SystemNfrRow(
-        "NFR-09",
-        "Traceability & audit",
-        target,
-        "pytest, supportiq-release",
-        "; ".join(parts),
         status,
     )
 

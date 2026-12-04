@@ -332,7 +332,7 @@ class DraftReady:
     Attributes:
         details: The fields of every outcome.
         is_judgment_pending: The runtime judge could not finish within the budget, so the
-            draft has no verdict yet and backend asks for it later (ADR-0043). False when the
+            draft has no verdict yet and backend asks for it later (ADR-0045). False when the
             judge evaluated the draft in the same call.
     """
 

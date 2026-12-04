@@ -245,7 +245,7 @@ def test_a_warning_of_the_analysis_inside_the_draft_response_is_not_the_one_show
 
 
 def _with_judgment(status: JudgmentStatus) -> Suggestion:
-    # A ready suggestion whose draft has a deferred judgment of a status (ADR-0043).
+    # A ready suggestion whose draft has a deferred judgment of a status (ADR-0045).
     return replace(
         build_suggestion(analysis=build_analysis(warning_ids=("w1",)), draft=build_draft_ready()),
         judgment=DraftJudgment(

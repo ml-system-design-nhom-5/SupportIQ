@@ -27,7 +27,7 @@ class RestoredSuggestion:
         draft_text: The canonical text of the ready draft, built from the restored segments.
         staff_note: The restored staff note, when the draft outcome has one.
         judgment_staff_note: The restored staff note of the deferred judgment of the draft,
-            when its verdict has one (ADR-0043).
+            when its verdict has one (ADR-0045).
     """
 
     suggestion: Suggestion
@@ -44,7 +44,7 @@ class ReplyRecord:
     Attributes:
         sent_by_display_name: The name of the account that sent it. Confidential.
         draft_judgment: The deferred judgment of the draft that it sent; absent when it sent
-            no draft, or the draft had none (ADR-0043).
+            no draft, or the draft had none (ADR-0045).
     """
 
     reply: SentReply
@@ -59,7 +59,7 @@ class ProposalRecord:
     Attributes:
         proposed_by_display_name: The name of the account that submitted it. Confidential.
         draft_judgment: The deferred judgment of the draft that it is based on; absent when it
-            is based on no draft, or the draft had none (ADR-0043).
+            is based on no draft, or the draft had none (ADR-0045).
     """
 
     proposal: ReplyProposal

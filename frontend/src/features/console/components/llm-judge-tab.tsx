@@ -3,7 +3,7 @@
  * evaluation of the runtime judge, its scores, the critical gates, its findings, and the one
  * regeneration. Values are shown as `backend` sent them, also one that this version does not
  * know. A rejected draft is never shown (ESC-05), so a regeneration shows the lengths of its
- * drafts, never their text. While the deferred judgment of the draft is pending (ADR-0043), the
+ * drafts, never their text. While the deferred judgment of the draft is pending (ADR-0045), the
  * tab says so; its evaluation shows once the verdict arrives.
  */
 import { Clock, Info, MinusCircle } from "lucide-react";

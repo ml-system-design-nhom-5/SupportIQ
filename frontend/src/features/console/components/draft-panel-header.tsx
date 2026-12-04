@@ -4,7 +4,7 @@
  * marked "Started from AI draft", or Draft rejected. Text that staff wrote themselves and kept over
  * a new draft is a Reply, never marked as started from the AI. While the AI judge has not checked
  * the draft, every header but Draft rejected carries the tag "AI judge is checking this draft"
- * (ADR-0043). Draft rejected takes the focus when it replaces Reject draft, which held it (UI-30).
+ * (ADR-0045). Draft rejected takes the focus when it replaces Reject draft, which held it (UI-30).
  */
 import { Pencil, PenLine, Sparkles, X } from "lucide-react";
 import { type ReactNode, useEffect } from "react";

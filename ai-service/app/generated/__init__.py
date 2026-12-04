@@ -1439,7 +1439,7 @@ class DraftJudgment(BaseModel):
     verdict: Annotated[
         JudgeVerdict,
         Field(
-            description="The verdict after the critical gates. `pass` adds no warning; `flag` adds `judge_flagged`, `fail` adds `judge_rejected`, and `insufficient` adds `missing_information` (ADR-0043). Data class: Internal."
+            description="The verdict after the critical gates. `pass` adds no warning; `flag` adds `judge_flagged`, `fail` adds `judge_rejected`, and `insufficient` adds `missing_information` (ADR-0045). Data class: Internal."
         ),
     ]
     reason_codes: Annotated[
@@ -1642,7 +1642,7 @@ class DraftReadyOutcome(DraftOutcomeFields):
     judgment_status: Annotated[
         JudgmentStatus | MISSING,
         Field(
-            description="Whether the runtime judge evaluated the draft in this call. `completed`: it did, as in version 1.1.0. `pending`: the draft passed the placeholder and grounding checks, but the judge could not start or failed technically within the budget, so `evaluation` is absent and `backend` asks for the verdict later with `createDraftJudgment` (ADR-0043). Absent means `completed`. Consumers treat an unknown value as `pending` (CON-22). Data class: Internal."
+            description="Whether the runtime judge evaluated the draft in this call. `completed`: it did, as in version 1.1.0. `pending`: the draft passed the placeholder and grounding checks, but the judge could not start or failed technically within the budget, so `evaluation` is absent and `backend` asks for the verdict later with `createDraftJudgment` (ADR-0045). Absent means `completed`. Consumers treat an unknown value as `pending` (CON-22). Data class: Internal."
         ),
     ] = MISSING
 

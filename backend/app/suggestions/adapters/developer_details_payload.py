@@ -6,7 +6,7 @@ the generated models in strict mode, so only values of the current contract are 
 text of rejected drafts, gives `has_defect` and nothing else, never a guessed value.
 
 A draft whose judgment was deferred has no evaluation in its result: the evaluation of its
-verdict comes later with the judgment (ADR-0043), and is relayed once the judgment is final.
+verdict comes later with the judgment (ADR-0045), and is relayed once the judgment is final.
 """
 
 import json

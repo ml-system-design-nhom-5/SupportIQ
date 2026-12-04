@@ -1,6 +1,6 @@
 {
   "summary": "Developer details of a draft whose deferred judgment passed",
-  "description": "The judge could not finish within the budget of `createDraft`, so the draft was stored with a pending judgment (ADR-0043). The evaluation is the one of the deferred judgment, relayed once its verdict is final; while the judgment is pending, `evaluation` is absent.",
+  "description": "The judge could not finish within the budget of `createDraft`, so the draft was stored with a pending judgment (ADR-0045). The evaluation is the one of the deferred judgment, relayed once its verdict is final; while the judgment is pending, `evaluation` is absent.",
   "value": {
     "suggestion_id": "c187679c-cbc0-4761-85e5-7015f6c3b4a2",
     "trace_id": "56cbd34c422ab90bccf63313d41d1102",

@@ -1,6 +1,6 @@
 /**
  * A warning at the top of a confirmation, such as "The AI judge has not checked this draft yet"
- * before Send reply (UI-17, UI-18; ADR-0043). The icon and the bold first words keep color from
+ * before Send reply (UI-17, UI-18; ADR-0045). The icon and the bold first words keep color from
  * being the only signal (UI-11). It is made of spans, so it can sit inside the description
  * paragraph of a {@link ConfirmDialog}, which assistive technology reads when the dialog opens.
  */

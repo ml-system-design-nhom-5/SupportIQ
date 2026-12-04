@@ -2140,7 +2140,7 @@ class SuggestionProgressEvent(BaseModel):
     judgment_status: Annotated[
         DraftJudgmentStatus | MISSING,
         Field(
-            description="The status of the deferred judgment of a ready draft, as `judgment.status` of `ReadyDraftPart`. Absent when the draft has no deferred judgment (ADR-0043). Data class: Internal."
+            description="The status of the deferred judgment of a ready draft, as `judgment.status` of `ReadyDraftPart`. Absent when the draft has no deferred judgment (ADR-0045). Data class: Internal."
         ),
     ] = MISSING
 
@@ -2699,7 +2699,7 @@ class SuggestionDeveloperDetails(BaseModel):
     evaluation: Annotated[
         JudgeEvaluation | MISSING,
         Field(
-            description="The evaluation of the runtime judge. For a draft whose judgment was deferred (ADR-0043), the evaluation of that judgment once its verdict is final. Absent when the judge did not run or its call failed, while a deferred judgment is pending, and when `has_defect` is true. Data class: Confidential."
+            description="The evaluation of the runtime judge. For a draft whose judgment was deferred (ADR-0045), the evaluation of that judgment once its verdict is final. Absent when the judge did not run or its call failed, while a deferred judgment is pending, and when `has_defect` is true. Data class: Confidential."
         ),
     ] = MISSING
     pipeline_trace: Annotated[
@@ -3063,7 +3063,7 @@ class ReadyDraftPart(BaseModel):
     judgment: Annotated[
         DraftJudgmentView | MISSING,
         Field(
-            description="The deferred judgment of the draft. Absent when the runtime judge evaluated the draft before it was stored, as before version 1.7.0 (ADR-0043). Data class: Confidential."
+            description="The deferred judgment of the draft. Absent when the runtime judge evaluated the draft before it was stored, as before version 1.7.0 (ADR-0045). Data class: Confidential."
         ),
     ] = MISSING
 

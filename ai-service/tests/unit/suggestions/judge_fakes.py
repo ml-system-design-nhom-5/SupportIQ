@@ -148,6 +148,30 @@ def verdict(
     )
 
 
+def judged_ports(
+    writer: DraftWriter, judge: ScriptedJudge, dist: IntentDistribution | None = None
+) -> PipelinePorts:
+    return PipelinePorts(
+        classifier=FakeClassifier(dist or distribution((TRACK_ORDER, 0.9), (REFUND_INTENT, 0.05))),
+        search=FakeSearch(),
+        writer=writer,
+        count_tokens=lambda text: len(text.split()),
+        judge=judge,
+    )
+
+
+def judged_values(*, is_judge_deferral_enabled: bool = False) -> PipelineValues:
+    return PipelineValues(
+        routing=ROUTING,
+        mapping=MAPPING,
+        top_k_documents=3,
+        token_budget_tokens=1_500,
+        uncited_segment_max_chars=120,
+        prices=PRICES,
+        is_judge_deferral_enabled=is_judge_deferral_enabled,
+    )
+
+
 def judged_pipeline(
     writer: DraftWriter,
     judge: ScriptedJudge,
@@ -159,24 +183,8 @@ def judged_pipeline(
     is_judge_deferral_enabled: bool = False,
 ) -> ReleasePipeline:
     return ReleasePipeline(
-        PipelinePorts(
-            classifier=FakeClassifier(
-                dist or distribution((TRACK_ORDER, 0.9), (REFUND_INTENT, 0.05))
-            ),
-            search=FakeSearch(),
-            writer=writer,
-            count_tokens=lambda text: len(text.split()),
-            judge=judge,
-        ),
-        PipelineValues(
-            routing=ROUTING,
-            mapping=MAPPING,
-            top_k_documents=3,
-            token_budget_tokens=1_500,
-            uncited_segment_max_chars=120,
-            prices=PRICES,
-            is_judge_deferral_enabled=is_judge_deferral_enabled,
-        ),
+        judged_ports(writer, judge, dist),
+        judged_values(is_judge_deferral_enabled=is_judge_deferral_enabled),
         events or RecordingEventRecorder(),
         clock or SteppingClock(),
         tracer=tracer or RecordingStepTracer(),

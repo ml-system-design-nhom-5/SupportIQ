@@ -150,7 +150,7 @@ export const presentationByCompletedDraftStatus: Readonly<
 };
 
 /**
- * The status of the deferred judgment of a draft (`DraftJudgmentStatus` of the contract, ADR-0043;
+ * The status of the deferred judgment of a draft (`DraftJudgmentStatus` of the contract, ADR-0045;
  * an unknown value is `pending`): the tag of a draft that the AI judge has not checked yet, and
  * the verdict on a reply or a proposal that needs review.
  */

@@ -2,7 +2,7 @@
  * The confirmation of Send reply (UI-17; console UI design, Dialogs, dialog-confirm-send.png): it
  * names the customer, shows the start of the reply, and says that a sent reply cannot be changed.
  * While the AI judge has not checked the draft, it says so first, and confirming it acknowledges
- * that warning (ADR-0043). Only its Send reply sends the reply (FR-04).
+ * that warning (ADR-0045). Only its Send reply sends the reply (FR-04).
  */
 import { Send } from "lucide-react";
 

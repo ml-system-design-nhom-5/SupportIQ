@@ -6,7 +6,7 @@
  * (Errors and guardrails, "The draft was superseded"). Warnings sit at the top, next to the action
  * they block, and each needs an acknowledgement while staff may use the draft (UI-18); the warning
  * of a verdict of the AI judge is one of them, while a judgment that is still pending shows as a
- * tag in the header and is confirmed when staff send (ADR-0043). AI content carries the `ai` marker
+ * tag in the header and is confirmed when staff send (ADR-0045). AI content carries the `ai` marker
  * (UI-13); text in the editor is staff text.
  */
 import {

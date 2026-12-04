@@ -181,7 +181,7 @@ def to_proposal_view(record: ProposalRecord) -> ReplyProposalView:
 def _to_sent_judgment(
     judgment: SentDraftJudgment | None,
 ) -> ContractSentDraftJudgment | MISSING:
-    # The deferred judgment of the draft of a reply or a proposal (ADR-0043).
+    # The deferred judgment of the draft of a reply or a proposal (ADR-0045).
     if judgment is None:
         return MISSING
     return ContractSentDraftJudgment(

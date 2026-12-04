@@ -99,11 +99,22 @@ class JudgeCallError(AiServiceError):
 
     code: ClassVar[ErrorCode] = ErrorCode.INTERNAL_ERROR
 
-    def __init__(self, failure: JudgeFailure, usage: TokenUsage | None = None) -> None:
-        """Build the error with a detail naming only the failure category."""
+    def __init__(
+        self,
+        failure: JudgeFailure,
+        usage: TokenUsage | None = None,
+        *,
+        retryable: bool = False,
+        retry_after_seconds: float | None = None,
+        retry_forbidden: bool = False,
+    ) -> None:
+        """Build the error with a detail naming only the failure category and retry metadata."""
         super().__init__(failure.value)
         self.failure = failure
         self.usage = usage
+        self.retryable = retryable
+        self.retry_after_seconds = retry_after_seconds
+        self.retry_forbidden = retry_forbidden
 
 
 class DraftJudge(Protocol):

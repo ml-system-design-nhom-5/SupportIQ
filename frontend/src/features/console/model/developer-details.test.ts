@@ -67,7 +67,7 @@ describe("toDeveloperDetails", () => {
     });
   });
 
-  it("keeps the status of a deferred judgment as sent (ADR-0043)", () => {
+  it("keeps the status of a deferred judgment as sent (ADR-0045)", () => {
     expect(toDeveloperDetails(readExampleSuggestion("judgment-pending")).judgmentStatus).toBe(
       "pending",
     );

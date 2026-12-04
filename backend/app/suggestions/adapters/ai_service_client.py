@@ -10,7 +10,7 @@
   timeout, and a connection error are dependency failures (ERR taxonomy). The two exceptions
   are the `404` of a KB document version, which means that the loaded KB has no such version,
   and the `422` of a deferred judgment, which means a release mismatch or an unknown citation
-  that a repeat would get again (ADR-0043).
+  that a repeat would get again (ADR-0045).
 """
 
 import asyncio
@@ -142,7 +142,7 @@ class HttpAiService:
         return parse_draft_response(body)
 
     async def judge(self, request: JudgmentRequest) -> ReceivedJudgment:
-        """Judge a draft whose judgment was deferred (`createDraftJudgment`, ADR-0043).
+        """Judge a draft whose judgment was deferred (`createDraftJudgment`, ADR-0045).
 
         Returns:
             The verdict as received.

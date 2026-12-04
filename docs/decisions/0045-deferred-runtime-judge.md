@@ -1,9 +1,9 @@
-# ADR-0043: Deferred runtime judge
+# ADR-0045: Deferred runtime judge
 
 - **Status:** Accepted
 - **Date:** 2026-12-04
 - **Deciders:** project lead, ML engineer, backend engineer, frontend engineer, contracts gatekeeper
-- **Related:** [deferred runtime judge design](../design/deferred-runtime-judge.md), [runtime LLM evaluator design](../design/runtime-llm-evaluator.md), [ADR-0018](0018-hosting-of-ai-service-on-modal.md), [ADR-0024](0024-event-schema-of-the-suggestion-progress-stream.md), [ADR-0042](0042-a-gemini-api-key-of-its-own-for-the-runtime-judge.md), [requirements](../product/requirements.md) (FR-03, FR-04, FR-06, NFR-07)
+- **Related:** [deferred runtime judge design](../design/deferred-runtime-judge.md), [runtime LLM evaluator design](../design/runtime-llm-evaluator.md), [ADR-0018](0018-hosting-of-ai-service-on-modal.md), [ADR-0024](0024-event-schema-of-the-suggestion-progress-stream.md), [ADR-0044](0044-a-gemini-api-key-of-its-own-for-the-runtime-judge.md), [requirements](../product/requirements.md) (FR-03, FR-04, FR-06, NFR-07)
 
 ## Context
 
