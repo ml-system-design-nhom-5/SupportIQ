@@ -1,15 +1,16 @@
-"""The Modal app never sets a secret: the Modal Secret is the only source of both values.
+"""The Modal app never sets a secret: the Modal Secret is the only source of every value.
 
 The project lead required on 2026-11-22 that the app never sets the Gemini API key or the
-service token, a default, or a stand-in (ADR-0030, The Modal function, statement 6). These tests
-read the source of `modal_app.py`, so they run without the `deploy` group.
+service token, a default, or a stand-in (ADR-0030, The Modal function, statement 6). The Gemini
+API key of the judge is a secret of the same kind. These tests read the source of
+`modal_app.py`, so they run without the `deploy` group.
 """
 
 import ast
 from pathlib import Path
 
 MODAL_APP = Path(__file__).resolve().parents[3] / "modal_app.py"
-SECRET_NAMES = frozenset({"GEMINI_API_KEY", "SERVICE_TOKEN"})
+SECRET_NAMES = frozenset({"GEMINI_API_KEY", "JUDGE_GEMINI_API_KEY", "SERVICE_TOKEN"})
 # Every way to name a Modal Secret other than by its name in the workspace.
 OTHER_SECRET_SOURCES = frozenset({"from_dict", "from_local_environ", "from_dotenv", "from_id"})
 ENVIRONMENT_WRITES = frozenset({"update", "setdefault", "__setitem__", "putenv", "unsetenv"})
@@ -29,7 +30,7 @@ def _secret_keys_value(tree: ast.Module) -> ast.expr:
     raise AssertionError(message)
 
 
-def test_the_two_secret_names_appear_only_in_secret_keys() -> None:
+def test_the_secret_names_appear_only_in_secret_keys() -> None:
     tree = _tree()
     allowed = {id(node) for node in ast.walk(_secret_keys_value(tree))}
 
@@ -65,7 +66,7 @@ def test_no_code_writes_the_environment() -> None:
     assert writes == []
 
 
-def test_the_only_secret_is_the_named_one_with_both_keys_required() -> None:
+def test_the_only_secret_is_the_named_one_with_every_key_required() -> None:
     calls = [
         node
         for node in ast.walk(_tree())

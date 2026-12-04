@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { toSuggestion, toTicketWorkspace } from "@/features/console/model/workspace";
+import { toSentReply, toSuggestion, toTicketWorkspace } from "@/features/console/model/workspace";
 import { readOperationExample, withoutMembers } from "@/test/contract-examples";
 
 describe("toTicketWorkspace", () => {
@@ -78,6 +78,38 @@ describe("toTicketWorkspace of a closed ticket", () => {
       body: "Thank you for writing. Your refund request for the headphones is under review. We will write to you again when it is decided.",
       sentByName: "Mai Nguyen",
       sentAt: "2026-10-14T09:25:00Z",
+    });
+  });
+
+  it("maps the judgment of a draft that was sent before its verdict (ADR-0045)", () => {
+    const { reply } = readOperationExample("getConsoleTicket", 200, "closed");
+    const mapped =
+      reply === undefined
+        ? undefined
+        : toSentReply({
+            ...reply,
+            draft_judgment: {
+              status: "fail",
+              is_sent_before_verdict: true,
+              is_review_needed: true,
+            },
+          });
+
+    expect(mapped?.draftJudgment).toEqual({
+      status: "fail",
+      isSentBeforeVerdict: true,
+      isReviewNeeded: true,
+    });
+  });
+
+  it("maps the judgment of a ready draft (ADR-0045)", () => {
+    const workspace = toTicketWorkspace(
+      readOperationExample("getConsoleTicket", 200, "judgment-pending"),
+    );
+
+    expect(workspace.suggestion?.draft).toMatchObject({
+      status: "draft_ready",
+      judgment: { status: "pending", warning: { warningId: "judgment-pending" } },
     });
   });
 

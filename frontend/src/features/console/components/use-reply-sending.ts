@@ -1,9 +1,11 @@
 /**
  * The confirmation step of Send reply (UI-17) and the send (console UI design, Actions and
  * Dialogs). Only a confirmation sends a reply (FR-04), and it sends exactly the reply that the
- * confirmation shows: the request and its `Idempotency-Key` are fixed when it opens. The
- * confirmation closes without a send when the suggestion or the proposal changes, or Send reply
- * becomes disabled, while it is open. Send reply is never retried automatically; confirming the
+ * confirmation shows: the request and its `Idempotency-Key` are fixed when it opens. While the AI
+ * judge has not checked the draft, the confirmation says so, and confirming it acknowledges the
+ * warning of the pending judgment (ADR-0045). The confirmation closes without a send when the
+ * suggestion, the proposal, or the pending judgment changes, or Send reply becomes disabled, while
+ * it is open, so a new verdict is acknowledged anew. Send reply is never retried automatically; confirming the
  * same reply again after a failure reuses its key (TS-29).
  */
 import { useState } from "react";
@@ -12,8 +14,11 @@ import { useCreateIdempotencyKey } from "@/features/backend-requests";
 import { chooseIdempotencyKey } from "@/features/console/api/keyed-writes";
 import { type ConfirmedReply, useSendReply } from "@/features/console/api/use-send-reply";
 import {
+  acknowledgePendingJudgment,
   type ComposerTicket,
   getComposedTextOwner,
+  isSamePendingJudgment,
+  type PendingJudgment,
 } from "@/features/console/model/composer-ticket";
 import type { ComposedTextOwner, ComposerState } from "@/features/console/model/reply-composer";
 import {
@@ -28,6 +33,8 @@ export type OpenConfirmation = {
   readonly opener: HTMLElement;
   /** The text that the customer receives. */
   readonly body: string;
+  /** True when the AI judge has not checked the draft, which the confirmation says (ADR-0045). */
+  readonly isJudgmentPending: boolean;
 };
 
 /** The confirmation of Send reply and the send. */
@@ -71,6 +78,8 @@ type Confirmation = {
   readonly reply: ConfirmedReply;
   /** The suggestion and the proposal that the reply was built on. */
   readonly owner: ComposedTextOwner;
+  /** The pending judgment whose warning the reply acknowledges; undefined without one. */
+  readonly pendingJudgment: PendingJudgment | undefined;
 };
 
 /**
@@ -101,10 +110,16 @@ export function useReplySending(
     confirmation: toOpenConfirmation(confirmation),
     askToSend: (opener) => {
       if (composed.sendBlock === undefined) {
-        const request = buildSendReplyRequest(composed.ticket, composed.state);
+        const { ticket, state } = composed;
+        // The confirmation names the pending judgment, so confirming it acknowledges its warning.
+        const request = buildSendReplyRequest(ticket, acknowledgePendingJudgment(ticket, state));
         const idempotencyKey = chooseIdempotencyKey(request, sendReply, createIdempotencyKey);
-        const owner = getComposedTextOwner(composed.ticket);
-        setConfirmation({ opener, reply: { request, idempotencyKey }, owner });
+        setConfirmation({
+          opener,
+          reply: { request, idempotencyKey },
+          owner: getComposedTextOwner(ticket),
+          pendingJudgment: ticket.pendingJudgment,
+        });
       }
     },
     cancelSend: close,
@@ -140,7 +155,8 @@ function toSendCallbacks(events: ReplySendingEvents, close: () => void) {
 
 /**
  * Tell whether an open confirmation no longer shows what Send reply would send: a new suggestion
- * or proposal replaced the one that the reply was built on, or Send reply became disabled.
+ * or proposal replaced the one that the reply was built on, the judgment of the draft changed, or
+ * Send reply became disabled.
  *
  * @param confirmation - The open confirmation.
  * @param composed - The reply area as rendered now.
@@ -151,6 +167,7 @@ function isOutdated(confirmation: Confirmation, composed: ComposedReply): boolea
   return (
     confirmation.owner.suggestionId !== owner.suggestionId ||
     confirmation.owner.proposalId !== owner.proposalId ||
+    !isSamePendingJudgment(confirmation.pendingJudgment, composed.ticket.pendingJudgment) ||
     composed.sendBlock !== undefined
   );
 }
@@ -164,5 +181,9 @@ function isOutdated(confirmation: Confirmation, composed: ComposedReply): boolea
 function toOpenConfirmation(confirmation: Confirmation | undefined): OpenConfirmation | undefined {
   return confirmation === undefined
     ? undefined
-    : { opener: confirmation.opener, body: confirmation.reply.request.body };
+    : {
+        opener: confirmation.opener,
+        body: confirmation.reply.request.body,
+        isJudgmentPending: confirmation.pendingJudgment !== undefined,
+      };
 }

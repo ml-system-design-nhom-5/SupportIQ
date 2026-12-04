@@ -39,8 +39,8 @@ def judge_evaluation_body(evaluation: JudgeEvaluation) -> contract.JudgeEvaluati
     return contract.JudgeEvaluation(
         provider=evaluation.provider,
         model=evaluation.model,
-        verdict=_verdict(evaluation.verdict),
-        initial_verdict=_verdict(evaluation.initial_verdict),
+        verdict=verdict_body(evaluation.verdict),
+        initial_verdict=verdict_body(evaluation.initial_verdict),
         has_critical_gate_override=evaluation.has_critical_gate_override,
         scores=_scores(evaluation.scores),
         has_critical_policy_violation=evaluation.has_critical_policy_violation,
@@ -87,7 +87,15 @@ def pipeline_trace_body(trace: PipelineTrace) -> contract.PipelineTrace:
     )
 
 
-def _verdict(status: JudgeStatus) -> contract.JudgeVerdict:
+def verdict_body(status: JudgeStatus) -> contract.JudgeVerdict:
+    """Return the contract value of a verdict, in `lower_snake_case` (CON-18).
+
+    Args:
+        status: The verdict of the domain.
+
+    Returns:
+        The contract value.
+    """
     return contract.JudgeVerdict(status.value.lower())
 
 
@@ -126,7 +134,7 @@ def _attempt(attempt: RegenerationAttempt) -> contract.RegenerationAttempt:
 
 def _subsequent(evaluation: SubsequentEvaluation) -> contract.SubsequentEvaluation:
     return contract.SubsequentEvaluation(
-        verdict=_verdict(evaluation.verdict),
+        verdict=verdict_body(evaluation.verdict),
         has_critical_policy_violation=evaluation.has_critical_policy_violation,
         can_pass_critical_gates=evaluation.can_pass_critical_gates,
         issues=_findings(evaluation.issues, contract.Issue1),

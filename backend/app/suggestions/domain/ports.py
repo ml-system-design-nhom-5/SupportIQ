@@ -23,6 +23,11 @@ from app.suggestions.domain.ai_results import (
 from app.suggestions.domain.completions import PartCompletion
 from app.suggestions.domain.developer_details import SuggestionDeveloperDetails
 from app.suggestions.domain.jobs import ClaimedJob, LockedJob
+from app.suggestions.domain.judgments import (
+    JudgmentCompletion,
+    JudgmentRequest,
+    ReceivedJudgment,
+)
 from app.suggestions.domain.kb_documents import (
     KbDocumentId,
     KbDocumentVersion,
@@ -168,19 +173,37 @@ class SuggestionStore(Protocol):
     async def cancel_pending_suggestions(
         self, ticket_id: SuggestionTicketId, completed_at: datetime
     ) -> tuple[SupersededSuggestion, ...]:
-        """Cancel every pending part of the ticket's suggestions and end their jobs.
+        """Cancel every pending part and pending judgment of the ticket's suggestions.
+
+        Their jobs end too, so no job of a superseded suggestion calls ai-service again.
 
         Args:
             ticket_id: The ticket, locked by the transaction.
-            completed_at: When the parts were cancelled.
+            completed_at: When the parts and judgments were cancelled.
 
         Returns:
-            Each suggestion that had a pending part, once, in the order of its ID.
+            Each suggestion that had a pending part, once, in the order of its ID. A
+            suggestion whose only pending item was its judgment is not among them, because
+            its draft part had already ended.
         """
         ...
 
     async def insert_suggestion(self, suggestion: NewSuggestion) -> None:
         """Insert a suggestion, its two pending parts, and its queued job."""
+        ...
+
+    async def mark_sent_before_verdict(
+        self, suggestion_id: SuggestionId, sent_at: datetime
+    ) -> None:
+        """Record that a reply or a proposal based on the draft was stored before the verdict.
+
+        Only a pending judgment that has no mark yet gets one; any other judgment, and a
+        suggestion without one, stay as they are (ADR-0045, statement 4).
+
+        Args:
+            suggestion_id: The suggestion of the draft.
+            sent_at: When the reply was sent or the proposal submitted.
+        """
         ...
 
     async def load_suggestion(self, suggestion_id: SuggestionId) -> Suggestion | None:
@@ -287,9 +310,66 @@ class SuggestionJobStore(Protocol):
         """Set a job `done`."""
         ...
 
+    async def queue_judgment(self, suggestion_id: SuggestionId, created_at: datetime) -> None:
+        """Insert the pending judgment of a ready draft with its queued job (ADR-0045).
+
+        Args:
+            suggestion_id: The suggestion whose draft part was just stored.
+            created_at: When the draft was stored.
+        """
+        ...
+
+    async def claim_next_judgment(
+        self, now: datetime, lease_expires_at: datetime
+    ) -> ClaimedJob | None:
+        """Claim the oldest claimable judgment job in one statement, as `claim_next` does.
+
+        Args:
+            now: The current time.
+            lease_expires_at: When the new lease expires.
+
+        Returns:
+            The claimed job, of kind `judgment`, or None when nothing is claimable.
+        """
+        ...
+
+    async def lock_judgment(self, suggestion_id: SuggestionId) -> LockedJob | None:
+        """Lock the job of a judgment for the rest of the transaction.
+
+        Returns:
+            The job, or None when the suggestion has no judgment.
+
+        Raises:
+            UnexpectedFailureError: The stored state is no value of `JobState`: a defect.
+        """
+        ...
+
+    async def load_request(self, suggestion_id: SuggestionId) -> SuggestionRequest | None:
+        """Load the request that the suggestion sent, as stored.
+
+        Returns:
+            The request, or None while it is absent.
+
+        Raises:
+            UnexpectedFailureError: The stored request no longer matches the contract: a
+                defect.
+        """
+        ...
+
+    async def complete_judgment(
+        self, suggestion_id: SuggestionId, completion: JudgmentCompletion
+    ) -> bool:
+        """Write the final state of a judgment that is still `pending`, and end its job.
+
+        Returns:
+            True when the judgment was pending and is now final; false when it was already
+            final.
+        """
+        ...
+
 
 class AiService(Protocol):
-    """The calls of backend to ai-service, through its contract 1.0.0 (ARCH-02)."""
+    """The calls of backend to ai-service, through its contract 1.2.0 (ARCH-02)."""
 
     async def analyze(self, request: SuggestionRequest) -> ReceivedAnalysis:
         """Run the pipeline up to routing (`createAnalysis`).
@@ -312,6 +392,19 @@ class AiService(Protocol):
         Raises:
             AiServiceUnavailableError: A timeout, a connection error, or a `5xx`.
             AiServiceContractError: A `4xx`, or a response outside the contract.
+        """
+        ...
+
+    async def judge(self, request: JudgmentRequest) -> ReceivedJudgment:
+        """Judge a draft whose judgment was deferred (`createDraftJudgment`, ADR-0045).
+
+        Returns:
+            The verdict as received.
+
+        Raises:
+            AiServiceUnavailableError: A timeout, a connection error, or a `5xx`.
+            AiServiceRequestRefusedError: A `422`: a release mismatch or an unknown citation.
+            AiServiceContractError: Another `4xx`, or a response outside the contract.
         """
         ...
 

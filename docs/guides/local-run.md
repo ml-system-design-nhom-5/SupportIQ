@@ -10,7 +10,7 @@ This guide starts the whole SupportIQ system on your machine with one command: P
 - bash, and Docker Engine 25 or later (the Docker API 1.44 or later) with Compose 2.20.2 or later (`docker compose`, not `docker-compose`) and BuildKit (`docker buildx`). Docker Desktop and Colima both work. On Linux, install Docker as [the Docker documentation](https://docs.docker.com/engine/install/) shows: the `docker.io` package of a distribution can be older.
 - A clone of this repository. Docker Desktop and Colima share only your home folder with their virtual machine by default, so keep the clone, a release folder, and the release cache under your home folder.
 - Your normal user. The script refuses to run as root or with `sudo`.
-- With AI: enough memory for Docker, which `start` checks before it changes anything, naming the minimum and the memory found, and a key of the Gemini API, which the first start asks for ([The Gemini key](#the-gemini-key)). The default virtual machine of Colima has 2 GiB. To give Docker more, run `colima stop`, then `colima start --memory 4`, or raise the memory of Docker Desktop in Settings, Resources. Docker reports less memory than its virtual machine has, so a machine of 3 GiB stays below the minimum.
+- With AI: enough memory for Docker, which `start` checks before it changes anything, naming the minimum and the memory found, and two keys of the Gemini API, of the drafts and of the judge, which the first start asks for ([The Gemini keys](#the-gemini-keys)). The default virtual machine of Colima has 2 GiB. To give Docker more, run `colima stop`, then `colima start --memory 4`, or raise the memory of Docker Desktop in Settings, Resources. Docker reports less memory than its virtual machine has, so a machine of 3 GiB stays below the minimum.
 
 `start` checks every requirement before it changes anything. When one is missing, it names it, prints the command that installs it, and stops. It installs nothing itself.
 
@@ -23,7 +23,7 @@ deploy/local/local-run.sh start
 ```
 
 1. It checks the requirements, and that the ports 5173, 8000, 8001, and the port of PostgreSQL on `127.0.0.1` are free ([The PostgreSQL port](#the-postgresql-port)).
-2. It picks the release of `ai-service`: the newest published one, which `eval/releases/pinned-release.txt` names, from the release cache ([Releases](#releases)). When no Gemini key is set or saved, it asks for one ([The Gemini key](#the-gemini-key)).
+2. It picks the release of `ai-service`: the newest published one, which `eval/releases/pinned-release.txt` names, from the release cache ([Releases](#releases)). When a Gemini key is neither set nor saved, it asks for it ([The Gemini keys](#the-gemini-keys)).
 3. When this start downloads or creates something, such as on the first start, it prints its plan and asks once: `Proceed? [y/N]`. Only `y` goes on, and `--yes` answers the question: `deploy/local/local-run.sh start --yes`. The plan names every action: creating `.local-run/` with random local passwords, saving the key, downloading the release with its size, building the images, creating the database with the demo data, the port of PostgreSQL, and the migrations.
 4. It builds the images of `backend`, `frontend`, and `ai-service` from your working tree, one at a time, downloads the release when it is not in the cache, starts `ai-service` first, then the other parts, and waits until each one is healthy. It then prints what the setup did, such as `database.migrated` and `seed.loaded`, the URLs, the release folder, the demo accounts, and how to connect to PostgreSQL.
 
@@ -66,12 +66,13 @@ LOCAL_DB_PORT=5440 deploy/local/local-run.sh start
 
 ### With AI
 
-This is the default. `ai-service` runs with one release folder and a Gemini key ([The Gemini key](#the-gemini-key)), and needs the port 8001. The image installs torch, so it runs on Apple silicon and on Intel machines alike.
+This is the default. `ai-service` runs with one release folder and two Gemini keys ([The Gemini keys](#the-gemini-keys)), and needs the port 8001. The image installs torch, so it runs on Apple silicon and on Intel machines alike.
 
 - A key of the free plan of the Gemini API is allowed only for this local run ([SEC-07](../rules/security-and-privacy.md#data-sent-to-llm-providers)). Under the section Unpaid Services of the [Gemini API Additional Terms of Service](https://aistudio.google.com/docs/terms#unpaid-services) (effective 2026-03-23, read on 2026-11-23), Google uses what you send to "provide, improve, and develop Google products and services and machine learning technologies", "human reviewers may read, annotate, and process your API input and output", and the terms say: "Do not submit sensitive, confidential, or personal information to the Unpaid Services." So never type real data into the local run: use only the simulated demo data, and assume that Google can read every request.
 
 - `ai-service` checks every file of the release folder against its manifest and stops when one differs or when the folder holds another file, such as a `.DS_Store` of macOS. `start` then stops before `backend` starts.
 - With the first release, `release-2026-11-18-02`, no request gets a draft, so a wrong key gives no sign. With the release in use, `release-2026-11-23-01`, a request can get a draft, when the routing recommends one or after staff choose the intent, and a draft step with a wrong key ends `llm_unavailable`, and staff handle the ticket manually ([ai-service README, Known limits](../../ai-service/README.md#known-limits)).
+- The deferred judgment of [ADR-0045](../decisions/0045-deferred-runtime-judge.md) is off by default. To turn it on, start with `JUDGE_DEFERRAL_ENABLED=true deploy/local/local-run.sh start`. A draft whose judge cannot finish within the LLM budget then reaches staff with the tag "AI judge is checking this draft", and `backend` gets the verdict later ([deferred runtime judge design](../design/deferred-runtime-judge.md)).
 - On a virtual machine with 2 CPUs and 4 GiB, the first analysis after a start took 6.4 s in one test run and 6.8 s in another, and the later ones under 1 s. `backend` waits 3 s for an analysis, so the first suggestion can show its analysis as unavailable. Staff can run the AI again on that ticket with Try AI again in the console.
 
 ### Without AI
@@ -146,18 +147,19 @@ The measurements of the [telemetry design, Testing and evaluation](../design/tel
 | Memory of `backend` with export off, `TELEMETRY_EXPORTER` unset (`none`) | The same, in a start without `--observability`, after the same steps | 2026-12-03 | `4d17c50` | 176.9 MiB and 177.3 MiB after the smoke checks, the same as with export on at that step |
 | Panels with data | Each panel of the six dashboards shows data, or names why it cannot yet, such as the steps inside `ai-service` before phase B | 2026-12-03 | `4d17c50` | Every metric, label, log, and trace query returns data, except: the job lease expirations, the masks, the AI escalation rate, and the edit and reject rates are 0, because none happened; the handling time of `manual` tickets and its share are empty, because every ticket was `assisted`; the panels measured by `ai-service` are empty before phase B. A time series built on `rate()` needs traffic across several export intervals of 60 s, so a burst of a few minutes shows in the stats, not in the time series |
 
-## The Gemini key
+## The Gemini keys
 
-`ai-service` needs a key of the Gemini API. `start` takes the first one of these:
+`ai-service` needs two keys of the Gemini API: the key of the drafts, and the key of the runtime judge, which must differ ([ADR-0044](../decisions/0044-a-gemini-api-key-of-its-own-for-the-runtime-judge.md)). Gemini counts its rate limits per project, not per key, so create the key of the judge in another Google Cloud project; otherwise the judge shares the limit of the drafts. For each key, `start` takes the first one of these:
 
-1. `GEMINI_API_KEY` of your shell. It goes only to `ai-service` and is never written to a file.
+1. `GEMINI_API_KEY` or `JUDGE_GEMINI_API_KEY` of your shell. It goes only to `ai-service` and is never written to a file.
 2. The key saved in `.local-run/gemini.env`, which git ignores and only you can read.
-3. In a terminal, a prompt: `start` names the page where you create a free key, [the API keys page of Google AI Studio](https://aistudio.google.com/apikey), and reads the key without showing it. Press Enter alone to run this start without AI. The key is saved in `.local-run/gemini.env` only after you answer `y` to the question; after `N`, nothing is saved.
+3. In a terminal, a prompt for each missing key, first the key of the drafts, then the key of the judge: `start` names the page where you create a free key, [the API keys page of Google AI Studio](https://aistudio.google.com/apikey), and reads the key without showing it. Press Enter alone to run this start without AI. The keys are saved in `.local-run/gemini.env` only after you answer `y` to the question; after `N`, nothing is saved.
 
-Without a terminal, or with `--yes`, a start without a key stops and says how to get one: `--yes` never enters a key. An empty `GEMINI_API_KEY`, the placeholder `replace-with-a-gemini-api-key` of `ai-service/.env.example`, and `YOUR_GEMINI_API_KEY` count as no key.
+Without a terminal, or with `--yes`, a start without both keys stops and says how to get the missing one: `--yes` never enters a key. An empty value, the placeholders `replace-with-a-gemini-api-key` and `replace-with-a-judge-gemini-api-key` of `ai-service/.env.example`, `YOUR_GEMINI_API_KEY`, and `YOUR_JUDGE_GEMINI_API_KEY` count as no key. A start stops, and saves nothing, when the two keys are equal.
 
-- To enter or replace the saved key, run `deploy/local/local-run.sh set-key` in a terminal. It saves the key at once, and an empty answer keeps the saved one. A running `ai-service` keeps its old key until the next start, so run `stop`, then `start`.
-- To forget the key, remove `.local-run/gemini.env`.
+- A `.local-run/gemini.env` saved before the key of the judge existed holds only the key of the drafts. The next start with AI asks for the key of the judge only, and saves it next to the saved key.
+- To enter or replace the saved keys, run `deploy/local/local-run.sh set-key` in a terminal. It asks for both keys and saves them at once; an empty answer keeps the saved key. A running `ai-service` keeps its old keys until the next start, so run `stop`, then `start`.
+- To forget the keys, remove `.local-run/gemini.env`.
 - `start` warns, and goes on, when the key holds a space, a quote, or a line break, which is often a paste mistake, or when it does not have the form of a key of AI Studio (`AIza` and 35 more characters). The warning never shows the key.
 - Under the free plan, Google may use and read the requests: read the warning in [With AI](#with-ai) before you enter a key of that plan.
 - The key is saved in single quotes, so a `$` in it stays as it is. A key that holds a single quote is refused, because the file cannot hold it; no key of AI Studio holds one.
@@ -236,6 +238,8 @@ Stop first, because Docker removes no volume that a container still uses. Remove
 | `Docker Compose 2.20.2 or later is needed` or `Docker Engine 25 or later is needed` | Update Docker; the message names the version that you have |
 | `ai-service needs Docker with … MiB of memory or more`, or `ai-service ran out of memory` | Give Docker more memory, as the message says, or start with `--without-ai` |
 | `ai-service needs a Gemini API key, and none is set or saved` | Run `set-key` in a terminal, or start in a terminal without `--yes` to get the key prompt, or start with `--without-ai` |
+| `the judge of ai-service needs a Gemini API key of its own, and none is set or saved` | Create a key in another Google Cloud project, then run `set-key` in a terminal and press Enter alone at the first prompt to keep the key of the drafts, or set `JUDGE_GEMINI_API_KEY`, or start with `--without-ai` |
+| `the Gemini key of the judge is the same as the Gemini key of the drafts` | Create a key of the judge in another Google Cloud project, and enter it with `set-key` or `JUDGE_GEMINI_API_KEY` |
 | `Warning: the Gemini key …` | Check the key; replace it with `set-key`. Ignore the warning of the form when you are sure |
 | `eval/releases/pinned-release.txt is missing` or `… are out of step` | Run `git pull`, or start with `--release <release_id>` or `--without-ai` |
 | `… did not download because of a network failure` | Try again when the network works, or start with `--without-ai`. The cache is unchanged |

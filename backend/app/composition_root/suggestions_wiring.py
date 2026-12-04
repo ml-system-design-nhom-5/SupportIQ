@@ -39,10 +39,13 @@ from app.suggestions import (
     CreateSuggestion,
     CreateSuggestionPorts,
     CreateSuggestionStores,
+    DraftJudgmentRunner,
     GetAdminVersions,
     GetConsoleKbDocumentVersion,
+    JobDispatcher,
     JobRunnerPorts,
     JobStores,
+    JudgmentRunnerPorts,
     ProgressSignals,
     ProgressStores,
     QueueSettings,
@@ -177,6 +180,7 @@ def wire_suggestions(
             analysis_ms=settings.ai_service_analysis_timeout_ms,
             draft_ms=settings.ai_service_draft_timeout_ms,
             read_ms=settings.ai_service_read_timeout_ms,
+            judgment_ms=settings.ai_service_judgment_timeout_ms,
         ),
     )
     signals = ProgressSignals()
@@ -231,8 +235,9 @@ def _build_claim_loop(
     queue_settings: QueueSettings,
     signals: ProgressSignals,
 ) -> ClaimLoop:
+    job_transactions = SqlAlchemyTransactionRunner(session_factory, build_job_stores)
     runner = SuggestionJobRunner(
-        SqlAlchemyTransactionRunner(session_factory, build_job_stores),
+        job_transactions,
         JobRunnerPorts(
             pseudonymizer=_build_pseudonymizer(session_factory, shared),
             ai_service=ai_service,
@@ -248,9 +253,21 @@ def _build_claim_loop(
         ),
         queue_settings,
     )
+    judgment_runner = DraftJudgmentRunner(
+        job_transactions,
+        JudgmentRunnerPorts(
+            ai_service=ai_service,
+            clock=shared.clock,
+            events=shared.events,
+            ai_service_metrics=shared.metrics,
+            steps=shared.steps,
+            progress=signals,
+        ),
+        queue_settings,
+    )
     return ClaimLoop(
         SqlAlchemyTransactionRunner(session_factory, PostgresSuggestionJobStore),
-        runner,
+        JobDispatcher(suggestions=runner, judgments=judgment_runner),
         queue_settings,
         shared.clock,
         shared.events,
