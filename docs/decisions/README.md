@@ -1,6 +1,6 @@
 # Architecture decision records
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-03
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-04
 
 An architecture decision record (ADR) captures one significant decision: its context, the options, what we chose, and what it costs. This page lists every ADR and explains the process. Writing rules are in the [documentation handbook](../README.md#adrs).
 
@@ -49,6 +49,7 @@ An architecture decision record (ADR) captures one significant decision: its con
 | [0039](0039-telemetry-export-from-ai-service.md) | Telemetry export from `ai-service` | Accepted | 2026-12-03 |
 | [0040](0040-shared-order-file-as-the-source-of-the-commerce-seed.md) | The shared order file as the source of the commerce seed | Accepted | 2026-12-03 |
 | [0041](0041-star-ratings-of-support-replies.md) | Star ratings of support replies in the shop | Proposed | 2026-12-03 |
+| [0042](0042-remove-nfr09-nfr10-from-system-eval.md) | Remove NFR-09 and NFR-10 from system evaluation | Proposed | 2026-12-04 |
 
 Notes on the index:
 
@@ -82,6 +83,7 @@ Notes on the index:
 - [ADR-0040](0040-shared-order-file-as-the-source-of-the-commerce-seed.md) was accepted on 2026-12-03. Its implementation puts a fifth file in `backend/seed/`, `seed_v2_rules.py`, which holds the rules that `make_seed_v2.py` checks, so that the script stays under the 500 lines of [CODE-19](../rules/code.md#modules-and-classes); [Source and files](0040-shared-order-file-as-the-source-of-the-commerce-seed.md#source-and-files), statement 2, lists four. `seed-v2-additions.json` also holds the nine accounts of Conversion rules, statement 10, and holds them and the six added orders in the form of the seed, which the rules check. The script runs as `uv run python -m seed.make_seed_v2` in `backend/`. The rest of ADR-0040 still holds.
 - [ADR-0041](0041-star-ratings-of-support-replies.md), when accepted, replaces two passages of [ADR-0013](0013-shop-demo-with-read-only-catalog.md) for ratings of support replies only: the word "ratings" in the out-of-scope column of its table, and the sentence "Reviews reject shop features outside the table." The rest of ADR-0013 still holds.
 - [ADR-0041](0041-star-ratings-of-support-replies.md) was numbered ADR-0038 on the branch `fix/frontend-narrow-layout` until 2026-12-03. The branch `feat/distilbert-fit3-v19-integration` had already given 0038 to "ADR-0038: `ai-service` code changes that ship with the `fit3-v19` release", and the branches `build/observability` and `build/shared-orders` use 0039 and 0040, so this ADR was renumbered without changing its content. Commit messages and PR #79 before the renumbering still say ADR-0038.
+- [ADR-0042](0042-remove-nfr09-nfr10-from-system-eval.md), when accepted, replaces the 12-row matrix, `NFR-09`, `NFR-10`, and `ConsoleReport` passages of the [three-tier NFR evaluation design](../design/three-tier-nfr-evaluation.md). The rest of that design still holds.
 
 ## Lifecycle
 

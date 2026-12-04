@@ -1,7 +1,6 @@
 """Specialized external-tool report loaders for `supportiq-system-eval`."""
 
 __all__ = (
-    "load_console_cost_report",
     "load_dependency_audit_report",
     "load_docker_stats_snapshot",
     "load_gate_reference",
@@ -22,7 +21,6 @@ from supportiq_system_eval.adapters.reference_loaders import (
     load_retrieval_reference,
 )
 from supportiq_system_eval.adapters.runtime_loaders import (
-    load_console_cost_report,
     load_docker_stats_snapshot,
     load_k6_summary,
 )

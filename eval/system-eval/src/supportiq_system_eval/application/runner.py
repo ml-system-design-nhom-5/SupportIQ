@@ -23,7 +23,7 @@ def evaluate_system_bundle(bundle: SystemEvaluationBundle) -> SystemEvaluationRe
 
 
 def serialize_system_report(report: SystemEvaluationReport) -> dict[str, JsonValue]:
-    """Serialize Tool Summary Table and 12-row System NFR Matrix into JSON primitives."""
+    """Serialize Tool Summary Table and 10-row System NFR Matrix into JSON primitives."""
     serialized_tools: list[JsonValue] = [
         {
             "tool": row.tool_name,

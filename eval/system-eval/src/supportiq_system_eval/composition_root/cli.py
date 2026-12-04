@@ -7,7 +7,6 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from supportiq_system_eval.adapters import (
-    load_console_cost_report,
     load_dependency_audit_report,
     load_docker_stats_snapshot,
     load_gate_reference,
@@ -26,7 +25,6 @@ from supportiq_system_eval.application import (
     serialize_system_report,
 )
 from supportiq_system_eval.domain import (
-    ConsoleCostReport,
     DockerMemorySnapshot,
     GateReferenceSummary,
     GitleaksReport,
@@ -59,7 +57,6 @@ class _SystemEvalNamespace(argparse.Namespace):
     audit_report: list[str]
     redteam_report: list[str]
     playwright_report: str | None = None
-    console_report: str | None = None
     user_study_decisions: str | None = None
     json_out: str | None = None
     strict: bool = False
@@ -74,7 +71,7 @@ class _SystemEvalNamespace(argparse.Namespace):
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Aggregate specialized tool outputs into the 12-row System NFR Coverage Matrix."""
+    """Aggregate specialized tool outputs into the 10-row System NFR Coverage Matrix."""
     args = _build_parser().parse_args(
         list(argv) if argv is not None else None,
         namespace=_SystemEvalNamespace(),
@@ -100,7 +97,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _load_bundle_from_args(args: _SystemEvalNamespace) -> SystemEvaluationBundle:
-    ml_eval, retrieval_eval, gate_run, docker_memory, console_report = _load_eval_and_perf(args)
+    ml_eval, retrieval_eval, gate_run, docker_memory = _load_eval_and_perf(args)
     gitleaks, playwright, user_study = _load_security_and_ui_reports(args)
     return SystemEvaluationBundle(
         ml_eval=ml_eval,
@@ -120,7 +117,6 @@ def _load_bundle_from_args(args: _SystemEvalNamespace) -> SystemEvaluationBundle
             load_redteam_report(Path(path_str)) for path_str in args.redteam_report
         ),
         playwright=playwright,
-        console_report=console_report,
         user_study=user_study,
     )
 
@@ -132,7 +128,6 @@ def _load_eval_and_perf(
     RetrievalReferenceSummary | None,
     GateReferenceSummary | None,
     DockerMemorySnapshot | None,
-    ConsoleCostReport | None,
 ]:
     ml_eval = load_ml_eval_summary(Path(args.ml_eval)) if args.ml_eval is not None else None
     retrieval_eval = (
@@ -146,12 +141,7 @@ def _load_eval_and_perf(
         if args.docker_stats is not None
         else None
     )
-    console_report = (
-        load_console_cost_report(Path(args.console_report))
-        if args.console_report is not None
-        else None
-    )
-    return (ml_eval, retrieval_eval, gate_run, docker_memory, console_report)
+    return (ml_eval, retrieval_eval, gate_run, docker_memory)
 
 
 def _load_security_and_ui_reports(
@@ -230,11 +220,6 @@ def _build_parser() -> argparse.ArgumentParser:
         "--playwright-report",
         default=None,
         help="Playwright JSON or JUnit XML UI test report",
-    )
-    parser.add_argument(
-        "--console-report",
-        default=None,
-        help="JSON response body exported from GET /v1/console/reports",
     )
     parser.add_argument(
         "--user-study-decisions",

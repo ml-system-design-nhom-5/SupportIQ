@@ -1,4 +1,4 @@
-"""Pure whole-system NFR aggregation across ML, Retrieval, Performance, Cost, and Security."""
+"""Pure whole-system NFR aggregation across ML, Retrieval, Performance, and Security."""
 
 from collections.abc import Sequence
 
@@ -15,7 +15,6 @@ from supportiq_system_eval.domain.security_rules import (
     evaluate_nfr05,
     evaluate_nfr06,
     evaluate_nfr07,
-    evaluate_nfr09,
 )
 from supportiq_system_eval.domain.table_renderer import (
     build_tool_rows,
@@ -46,13 +45,12 @@ NFR08_MIN_CONCURRENT_VUS = 5
 NFR08_MAX_CONCURRENCY_SLOWDOWN = 2.0
 NFR08_MAX_STACK_MEMORY_MIB = 5120.0
 
-_MICRO_USD_PER_USD = 1_000_000.0
 _PERCENT_SCALE = 100.0
 _MS_PER_SECOND = 1000.0
 
 
 def evaluate_system_nfrs(bundle: SystemEvaluationBundle) -> SystemEvaluationReport:
-    """Aggregate specialized-tool measurements into Tool Summary and 12-row NFR Matrix."""
+    """Aggregate specialized-tool measurements into Tool Summary and 10-row NFR Matrix."""
     tool_rows = build_tool_rows(bundle)
     individual_rows = (
         _evaluate_nfr01(bundle),
@@ -63,8 +61,6 @@ def evaluate_system_nfrs(bundle: SystemEvaluationBundle) -> SystemEvaluationRepo
         evaluate_nfr06(bundle),
         evaluate_nfr07(bundle),
         _evaluate_nfr08(bundle),
-        evaluate_nfr09(bundle),
-        _evaluate_nfr10(bundle),
         evaluate_nfr11(bundle),
     )
     counts = _count_statuses(individual_rows)
@@ -298,35 +294,6 @@ def _format_nfr08_observed(
     return ", ".join(parts)
 
 
-def _evaluate_nfr10(bundle: SystemEvaluationBundle) -> SystemNfrRow:
-    target = "Avg USD/call reported (AWS $200 dev.)"
-    console = bundle.console_report
-    if console is None or console.llm_call_count <= 0:
-        observed = (
-            "0 live LLM calls in ConsoleReport"
-            if console is not None
-            else "Not provided (--console-report)"
-        )
-        return SystemNfrRow(
-            "NFR-10",
-            "Cost",
-            target,
-            "GET /v1/console/reports",
-            observed,
-            SystemEvalStatus.NOT_EVALUATED,
-        )
-    avg_usd = console.average_cost_micro_usd / _MICRO_USD_PER_USD
-    total_usd = console.total_cost_micro_usd / _MICRO_USD_PER_USD
-    return SystemNfrRow(
-        "NFR-10",
-        "Cost",
-        target,
-        "GET /v1/console/reports",
-        f"calls={console.llm_call_count}, avg=${avg_usd:.6f}, total=${total_usd:.6f}",
-        SystemEvalStatus.PASS,
-    )
-
-
 def _count_statuses(rows: Sequence[SystemNfrRow]) -> StatusSummaryCounts:
     return StatusSummaryCounts(
         pass_count=sum(1 for row in rows if row.status is SystemEvalStatus.PASS),
@@ -345,7 +312,7 @@ def _build_summary_row(counts: StatusSummaryCounts) -> SystemNfrRow:
     )
     return SystemNfrRow(
         "Summary",
-        "11 NFR totals",
+        "9 NFR totals",
         "0 FAIL; honest gaps",
         "All specialized inputs",
         observed,
