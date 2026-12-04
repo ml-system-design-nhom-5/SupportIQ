@@ -7,23 +7,11 @@ from app.suggestions.domain.suggestions import SuggestionId, SuggestionTicketId
 
 
 class JobState(StrEnum):
-    """The state of a job, as `suggestion_jobs.state` and `draft_judgments.job_state` hold it."""
+    """The state of a suggestion job, as `suggestion_jobs.state` holds it."""
 
     QUEUED = "queued"
     RUNNING = "running"
     DONE = "done"
-
-
-class JobKind(StrEnum):
-    """The two kinds of job of the claim loop (ADR-0045, statement 3).
-
-    `suggestion`: a row of `suggestion_jobs`, which pseudonymizes and calls `createAnalysis`
-    and `createDraft`. `judgment`: a row of `draft_judgments`, which calls
-    `createDraftJudgment` for a draft whose judgment was deferred.
-    """
-
-    SUGGESTION = "suggestion"
-    JUDGMENT = "judgment"
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,13 +37,11 @@ class ClaimedJob:
 
     Attributes:
         attempt_number: The attempt of this claim, from 1.
-        kind: Whether it is the job of a suggestion or of the deferred judgment of its draft.
     """
 
     suggestion_id: SuggestionId
     ticket_id: SuggestionTicketId
     attempt_number: int
-    kind: JobKind = JobKind.SUGGESTION
 
 
 @dataclass(frozen=True, slots=True)

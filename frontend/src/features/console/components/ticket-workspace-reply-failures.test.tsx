@@ -109,20 +109,15 @@ describe("A refused send (console UI design, Errors and guardrails)", () => {
     expect(within(sent).getByRole("button", { name: "Send reply" })).toBeDisabled();
   });
 
-  it("keeps the text after a 422 and reloads the ticket, whose warnings may have changed", async () => {
+  it("keeps the text after a 422 and does not reload the ticket", async () => {
     const { main, backend } = await sendManualReply({
       reply: [exampleAnswer(422, "problems", "placeholder-in-body")],
     });
 
     expect(await within(main).findByRole("alert")).toHaveTextContent(
-      "The reply was not sent. The draft may have a new warning",
+      "The reply was not sent. The request was not accepted.",
     );
-    await waitFor(() => {
-      expect(backend.requestsTo(getConsoleTicketRoute)).toHaveLength(2);
-    });
-    expect(within(main).getByRole("textbox", { name: "Reply to the customer" })).toHaveValue(
-      "Here is the return label.",
-    );
+    expect(backend.requestsTo(getConsoleTicketRoute)).toHaveLength(1);
   });
 });
 

@@ -2,30 +2,24 @@
 
 `EXAMPLE_ANALYSIS` is `contracts/examples/createAnalysis/draft.json`, `EXAMPLE_DRAFT_READY` is
 `createDraft/draft-ready.json`, `EXAMPLE_LLM_UNAVAILABLE` is `createDraft/llm-unavailable.json`,
-`EXAMPLE_ABSTAINED` is `createDraft/abstained.json`, `EXAMPLE_ESCALATION_RECOMMENDED` is
-`createDraft/escalation-recommended.json`, `EXAMPLE_JUDGMENT_PENDING` is
-`createDraft/judgment-pending.json`, and `EXAMPLE_JUDGMENT_PASS` and `EXAMPLE_JUDGMENT_FAIL` are
-`createDraftJudgment/pass.json` and `createDraftJudgment/fail.json`.
+`EXAMPLE_ABSTAINED` is `createDraft/abstained.json`, and `EXAMPLE_ESCALATION_RECOMMENDED` is
+`createDraft/escalation-recommended.json`.
 """
 
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 
-from app.drafting import JudgeScores, JudgeStatus
 from app.release import LoadedRelease
 from app.suggestions.domain import (
     Analysis,
     ConfidenceBand,
     DocumentValidity,
     Draft,
-    DraftJudgmentInput,
-    DraftJudgmentResult,
     DraftOutcome,
     DraftReady,
     DraftSegment,
     IntentCandidate,
     IntentName,
-    JudgeUnavailableError,
     KbDocumentCitation,
     LlmUsage,
     MaskCounts,
@@ -42,7 +36,6 @@ from app.suggestions.domain import (
     StepLatencies,
     SuggestionInput,
 )
-from app.suggestions.domain.trace import FinalDecision, JudgeEvaluation
 from tests.unit.release.fakes import EXAMPLE_VERSIONS
 
 SAMPLE_START = datetime(2026, 1, 1, tzinfo=UTC)
@@ -209,81 +202,14 @@ EXAMPLE_ESCALATION_RECOMMENDED = NoDraft(
 )
 
 
-EXAMPLE_JUDGMENT_PASS = DraftJudgmentResult(
-    verdict=JudgeStatus.PASS,
-    reason_codes=(),
-    evaluation=JudgeEvaluation(
-        provider="google",
-        model="gemini-2.5-flash",
-        verdict=JudgeStatus.PASS,
-        initial_verdict=JudgeStatus.PASS,
-        scores=JudgeScores(
-            factual_grounding=0.95,
-            intent_alignment=0.9,
-            completeness=0.85,
-            consistency=0.95,
-            policy_compliance=0.95,
-        ),
-        has_critical_policy_violation=False,
-        can_pass_critical_gates=True,
-        regeneration_count=0,
-        execution_duration_ms=1120,
-        evaluated_at=datetime(2026, 11, 5, 8, 12, 46, tzinfo=UTC),
-        final_decision=FinalDecision.DRAFT_READY,
-    ),
-    llm_usage=LlmUsage(input_token_count=1240, output_token_count=88, cost_micro_usd=215),
-)
-
-
-EXAMPLE_JUDGMENT_PENDING = replace(
-    EXAMPLE_DRAFT_READY,
-    details=replace(
-        EXAMPLE_DRAFT_READY.details,
-        step_latencies=StepLatencies(total_ms=9990, analysis_ms=176, llm_ms=9802),
-    ),
-    is_judgment_pending=True,
-)
-
-EXAMPLE_JUDGMENT_FAIL = DraftJudgmentResult(
-    verdict=JudgeStatus.FAIL,
-    reason_codes=(ReasonCode("judge_rejected"),),
-    evaluation=replace(
-        EXAMPLE_JUDGMENT_PASS.evaluation,
-        verdict=JudgeStatus.FAIL,
-        initial_verdict=JudgeStatus.FLAG,
-        scores=JudgeScores(
-            factual_grounding=0.55,
-            intent_alignment=0.9,
-            completeness=0.8,
-            consistency=0.9,
-            policy_compliance=0.9,
-        ),
-        can_pass_critical_gates=False,
-        execution_duration_ms=1310,
-        final_decision=FinalDecision.JUDGE_REJECTED,
-        issues=("The second sentence is not supported by the cited source.",),
-        unsupported_claims=("The review ends within two days.",),
-    ),
-    staff_note=(
-        "Judge flagged this draft for staff review before sending. "
-        "Issues: The second sentence is not supported by the cited source."
-    ),
-    llm_usage=LlmUsage(input_token_count=1240, output_token_count=120, cost_micro_usd=222),
-)
-
-
 @dataclass(slots=True)
 class FakePipeline:
     """A pipeline that answers fixed results and keeps every request it received."""
 
     analysis: Analysis = EXAMPLE_ANALYSIS
     outcome: DraftOutcome = EXAMPLE_DRAFT_READY
-    judgment: DraftJudgmentResult = EXAMPLE_JUDGMENT_PASS
     requests: list[tuple[SuggestionInput, LoadedRelease]] = field(
         default_factory=list[tuple[SuggestionInput, LoadedRelease]]
-    )
-    judgment_requests: list[tuple[DraftJudgmentInput, LoadedRelease]] = field(
-        default_factory=list[tuple[DraftJudgmentInput, LoadedRelease]]
     )
 
     async def analyze(self, request: SuggestionInput, release: LoadedRelease) -> Analysis:
@@ -305,18 +231,6 @@ class FakePipeline:
         """
         self.requests.append((request, release))
         return self.outcome
-
-    async def judge_draft(
-        self, request: DraftJudgmentInput, release: LoadedRelease
-    ) -> DraftJudgmentResult:
-        """Keep the request and return the fixed verdict.
-
-        Args:
-            request: The validated request.
-            release: The loaded release.
-        """
-        self.judgment_requests.append((request, release))
-        return self.judgment
 
 
 class FailingPipeline:
@@ -349,41 +263,3 @@ class FailingPipeline:
         del request, release
         message = "pipeline failed"
         raise RuntimeError(message)
-
-    async def judge_draft(
-        self, request: DraftJudgmentInput, release: LoadedRelease
-    ) -> DraftJudgmentResult:
-        """Raise the failure.
-
-        Args:
-            request: The validated request.
-            release: The loaded release.
-
-        Raises:
-            RuntimeError: Always.
-        """
-        del request, release
-        message = "pipeline failed"
-        raise RuntimeError(message)
-
-
-@dataclass(slots=True)
-class RefusingJudgmentPipeline(FakePipeline):
-    """A pipeline whose judgments fail with one error, such as a judge that is unavailable."""
-
-    judgment_error: Exception = field(default_factory=JudgeUnavailableError)
-
-    async def judge_draft(
-        self, request: DraftJudgmentInput, release: LoadedRelease
-    ) -> DraftJudgmentResult:
-        """Keep the request and raise the error.
-
-        Args:
-            request: The validated request.
-            release: The loaded release.
-
-        Raises:
-            Exception: The chosen error.
-        """
-        self.judgment_requests.append((request, release))
-        raise self.judgment_error

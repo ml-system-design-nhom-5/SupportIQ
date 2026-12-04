@@ -213,8 +213,5 @@ export function TicketWorkspaceView({
  * @returns The staff-note mark while the sidebar shows a staff note; undefined otherwise.
  */
 function markOfSidebar(sidebar: SidebarState): ColumnRailMark | undefined {
-  const hasStaffNote =
-    sidebar.kind === "analysis" &&
-    (sidebar.staffNote !== undefined || sidebar.judgmentNote !== undefined);
-  return hasStaffNote ? staffNoteMark : undefined;
+  return sidebar.kind === "analysis" && sidebar.staffNote !== undefined ? staffNoteMark : undefined;
 }

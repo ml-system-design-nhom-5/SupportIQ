@@ -7,10 +7,8 @@
   a connection error, `502`, or `503` never makes a call last longer (ADR-0011, `ai-service`
   replicas, item 2; ERR-12). A timeout is never retried.
 - A `4xx` means that backend sent a request that `ai-service` refused: a defect. A `5xx`, a
-  timeout, and a connection error are dependency failures (ERR taxonomy). The two exceptions
-  are the `404` of a KB document version, which means that the loaded KB has no such version,
-  and the `422` of a deferred judgment, which means a release mismatch or an unknown citation
-  that a repeat would get again (ADR-0045).
+  timeout, and a connection error are dependency failures (ERR taxonomy). The one exception is
+  the `404` of a KB document version, which means that the loaded KB has no such version.
 """
 
 import asyncio
@@ -26,29 +24,23 @@ from app.suggestions.adapters.ai_service_payloads import (
     parse_analysis_response,
     parse_asset_versions_response,
     parse_draft_response,
-    parse_judgment_response,
     parse_kb_document_version_response,
-    to_judgment_request_body,
     to_request_body,
 )
 from app.suggestions.domain import (
     AiServiceContractError,
-    AiServiceRequestRefusedError,
     AiServiceUnavailableError,
     AssetVersions,
-    JudgmentRequest,
     KbDocumentId,
     KbDocumentVersion,
     KbDocumentVersionTag,
     ReceivedAnalysis,
     ReceivedDraftOutcome,
-    ReceivedJudgment,
     SuggestionRequest,
 )
 
 ANALYSES_PATH = "/v1/analyses"
 DRAFTS_PATH = "/v1/drafts"
-DRAFT_JUDGMENTS_PATH = "/v1/draft-judgments"
 ASSET_VERSIONS_PATH = "/v1/asset-versions"
 KB_DOCUMENT_VERSION_PATH = "/v1/kb-documents/{document_id}/versions/{version}"
 AUTHORIZATION_HEADER = "Authorization"
@@ -67,13 +59,11 @@ class AiServiceTimeouts:
         analysis_ms: `ai_service_analysis_timeout_ms`, for `createAnalysis`.
         draft_ms: `ai_service_draft_timeout_ms`, for `createDraft`.
         read_ms: `ai_service_read_timeout_ms`, for the reads.
-        judgment_ms: `ai_service_judgment_timeout_ms`, for `createDraftJudgment`.
     """
 
     analysis_ms: int
     draft_ms: int
     read_ms: int
-    judgment_ms: int
 
 
 def create_ai_service_client(
@@ -140,28 +130,6 @@ class HttpAiService:
             "POST", DRAFTS_PATH, to_request_body(request), self._timeouts.draft_ms
         )
         return parse_draft_response(body)
-
-    async def judge(self, request: JudgmentRequest) -> ReceivedJudgment:
-        """Judge a draft whose judgment was deferred (`createDraftJudgment`, ADR-0045).
-
-        Returns:
-            The verdict as received.
-
-        Raises:
-            AiServiceUnavailableError: A timeout, a connection error, or a `5xx`.
-            AiServiceRequestRefusedError: A `422`: a release mismatch or an unknown citation.
-            AiServiceContractError: Another `4xx`, or a response outside the contract.
-        """
-        response = await self._exchange(
-            "POST",
-            DRAFT_JUDGMENTS_PATH,
-            to_judgment_request_body(request),
-            self._timeouts.judgment_ms,
-            attempts=_CALL_ATTEMPTS,
-        )
-        if response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY:
-            raise AiServiceRequestRefusedError
-        return parse_judgment_response(_read_success(response))
 
     async def fetch_asset_versions(self) -> AssetVersions:
         """Read the versions of the release that ai-service serves (`getAssetVersions`).

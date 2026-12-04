@@ -45,9 +45,6 @@ class EventName(StrEnum):
     SUGGESTION_JOB_CLAIMED = "suggestion_job.claimed"
     SUGGESTION_JOB_LEASE_EXPIRED = "suggestion_job.lease_expired"
     SUGGESTION_JOB_FAILED = "suggestion_job.failed"
-    JUDGMENT_QUEUED = "judgment.queued"
-    JUDGMENT_COMPLETED = "judgment.completed"
-    JUDGMENT_UNAVAILABLE = "judgment.unavailable"
     SUGGESTION_STREAM_ENDED = "suggestion_stream.ended"
     SUGGESTION_STREAM_FAILED = "suggestion_stream.failed"
     PSEUDONYMIZATION_FAILED = "pseudonymization.failed"
@@ -166,15 +163,6 @@ EVENT_DESCRIPTIONS: Mapping[EventName, EventDescription] = MappingProxyType(
         ),
         EventName.SUGGESTION_JOB_FAILED: EventDescription(
             EventLevel.ERROR, "Suggestion job failed and waits for its lease to expire"
-        ),
-        EventName.JUDGMENT_QUEUED: EventDescription(
-            EventLevel.INFO, "Draft stored with its judgment deferred, and the judgment queued"
-        ),
-        EventName.JUDGMENT_COMPLETED: EventDescription(
-            EventLevel.INFO, "Deferred judgment of a draft stored with its verdict"
-        ),
-        EventName.JUDGMENT_UNAVAILABLE: EventDescription(
-            EventLevel.WARNING, "Deferred judgment of a draft ended without a verdict"
         ),
         EventName.SUGGESTION_STREAM_ENDED: EventDescription(
             EventLevel.INFO, "Suggestion progress stream ended"

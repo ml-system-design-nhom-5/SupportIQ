@@ -19,7 +19,6 @@ from app.idempotency import (
     build_idempotent_request,
 )
 from app.platform import EventName, OperationId, TransactionRunner
-from app.suggestions import Suggestion
 from app.tickets.application.canonical_requests import to_canonical_reply
 from app.tickets.application.console_actions import (
     ActionContext,
@@ -32,7 +31,6 @@ from app.tickets.application.console_ports import (
     ConsoleStores,
     load_current_suggestion,
 )
-from app.tickets.application.draft_judgments import mark_sent_before_verdict
 from app.tickets.domain import (
     ConsoleTicket,
     ProposalId,
@@ -44,7 +42,6 @@ from app.tickets.domain import (
     TicketStatus,
     check_proposal_allowed,
     check_suggestion_is_current,
-    describe_proposal_judgment,
     validate_reply_body,
 )
 
@@ -118,22 +115,16 @@ class CreateReplyProposal:
             claim = await self._ports.guard.claim(stores.idempotency, request)
             if isinstance(claim, RepeatedRequest):
                 return claim.response
-            suggestion = await _check_proposal(stores, ticket, proposal)
+            await _check_proposal(stores, ticket, proposal)
             action = begin_action(self._ports, ticket, support)
-            response = self._render_response(
-                await self._submit(stores, action, proposal, suggestion)
-            )
+            response = self._render_response(await self._submit(stores, action, proposal))
             await stores.idempotency.save_response(request, response)
             await transaction.commit()
         self._ports.events.record(EventName.REPLY_PROPOSAL_SUBMITTED, ticket_id=ticket_id)
         return response
 
     async def _submit(
-        self,
-        stores: ConsoleStores,
-        action: ActionContext,
-        request: ProposalRequest,
-        suggestion: Suggestion | None,
+        self, stores: ConsoleStores, action: ActionContext, request: ProposalRequest
     ) -> ProposalRecord:
         proposal = ReplyProposal(
             proposal_id=ProposalId(self._ports.ids.generate()),
@@ -154,13 +145,7 @@ class CreateReplyProposal:
                 {"proposal_id": str(proposal.proposal_id), "basis": request.basis.value},
             )
         )
-        # A proposal of the draft before its verdict is recorded as such (ADR-0045).
-        suggestion = await mark_sent_before_verdict(stores, suggestion, request, action.acted_at)
-        return ProposalRecord(
-            proposal,
-            await load_display_name(stores, action.actor),
-            describe_proposal_judgment(proposal, suggestion),
-        )
+        return ProposalRecord(proposal, await load_display_name(stores, action.actor))
 
 
 def _build_request(
@@ -176,10 +161,9 @@ def _build_request(
 
 async def _check_proposal(
     stores: ConsoleStores, ticket: ConsoleTicket, proposal: ProposalRequest
-) -> Suggestion | None:
+) -> None:
     # Steps 4 to 8 of the check order, after the lock and the idempotency claim.
     suggestion = await load_current_suggestion(stores.suggestions, ticket)
     check_proposal_allowed(ticket, suggestion)
     check_suggestion_is_current(ticket, proposal.suggestion_id)
     validate_reply_body(ticket, suggestion, proposal)
-    return suggestion

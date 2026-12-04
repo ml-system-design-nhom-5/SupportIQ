@@ -14,26 +14,16 @@ const regenerated = readOperationExample("getSuggestionDeveloperDetails", 200, "
  *
  * @param props - The details.
  * @param props.hasDetails - Whether the details hold a trace and an evaluation.
- * @param props.isJudgmentPending - Whether the deferred judgment of the draft is pending.
  * @returns The two tabs.
  */
-function DeveloperTabs({
-  hasDetails,
-  isJudgmentPending,
-}: {
-  readonly hasDetails: boolean;
-  readonly isJudgmentPending: boolean;
-}) {
+function DeveloperTabs({ hasDetails }: { readonly hasDetails: boolean }) {
   return (
     <Stack gap="6">
       <PipelineTraceTab
         trace={hasDetails ? regenerated.pipeline_trace : undefined}
         trigger="ticket_opened"
       />
-      <LlmJudgeTab
-        judge={hasDetails ? regenerated.evaluation : undefined}
-        isJudgmentPending={isJudgmentPending}
-      />
+      <LlmJudgeTab judge={hasDetails ? regenerated.evaluation : undefined} />
     </Stack>
   );
 }
@@ -41,7 +31,7 @@ function DeveloperTabs({
 const meta = {
   title: "Console/TicketWorkspace/DeveloperDetailsTabs",
   component: DeveloperTabs,
-  args: { hasDetails: true, isJudgmentPending: false },
+  args: { hasDetails: true },
 } satisfies Meta<typeof DeveloperTabs>;
 
 export default meta;

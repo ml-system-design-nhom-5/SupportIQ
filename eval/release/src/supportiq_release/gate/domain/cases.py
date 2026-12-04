@@ -53,7 +53,7 @@ class ProblemType(StrEnum):
 
 
 class ReasonCode(StrEnum):
-    """`AiServiceReasonCode` of the contract of `ai-service`, version 1.2.0."""
+    """`AiServiceReasonCode` of contract 1.0.0 of `ai-service`."""
 
     LOW_CONFIDENCE = "low_confidence"
     SIGNAL_DISAGREEMENT = "signal_disagreement"
@@ -68,8 +68,6 @@ class ReasonCode(StrEnum):
     GROUNDING_FAILED = "grounding_failed"
     JUDGE_REJECTED = "judge_rejected"
     JUDGE_FLAGGED = "judge_flagged"
-    JUDGE_PENDING = "judge_pending"
-    JUDGE_UNAVAILABLE = "judge_unavailable"
     LLM_UNAVAILABLE = "llm_unavailable"
     LLM_INVALID_OUTPUT = "llm_invalid_output"
     BUDGET_EXCEEDED = "budget_exceeded"

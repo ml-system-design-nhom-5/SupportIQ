@@ -101,31 +101,11 @@ def test_the_llm_settings_have_the_budget_of_nfr_07_and_the_values_of_main(
         settings.llm_temperature,
     ) == (10_000, 5_000, 2, 250, 2_000, 1_024, 0.1)
 
-    judge_key = LLM_ENVIRONMENT["JUDGE_GEMINI_API_KEY"]
-    assert settings.judge_gemini_api_key.get_secret_value() == judge_key
-    assert judge_key not in repr(settings)
-
-
-def test_a_judge_key_equal_to_the_key_of_the_drafts_stops_startup(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv(SERVICE_TOKEN_VARIABLE, SERVICE_TOKEN)
-    monkeypatch.setenv("JUDGE_GEMINI_API_KEY", LLM_ENVIRONMENT["GEMINI_API_KEY"])
-    events = RecordingEventRecorder()
-
-    with pytest.raises(SettingsInvalidError) as raised:
-        load_settings(events)
-
-    assert raised.value.setting_names == ("judge_gemini_api_key",)
-    (invalid,) = events.of(EventName.SETTINGS_INVALID)
-    assert LLM_ENVIRONMENT["GEMINI_API_KEY"] not in str(invalid.attributes)
-
 
 @pytest.mark.parametrize(
     "name",
     [
         "GEMINI_API_KEY",
-        "JUDGE_GEMINI_API_KEY",
         "GEMINI_MODEL",
         "LLM_INPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS",
         "LLM_OUTPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS",
@@ -147,7 +127,6 @@ def test_a_missing_llm_setting_without_default_stops_startup(
     ("name", "value", "invalid_setting"),
     [
         ("GEMINI_API_KEY", "", "gemini_api_key"),
-        ("JUDGE_GEMINI_API_KEY", "", "judge_gemini_api_key"),
         ("GEMINI_MODEL", "gpt-4o", "gemini_model"),
         (
             "LLM_INPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS",
@@ -164,9 +143,6 @@ def test_a_missing_llm_setting_without_default_stops_startup(
         ("GROUNDING_UNCITED_SEGMENT_MAX_CHARS", "0", "grounding_uncited_segment_max_chars"),
         ("RETRIEVAL_TOP_K_DOCUMENTS", "0", "retrieval_top_k_documents"),
         ("MODEL_CPU_THREADS", "0", "model_cpu_threads"),
-        ("JUDGE_DEFERRED_TIMEOUT_MS", "10001", "judge_deferred_timeout_ms"),
-        ("JUDGE_DEFERRED_TIMEOUT_MS", "0", "judge_deferred_timeout_ms"),
-        ("JUDGE_DEFERRAL_ENABLED", "sometimes", "judge_deferral_enabled"),
     ],
 )
 def test_an_llm_setting_out_of_its_range_stops_startup(
@@ -190,38 +166,6 @@ def test_an_attempt_as_long_as_the_budget_is_valid(monkeypatch: pytest.MonkeyPat
     settings = load_settings(RecordingEventRecorder())
 
     assert (settings.llm_budget_ms, settings.llm_attempt_timeout_ms) == (8000, 8000)
-
-
-def test_the_judge_deferral_is_off_by_default_with_a_deferred_timeout_of_8_s(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv(SERVICE_TOKEN_VARIABLE, SERVICE_TOKEN)
-
-    settings = load_settings(RecordingEventRecorder())
-
-    assert (settings.judge_deferral_enabled, settings.judge_deferred_timeout_ms) == (False, 8_000)
-
-
-def test_the_judge_deferral_is_turned_on_by_its_variable(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(SERVICE_TOKEN_VARIABLE, SERVICE_TOKEN)
-    monkeypatch.setenv("JUDGE_DEFERRAL_ENABLED", "true")
-
-    settings = load_settings(RecordingEventRecorder())
-
-    assert settings.judge_deferral_enabled
-
-
-def test_a_deferred_timeout_below_one_judge_attempt_stops_startup(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv(SERVICE_TOKEN_VARIABLE, SERVICE_TOKEN)
-    monkeypatch.setenv("JUDGE_ATTEMPT_TIMEOUT_MS", "3000")
-    monkeypatch.setenv("JUDGE_DEFERRED_TIMEOUT_MS", "2999")
-
-    with pytest.raises(SettingsInvalidError) as raised:
-        load_settings(RecordingEventRecorder())
-
-    assert raised.value.setting_names == ("judge_deferred_timeout_ms",)
 
 
 def test_a_backoff_maximum_below_its_base_stops_startup(monkeypatch: pytest.MonkeyPatch) -> None:

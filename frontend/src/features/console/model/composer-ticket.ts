@@ -6,7 +6,6 @@
  */
 import type { ConsoleTicketStatusName } from "@/design-system";
 import { optionalField } from "@/features/backend-requests";
-import { isJudgmentPending } from "@/features/console/model/draft-judgment";
 import type { SuggestionWarning } from "@/features/console/model/reason-codes";
 import type {
   ComposedTextOwner,
@@ -33,15 +32,6 @@ export type ComposerDraft =
  */
 type ComposerSituation = "manual_handling" | "escalation_recommended";
 
-/**
- * The deferred judgment of the AI draft while the AI judge has not checked it (ADR-0045). Its
- * warning is acknowledged through the confirmation of Send reply or Submit for approval.
- */
-export type PendingJudgment = {
-  /** The `warning_id` of `judge_pending`; absent only when `backend` sent none. */
-  readonly warningId?: string;
-};
-
 /** A write of the reply area that is sending and hands the ticket to a manager. */
 type HandoverWrite = "submit_reply_proposal" | "escalate";
 
@@ -67,19 +57,14 @@ export type ComposerTicket = {
   readonly draft?: ComposerDraft;
   /** Where staff write without a draft; absent everywhere else. */
   readonly situation?: ComposerSituation;
-  /**
-   * The `warning_id` of every warning that staff acknowledge with a checkbox before a reply based on
-   * the AI draft: those of the analysis and of a verdict of the AI judge (UI-18).
-   */
+  /** The `warning_id` of every warning that a reply based on the AI draft acknowledges. */
   readonly warningIds: readonly string[];
-  /** The judgment of the AI draft while it is pending; absent otherwise. */
-  readonly pendingJudgment?: PendingJudgment;
 };
 
 /** What the composer reads of the regions of the workspace. */
 type ComposerRegions = {
   readonly reply: ReplyAreaState;
-  /** The warnings to acknowledge with a checkbox; empty without a ready analysis. */
+  /** The warnings of the analysis; empty without a ready analysis. */
   readonly warnings: readonly SuggestionWarning[];
 };
 
@@ -98,11 +83,11 @@ export type ComposerContext = {
  * Read what the composer needs of the ticket.
  *
  * @param workspace - The ticket.
- * @param regions - The state of its reply area and the warnings to acknowledge.
+ * @param regions - The state of its reply area and the warnings of its analysis.
  * @param context - Whether a new suggestion is requested, and whether the session is a manager's.
  * @returns The status, the role, the allowed actions, the authority flag, whether the AI is
- *   running, the current suggestion, the ready text, where staff write without one, the warnings,
- *   and a pending judgment of the AI draft.
+ *   running, the current suggestion, the ready text, where staff write without one, and the
+ *   warnings.
  */
 export function toComposerTicket(
   workspace: TicketWorkspace,
@@ -124,64 +109,7 @@ export function toComposerTicket(
     ...toComposerDraft(reply, suggestionId),
     ...optionalField("situation", situation),
     warningIds: reply.kind === "draft" ? regions.warnings.map((warning) => warning.warningId) : [],
-    ...toPendingJudgment(reply),
   };
-}
-
-/**
- * List the `warning_id` of every warning that a reply based on the AI draft acknowledges: the
- * warnings with a checkbox, then the warning of a pending judgment (contract,
- * `acknowledged_warning_ids`).
- *
- * @param ticket - The ticket.
- * @returns The IDs, without repeats.
- */
-export function getWarningIdsToAcknowledge(ticket: ComposerTicket): readonly string[] {
-  const pendingWarningId = ticket.pendingJudgment?.warningId;
-  return pendingWarningId === undefined || ticket.warningIds.includes(pendingWarningId)
-    ? ticket.warningIds
-    : [...ticket.warningIds, pendingWarningId];
-}
-
-/**
- * Acknowledge the warning of a pending judgment, once staff confirmed that they send or submit a
- * draft that the AI judge has not checked (ADR-0045). The state that staff keep is unchanged, so
- * the next send asks again.
- *
- * @param ticket - The ticket.
- * @param state - What staff composed.
- * @returns The state with the warning acknowledged; the same state without a pending judgment.
- */
-export function acknowledgePendingJudgment(
-  ticket: ComposerTicket,
-  state: ComposerState,
-): ComposerState {
-  const warningId = ticket.pendingJudgment?.warningId;
-  if (warningId === undefined) {
-    return state;
-  }
-  return {
-    ...state,
-    acknowledgedWarningIds: new Set([...state.acknowledgedWarningIds, warningId]),
-  };
-}
-
-/**
- * Tell whether two readings of the ticket have the same pending judgment, so a confirmation opened
- * on one still acknowledges the right warning on the other.
- *
- * @param first - The pending judgment of one reading; undefined without one.
- * @param second - The pending judgment of the other reading; undefined without one.
- * @returns True when both have none, or both have one with the same warning.
- */
-export function isSamePendingJudgment(
-  first: PendingJudgment | undefined,
-  second: PendingJudgment | undefined,
-): boolean {
-  if (first === undefined || second === undefined) {
-    return first === second;
-  }
-  return first.warningId === second.warningId;
 }
 
 /**
@@ -269,21 +197,6 @@ function toComposerDraft(
   return reply.kind === "draft" && suggestionId !== undefined
     ? { draft: { kind: "ai_draft", suggestionId, text: reply.draft.text } }
     : {};
-}
-
-/**
- * Read the pending judgment of the AI draft.
- *
- * @param reply - The state of the reply area.
- * @returns The pending judgment of a draft to review, as a member to spread; nothing otherwise.
- */
-function toPendingJudgment(reply: ReplyAreaState): { readonly pendingJudgment?: PendingJudgment } {
-  if (reply.kind !== "draft" || !isJudgmentPending(reply.draft.judgment)) {
-    return {};
-  }
-  return {
-    pendingJudgment: optionalField("warningId", reply.draft.judgment?.warning?.warningId),
-  };
 }
 
 /**

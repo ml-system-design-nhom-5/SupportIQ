@@ -30,7 +30,7 @@ from tests.integration.ai_service_doubles import EXAMPLES
 BASE_URL = "http://ai-service.test"
 SERVICE_TOKEN = "service-token-for-tests"
 CALL_AND_RETRY = 2
-TIMEOUTS = AiServiceTimeouts(analysis_ms=3_000, draft_ms=11_000, read_ms=3_000, judgment_ms=10_000)
+TIMEOUTS = AiServiceTimeouts(analysis_ms=3_000, draft_ms=11_000, read_ms=3_000)
 REQUEST = SuggestionRequest(
     message="Where is my refund for [ORDER_ID_1]?",
     order_context=None,

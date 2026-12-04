@@ -44,11 +44,9 @@ type ApplicationFactory = Callable[[Path, CandidatePorts, TextIO], Starlette]
 
 # 32 random bytes, as the service token of `backend` has.
 _SERVICE_TOKEN_BYTES = 32
-# Settings that no LLM call reads: the LLM step of the gate never calls a provider. The two keys
-# differ, because ai-service refuses a judge key equal to the key of the drafts.
+# Settings that no LLM call reads: the LLM step of the gate never calls a provider.
 _UNUSED_LLM_SETTINGS = {
     "GEMINI_API_KEY": "unused-by-the-gate",
-    "JUDGE_GEMINI_API_KEY": "unused-by-the-gate-judge",
     "GEMINI_MODEL": "gemini-unused-by-the-gate",
     "LLM_INPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS": "0",
     "LLM_OUTPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS": "0",

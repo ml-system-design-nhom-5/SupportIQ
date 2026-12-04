@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { readField } from "@/features/console/model/json-text";
 import {
   canFollowProgress,
-  isProgressDone,
   parseSuggestionProgress,
 } from "@/features/console/model/suggestion-progress";
 import { toTicketWorkspace } from "@/features/console/model/workspace";
@@ -48,35 +47,7 @@ describe("parseSuggestionProgress", () => {
     expect(typeof data === "string" ? parseSuggestionProgress(data) : undefined).toEqual({
       suggestionId: SUGGESTION_ID,
       hasPendingPart: false,
-      hasPendingJudgment: false,
     });
-  });
-
-  it("reads the event of a draft whose judgment is pending (ADR-0045)", () => {
-    const data = readField(readExample("getSuggestionEvents", "judgment-pending"), "data");
-
-    expect(typeof data === "string" ? parseSuggestionProgress(data) : undefined).toEqual({
-      suggestionId: SUGGESTION_ID,
-      hasPendingPart: false,
-      hasPendingJudgment: true,
-    });
-  });
-
-  it.each([
-    ["pending", true],
-    ["rechecking", true],
-    ["pass", false],
-    ["fail", false],
-    ["unavailable", false],
-  ])("reads the judgment status %s as pending: %s (CON-22)", (judgmentStatus, isPending) => {
-    const data = JSON.stringify({
-      suggestion_id: SUGGESTION_ID,
-      analysis_status: "ready",
-      draft_status: "draft_ready",
-      judgment_status: judgmentStatus,
-    });
-
-    expect(parseSuggestionProgress(data)?.hasPendingJudgment).toBe(isPending);
   });
 
   it.each([
@@ -105,32 +76,9 @@ describe("parseSuggestionProgress", () => {
   });
 });
 
-describe("isProgressDone", () => {
-  it.each([
-    { hasPendingPart: false, hasPendingJudgment: false, isDone: true },
-    { hasPendingPart: true, hasPendingJudgment: false, isDone: false },
-    { hasPendingPart: false, hasPendingJudgment: true, isDone: false },
-  ])(
-    "is done with a pending part $hasPendingPart and a pending judgment $hasPendingJudgment: $isDone",
-    ({ hasPendingPart, hasPendingJudgment, isDone }) => {
-      expect(
-        isProgressDone({ suggestionId: SUGGESTION_ID, hasPendingPart, hasPendingJudgment }),
-      ).toBe(isDone);
-    },
-  );
-});
-
 describe("canFollowProgress", () => {
   it("follows an open ticket in assisted mode with a pending part", () => {
     expect(canFollowProgress(workspaceOf("suggestion-pending"))).toBe(true);
-  });
-
-  it("follows a ready draft whose judgment is pending (ADR-0045)", () => {
-    expect(canFollowProgress(workspaceOf("judgment-pending"))).toBe(true);
-  });
-
-  it("stops following once the judgment has a verdict", () => {
-    expect(canFollowProgress(workspaceOf("judgment-failed"))).toBe(false);
   });
 
   it.each([

@@ -176,7 +176,6 @@ async def test_no_text_of_a_draft_reaches_the_spans_the_metrics_or_the_logs(
         str(LONG_DOCUMENT["body"])[:20],
         str(SHORT_DOCUMENT["title"]),
         LLM_ENVIRONMENT["GEMINI_API_KEY"],
-        LLM_ENVIRONMENT["JUDGE_GEMINI_API_KEY"],
         str(SERVICE_TOKEN_HEADERS["Authorization"]).removeprefix("Bearer "),
     )
     assert leaks(telemetry_network, samples) == []

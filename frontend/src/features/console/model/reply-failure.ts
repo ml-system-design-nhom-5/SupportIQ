@@ -2,10 +2,7 @@
  * What the reply area says when Send reply, Submit for approval, or Escalate ticket fails (console
  * UI design, Flow and Errors and guardrails). Every problem becomes plain language (UI-25), and the
  * text in the editor is never lost. A refusal that means the ticket changed reloads the workspace,
- * so staff see its current state. A reply or a proposal refused with `422` reloads it too: the
- * verdict of the AI judge may have added a warning since the screen showed the draft (ADR-0045),
- * and the problem type does not tell that case apart from the others, which the screen already
- * blocks before sending (UI-18, UI-43). After a timeout, a lost connection, `502`, or `504`, nobody
+ * so staff see its current state. After a timeout, a lost connection, `502`, or `504`, nobody
  * knows whether the write arrived; sending it again reuses its key, so it happens once (ERR-16).
  */
 import {
@@ -53,12 +50,6 @@ const changedTicketMessages: readonly (readonly [FailureCategory, string])[] = [
   ["invalid_state", "This ticket was already handled. It now shows its current state."],
 ];
 
-/** The refusal of a reply or a proposal whose warnings changed since the screen showed them. */
-const changedWarningsMessage: readonly [FailureCategory, string] = [
-  "invalid_request",
-  "The draft may have a new warning, such as a verdict of the AI judge. Check every warning, then try again. Your text is kept.",
-];
-
 /**
  * The refusals of each write that reload the workspace. For `sendReply`, `403 forbidden` means that
  * a colleague escalated or submitted the ticket. For `createReplyProposal` and `createEscalation`,
@@ -70,7 +61,6 @@ const reloadedMessagesByWrite: Readonly<
 > = {
   send_reply: new Map([
     ...changedTicketMessages,
-    changedWarningsMessage,
     [
       "permission_denied",
       "A colleague escalated this ticket or submitted it for approval. Your text is kept.",
@@ -80,7 +70,7 @@ const reloadedMessagesByWrite: Readonly<
       "Only a manager can send the reply of this ticket. Submit it for approval instead.",
     ],
   ]),
-  submit_reply_proposal: new Map([...changedTicketMessages, changedWarningsMessage]),
+  submit_reply_proposal: new Map(changedTicketMessages),
   escalate: new Map(changedTicketMessages),
 };
 
