@@ -4,7 +4,7 @@
  * exactly as `backend` returns it (UI-43). All text is Confidential: shown, never logged.
  */
 import type { ConsoleTicketStatusName, HandlingModeName } from "@/design-system";
-import { optionalField, requireMembers } from "@/features/backend-requests";
+import { requireMembers } from "@/features/backend-requests";
 import type {
   ConsoleReplyContract,
   SuggestionContract,
@@ -16,10 +16,6 @@ import {
   toDeveloperDetails,
 } from "@/features/console/model/developer-details";
 import { type DraftPart, toDraftPart } from "@/features/console/model/draft";
-import {
-  type SentDraftJudgment,
-  toSentDraftJudgment,
-} from "@/features/console/model/draft-judgment";
 import { type Intent, toIntent } from "@/features/console/model/intent";
 import {
   type ReplyProposal,
@@ -53,8 +49,6 @@ export type SentReply = {
   readonly body: string;
   readonly sentByName: string;
   readonly sentAt: string;
-  /** The deferred judgment of the draft that the reply is based on; absent when it had none. */
-  readonly draftJudgment?: SentDraftJudgment;
 };
 
 /** Everything that the workspace shows of one ticket. */
@@ -152,17 +146,9 @@ export function toSuggestion(suggestion: SuggestionContract): Suggestion {
  * Map a sent reply: the reply of a closed ticket, or the answer of `sendReply`.
  *
  * @param reply - A `ConsoleReplyView`.
- * @returns The body, who sent it, when, and the judgment of its draft.
+ * @returns The body, who sent it, and when.
  */
 export function toSentReply(reply: ConsoleReplyContract): SentReply {
   requireMembers(reply, ["body", "sent_by", "sent_at"]);
-  return {
-    body: reply.body,
-    sentByName: reply.sent_by.display_name,
-    sentAt: reply.sent_at,
-    ...optionalField(
-      "draftJudgment",
-      reply.draft_judgment === undefined ? undefined : toSentDraftJudgment(reply.draft_judgment),
-    ),
-  };
+  return { body: reply.body, sentByName: reply.sent_by.display_name, sentAt: reply.sent_at };
 }

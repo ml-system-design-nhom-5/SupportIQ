@@ -14,8 +14,3 @@ a0ac1ee61e7d5f1832bcf8019af7947b7e44792a:tests/unit/test_completion_grounding.py
 d53a86ff352d96006d911e73e9f06d4ec9b4e5aa:tests/unit/test_completion_grounding.py:generic-api-key:32
 d53a86ff352d96006d911e73e9f06d4ec9b4e5aa:tests/unit/test_intent_client_safe_errors.py:generic-api-key:12
 d53a86ff352d96006d911e73e9f06d4ec9b4e5aa:tests/unit/test_system_review_probes.py:generic-api-key:148
-# A tokenizer setting in the research notes of ee6445c, which the generic rule reads as a
-# key, and the first copy of this comment in e552a43, which quoted that setting; both commits
-# are pushed, so their history stays.
-ee6445c1ddf00f2684add0e4ebe959802a4b28bf:eval/research/adaptive_context_masking/context_masking_research.md:generic-api-key:3
-e552a439462bd813c0dd5637d02360aa77d61273:.gitleaksignore:generic-api-key:17

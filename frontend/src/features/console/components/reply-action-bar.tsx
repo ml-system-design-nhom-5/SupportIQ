@@ -130,9 +130,7 @@ function SubmitButton({
       leadingIcon={Clock}
       disabled={composer.submitBlock !== undefined}
       isPending={composer.isSubmitting}
-      onClick={(event) => {
-        composer.submit(event.currentTarget);
-      }}
+      onClick={composer.submit}
     >
       Submit for approval
     </Button>
@@ -158,8 +156,7 @@ function getSubmitPlace(composer: ReplyComposer): SubmitPlace {
  *
  * @param composer - The composer.
  * @returns The item, disabled while the submission is blocked. A press while it is sending does
- *   nothing, because the submission ignores it. A confirmation that it opens returns the focus to
- *   More.
+ *   nothing, because the submission ignores it.
  */
 function toSubmitMenuItem(composer: ReplyComposer): ActionMenuItem {
   return {

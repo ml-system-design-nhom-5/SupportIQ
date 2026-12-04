@@ -17,13 +17,8 @@ from app.suggestions import (
     AssetVersions,
     CancelledPart,
     ClaimedJob,
-    DraftJudgment,
     DraftState,
-    JobKind,
     JobState,
-    JudgmentCompletion,
-    JudgmentRequest,
-    JudgmentStatus,
     KbDocumentId,
     KbDocumentVersion,
     KbDocumentVersionTag,
@@ -33,7 +28,6 @@ from app.suggestions import (
     PendingPart,
     ReceivedAnalysis,
     ReceivedDraftOutcome,
-    ReceivedJudgment,
     Suggestion,
     SuggestionDeveloperDetails,
     SuggestionId,
@@ -73,8 +67,6 @@ class FakeSuggestionData:
         suggestions: The suggestions by ID.
         jobs: The jobs by suggestion ID.
         requests: The stored requests by suggestion ID.
-        judgment_jobs: The jobs of the deferred judgments by suggestion ID (ADR-0045).
-        judgment_completions: Every final judgment state that was written, in order.
         completions: Every completion that was written, in order.
         state_by_body: The state that a stored result body stands for, as the adapter would
             parse it; a test registers the bodies it stores.
@@ -87,8 +79,6 @@ class FakeSuggestionData:
     requests: dict[SuggestionId, SuggestionRequest] = field(
         default_factory=dict[SuggestionId, SuggestionRequest]
     )
-    judgment_jobs: dict[SuggestionId, FakeJob] = field(default_factory=dict[SuggestionId, FakeJob])
-    judgment_completions: list[JudgmentCompletion] = field(default_factory=list[JudgmentCompletion])
     completions: list[PartCompletion] = field(default_factory=list[PartCompletion])
     state_by_body: dict[str, AnalysisState | DraftState] = field(
         default_factory=dict[str, AnalysisState | DraftState]
@@ -117,13 +107,13 @@ class FakeSuggestionStore:
         self, ticket_id: SuggestionTicketId, completed_at: datetime
     ) -> tuple[SupersededSuggestion, ...]:
         """Cancel the pending parts of the ticket's suggestions and end their jobs."""
+        del completed_at
         self._fail_when_chosen()
         cancelled: list[SupersededSuggestion] = []
-        for suggestion_id, stored in tuple(self.data.suggestions.items()):
-            if stored.ticket_id != ticket_id:
+        for suggestion_id, suggestion in tuple(self.data.suggestions.items()):
+            if suggestion.ticket_id != ticket_id:
                 continue
             self.data.jobs[suggestion_id].state = JobState.DONE
-            suggestion = self._cancel_pending_judgment(suggestion_id, stored, completed_at)
             if suggestion.has_pending_part:
                 cancelled.append(
                     SupersededSuggestion(suggestion_id, suggestion.trigger, suggestion.created_at)
@@ -134,21 +124,6 @@ class FakeSuggestionStore:
                     draft=_cancel(suggestion.draft),
                 )
         return tuple(sorted(cancelled, key=lambda superseded: superseded.suggestion_id))
-
-    def _cancel_pending_judgment(
-        self, suggestion_id: SuggestionId, suggestion: Suggestion, completed_at: datetime
-    ) -> Suggestion:
-        # A pending judgment ends `cancelled` with its job; any other judgment stays.
-        judgment = suggestion.judgment
-        if judgment is None or not judgment.is_pending:
-            return suggestion
-        self.data.judgment_jobs[suggestion_id].state = JobState.DONE
-        cancelled = replace(
-            suggestion,
-            judgment=replace(judgment, status=JudgmentStatus.CANCELLED, completed_at=completed_at),
-        )
-        self.data.suggestions[suggestion_id] = cancelled
-        return cancelled
 
     async def insert_suggestion(self, suggestion: NewSuggestion) -> None:
         """Insert a suggestion with two pending parts and a queued job."""
@@ -168,18 +143,6 @@ class FakeSuggestionStore:
             )
         )
 
-    async def mark_sent_before_verdict(
-        self, suggestion_id: SuggestionId, sent_at: datetime
-    ) -> None:
-        """Mark a pending judgment that has no mark yet."""
-        self._fail_when_chosen()
-        suggestion = self.data.suggestions.get(suggestion_id)
-        if suggestion is None or suggestion.judgment is None:
-            return
-        self.data.suggestions[suggestion_id] = replace(
-            suggestion, judgment=suggestion.judgment.mark_sent_before_verdict(sent_at)
-        )
-
     async def load_suggestion(self, suggestion_id: SuggestionId) -> Suggestion | None:
         """Load one suggestion."""
         self._fail_when_chosen()
@@ -192,10 +155,7 @@ class FakeSuggestionStore:
         if suggestion is None:
             return None
         return SuggestionProgress(
-            suggestion_id,
-            get_part_status(suggestion.analysis),
-            get_part_status(suggestion.draft),
-            None if suggestion.judgment is None else suggestion.judgment.status,
+            suggestion_id, get_part_status(suggestion.analysis), get_part_status(suggestion.draft)
         )
 
     async def load_suggestions(
@@ -279,67 +239,6 @@ class FakeSuggestionJobStore:
         del now
         self.data.jobs[suggestion_id].state = JobState.DONE
 
-    async def queue_judgment(self, suggestion_id: SuggestionId, created_at: datetime) -> None:
-        """Insert a pending judgment and its queued job."""
-        suggestion = self.data.suggestions[suggestion_id]
-        self.data.suggestions[suggestion_id] = replace(
-            suggestion,
-            judgment=DraftJudgment(
-                status=JudgmentStatus.PENDING,
-                staff_note=None,
-                created_at=created_at,
-                completed_at=None,
-                sent_before_verdict_at=None,
-            ),
-        )
-        self.data.judgment_jobs[suggestion_id] = FakeJob(suggestion.ticket_id)
-
-    async def claim_next_judgment(
-        self, now: datetime, lease_expires_at: datetime
-    ) -> ClaimedJob | None:
-        """Claim the first queued judgment job, in insertion order."""
-        del now, lease_expires_at
-        if self.claim_failure is not None:
-            raise self.claim_failure
-        for suggestion_id, job in self.data.judgment_jobs.items():
-            if job.state is JobState.QUEUED:
-                job.state = JobState.RUNNING
-                job.attempt_number += 1
-                return ClaimedJob(
-                    suggestion_id, job.ticket_id, job.attempt_number, kind=JobKind.JUDGMENT
-                )
-        return None
-
-    async def lock_judgment(self, suggestion_id: SuggestionId) -> LockedJob | None:
-        """Return the job of the judgment."""
-        job = self.data.judgment_jobs.get(suggestion_id)
-        return None if job is None else LockedJob(job.state, job.attempt_number)
-
-    async def load_request(self, suggestion_id: SuggestionId) -> SuggestionRequest | None:
-        """Return the stored request."""
-        return self.data.requests.get(suggestion_id)
-
-    async def complete_judgment(
-        self, suggestion_id: SuggestionId, completion: JudgmentCompletion
-    ) -> bool:
-        """Write the final state of a pending judgment and end its job."""
-        suggestion = self.data.suggestions[suggestion_id]
-        judgment = suggestion.judgment
-        if judgment is None or not judgment.is_pending:
-            return False
-        self.data.judgment_completions.append(completion)
-        self.data.suggestions[suggestion_id] = replace(
-            suggestion,
-            judgment=replace(
-                judgment,
-                status=completion.status,
-                staff_note=completion.staff_note,
-                completed_at=completion.completed_at,
-            ),
-        )
-        self.data.judgment_jobs[suggestion_id].state = JobState.DONE
-        return True
-
 
 @dataclass(slots=True)
 class FakeTicketLinks:
@@ -417,11 +316,7 @@ class FakeAiService:
     draft_result: ReceivedDraftOutcome | BackendError = field(
         default_factory=AiServiceUnavailableError
     )
-    judgment_result: ReceivedJudgment | BackendError = field(
-        default_factory=AiServiceUnavailableError
-    )
     versions: AssetVersions | BackendError = field(default_factory=build_versions)
-    judgment_requests: list[JudgmentRequest] = field(default_factory=list[JudgmentRequest])
     analysis_requests: list[SuggestionRequest] = field(default_factory=list[SuggestionRequest])
     draft_requests: list[SuggestionRequest] = field(default_factory=list[SuggestionRequest])
     version_reads: int = 0
@@ -450,13 +345,6 @@ class FakeAiService:
         if isinstance(self.draft_result, BackendError):
             raise self.draft_result
         return self.draft_result
-
-    async def judge(self, request: JudgmentRequest) -> ReceivedJudgment:
-        """Answer the judgment call."""
-        self.judgment_requests.append(request)
-        if isinstance(self.judgment_result, BackendError):
-            raise self.judgment_result
-        return self.judgment_result
 
     async def fetch_asset_versions(self) -> AssetVersions:
         """Count the read of the loaded versions and answer it."""

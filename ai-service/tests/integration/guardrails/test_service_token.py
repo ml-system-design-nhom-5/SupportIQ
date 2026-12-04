@@ -15,20 +15,18 @@ from tests.unit.release.fakes import StaticReleaseSource
 
 pytestmark = pytest.mark.anyio
 
-# Every operation of the contract that names the `serviceToken` scheme, with a path that
+# Every operation of contract 1.0.0 that names the `serviceToken` scheme, with a path that
 # reaches it. A test below compares the list with the contract, so a new operation fails here
 # until it is listed.
 SECURED_OPERATIONS = (
     ("POST", "/v1/analyses"),
     ("POST", "/v1/drafts"),
-    ("POST", "/v1/draft-judgments"),
     ("GET", "/v1/kb-documents/SAMPLE-REFUND-001/versions/1.0"),
     ("GET", "/v1/asset-versions"),
 )
 SECURED_OPERATION_TEMPLATES = (
     ("POST", "/v1/analyses"),
     ("POST", "/v1/drafts"),
-    ("POST", "/v1/draft-judgments"),
     ("GET", "/v1/kb-documents/{document_id}/versions/{version}"),
     ("GET", "/v1/asset-versions"),
 )

@@ -7,9 +7,8 @@ draft status is `llm_unavailable` and the reason code says which failure (contra
 Reason codes). The authority flag comes only from routing, never from the drafting step.
 Nothing of the message, the prompt, or the draft is logged (LOG-29).
 
-The analysis runs in `analysis_step`, the runtime judge in `judge_step`, the deferred judgment
-of `createDraftJudgment` in `judgment_step`, and every outcome is built and recorded in
-`outcomes`.
+The analysis runs in `analysis_step`, the runtime judge in `judge_step`, and every outcome is
+built and recorded in `outcomes`.
 """
 
 import asyncio
@@ -25,6 +24,7 @@ from app.drafting import (
     DraftRequest,
     DraftWriter,
     LlmCallError,
+    PolicySource,
     RequestBudget,
     TokenPrices,
     TokenUsage,
@@ -45,7 +45,7 @@ from app.suggestions.application.judge_step import (
     JudgeStep,
     RegenState,
 )
-from app.suggestions.application.judgment_step import DraftJudgmentStep, JudgmentSettings
+from app.suggestions.application.order_facts import order_facts
 from app.suggestions.application.outcomes import (
     INVALID_OUTPUT,
     DraftMeta,
@@ -54,14 +54,11 @@ from app.suggestions.application.outcomes import (
     masked_and_recorded,
     with_timings,
 )
-from app.suggestions.application.policy_sources import PromptSourceSelection
 from app.suggestions.application.trace_builder import DraftingState, TraceBuilder, TraceContext
 from app.suggestions.domain import (
     Analysis,
     DocumentIntents,
     Draft,
-    DraftJudgmentInput,
-    DraftJudgmentResult,
     DraftOutcome,
     NoDraft,
     NoDraftStatus,
@@ -70,7 +67,7 @@ from app.suggestions.domain import (
     RoutingRecommendation,
     SuggestionInput,
 )
-from app.suggestions.domain.evidence import NO_VALID_DOCUMENT
+from app.suggestions.domain.evidence import NO_VALID_DOCUMENT, Evidence
 from app.suggestions.domain.grounding import (
     DraftCheckError,
     check_grounding,
@@ -91,8 +88,6 @@ class PipelinePorts:
         writer: The LLM step, within its budget.
         count_tokens: The number of tokens of a text, as the encoder counts them.
         judge: The runtime judge; None only where no judge is wired, such as some tests.
-        deferred_judge: The judge of `createDraftJudgment`, called once with its own timeout
-            (ADR-0045, deferred runtime judge design); None to use `judge`.
     """
 
     classifier: IntentClassifier
@@ -100,7 +95,6 @@ class PipelinePorts:
     writer: DraftWriter
     count_tokens: Callable[[str], int]
     judge: DraftJudge | None = None
-    deferred_judge: DraftJudge | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,8 +111,6 @@ class PipelineValues:
     judge_attempt_timeout_seconds: float = 4.5
     judge_min_regen_remaining_seconds: float = 4.0
     judge_critical_score_min: float = 0.7
-    is_judge_deferral_enabled: bool = False
-    judge_deferred_timeout_seconds: float = 8.0
 
 
 class _WriterOutcome(StrEnum):
@@ -176,7 +168,6 @@ class ReleasePipeline:
                 attempt_timeout_seconds=values.judge_attempt_timeout_seconds,
                 min_regen_remaining_seconds=values.judge_min_regen_remaining_seconds,
                 critical_score_min=values.judge_critical_score_min,
-                is_deferral_enabled=values.is_judge_deferral_enabled,
             ),
             outcomes=self._outcomes,
             traces=self._traces,
@@ -184,21 +175,6 @@ class ReleasePipeline:
             monotonic=monotonic,
             regenerate=self._write_and_check,
             tracer=tracer,
-        )
-        self._sources = PromptSourceSelection(ports.count_tokens, values.token_budget_tokens)
-        self._judgment_step = DraftJudgmentStep(
-            analysis=self._analysis,
-            sources=self._sources,
-            judge=ports.deferred_judge or ports.judge,
-            settings=JudgmentSettings(
-                timeout_seconds=values.judge_deferred_timeout_seconds,
-                critical_score_min=values.judge_critical_score_min,
-                prices=values.prices,
-            ),
-            traces=self._traces,
-            events=events,
-            tracer=tracer,
-            monotonic=monotonic,
         )
 
     async def analyze(self, request: SuggestionInput, release: LoadedRelease) -> Analysis:
@@ -244,32 +220,18 @@ class ReleasePipeline:
             return self._outcomes.without_llm(analysis, status, total_ms, trace)
         return await self._drafted(request, analyzed, started)
 
-    async def judge_draft(
-        self, request: DraftJudgmentInput, release: LoadedRelease
-    ) -> DraftJudgmentResult:
-        """Judge a draft whose judgment `draft` deferred, once, without regenerating it.
-
-        Args:
-            request: The validated request, for the loaded release.
-            release: The loaded release, which the use case checked against the request.
-
-        Returns:
-            The verdict after the critical gates.
-        """
-        del release
-        return await self._judgment_step.judge_draft(request)
-
     async def _drafted(
         self, request: SuggestionInput, analyzed: Analyzed, started: float
     ) -> DraftOutcome:
         analysis = analyzed.analysis
         masked = masked_and_recorded(self._events, self._tracer, request.message)
-        sources = self._sources.select(analyzed.evidence, request.order_facts)
+        policy_sources = self._policy_sources(analyzed.evidence)
         draft_request = DraftRequest(
             message=masked.text,
             intent=analysis.intent.label,
-            policy_sources=sources.policy_sources,
-            order_facts=sources.order_facts,
+            policy_sources=policy_sources,
+            # Order facts are numbered after the policy sources, so every source ID is unique.
+            order_facts=order_facts(request.order_facts, first_source=len(policy_sources) + 1),
             requires_authority=analyzed.authority_required,
         )
         llm_started = self._monotonic()
@@ -475,3 +437,23 @@ class ReleasePipeline:
         if "budget" in params:
             return writer.write(request, budget=budget), True  # type: ignore[call-arg]  # optional budget parameter
         return writer.write(request), False
+
+    def _policy_sources(self, evidence: Evidence) -> tuple[PolicySource, ...]:
+        sources: list[PolicySource] = []
+        tokens = 0
+        for ranked in evidence.valid_documents():
+            for snippet in ranked.snippets:
+                snippet_tokens = self._ports.count_tokens(snippet)
+                if sources and tokens + snippet_tokens > self._values.token_budget_tokens:
+                    continue
+                tokens += snippet_tokens
+                sources.append(
+                    PolicySource(
+                        source_id=f"S{len(sources) + 1}",
+                        document_id=ranked.document.document_id,
+                        version=ranked.document.version,
+                        title=ranked.document.title,
+                        snippet=snippet,
+                    )
+                )
+        return tuple(sources)

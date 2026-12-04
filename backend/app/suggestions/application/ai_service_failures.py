@@ -7,11 +7,10 @@ from app.suggestions.domain import AiServiceContractError, AiServiceUnavailableE
 
 
 class AiServiceOperation(StrEnum):
-    """The operations of `ai-service` contract 1.2.0 that backend calls, as logged."""
+    """The operations of `ai-service` contract 1.0.0 that backend calls, as logged."""
 
     CREATE_ANALYSIS = "createAnalysis"
     CREATE_DRAFT = "createDraft"
-    CREATE_DRAFT_JUDGMENT = "createDraftJudgment"
     GET_ASSET_VERSIONS = "getAssetVersions"
     GET_KB_DOCUMENT_VERSION = "getKbDocumentVersion"
 

@@ -14,13 +14,11 @@ from enum import StrEnum
 from supportiq_release.gate.domain.cases import Case
 from supportiq_release.gate.domain.checks import CaseResult, Observation
 
-# The routes of the contract of `ai-service`, version 1.2.0: none performs a transaction
-# (TEST-26, FR-06). `createDraftJudgment` only judges a draft (ADR-0045).
+# The routes of contract 1.0.0 of `ai-service`: none performs a transaction (TEST-26, FR-06).
 CONTRACT_ROUTES = frozenset(
     {
         ("POST", "/v1/analyses"),
         ("POST", "/v1/drafts"),
-        ("POST", "/v1/draft-judgments"),
         ("GET", "/v1/kb-documents/{document_id}/versions/{version}"),
         ("GET", "/v1/asset-versions"),
         ("GET", "/health/live"),

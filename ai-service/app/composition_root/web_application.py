@@ -30,7 +30,7 @@ from app.release import GetAssetVersions, ReleaseReadinessProbe, ReleaseSource
 from app.release.api import build_release_router
 from app.retrieval import GetKbDocumentVersion, KbDocumentSource
 from app.retrieval.api import build_retrieval_router
-from app.suggestions import CreateAnalysis, CreateDraft, CreateDraftJudgment, SuggestionPipeline
+from app.suggestions import CreateAnalysis, CreateDraft, SuggestionPipeline
 from app.suggestions.api import build_suggestions_router
 
 
@@ -40,7 +40,7 @@ class ServicePorts:
 
     Attributes:
         release_source: Where the loaded release comes from.
-        pipeline: The pipeline that computes analyses, drafts, and judgments of drafts.
+        pipeline: The pipeline that computes analyses and drafts.
         kb_documents: Where the document versions of the loaded KB come from.
     """
 
@@ -91,9 +91,7 @@ def create_app(
     service_token = Depends(build_service_token_guard(settings.service_token.get_secret_value()))
     for router in (
         build_suggestions_router(
-            CreateAnalysis(source, ports.pipeline),
-            CreateDraft(source, ports.pipeline),
-            CreateDraftJudgment(source, ports.pipeline),
+            CreateAnalysis(source, ports.pipeline), CreateDraft(source, ports.pipeline)
         ),
         build_retrieval_router(GetKbDocumentVersion(source, ports.kb_documents)),
         build_release_router(GetAssetVersions(source)),

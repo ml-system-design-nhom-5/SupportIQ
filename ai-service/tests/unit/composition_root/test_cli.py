@@ -495,7 +495,6 @@ async def test_the_events_of_a_draft_carry_codes_counts_and_times_and_no_text(
         "refund refund",
         "A fake system prompt",
         LLM_ENVIRONMENT["GEMINI_API_KEY"],
-        LLM_ENVIRONMENT["JUDGE_GEMINI_API_KEY"],
         *(str(document["title"]) for document in SAMPLE_DOCUMENTS),
         *(str(document["body"])[:20] for document in SAMPLE_DOCUMENTS),
     )

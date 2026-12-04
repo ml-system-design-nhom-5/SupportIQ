@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from app.commerce import AddressedOrder, Order
-from app.suggestions import SentDraftJudgment, Suggestion
+from app.suggestions import Suggestion
 from app.tickets.domain.console import ConsoleTicket, TicketAction
 from app.tickets.domain.escalations import Escalation
 from app.tickets.domain.proposals import ReplyProposal
@@ -26,15 +26,12 @@ class RestoredSuggestion:
             ready draft.
         draft_text: The canonical text of the ready draft, built from the restored segments.
         staff_note: The restored staff note, when the draft outcome has one.
-        judgment_staff_note: The restored staff note of the deferred judgment of the draft,
-            when its verdict has one (ADR-0045).
     """
 
     suggestion: Suggestion
     segment_texts: tuple[str, ...]
     draft_text: str | None
     staff_note: str | None
-    judgment_staff_note: str | None = None
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -43,13 +40,10 @@ class ReplyRecord:
 
     Attributes:
         sent_by_display_name: The name of the account that sent it. Confidential.
-        draft_judgment: The deferred judgment of the draft that it sent; absent when it sent
-            no draft, or the draft had none (ADR-0045).
     """
 
     reply: SentReply
     sent_by_display_name: str
-    draft_judgment: SentDraftJudgment | None = None
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -58,13 +52,10 @@ class ProposalRecord:
 
     Attributes:
         proposed_by_display_name: The name of the account that submitted it. Confidential.
-        draft_judgment: The deferred judgment of the draft that it is based on; absent when it
-            is based on no draft, or the draft had none (ADR-0045).
     """
 
     proposal: ReplyProposal
     proposed_by_display_name: str
-    draft_judgment: SentDraftJudgment | None = None
 
 
 @dataclass(frozen=True, slots=True, repr=False)

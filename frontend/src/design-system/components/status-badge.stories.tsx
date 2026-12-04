@@ -9,7 +9,6 @@ import {
   presentationByCompletedDraftStatus,
   presentationByConsoleTicketStatus,
   presentationByDocumentValidity,
-  presentationByDraftJudgmentStatus,
   presentationByHandlingMode,
   presentationByInternalRole,
   presentationByOrderStatus,
@@ -53,10 +52,6 @@ export const AiStatuses: Story = { render: () => renderAll(presentationByAiStatu
 
 export const CompletedDraftStatuses: Story = {
   render: () => renderAll(presentationByCompletedDraftStatus),
-};
-
-export const DraftJudgmentStatuses: Story = {
-  render: () => renderAll(presentationByDraftJudgmentStatus),
 };
 
 export const AiServiceStatuses: Story = {

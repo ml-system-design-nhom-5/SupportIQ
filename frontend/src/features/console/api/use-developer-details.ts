@@ -1,7 +1,6 @@
 /**
  * Read per-suggestion developer details (`getSuggestionDeveloperDetails`):
- * unified pipeline trace and LLM-as-a-Judge evaluation. The status of a deferred judgment is part
- * of the query key, so the details load again when its verdict arrives (ADR-0045).
+ * unified pipeline trace and LLM-as-a-Judge evaluation.
  */
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 
@@ -12,8 +11,6 @@ import type { SuggestionDeveloperDetailsContract } from "@/features/console/api/
 export type DeveloperDetailsRequest = {
   readonly ticketId: string;
   readonly suggestionId: string;
-  /** The status of the deferred judgment of the draft; absent without one. */
-  readonly judgmentStatus?: string;
   readonly isEnabled: boolean;
 };
 
@@ -25,13 +22,7 @@ export function useDeveloperDetails(
 ): UseQueryResult<SuggestionDeveloperDetailsContract> {
   const client = useBackendClient();
   return useQuery({
-    queryKey: [
-      "console",
-      "developer-details",
-      request.ticketId,
-      request.suggestionId,
-      request.judgmentStatus,
-    ] as const,
+    queryKey: ["console", "developer-details", request.ticketId, request.suggestionId] as const,
     enabled: request.isEnabled && request.ticketId.length > 0 && request.suggestionId.length > 0,
     queryFn: ({ signal }) =>
       requestData(

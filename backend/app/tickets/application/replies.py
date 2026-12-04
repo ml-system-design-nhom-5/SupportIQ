@@ -41,7 +41,6 @@ from app.tickets.application.console_ports import (
     load_current_suggestion,
     restore_suggestion,
 )
-from app.tickets.application.draft_judgments import mark_sent_before_verdict
 from app.tickets.domain import (
     AiDraftReply,
     ConsoleTicket,
@@ -63,7 +62,6 @@ from app.tickets.domain import (
     check_suggestion_is_current,
     compute_handling_time,
     derive_decision,
-    describe_reply_judgment,
     parse_sent_proposal,
     validate_reply_body,
 )
@@ -161,8 +159,6 @@ class SendReply:
         decision = derive_decision(reply, suggestion, draft_text)
         sent = _build_sent_reply(ReplyId(self._ports.ids.generate()), action, reply)
         await stores.replies.insert_reply(sent)
-        # A reply that sends the draft before its verdict is recorded as such (ADR-0045).
-        suggestion = await mark_sent_before_verdict(stores, suggestion, reply, action.acted_at)
         await stores.ticket_states.close_ticket(action.ticket_id, action.acted_at)
         await stores.audit.append(
             build_audit_entry(
@@ -173,13 +169,7 @@ class SendReply:
             sent_proposal = reply if isinstance(reply, SentProposal) else None
             recorded = build_recorded_decision(self._ports, action, decision, sent_proposal)
             await save_decision(stores, self._ports, recorded)
-        proposal = reply.proposal if isinstance(reply, SentProposal) else None
-        record = ReplyRecord(
-            sent,
-            await load_display_name(stores, action.actor),
-            describe_reply_judgment(sent, proposal, suggestion),
-        )
-        return record, decision
+        return ReplyRecord(sent, await load_display_name(stores, action.actor)), decision
 
     def _record_sent(
         self, ticket: ConsoleTicket, action: ActionContext, decision: StaffDecision | None

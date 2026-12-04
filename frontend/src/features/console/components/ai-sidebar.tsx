@@ -1,6 +1,6 @@
 /**
  * The AI sidebar (console UI design, Workspace regions): the recommendation with its reason codes,
- * the staff notes of the draft and of a verdict of the AI judge, and the sources; "AI unavailable" with the reason after an AI failure; and the
+ * the staff note, and the sources; "AI unavailable" with the reason after an AI failure; and the
  * manual-handling panel in manual mode, so the layout does not move (UI-15). The workspace adds
  * the developer details below them in dev mode (developer-details-panel.tsx).
  */
@@ -77,9 +77,7 @@ export function AiSidebar({ state, sources, onOpenSource }: AiSidebarProps) {
             reasonCodes={state.analysis.reasonCodes}
             {...optionalField("draftFailure", state.draftFailure)}
           />
-          {state.staffNote === undefined && state.judgmentNote === undefined ? null : (
-            <StaffNotePanel note={state.staffNote} judgmentNote={state.judgmentNote} />
-          )}
+          {state.staffNote === undefined ? null : <StaffNotePanel note={state.staffNote} />}
           <SourcesPanel sources={sources} onOpenSource={onOpenSource} />
         </>
       );

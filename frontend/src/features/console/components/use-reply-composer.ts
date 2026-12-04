@@ -1,8 +1,7 @@
 /**
  * The reply area of one opened ticket (console UI design, Actions and Dialogs): what staff
  * composed, the main action and why it is disabled, Send reply with its confirmation (UI-17),
- * Submit for approval, with its confirmation while the AI judge has not checked the draft
- * (ADR-0045), and Escalate ticket. The state lives as long as the ticket is open, so a
+ * Submit for approval, and Escalate ticket. The state lives as long as the ticket is open, so a
  * reload of the workspace keeps the text that staff typed; it is never written to browser storage,
  * because it is Confidential. It follows the ready text of the ticket: a new suggestion or a new
  * proposal resets what belonged to the old one. While Submit for approval or Escalate ticket is
@@ -122,9 +121,6 @@ export function useReplyComposer(
     ...describeComposition(busyTicket, state, setState),
     ...sending,
     submit: submission.submit,
-    submitConfirmation: submission.submitConfirmation,
-    confirmSubmit: submission.confirmSubmit,
-    cancelSubmit: submission.cancelSubmit,
     isSubmitting: submission.isSubmitting,
     failure: pickLatestFailure([sendFailure, submission.submitFailure, escalation.closedFailure]),
     escalation: { ...escalation, canEscalate: escalation.canEscalate && !submission.isSubmitting },

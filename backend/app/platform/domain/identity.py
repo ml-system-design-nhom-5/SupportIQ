@@ -15,7 +15,6 @@ class SpanName(StrEnum):
 
     CREATE_TICKET = "create_ticket"
     RUN_SUGGESTION_JOB = "run_suggestion_job"
-    RUN_JUDGMENT_JOB = "run_judgment_job"
     PSEUDONYMIZE_MESSAGE = "pseudonymize_message"
     CALL_AI_SERVICE = "call_ai_service"
     SAVE_DECISION = "save_decision"
