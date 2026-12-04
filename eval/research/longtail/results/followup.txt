@@ -1,0 +1,41 @@
+ACM raw_head      err rate at matched coverage 20/40/60%: 0.312 0.344 0.410 AURC 0.371 | draft-eligible @tau.95 correct/wrong 13 2 | rare->core wrong among eligible 0
+ACM tail_64       err rate at matched coverage 20/40/60%: 0.208 0.260 0.299 AURC 0.273 | draft-eligible @tau.95 correct/wrong 20 1 | rare->core wrong among eligible 0
+ACM htg           err rate at matched coverage 20/40/60%: 0.146 0.240 0.264 AURC 0.239 | draft-eligible @tau.95 correct/wrong 28 3 | rare->core wrong among eligible 1
+ACM windows ent   err rate at matched coverage 20/40/60%: 0.104 0.177 0.257 AURC 0.218 | draft-eligible @tau.95 correct/wrong 42 4 | rare->core wrong among eligible 3
+ACM windows mean  err rate at matched coverage 20/40/60%: 0.312 0.292 0.333 AURC 0.314 | draft-eligible @tau.95 correct/wrong 2 0 | rare->core wrong among eligible 0
+ACM locked+LR     err rate at matched coverage 20/40/60%: 0.062 0.146 0.194 AURC 0.167 | draft-eligible @tau.95 correct/wrong 7 1 | rare->core wrong among eligible 1
+  rare windows ent vs raw_head 5 2 p=0.453 n 48
+  rare locked+LR vs raw_head 5 6 p=1 n 48
+  rare windows ent vs tail_64 3 3 p=1 n 48
+  rare locked+LR vs tail_64 5 9 p=0.424 n 48
+  rare windows ent vs htg 2 2 p=1 n 48
+  rare locked+LR vs htg 5 9 p=0.424 n 48
+  rare locked+LR vs windows ent 3 7 p=0.344 n 48
+UNSEEN raw_head      err rate at matched coverage 20/40/60%: 0.306 0.411 0.518 AURC 0.465 | draft-eligible @tau.95 correct/wrong 11 5 | rare->core wrong among eligible 0
+UNSEEN tail_64       err rate at matched coverage 20/40/60%: 0.278 0.452 0.555 AURC 0.481 | draft-eligible @tau.95 correct/wrong 11 5 | rare->core wrong among eligible 0
+UNSEEN htg           err rate at matched coverage 20/40/60%: 0.306 0.438 0.509 AURC 0.467 | draft-eligible @tau.95 correct/wrong 11 5 | rare->core wrong among eligible 0
+UNSEEN windows ent   err rate at matched coverage 20/40/60%: 0.167 0.178 0.164 AURC 0.190 | draft-eligible @tau.95 correct/wrong 35 11 | rare->core wrong among eligible 0
+UNSEEN windows mean  err rate at matched coverage 20/40/60%: 0.278 0.315 0.245 AURC 0.269 | draft-eligible @tau.95 correct/wrong 11 5 | rare->core wrong among eligible 0
+UNSEEN locked+LR     err rate at matched coverage 20/40/60%: 0.083 0.096 0.127 AURC 0.141 | draft-eligible @tau.95 correct/wrong 4 0 | rare->core wrong among eligible 0
+  rare windows ent vs raw_head 21 2 p=6.6e-05 n 65
+  rare locked+LR vs raw_head 24 3 p=4.92e-05 n 65
+  rare windows ent vs tail_64 23 0 p=2.38e-07 n 65
+  rare locked+LR vs tail_64 26 1 p=4.17e-07 n 65
+  rare windows ent vs htg 20 2 p=0.000121 n 65
+  rare locked+LR vs htg 23 3 p=8.8e-05 n 65
+  rare locked+LR vs windows ent 6 4 p=0.754 n 65
+  long per-placement consistency raw_head 0.139
+  long per-placement consistency tail_64 0.102
+  long per-placement consistency htg 0.157
+  long per-placement consistency windows ent 0.778
+  long per-placement consistency windows mean 0.75
+  long per-placement consistency locked+LR 0.778
+multi 40 windows>1: 15 {'raw_head': (17, 11), 'tail_64': (17, 11), 'htg': (17, 11), 'windows ent': (17, 8), 'windows mean': (11, 7), 'locked+LR': (12, 2)} (>=.7, pass tau)
+single 40 windows>1: 10 {'raw_head': (32, 24), 'tail_64': (32, 24), 'htg': (32, 24), 'windows ent': (33, 24), 'windows mean': (24, 18), 'locked+LR': (27, 16)} (>=.7, pass tau)
+multi embedded in long {'raw_head': (1, 0), 'tail_64': (2, 1), 'htg': (2, 1), 'windows ent': (15, 6), 'windows mean': (0, 0), 'locked+LR': (11, 1)}
+pair multi-intent (150) {'raw_head': (86, 34), 'tail_64': (86, 34), 'htg': (86, 34), 'windows ent': (83, 26), 'windows mean': (0, 0), 'locked+LR': (71, 15)}
+disagreement guard fires pairs 103 / 150 eligible after guard 20
+disagreement guard fires ACM 60 / 240 eligible after guard 51 acc guarded 0.5666666666666667 unguarded 0.65 hc70 wrong left 20 correct>=.7 left 81
+disagreement guard fires UNSEEN 9 / 184 eligible after guard 55 acc guarded 1.0 unguarded 0.6628571428571428 hc70 wrong left 21 correct>=.7 left 87
+OOS pass tau {'raw_head': 5, 'tail_64': 5, 'htg': 5, 'windows ent': 5, 'windows mean': 5, 'locked+LR': 1}
+pure small talk long (no request; 10 ctx) >=.7 {'raw_head': 0, 'tail_64': 0, 'htg': 0, 'windows ent': 0, 'windows mean': 0, 'locked+LR': 1}

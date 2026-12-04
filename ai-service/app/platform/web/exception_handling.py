@@ -161,6 +161,8 @@ class _ProblemHandler:
     def _record(self, error: AiServiceError) -> None:
         # One log line per refusal or failure (ERR-05). An invalid request or an unknown path
         # is the caller's error and is logged by backend, which receives the 4xx.
+        if error.is_recorded_where_raised:
+            return
         match error.code:
             case ErrorCode.INTERNAL_ERROR:
                 cause = error if error.__cause__ is None else error.__cause__

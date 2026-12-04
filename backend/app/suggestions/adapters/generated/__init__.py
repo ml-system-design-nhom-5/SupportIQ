@@ -172,6 +172,8 @@ class AiReasonCode(StrEnum):
     grounding_failed = "grounding_failed"
     judge_rejected = "judge_rejected"
     judge_flagged = "judge_flagged"
+    judge_pending = "judge_pending"
+    judge_unavailable = "judge_unavailable"
     llm_unavailable = "llm_unavailable"
     llm_invalid_output = "llm_invalid_output"
     budget_exceeded = "budget_exceeded"
@@ -637,10 +639,56 @@ class Status(StrEnum):
     draft_ready = "draft_ready"
 
 
+class JudgmentStatus(StrEnum):
+    completed = "completed"
+    pending = "pending"
+
+
 class Status1(StrEnum):
     abstained = "abstained"
     escalation_recommended = "escalation_recommended"
     llm_unavailable = "llm_unavailable"
+
+
+class SegmentId(RootModel[AiItemId]):
+    root: Annotated[
+        AiItemId,
+        Field(
+            description="The identifier of the segment, unique among the segments of the draft. Data class: Internal."
+        ),
+    ]
+
+
+class ParagraphIndex(RootModel[int]):
+    root: Annotated[
+        int,
+        Field(
+            description="The paragraph that the segment belongs to. It is 0 in the first segment and never decreases from one segment to the next; segments with the same index form one paragraph. Data class: Internal.",
+            ge=0,
+            le=49,
+        ),
+    ]
+
+
+class Text(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="The text of the segment, from 1 to 2 000 characters, without citation markers. It may contain only the placeholders that appear in the prompt: the pseudonyms of the request's `message` and the masks that `ai-service` applied (ADR-0010, AI output). It is shown as plain text (SEC-22). Data class: Confidential.",
+            max_length=2000,
+            min_length=1,
+        ),
+    ]
+
+
+class CitationIds(RootModel[list[AiItemId]]):
+    root: Annotated[
+        list[AiItemId],
+        Field(
+            description="The citations that support the segment, each the `citation_id` of a citation in the same draft, without repeats. Every segment that states a fact or a policy has at least one (TEST-26); the list is empty only for a segment that states neither, such as a greeting. Data class: Internal.",
+            max_length=10,
+        ),
+    ]
 
 
 class MaskCountByType(BaseModel):
@@ -1294,11 +1342,35 @@ class AiServiceReasonCode(StrEnum):
     grounding_failed = "grounding_failed"
     judge_rejected = "judge_rejected"
     judge_flagged = "judge_flagged"
+    judge_pending = "judge_pending"
+    judge_unavailable = "judge_unavailable"
     llm_unavailable = "llm_unavailable"
     llm_invalid_output = "llm_invalid_output"
     budget_exceeded = "budget_exceeded"
     ai_service_unavailable = "ai_service_unavailable"
     pseudonymization_failed = "pseudonymization_failed"
+
+
+class JudgedDraftSegment(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    segment_id: Annotated[
+        SegmentId,
+        Field(description="The identifier of the segment, as in the draft. Data class: Internal."),
+    ]
+    paragraph_index: Annotated[
+        ParagraphIndex,
+        Field(description="The paragraph of the segment, as in the draft. Data class: Internal."),
+    ]
+    text: Annotated[
+        Text,
+        Field(description="The text of the segment, as in the draft. Data class: Confidential."),
+    ]
+    citation_ids: Annotated[
+        CitationIds,
+        Field(description="The citations of the segment, as in the draft. Data class: Internal."),
+    ]
 
 
 class AnalysisIntent(RootModel[ModelIntent | StaffIntent]):
@@ -1340,6 +1412,61 @@ class Draft(BaseModel):
             max_length=20,
         ),
     ]
+
+
+class JudgedDraft(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    segments: Annotated[
+        list[JudgedDraftSegment],
+        Field(
+            description="The segments in reading order, at least one and at most 50. Data class: Confidential.",
+            max_length=50,
+            min_length=1,
+        ),
+    ]
+    citations: Annotated[
+        list[Citation],
+        Field(
+            description="The sources that the segments cite, at most 20. Data class: Internal.",
+            max_length=20,
+        ),
+    ]
+
+
+class DraftJudgment(BaseModel):
+    verdict: Annotated[
+        JudgeVerdict,
+        Field(
+            description="The verdict after the critical gates. `pass` adds no warning; `flag` adds `judge_flagged`, `fail` adds `judge_rejected`, and `insufficient` adds `missing_information` (ADR-0043). Data class: Internal."
+        ),
+    ]
+    reason_codes: Annotated[
+        list[AiServiceReasonCode],
+        Field(
+            description="The reason code of the verdict: empty for `pass`, else the one code that the verdict adds. Data class: Internal.",
+            max_length=1,
+        ),
+    ]
+    staff_note: Annotated[
+        str | MISSING,
+        Field(
+            description="AI-written text for staff only, about the issues that the judge found, from 1 to 1 000 characters. It is never sent to a customer and may contain only the placeholders of the message (ADR-0010). Absent for `pass`, and when the judge named no issue. Data class: Confidential.",
+            max_length=1000,
+            min_length=1,
+        ),
+    ] = MISSING
+    evaluation: Annotated[
+        JudgeEvaluation,
+        Field(description="The evaluation of the draft by the judge. Data class: Confidential."),
+    ]
+    llm_usage: Annotated[
+        LlmUsage | MISSING,
+        Field(
+            description="The LLM usage of the judge call. Absent when the provider reported none. Data class: Internal."
+        ),
+    ] = MISSING
 
 
 class Analysis(BaseModel):
@@ -1452,6 +1579,58 @@ class DraftOutcomeFields(BaseModel):
     ] = MISSING
 
 
+class DraftJudgmentRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    release_id: Annotated[
+        str,
+        Field(
+            description="The release that produced the draft, `versions.release_id` of the draft outcome. Another release than the loaded one returns `422 invalid-request`. Data class: Internal.",
+            min_length=1,
+        ),
+    ]
+    message: Annotated[
+        PseudonymizedText,
+        Field(
+            description="The pseudonymized message that `createDraft` received. Data class: Confidential."
+        ),
+    ]
+    order_context: Annotated[
+        OrderContext | MISSING,
+        Field(
+            description="The order context that `createDraft` received. Absent when it received none. Data class: Confidential."
+        ),
+    ] = MISSING
+    as_of: Annotated[
+        str, Field(description="The `as_of` that `createDraft` received. Data class: Internal.")
+    ]
+    intent: Annotated[
+        IntentLabel,
+        Field(
+            description="The intent of the analysis of the draft outcome, `analysis.intent.label`. Retrieval uses it as `createDraft` did. Data class: Internal."
+        ),
+    ]
+    is_authority_required: Annotated[
+        bool,
+        Field(
+            description="Whether the reason codes of the draft outcome hold `requires_authority`. Data class: Internal."
+        ),
+    ]
+    is_clarification: Annotated[
+        bool,
+        Field(
+            description="Whether the reason codes of the draft outcome hold `missing_information`, which marks a draft that asks the customer for missing information. Data class: Internal."
+        ),
+    ]
+    draft: Annotated[
+        JudgedDraft,
+        Field(
+            description="The draft that `createDraft` returned, unchanged. Data class: Confidential."
+        ),
+    ]
+
+
 class DraftReadyOutcome(DraftOutcomeFields):
     status: Annotated[
         Literal["draft_ready"],
@@ -1460,6 +1639,12 @@ class DraftReadyOutcome(DraftOutcomeFields):
         ),
     ]
     draft: Annotated[Draft, Field(description="The draft. Data class: Confidential.")]
+    judgment_status: Annotated[
+        JudgmentStatus | MISSING,
+        Field(
+            description="Whether the runtime judge evaluated the draft in this call. `completed`: it did, as in version 1.1.0. `pending`: the draft passed the placeholder and grounding checks, but the judge could not start or failed technically within the budget, so `evaluation` is absent and `backend` asks for the verdict later with `createDraftJudgment` (ADR-0043). Absent means `completed`. Consumers treat an unknown value as `pending` (CON-22). Data class: Internal."
+        ),
+    ] = MISSING
 
 
 class NoDraftOutcome(DraftOutcomeFields):

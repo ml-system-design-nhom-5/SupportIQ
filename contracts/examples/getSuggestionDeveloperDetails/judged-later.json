@@ -1,0 +1,30 @@
+{
+  "summary": "Developer details of a draft whose deferred judgment passed",
+  "description": "The judge could not finish within the budget of `createDraft`, so the draft was stored with a pending judgment (ADR-0043). The evaluation is the one of the deferred judgment, relayed once its verdict is final; while the judgment is pending, `evaluation` is absent.",
+  "value": {
+    "suggestion_id": "c187679c-cbc0-4761-85e5-7015f6c3b4a2",
+    "trace_id": "56cbd34c422ab90bccf63313d41d1102",
+    "ticket_id": "TCK-1010",
+    "has_defect": false,
+    "evaluation": {
+      "provider": "google",
+      "model": "gemini-2.5-flash",
+      "verdict": "pass",
+      "initial_verdict": "pass",
+      "has_critical_gate_override": false,
+      "scores": {
+        "factual_grounding": 0.95,
+        "intent_alignment": 0.9,
+        "completeness": 0.85,
+        "consistency": 0.95,
+        "policy_compliance": 0.95
+      },
+      "has_critical_policy_violation": false,
+      "can_pass_critical_gates": true,
+      "regeneration_count": 0,
+      "execution_duration_ms": 1120,
+      "evaluated_at": "2026-11-05T08:12:46Z",
+      "final_decision": "draft_ready"
+    }
+  }
+}

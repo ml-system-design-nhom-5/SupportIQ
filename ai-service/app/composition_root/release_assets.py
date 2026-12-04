@@ -162,7 +162,7 @@ class ReleaseServices:
     """What the application serves from one release.
 
     Attributes:
-        pipeline: The pipeline of `createAnalysis` and `createDraft`.
+        pipeline: The pipeline of `createAnalysis`, `createDraft`, and `createDraftJudgment`.
         kb_documents: The KB document versions of `getKbDocumentVersion`.
     """
 
@@ -291,7 +291,7 @@ def build_release_services(
         egress_client,
         GeminiOptions(
             model=settings.gemini_model,
-            api_key=settings.gemini_api_key,
+            api_key=settings.judge_gemini_api_key,
             max_output_tokens=settings.judge_max_output_tokens,
             temperature=0.0,
         ),
@@ -381,6 +381,9 @@ def _release_services(
             judge_min_regen_remaining_seconds=settings.judge_min_regen_remaining_ms
             / MILLISECONDS_PER_SECOND,
             judge_critical_score_min=settings.judge_critical_score_min,
+            is_judge_deferral_enabled=settings.judge_deferral_enabled,
+            judge_deferred_timeout_seconds=settings.judge_deferred_timeout_ms
+            / MILLISECONDS_PER_SECOND,
         ),
         events,
         timing.monotonic,

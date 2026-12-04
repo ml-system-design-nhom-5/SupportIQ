@@ -171,6 +171,7 @@ async def seed_database(worker_database: WorkerDatabase) -> None:
             seed_password_admin=SEED_PASSWORD,
         ),
         RecordingEventRecorder(),
+        FakeClock(),
         seed_file=SEED_PATH,
     )
 

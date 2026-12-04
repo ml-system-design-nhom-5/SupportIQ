@@ -3,6 +3,7 @@
 import json
 import operator
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from functools import reduce
 from pathlib import Path
 from uuid import UUID
@@ -35,7 +36,7 @@ from app.platform.settings import Settings
 from tests.integration.application import build_settings
 from tests.integration.builders import DatabaseBuilder
 from tests.integration.database import BACKEND_TABLE_NAMES, WorkerDatabase, create_owner_engine
-from tests.unit.platform.fakes import RecordingEventRecorder
+from tests.unit.platform.fakes import FakeClock, RecordingEventRecorder
 
 pytestmark = pytest.mark.anyio
 
@@ -108,7 +109,7 @@ async def owner_engine(worker_database: WorkerDatabase) -> AsyncIterator[AsyncEn
 @pytest.fixture
 async def seeded(worker_database: WorkerDatabase) -> Settings:
     settings = seed_settings(worker_database)
-    await seed(settings, RecordingEventRecorder(), seed_file=SEED_PATH)
+    await seed(settings, RecordingEventRecorder(), FakeClock(), seed_file=SEED_PATH)
     return settings
 
 
@@ -184,12 +185,26 @@ def test_seed_file_holds_no_password() -> None:
     assert "password" not in text_of_file
 
 
+async def test_seed_moves_the_times_to_the_day_of_its_clock(
+    builder: DatabaseBuilder, worker_database: WorkerDatabase
+) -> None:
+    clock = FakeClock(datetime(2026, 12, 3, 2, 0, tzinfo=UTC))
+
+    await seed(seed_settings(worker_database), RecordingEventRecorder(), clock, seed_file=SEED_PATH)
+    estimate = await builder.scalar(
+        "SELECT estimated_delivery_at FROM shipments WHERE order_id = :order_id",
+        order_id=SEEDED_ORDER,
+    )
+
+    assert estimate == datetime(2026, 12, 5, 10, 0, tzinfo=UTC)
+
+
 async def test_seed_twice_through_reset_gives_the_same_rows_apart_from_the_hashes(
     owner_engine: AsyncEngine, seeded: Settings
 ) -> None:
     first = await read_every_table(owner_engine)
 
-    await reset(seeded, RecordingEventRecorder(), seed_file=SEED_PATH)
+    await reset(seeded, RecordingEventRecorder(), FakeClock(), seed_file=SEED_PATH)
 
     assert await read_every_table(owner_engine) == first
 
@@ -239,7 +254,7 @@ async def test_reset_returns_changed_accounts_and_tickets_to_the_seed(
     await builder.ticket(await customer_of_the_seed(builder), SEEDED_ORDER)
     events = RecordingEventRecorder()
 
-    await reset(seeded, events, seed_file=SEED_PATH)
+    await reset(seeded, events, FakeClock(), seed_file=SEED_PATH)
 
     assert await read_every_table(owner_engine) == fresh
     assert events.names() == (EventName.SEED_RESET,)
@@ -251,7 +266,7 @@ async def test_reset_restarts_the_ticket_numbers(
     customer_id = await customer_of_the_seed(builder)
     await builder.ticket(customer_id, SEEDED_ORDER)
 
-    await reset(seeded, RecordingEventRecorder(), seed_file=SEED_PATH)
+    await reset(seeded, RecordingEventRecorder(), FakeClock(), seed_file=SEED_PATH)
     ticket_id = await builder.ticket(customer_id, SEEDED_ORDER)
 
     assert ticket_id == "TCK-1001"
@@ -263,7 +278,7 @@ async def test_seed_on_a_seeded_database_fails_and_changes_nothing(
     before = await read_every_table(owner_engine)
 
     with pytest.raises(DatabaseOperationError):
-        await seed(seeded, RecordingEventRecorder(), seed_file=SEED_PATH)
+        await seed(seeded, RecordingEventRecorder(), FakeClock(), seed_file=SEED_PATH)
 
     assert await read_every_table(owner_engine) == before
 
@@ -274,9 +289,9 @@ async def test_seed_if_empty_on_an_empty_database_loads_the_rows_of_seed(
     settings = seed_settings(worker_database)
     events = RecordingEventRecorder()
 
-    await seed_if_empty(settings, events, seed_file=SEED_PATH)
+    await seed_if_empty(settings, events, FakeClock(), seed_file=SEED_PATH)
     loaded = await read_every_table(owner_engine)
-    await reset(settings, RecordingEventRecorder(), seed_file=SEED_PATH)
+    await reset(settings, RecordingEventRecorder(), FakeClock(), seed_file=SEED_PATH)
 
     assert loaded == await read_every_table(owner_engine)
     assert events.names() == (EventName.SEED_LOADED,)
@@ -289,7 +304,7 @@ async def test_seed_if_empty_on_a_seeded_database_changes_nothing_and_logs_seed_
     before = await read_every_table(owner_engine)
     events = RecordingEventRecorder()
 
-    await seed_if_empty(seeded, events, seed_file=SEED_PATH)
+    await seed_if_empty(seeded, events, FakeClock(), seed_file=SEED_PATH)
 
     assert await read_every_table(owner_engine) == before
     assert events.names() == (EventName.SEED_SKIPPED,)
@@ -299,7 +314,7 @@ async def test_seed_names_a_missing_password_setting(worker_database: WorkerData
     settings = build_settings(worker_database, database_url_owner=worker_database.owner_url)
 
     with pytest.raises(SettingRequiredError) as caught:
-        await seed(settings, RecordingEventRecorder(), seed_file=SEED_PATH)
+        await seed(settings, RecordingEventRecorder(), FakeClock(), seed_file=SEED_PATH)
 
     assert caught.value.setting_name == "seed_password_customer"
 
@@ -309,6 +324,7 @@ async def test_seed_refuses_a_missing_file(worker_database: WorkerDatabase) -> N
         await seed(
             seed_settings(worker_database),
             RecordingEventRecorder(),
+            FakeClock(),
             seed_file=BACKEND_ROOT / "seed" / "missing.json",
         )
 

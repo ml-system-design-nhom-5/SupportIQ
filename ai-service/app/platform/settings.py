@@ -67,6 +67,11 @@ class Settings(BaseSettings):
     # The Gemini API key, used for nothing else (SEC-08, SEC-13). Secret (SEC-10): on Modal it
     # is a Modal Secret (ADR-0018, Secrets), and it goes only in the header of an LLM call.
     gemini_api_key: Annotated[SecretStr, Field(min_length=1)]
+    # The Gemini API key of the runtime judge, other than `gemini_api_key`, so that the judge
+    # does not use the rate limit of the drafts. The provider counts its limits per project, so
+    # it belongs to another project. Required, without a fallback: an equal value stops startup.
+    # Secret (SEC-10), used for nothing else (SEC-08, SEC-13).
+    judge_gemini_api_key: Annotated[SecretStr, Field(min_length=1)]
     # The Gemini model that drafts, such as `gemini-3.5-flash-lite`, the model of `main`. The
     # choice of the provider and the model waits for its own ADR (ADR-0021, Python and
     # dependencies, statement 4).
@@ -95,6 +100,15 @@ class Settings(BaseSettings):
     judge_min_regen_remaining_ms: Annotated[int, Field(ge=1, le=_MAX_LLM_BUDGET_MS)] = 4_000
     judge_critical_score_min: Annotated[float, Field(ge=0.0, le=1.0)] = 0.7
     judge_max_output_tokens: Annotated[int, Field(ge=1)] = 256
+    # Whether `createDraft` returns the first draft with a pending judgment, instead of no
+    # draft, when the judge cannot start or fails technically within the budget (ADR-0043).
+    # Off by default, so the judge fails closed as before; turning it off is the rollback.
+    judge_deferral_enabled: bool = False
+    # The timeout of the one judge call of `createDraftJudgment` (ADR-0043). At most the budget
+    # of NFR-07, and at least `judge_attempt_timeout_ms`, so a deferred judge never gets less
+    # time than the judge that it replaces. The default leaves `backend`, which waits 10 000 ms
+    # for the operation, the time of the retrieval that comes first.
+    judge_deferred_timeout_ms: Annotated[int, Field(ge=1, le=_MAX_LLM_BUDGET_MS)] = 8_000
     # The number of top documents of an analysis, after validity and reranking (ADR-0005,
     # statement 2); the value of `main`.
     retrieval_top_k_documents: Annotated[int, Field(ge=1)] = 3
@@ -144,6 +158,12 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def _judge_has_a_key_of_its_own(self) -> Self:
+        if self.judge_gemini_api_key.get_secret_value() == self.gemini_api_key.get_secret_value():
+            raise _JUDGE_KEY_RULE.error()
+        return self
+
+    @model_validator(mode="after")
     def _llm_values_fit_together(self) -> Self:
         if self.llm_attempt_timeout_ms > self.llm_budget_ms:
             raise _ATTEMPT_TIMEOUT_RULE.error()
@@ -151,6 +171,8 @@ class Settings(BaseSettings):
             raise _JUDGE_TIMEOUT_RULE.error()
         if self.judge_min_regen_remaining_ms > self.llm_budget_ms:
             raise _JUDGE_REGEN_RULE.error()
+        if self.judge_deferred_timeout_ms < self.judge_attempt_timeout_ms:
+            raise _JUDGE_DEFERRED_TIMEOUT_RULE.error()
         if self.llm_backoff_max_ms < self.llm_backoff_base_ms:
             raise _BACKOFF_MAXIMUM_RULE.error()
         prices = (
@@ -197,6 +219,16 @@ _JUDGE_REGEN_RULE = _SettingRule(
     "judge_regen_above_budget",
     "Judge minimum regeneration threshold must fit in the budget of the LLM step",
     "judge_min_regen_remaining_ms",
+)
+_JUDGE_DEFERRED_TIMEOUT_RULE = _SettingRule(
+    "judge_deferred_timeout_below_attempt",
+    "The timeout of a deferred judgment must not be shorter than one judge attempt",
+    "judge_deferred_timeout_ms",
+)
+_JUDGE_KEY_RULE = _SettingRule(
+    "judge_key_not_its_own",
+    "The judge must have a Gemini API key of its own, other than gemini_api_key",
+    "judge_gemini_api_key",
 )
 _OTLP_ENDPOINT_RULE = _SettingRule(
     "setting_required", "Required unless telemetry_exporter is none", "otlp_endpoint"

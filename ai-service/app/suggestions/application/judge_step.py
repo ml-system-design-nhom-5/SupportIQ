@@ -5,6 +5,10 @@ with the warning `judge_flagged`, `INSUFFICIENT` asks staff for information, and
 one regeneration when the budget allows it; a second `FAIL` discards the draft with
 `judge_rejected`. A judge call that fails technically discards the draft too, so the judge never
 lets a draft through by failing (fail closed). Every outcome is recorded by one event (LOG-17).
+
+With the deferral of ADR-0043 on, a first draft whose judge cannot start within the budget, or
+fails technically, is returned with a pending judgment instead, and `backend` asks for the
+verdict later. A regenerated draft is never deferred: its first version already failed.
 """
 
 import asyncio
@@ -21,7 +25,6 @@ from app.drafting import (
     JudgeRequest,
     JudgeStatus,
     JudgeVerdict,
-    RegenerationFeedback,
     RequestBudget,
     WrittenDraft,
     apply_critical_gates,
@@ -46,8 +49,12 @@ from app.suggestions.application.trace_builder import (
     TraceContext,
     can_pass_critical_gates,
 )
+from app.suggestions.application.verdicts import (
+    record_judged,
+    regeneration_feedback,
+    staff_note_of,
+)
 from app.suggestions.domain import AnalysisWarning, Draft, DraftOutcome, NoDraft, ReasonCode
-from app.suggestions.domain.masking import placeholders_in
 from app.suggestions.domain.trace import (
     AttemptOutcome,
     FinalDecision,
@@ -58,15 +65,9 @@ from app.suggestions.domain.trace import (
 )
 
 JUDGE_FLAGGED = ReasonCode("judge_flagged")
-_MAX_STAFF_NOTE_CHARS = 1_000
-_BPS_SCALE = 1_000
-_CRITERIA = (
-    "factual_grounding",
-    "policy_compliance",
-    "intent_alignment",
-    "completeness",
-    "consistency",
-)
+# The reason of `draft.judge_deferred` when less than one judge attempt of the budget is left,
+# so the judge does not start.
+BUDGET_LEFT = "budget_left"
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +77,7 @@ class JudgeSettings:
     attempt_timeout_seconds: float
     min_regen_remaining_seconds: float
     critical_score_min: float
+    is_deferral_enabled: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,6 +144,9 @@ class JudgeStep:
         Returns:
             The outcome; a failure of the judge is an outcome without a draft.
         """
+        can_defer = self.settings.is_deferral_enabled and ctx.state.regen_count == 0
+        if can_defer and not ctx.budget.can_run(self.settings.attempt_timeout_seconds):
+            return self._deferred(ctx, BUDGET_LEFT, BUDGET_EXCEEDED, judge_started=None)
         if ctx.budget.exhausted():
             return self._failed(ctx, BUDGET_EXCEEDED, judge_started=None)
         masked_draft = masked_and_recorded(self.events, self.tracer, ctx.reply.text)
@@ -161,10 +166,19 @@ class JudgeStep:
             gated = await self._evaluate_in_span(ctx, judge_request, timeout)
         except JudgeCallError as error:
             ctx.budget.add_usage(error.usage)
-            return self._failed(ctx, ReasonCode(error.failure.value), judge_started)
+            code = ReasonCode(error.failure.value)
+            if can_defer:
+                return self._deferred(ctx, code, code, judge_started)
+            return self._failed(ctx, code, judge_started)
         raw_verdict, verdict, gates_ms = gated.raw_verdict, gated.verdict, gated.gates_ms
         this_judge_ms = elapsed_ms(self.monotonic, judge_started)
-        self._record_judged(verdict, this_judge_ms, ctx.state.regen_count)
+        record_judged(
+            self.events,
+            EventName.DRAFT_JUDGED,
+            verdict,
+            judge_ms=this_judge_ms,
+            regen_count=ctx.state.regen_count,
+        )
         judge_res = JudgeResult(
             verdict=verdict,
             initial_verdict=raw_verdict.status,
@@ -261,7 +275,11 @@ class JudgeStep:
     async def _regenerated(
         self, ctx: JudgeContext, judge_res: JudgeResult, judge_ms: int, draft_chars: int
     ) -> DraftOutcome:
-        feedback = self._feedback(judge_res.verdict)
+        feedback = regeneration_feedback(
+            judge_res.verdict,
+            self.settings.critical_score_min,
+            lambda text: masked_and_recorded(self.events, self.tracer, text).text,
+        )
         attempt = RegenerationAttempt(
             attempt_number=1, original_draft_char_count=draft_chars, judge_feedback=feedback
         )
@@ -302,7 +320,7 @@ class JudgeStep:
                 pipeline_trace=self._trace(ctx, judge_res, timings, "draft_ready", ()),
             )
             return self.outcomes.ready(ctx.drafting, ctx.draft, ctx.budget.usage, meta)
-        note = _staff_note(verdict, ctx.draft_request.message)
+        note = staff_note_of(verdict, ctx.draft_request.message)
         if note is None:
             return self._invalid_note(ctx, judge_res, evaluation, timings)
         meta = DraftMeta(
@@ -319,7 +337,7 @@ class JudgeStep:
         evaluation: JudgeEvaluation,
         timings: StageTimings,
     ) -> DraftOutcome:
-        note = _staff_note(judge_res.verdict, ctx.drafting.masked.text)
+        note = staff_note_of(judge_res.verdict, ctx.drafting.masked.text)
         if note is None:
             return self._invalid_note(ctx, judge_res, evaluation, timings)
         warnings = ctx.drafting.analysis.warnings
@@ -387,6 +405,41 @@ class JudgeStep:
             extra={"judge_ms": this_judge_ms, "regen_count": ctx.state.regen_count},
         )
 
+    def _deferred(
+        self,
+        ctx: JudgeContext,
+        reason: str,
+        code: ReasonCode,
+        judge_started: float | None,
+    ) -> DraftOutcome:
+        # The judge failure is handled here, by the deferral, so `draft.judge_deferred` is its one
+        # event (LOG-17) and `draft.judge_failed` is never recorded. The outcome is a draft, so
+        # `draft.generated` records it, as for every draft that staff see.
+        this_judge_ms = 0 if judge_started is None else elapsed_ms(self.monotonic, judge_started)
+        self.events.record(EventName.DRAFT_JUDGE_DEFERRED, reason=reason, judge_ms=this_judge_ms)
+        timings = self._timings(ctx, ctx.state.prior_judge_ms + this_judge_ms, 0)
+        trace = self.traces.pipeline_trace(
+            TraceContext(
+                analysis=ctx.drafting.analysis,
+                drafting=ctx.drafting,
+                reply=ctx.reply,
+                draft=ctx.draft,
+                judge=ctx.judge,
+                timings=timings,
+                failure_reason_code=code,
+                is_judgment_pending=True,
+            ),
+            "draft_ready",
+            (),
+            elapsed_ms(self.monotonic, ctx.drafting.started),
+        )
+        meta = DraftMeta(
+            is_clarification=ctx.reply.is_clarification,
+            pipeline_trace=trace,
+            is_judgment_pending=True,
+        )
+        return self.outcomes.ready(ctx.drafting, ctx.draft, ctx.budget.usage, meta)
+
     def _timings(self, ctx: JudgeContext, judge_ms: int, gates_ms: int) -> StageTimings:
         started = ctx.state.regen_started
         return dataclasses.replace(
@@ -429,58 +482,3 @@ class JudgeStep:
         decision: FinalDecision,
     ) -> JudgeEvaluation:
         return self.traces.judge_evaluation(judge_res, judge_ms, ctx.judge, decision)
-
-    def _feedback(self, verdict: JudgeVerdict) -> RegenerationFeedback:
-        threshold = self.settings.critical_score_min
-        scores = verdict.scores
-        below = {
-            "factual_grounding": scores.factual_grounding < threshold,
-            "policy_compliance": (
-                scores.policy_compliance < threshold or verdict.critical_policy_violation
-            ),
-            "intent_alignment": scores.intent_alignment < threshold,
-            "completeness": scores.completeness < threshold,
-            "consistency": scores.consistency < threshold,
-        }
-        return RegenerationFeedback(
-            failed_criteria=tuple(name for name in _CRITERIA if below[name]),
-            issues=tuple(
-                masked_and_recorded(self.events, self.tracer, item).text for item in verdict.issues
-            ),
-            unsupported_claims=tuple(
-                masked_and_recorded(self.events, self.tracer, item).text
-                for item in verdict.unsupported_claims
-            ),
-        )
-
-    def _record_judged(self, verdict: JudgeVerdict, judge_ms: int, regen_count: int) -> None:
-        scores = verdict.scores
-        self.events.record(
-            EventName.DRAFT_JUDGED,
-            judge_status=verdict.status.value,
-            judge_ms=judge_ms,
-            regen_count=regen_count,
-            factual_grounding_bps=round(scores.factual_grounding * _BPS_SCALE),
-            intent_alignment_bps=round(scores.intent_alignment * _BPS_SCALE),
-            completeness_bps=round(scores.completeness * _BPS_SCALE),
-            consistency_bps=round(scores.consistency * _BPS_SCALE),
-            policy_compliance_bps=round(scores.policy_compliance * _BPS_SCALE),
-        )
-
-
-def _staff_note(verdict: JudgeVerdict, prompt_message: str) -> str | None:
-    # The note names at most two issues; one with a placeholder that the message does not hold
-    # makes the note invalid (ADR-0010).
-    if verdict.status is JudgeStatus.INSUFFICIENT:
-        base = (
-            "Insufficient evidence in retrieved KB or order context "
-            "to draft a policy-grounded reply."
-        )
-    else:
-        base = "Judge flagged this draft for staff review before sending."
-    detail = "; ".join(verdict.issues[:2])
-    note = f"{base} Issues: {detail}" if detail else base
-    note = note[:_MAX_STAFF_NOTE_CHARS].strip()
-    if not note or not placeholders_in(note) <= placeholders_in(prompt_message):
-        return None
-    return note

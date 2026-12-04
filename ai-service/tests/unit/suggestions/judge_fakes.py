@@ -99,14 +99,15 @@ class ScriptedJudge:
     def __init__(self, outcomes: list[JudgeVerdict | Exception]) -> None:
         self._outcomes = list(outcomes)
         self.requests: list[JudgeRequest] = []
+        self.timeouts_seconds: list[float] = []
 
     @property
     def model_name(self) -> str:
         return "gemini-fake-judge"
 
     def evaluate(self, request: JudgeRequest, timeout_seconds: float) -> JudgeVerdict:
-        del timeout_seconds
         self.requests.append(request)
+        self.timeouts_seconds.append(timeout_seconds)
         item = self._outcomes.pop(0)
         if isinstance(item, Exception):
             raise item
@@ -155,6 +156,7 @@ def judged_pipeline(
     clock: SteppingClock | None = None,
     events: RecordingEventRecorder | None = None,
     tracer: RecordingStepTracer | None = None,
+    is_judge_deferral_enabled: bool = False,
 ) -> ReleasePipeline:
     return ReleasePipeline(
         PipelinePorts(
@@ -173,6 +175,7 @@ def judged_pipeline(
             token_budget_tokens=1_500,
             uncited_segment_max_chars=120,
             prices=PRICES,
+            is_judge_deferral_enabled=is_judge_deferral_enabled,
         ),
         events or RecordingEventRecorder(),
         clock or SteppingClock(),

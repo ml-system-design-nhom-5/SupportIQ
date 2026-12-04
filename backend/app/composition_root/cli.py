@@ -261,9 +261,9 @@ def _run_database_command(
         case OneOffCommand.MIGRATE:
             asyncio.run(migrate(settings, events))
         case OneOffCommand.SEED if arguments.should_skip_seeded_database:
-            asyncio.run(seed_if_empty(settings, events))
+            asyncio.run(seed_if_empty(settings, events, SystemClock()))
         case OneOffCommand.SEED:
-            asyncio.run(seed(settings, events))
+            asyncio.run(seed(settings, events, SystemClock()))
         case OneOffCommand.RESET:
             _reset_after_confirmation(arguments, settings, events)
         case _:
@@ -281,7 +281,7 @@ def _reset_after_confirmation(
     arguments: OneOffArguments, settings: Settings, events: EventRecorder
 ) -> None:
     if arguments.is_confirmed or _ask_to_confirm_reset():
-        asyncio.run(reset(settings, events))
+        asyncio.run(reset(settings, events, SystemClock()))
     else:
         events.record(EventName.SEED_RESET_CANCELLED)
 

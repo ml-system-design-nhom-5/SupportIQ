@@ -1,10 +1,10 @@
 /**
- * Follow the progress of the current suggestion while a part is `pending` (ADR-0022, statements
- * 6 and 7; console UI design, Flow). The workspace listens to the stream of the ticket and loads
- * again with `getConsoleTicket` after each event, which restores the pseudonyms and checks the
- * role. When the stream cannot start, ends for good, or sends no first event, the workspace loads
- * once, then every 30 s, and opens a new stream after a load that succeeds. A load after an event
- * that fails starts the same poll.
+ * Follow the progress of the current suggestion while a part, or the deferred judgment of its
+ * draft, is `pending` (ADR-0022, statements 6 and 7; ADR-0043; console UI design, Flow). The
+ * workspace listens to the stream of the ticket and loads again with `getConsoleTicket` after each
+ * event, which restores the pseudonyms and checks the role. When the stream cannot start, ends
+ * for good, or sends no first event, the workspace loads once, then every 30 s, and opens a new
+ * stream after a load that succeeds. A load after an event that fails starts the same poll.
  */
 import type { QueryObserverResult } from "@tanstack/react-query";
 import { use, useEffect, useState } from "react";
@@ -23,6 +23,7 @@ import {
 } from "@/features/console/model/polling";
 import {
   canFollowProgress,
+  isProgressDone,
   parseSuggestionProgress,
 } from "@/features/console/model/suggestion-progress";
 import type { TicketWorkspace } from "@/features/console/model/workspace";
@@ -81,7 +82,7 @@ export function useSuggestionProgress(ticketId: string, workspaceQuery: Progress
 }
 
 /**
- * Listen to a stream until it fails or no part is `pending` any more.
+ * Listen to a stream until it fails or no part and no judgment is `pending` any more.
  *
  * @param source - The stream that the browser opened.
  * @param reload - Loads the workspace again.
@@ -108,7 +109,7 @@ function followStream(
     reloadAfterEvent(reload, onFailure);
     const progress =
       typeof event.data === "string" ? parseSuggestionProgress(event.data) : undefined;
-    if (progress?.hasPendingPart === false) {
+    if (progress !== undefined && isProgressDone(progress)) {
       source.close();
     }
   });

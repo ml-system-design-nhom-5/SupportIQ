@@ -1,12 +1,14 @@
 /**
  * The reply area of a closed ticket (console UI design, Closed state; state-closed.png): the sent
  * reply, read-only, with who sent it and when, above the action bar whose actions are disabled with
- * the reason. Text is rendered as text (SEC-22).
+ * the reason. A reply sent before the verdict of the AI judge says so, and says when it needs
+ * review (ADR-0043). Text is rendered as text (SEC-22).
  */
 import { CircleCheck } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Panel, PanelHeader, PanelSection, RelativeTime, Text } from "@/design-system";
+import { SentDraftJudgmentTags } from "@/features/console/components/sent-draft-judgment-tags";
 import type { SentReply } from "@/features/console/model/workspace";
 
 /** The ID of the heading, which takes the focus once staff sent the reply (UI-30). */
@@ -40,6 +42,9 @@ export function SentReplyPanel({ reply, children }: SentReplyPanelProps) {
         }
       />
       <PanelSection>
+        {reply.draftJudgment === undefined ? null : (
+          <SentDraftJudgmentTags judgment={reply.draftJudgment} action="sent" />
+        )}
         <Text overflow="preserve">{reply.body}</Text>
       </PanelSection>
       {children}

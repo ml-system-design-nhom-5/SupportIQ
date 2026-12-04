@@ -18,6 +18,7 @@ from app.generated import (
     ConsoleModelIntent,
     ConsoleRouting,
     ConsoleStaffIntent,
+    DraftJudgmentView,
     DraftPart,
     KbDocumentId,
     KbDocumentVersionTag,
@@ -33,6 +34,7 @@ from app.generated import (
 from app.generated import AiReasonCode as ContractAiReasonCode
 from app.generated import ConfidenceBand as ContractConfidenceBand
 from app.generated import DocumentValidity as ContractDocumentValidity
+from app.generated import DraftJudgmentStatus as ContractDraftJudgmentStatus
 from app.generated import IntentLabel as ContractIntentLabel
 from app.generated import RankedDocument as ContractRankedDocument
 from app.generated import RoutingRecommendation as ContractRoutingRecommendation
@@ -47,6 +49,7 @@ from app.suggestions import (
     AnalysisIntent,
     AnalysisState,
     CancelledPart,
+    DraftJudgment,
     DraftReady,
     DraftState,
     ModelIntent,
@@ -240,6 +243,30 @@ def _to_ready_draft(
         staff_note=MISSING if restored.staff_note is None else restored.staff_note,
         versions=views.to_asset_versions_view(draft.details.versions),
         step_latencies=_to_latencies(draft.details.step_latencies),
+        judgment=(
+            MISSING
+            if restored.suggestion.judgment is None
+            else _to_judgment(restored.suggestion.judgment, restored.judgment_staff_note)
+        ),
+    )
+
+
+def _to_judgment(judgment: DraftJudgment, staff_note: str | None) -> DraftJudgmentView:
+    # The status that consumers see, its warning, and the restored note of the verdict
+    # (ADR-0043); `cancelled` reads as `unavailable` (`DraftJudgment.shown_status`).
+    warning = judgment.warning
+    return DraftJudgmentView(
+        status=ContractDraftJudgmentStatus(judgment.shown_status.value),
+        warning=(
+            MISSING
+            if warning is None
+            else ContractWarning(
+                warning_id=AiItemId(warning.warning_id),
+                reason_code=ContractAiReasonCode(warning.reason_code.value),
+            )
+        ),
+        staff_note=MISSING if staff_note is None else staff_note,
+        completed_at=format_optional_timestamp(judgment.completed_at),
     )
 
 
