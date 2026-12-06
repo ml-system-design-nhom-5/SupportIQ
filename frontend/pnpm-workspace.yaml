@@ -5,12 +5,13 @@
 allowBuilds:
   esbuild: false
 
-# WF-31: ESLint 9.39.5 pulls cross-spawn 7.0.6 (GHSA-ghv9-86vm-4v8m, critical). 7.1.0 is the
-# patched minor release within ESLint's ^7.0.0 range.
+# WF-31: ESLint 9.39.5 pulls cross-spawn 7.0.6 (GHSA-ghv9-86vm-4v8m, critical), and 7.1.0
+# still has GHSA-w3gc-668g-rf8f (high). 7.1.2 is the patched release within ESLint's ^7.0.0
+# range.
 # WF-31: @vitest/browser pulls ws 8.22.1 (GHSA-37g9-w4hg-h9qr, high, a memory exhaustion).
 # 8.23.0 is the patched minor release within its ^8 range.
 overrides:
-  eslint>cross-spawn: 7.1.0
+  eslint>cross-spawn: 7.1.2
   ws@>=8.0.0 <8.23.0: 8.23.0
 
 # WF-31: picomatch 4.0.7 (GHSA-fc5q-39xc-vjpf, high, a ReDoS) comes through Vite, Vitest,
