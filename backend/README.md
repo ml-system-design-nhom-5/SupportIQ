@@ -165,6 +165,7 @@ uv run datamodel-codegen --profile ai-service
 - Every table of the backend is listed in [`migrations/tables.py`](app/migrations/tables.py), which `reset` empties.
 - Migration `r0003` adds the tables of the ticket workflow ([design, Tables](../docs/design/backend-ticket-workflow.md#tables)). Triggers keep a final suggestion part and a stored request unchanged, and let `tickets.status` change only along the state machine. `supportiq_app` may only select and insert pseudonym maps, replies, proposals, escalations, and staff decisions.
 - Migration `r0004` adds `reply_ratings` and the audit event type `reply.rated` ([reply ratings design](../docs/design/reply-ratings.md#data-and-contracts), ADR-0041). `supportiq_app` may only select and insert ratings, so a rating never changes.
+- Migration `r0005` adds `draft_judgments` for the deferred runtime judge, and `r0006` drops it again with its trigger function. The judge was reverted after `r0005` had reached the deployed database, so both stay in the chain (PY-40) and the schema at head has no `draft_judgments`.
 
 ### TLS to the database
 
