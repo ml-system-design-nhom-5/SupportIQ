@@ -24,6 +24,10 @@ description: >-
   regeneration, although the draft passed the grounding check (ESC-05).
   `judge_flagged`: the runtime LLM-as-a-Judge evaluator flagged minor issues or uncertainty for
   staff attention; a warning only, emitted in `Analysis.warnings`.
+  `judge_pending`: set only by `backend`; the AI judge has not checked the draft yet, because its
+  judgment was deferred (ADR-0045). A warning only.
+  `judge_unavailable`: set only by `backend`; the deferred judgment of the draft ended without a
+  verdict, so the draft stays unchecked (ADR-0045). A warning only.
   `llm_unavailable`: the LLM timed out, failed, or was rate-limited, a call to a host that is not
   on the egress allow-list was refused, or the circuit breaker of the LLM calls is open (ESC-05).
   `llm_invalid_output`: the LLM output failed schema validation, or it contained a placeholder
@@ -33,7 +37,7 @@ description: >-
   returned `4xx` or `5xx`, returned an invalid response, or the job ran out of attempts (ESC-05).
   `pseudonymization_failed`: set only by `backend`; pseudonymization failed or produced text
   longer than `PseudonymizedText` allows, and `ai-service` was not called (ESC-05).
-  `ai-service` never returns the last two codes. Consumers show an unknown value as an
+  `ai-service` never returns `judge_pending`, `judge_unavailable`, or the last two codes. Consumers show an unknown value as an
   unspecified reason (CON-22). Data class: Internal.
 type: string
 enum:
@@ -50,6 +54,8 @@ enum:
   - grounding_failed
   - judge_rejected
   - judge_flagged
+  - judge_pending
+  - judge_unavailable
   - llm_unavailable
   - llm_invalid_output
   - budget_exceeded

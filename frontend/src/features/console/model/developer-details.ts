@@ -2,8 +2,8 @@
  * The developer details of a suggestion (console UI design, Workspace regions; UI-35): the trace
  * ID, and for each part its raw status and reason codes, the release and asset versions, and the
  * time that `ai-service` spent. Values stay as `backend` sent them, also a status or a code that
- * this version does not know, because developers compare them with the logs. All of it is
- * Internal data.
+ * this version does not know, because developers compare them with the logs. A ready draft whose
+ * judgment was deferred (ADR-0045) adds the status of that judgment. All of it is Internal data.
  */
 import { formatMilliseconds } from "@/design-system";
 import { optionalField } from "@/features/backend-requests";
@@ -84,6 +84,8 @@ export type DeveloperDetails = {
   /** The reason codes of the warnings of a ready analysis, as sent; empty otherwise. */
   readonly analysisWarningCodes: readonly string[];
   readonly draft: PartDetails;
+  /** The status of the deferred judgment of a ready draft, as sent; absent without one. */
+  readonly judgmentStatus?: string;
 };
 
 /** One line of the developer details: a term and its value as text. */
@@ -110,7 +112,18 @@ export function toDeveloperDetails(suggestion: SuggestionContract): DeveloperDet
     analysisWarningCodes:
       "warnings" in analysis ? analysis.warnings.map((warning) => warning.reason_code) : [],
     draft: toPartDetails(draft, draft.draft_status),
+    ...optionalField("judgmentStatus", "judgment" in draft ? draft.judgment.status : undefined),
   };
+}
+
+/**
+ * Build the line of the deferred judgment of a ready draft (ADR-0045).
+ *
+ * @param judgmentStatus - The status of the judgment as sent; absent without one.
+ * @returns The line "Judgment", or no line when the draft has no deferred judgment.
+ */
+export function buildJudgmentLines(judgmentStatus: string | undefined): readonly DetailLine[] {
+  return judgmentStatus === undefined ? [] : [buildTextLine("Judgment", judgmentStatus)];
 }
 
 /**

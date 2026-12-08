@@ -27,6 +27,7 @@ readonly RELEASE_ID=release-2026-11-18-02
 # 384 MiB exactly, so the plan says "about 384 MiB".
 readonly ARCHIVE_SIZE_BYTES=402653184
 readonly KEY_PROMPT="Gemini API key (hidden"
+readonly JUDGE_KEY_PROMPT="Gemini API key of the judge (hidden"
 readonly QUESTION="Proceed? [y/N]"
 readonly IMAGE_INPUT_FILES="backend/Dockerfile backend/pyproject.toml backend/uv.lock \
 ai-service/Dockerfile ai-service/pyproject.toml ai-service/uv.lock \
@@ -110,9 +111,10 @@ case "$*" in
     ;;
   *" up "*)
     # What Compose would interpolate from the environment of this call.
-    printf 'environment of up: SEED_PASSWORD_CUSTOMER=%s COMPOSE_PROJECT_NAME=%s LOCAL_GRAFANA_ADMIN_PASSWORD=%s GEMINI_MODEL=%s GEMINI_API_KEY=%s LOCAL_RELEASE_FOLDER=%s COMPOSE_PROFILES=%s\n' \
+    printf 'environment of up: SEED_PASSWORD_CUSTOMER=%s COMPOSE_PROJECT_NAME=%s LOCAL_GRAFANA_ADMIN_PASSWORD=%s GEMINI_MODEL=%s GEMINI_API_KEY=%s JUDGE_GEMINI_API_KEY=%s LOCAL_RELEASE_FOLDER=%s COMPOSE_PROFILES=%s\n' \
       "${SEED_PASSWORD_CUSTOMER-unset}" "${COMPOSE_PROJECT_NAME-unset}" \
       "${LOCAL_GRAFANA_ADMIN_PASSWORD-unset}" "${GEMINI_MODEL-unset}" "${GEMINI_API_KEY+set}" \
+      "${JUDGE_GEMINI_API_KEY+set}" \
       "${LOCAL_RELEASE_FOLDER-unset}" "${COMPOSE_PROFILES-unset}" >> "$STUB_DOCKER_LOG"
     # The names that compose.yaml takes from this environment without a value.
     printf 'telemetry of up: TELEMETRY_EXPORTER=%s OTLP_ENDPOINT=%s\n' \
@@ -462,10 +464,17 @@ given_ai_without_a_key() {
   given_the_price_file
 }
 
+# Both keys, of the drafts and of the judge, in the environment.
 given_ai_with_a_key_in_the_environment() {
   given_ai_without_a_key
   GEMINI_API_KEY=$(new_test_key valid)
   export GEMINI_API_KEY
+  given_a_judge_key_in_the_environment
+}
+
+given_a_judge_key_in_the_environment() {
+  JUDGE_GEMINI_API_KEY=$(new_test_key valid)
+  export JUDGE_GEMINI_API_KEY
 }
 
 given_the_release_in_the_cache() {
@@ -473,7 +482,18 @@ given_the_release_in_the_cache() {
   echo '{}' > "$(cache_dir)/$RELEASE_ID/release-manifest.json"
 }
 
+# A gemini.env with the key of the drafts and the key of the judge, a new one when none is given.
 given_a_saved_key() {
+  local judge_key=${2:-}
+  if [ -z "$judge_key" ]; then judge_key=$(new_test_key valid); fi
+  mkdir -p "$root/.local-run"
+  printf "GEMINI_API_KEY='%s'\nJUDGE_GEMINI_API_KEY='%s'\n" "$1" "$judge_key" \
+    > "$root/.local-run/gemini.env"
+  chmod 600 "$root/.local-run/gemini.env"
+}
+
+# A gemini.env of before the key of the judge, with the key of the drafts only.
+given_a_saved_key_without_the_judge_key() {
   mkdir -p "$root/.local-run"
   printf "GEMINI_API_KEY='%s'\n" "$1" > "$root/.local-run/gemini.env"
   chmod 600 "$root/.local-run/gemini.env"
@@ -805,6 +825,7 @@ test_the_pinned_release_named_by_its_id_keeps_its_size_in_the_plan() {
 
 test_a_missing_pinned_file_stops_a_start_with_ai() {
   given_the_price_file
+  given_a_judge_key_in_the_environment
   GEMINI_API_KEY=$(new_test_key valid) run_script start --yes
   expect_status 1
   expect_output "eval/releases/pinned-release.txt is missing, so no default release is known"
@@ -1016,6 +1037,7 @@ test_a_hidden_staging_entry_is_no_cached_release() {
 test_a_release_folder_is_used_without_the_cache() {
   given_the_price_file
   given_a_release_folder
+  given_a_judge_key_in_the_environment
   GEMINI_API_KEY=$(new_test_key valid) run_script start --release-folder "$root/release" --yes
   expect_status 0
   expect_output "run ai-service with the release folder $root/release, read-only"
@@ -1027,6 +1049,7 @@ test_a_release_folder_is_used_without_the_cache() {
 test_a_release_folder_without_a_manifest_stops() {
   given_the_price_file
   mkdir "$root/release"
+  given_a_judge_key_in_the_environment
   GEMINI_API_KEY=$(new_test_key valid) run_script start --release-folder "$root/release" --yes
   expect_status 1
   expect_output "holds no readable release-manifest.json"
@@ -1049,6 +1072,7 @@ test_a_cached_release_that_ai_service_refuses_names_its_folder() {
 test_a_release_folder_that_ai_service_refuses_is_named() {
   given_the_price_file
   given_a_release_folder
+  given_a_judge_key_in_the_environment
   GEMINI_API_KEY=$(new_test_key valid) STUB_UP_STATUS=1 STUB_AI_SERVICE_RELEASE_INVALID=1 \
     run_script start --release-folder "$root/release" --yes
   expect_status 1
@@ -1179,34 +1203,46 @@ test_a_placeholder_key_counts_as_no_key() {
   run_script start --yes
   expect_status 1
   expect_output "ai-service needs a Gemini API key, and none is set or saved"
+  rm "$root/.local-run/gemini.env"
+  for value in "" replace-with-a-judge-gemini-api-key YOUR_JUDGE_GEMINI_API_KEY; do
+    GEMINI_API_KEY=$(new_test_key valid) JUDGE_GEMINI_API_KEY=$value run_script start --yes
+    expect_status 1
+    expect_output "the judge of ai-service needs a Gemini API key of its own, and none is set or saved"
+  done
 }
 
 test_the_key_prompt_saves_the_key_only_after_y() {
-  local key
+  local key judge_key
   given_ai_without_a_key
   key=$(new_test_key valid)
-  run_script_on_a_terminal "$KEY_PROMPT" "$key" "$QUESTION" y -- start
+  judge_key=$(new_test_key valid)
+  run_script_on_a_terminal "$KEY_PROMPT" "$key" "$JUDGE_KEY_PROMPT" "$judge_key" "$QUESTION" y -- start
   expect_status 0
   expect_output "Create a free one at https://aistudio.google.com/apikey"
   expect_output "Google may use and read the requests: enter only the simulated demo data, never real data"
-  expect_output "save the Gemini key that you entered in .local-run/gemini.env, mode 0600"
-  [ "$(cat "$root/.local-run/gemini.env")" = "GEMINI_API_KEY='$key'" ] || fail_test "gemini.env lacks the key"
+  expect_output "Google counts the rate limits per project, so create it in another project"
+  expect_output "save the Gemini keys that you entered in .local-run/gemini.env, mode 0600"
+  [ "$(cat "$root/.local-run/gemini.env")" = "GEMINI_API_KEY='$key'
+JUDGE_GEMINI_API_KEY='$judge_key'" ] || fail_test "gemini.env lacks the keys"
   [ "$(file_mode "$root/.local-run/gemini.env")" = 600 ] || fail_test "gemini.env is not 0600"
   expect_logged "--env-file $root/.local-run/gemini.env"
   expect_no_output "Warning:"
   expect_no_part_of_the_key "$key"
+  expect_no_part_of_the_key "$judge_key"
 }
 
 test_the_answer_n_after_the_key_prompt_saves_nothing() {
-  local key
+  local key judge_key
   given_ai_without_a_key
   key=$(new_test_key valid)
-  run_script_on_a_terminal "$KEY_PROMPT" "$key" "$QUESTION" n -- start
+  judge_key=$(new_test_key valid)
+  run_script_on_a_terminal "$KEY_PROMPT" "$key" "$JUDGE_KEY_PROMPT" "$judge_key" "$QUESTION" n -- start
   expect_status 1
   expect_output "nothing changed"
   expect_no_state
   expect_not_logged " build "
   expect_no_part_of_the_key "$key"
+  expect_no_part_of_the_key "$judge_key"
 }
 
 test_an_empty_answer_to_the_key_prompt_runs_without_ai_and_saves_nothing() {
@@ -1227,20 +1263,98 @@ test_a_key_of_the_environment_is_used_and_never_written() {
   expect_status 0
   [ ! -e "$root/.local-run/gemini.env" ] || fail_test "gemini.env was written"
   expect_not_logged "gemini.env"
-  expect_logged "GEMINI_API_KEY=set"
+  expect_logged "GEMINI_API_KEY=set JUDGE_GEMINI_API_KEY=set"
   expect_no_output "$KEY_PROMPT"
+  expect_no_output "$JUDGE_KEY_PROMPT"
   expect_no_part_of_the_key "$GEMINI_API_KEY"
+  expect_no_part_of_the_key "$JUDGE_GEMINI_API_KEY"
 }
 
 test_a_saved_key_is_used_without_a_prompt_or_a_terminal() {
-  local key
+  local key judge_key
   given_ai_without_a_key
   key=$(new_test_key valid)
-  given_a_saved_key "$key"
+  judge_key=$(new_test_key valid)
+  given_a_saved_key "$key" "$judge_key"
   run_script start --yes
   expect_status 0
   expect_logged "--env-file $root/.local-run/gemini.env"
   expect_no_output "Gemini API key"
+  expect_no_part_of_the_key "$key"
+  expect_no_part_of_the_key "$judge_key"
+}
+
+test_without_a_judge_key_and_without_a_terminal_stops_with_where_to_get_one() {
+  given_ai_without_a_key
+  GEMINI_API_KEY=$(new_test_key valid) run_script start
+  expect_status 1
+  expect_output "the judge of ai-service needs a Gemini API key of its own, and none is set or saved"
+  expect_output "Create one in another Google Cloud project than the key of the drafts at https://aistudio.google.com/apikey"
+  expect_output "deploy/local/local-run.sh set-key"
+  expect_output "set JUDGE_GEMINI_API_KEY"
+  expect_output "--without-ai"
+  expect_no_state
+  expect_not_logged " build "
+}
+
+test_a_saved_file_without_the_judge_key_asks_only_for_it_and_keeps_the_saved_key() {
+  local key judge_key
+  given_ai_without_a_key
+  key=$(new_test_key valid)
+  judge_key=$(new_test_key valid)
+  given_a_saved_key_without_the_judge_key "$key"
+  run_script_on_a_terminal "$JUDGE_KEY_PROMPT" "$judge_key" "$QUESTION" y -- start
+  expect_status 0
+  expect_no_output "$KEY_PROMPT"
+  expect_output "save the Gemini key that you entered in .local-run/gemini.env, mode 0600"
+  [ "$(cat "$root/.local-run/gemini.env")" = "GEMINI_API_KEY='$key'
+JUDGE_GEMINI_API_KEY='$judge_key'" ] || fail_test "gemini.env lacks the keys"
+  expect_no_part_of_the_key "$key"
+  expect_no_part_of_the_key "$judge_key"
+}
+
+test_a_judge_key_entered_with_a_key_of_the_environment_saves_only_the_judge_key() {
+  local judge_key
+  given_ai_without_a_key
+  judge_key=$(new_test_key valid)
+  GEMINI_API_KEY=$(new_test_key valid)
+  export GEMINI_API_KEY
+  run_script_on_a_terminal "$JUDGE_KEY_PROMPT" "$judge_key" "$QUESTION" y -- start
+  expect_status 0
+  [ "$(cat "$root/.local-run/gemini.env")" = "JUDGE_GEMINI_API_KEY='$judge_key'" ] \
+    || fail_test "gemini.env holds more than the judge key"
+  expect_logged "--env-file $root/.local-run/gemini.env"
+  expect_no_part_of_the_key "$GEMINI_API_KEY"
+  expect_no_part_of_the_key "$judge_key"
+}
+
+test_an_empty_answer_to_the_judge_key_prompt_runs_without_ai_and_saves_nothing() {
+  local key
+  given_ai_without_a_key
+  key=$(new_test_key valid)
+  run_script_on_a_terminal "$KEY_PROMPT" "$key" "$JUDGE_KEY_PROMPT" "" "$QUESTION" y -- start
+  expect_status 0
+  expect_output "This start runs without AI, and nothing is saved."
+  [ ! -e "$root/.local-run/gemini.env" ] || fail_test "gemini.env was written"
+  expect_not_logged "build ai-service"
+  expect_no_part_of_the_key "$key"
+}
+
+test_equal_keys_of_the_drafts_and_of_the_judge_stop_the_start() {
+  local key
+  given_ai_without_a_key
+  key=$(new_test_key valid)
+  GEMINI_API_KEY=$key JUDGE_GEMINI_API_KEY=$key run_script start --yes
+  expect_status 1
+  expect_output "nothing changed: the Gemini key of the judge is the same as the Gemini key of the drafts"
+  expect_no_state
+  expect_not_logged " build "
+  expect_no_part_of_the_key "$key"
+  run_script_on_a_terminal "$KEY_PROMPT" "$key" "$JUDGE_KEY_PROMPT" "$key" "$QUESTION" y -- start
+  expect_status 1
+  expect_output "the Gemini key of the judge is the same as the Gemini key of the drafts"
+  expect_no_output "$QUESTION"
+  expect_no_state
   expect_no_part_of_the_key "$key"
 }
 
@@ -1255,6 +1369,7 @@ test_the_key_of_the_environment_wins_over_the_saved_one() {
 test_a_key_with_a_paste_mistake_warns_once_and_shows_no_part_of_it() {
   local form key
   given_ai_without_a_key
+  given_a_judge_key_in_the_environment
   for form in space quote newline; do
     key=$(new_test_key "$form")
     GEMINI_API_KEY=$key run_script start --yes
@@ -1268,6 +1383,7 @@ test_a_key_with_a_paste_mistake_warns_once_and_shows_no_part_of_it() {
 test_a_key_of_another_form_warns_once_and_goes_on() {
   local key
   given_ai_without_a_key
+  given_a_judge_key_in_the_environment
   key=$(new_test_key other)
   GEMINI_API_KEY=$key run_script start --yes
   expect_status 0
@@ -1295,33 +1411,64 @@ test_set_key_without_a_terminal_stops_and_changes_nothing() {
   cmp -s "$root/.local-run/gemini.env" "$root/gemini.env.before" || fail_test "gemini.env changed"
 }
 
-test_set_key_saves_the_key_at_once_and_creates_the_state_folder() {
-  local key
+test_set_key_saves_the_keys_at_once_and_creates_the_state_folder() {
+  local key judge_key
   key=$(new_test_key valid)
-  run_script_on_a_terminal "$KEY_PROMPT" "$key" -- set-key
+  judge_key=$(new_test_key valid)
+  run_script_on_a_terminal "$KEY_PROMPT" "$key" "$JUDGE_KEY_PROMPT" "$judge_key" -- set-key
   expect_status 0
-  [ "$(cat "$root/.local-run/gemini.env")" = "GEMINI_API_KEY='$key'" ] || fail_test "gemini.env lacks the key"
+  [ "$(cat "$root/.local-run/gemini.env")" = "GEMINI_API_KEY='$key'
+JUDGE_GEMINI_API_KEY='$judge_key'" ] || fail_test "gemini.env lacks the keys"
   [ "$(file_mode "$root/.local-run")" = 700 ] || fail_test ".local-run/ is not 0700"
   [ "$(file_mode "$root/.local-run/gemini.env")" = 600 ] || fail_test "gemini.env is not 0600"
   [ ! -e "$root/.local-run/secrets.env" ] || fail_test "set-key wrote secrets.env"
-  expect_output "A running ai-service keeps its old key until the next start"
+  expect_output "A running ai-service keeps its old keys until the next start"
   expect_no_part_of_the_key "$key"
+  expect_no_part_of_the_key "$judge_key"
   [ ! -s "$root/docker.log" ] || fail_test "set-key ran a docker command"
 }
 
-test_set_key_with_an_empty_answer_keeps_the_saved_key() {
+test_set_key_with_empty_answers_keeps_the_saved_keys() {
   given_a_saved_key "$(new_test_key valid)"
   cp "$root/.local-run/gemini.env" "$root/gemini.env.before"
-  run_script_on_a_terminal "$KEY_PROMPT" "" -- set-key
+  run_script_on_a_terminal "$KEY_PROMPT" "" "$JUDGE_KEY_PROMPT" "" -- set-key
   expect_status 0
   expect_output "Nothing changed."
   cmp -s "$root/.local-run/gemini.env" "$root/gemini.env.before" || fail_test "gemini.env changed"
 }
 
+test_set_key_with_an_empty_answer_for_one_key_keeps_the_saved_one() {
+  local key judge_key
+  key=$(new_test_key valid)
+  judge_key=$(new_test_key valid)
+  given_a_saved_key "$key"
+  run_script_on_a_terminal "$KEY_PROMPT" "" "$JUDGE_KEY_PROMPT" "$judge_key" -- set-key
+  expect_status 0
+  [ "$(cat "$root/.local-run/gemini.env")" = "GEMINI_API_KEY='$key'
+JUDGE_GEMINI_API_KEY='$judge_key'" ] || fail_test "gemini.env lost the saved key or lacks the new one"
+  expect_no_part_of_the_key "$key"
+  expect_no_part_of_the_key "$judge_key"
+}
+
+test_set_key_refuses_a_judge_key_equal_to_the_key_of_the_drafts() {
+  local key
+  key=$(new_test_key valid)
+  run_script_on_a_terminal "$KEY_PROMPT" "$key" "$JUDGE_KEY_PROMPT" "$key" -- set-key
+  expect_status 1
+  expect_output "nothing changed: the Gemini key of the judge is the same as the Gemini key of the drafts"
+  expect_no_state
+  given_a_saved_key "$key"
+  cp "$root/.local-run/gemini.env" "$root/gemini.env.before"
+  run_script_on_a_terminal "$KEY_PROMPT" "" "$JUDGE_KEY_PROMPT" "$key" -- set-key
+  expect_status 1
+  cmp -s "$root/.local-run/gemini.env" "$root/gemini.env.before" || fail_test "gemini.env changed"
+  expect_no_part_of_the_key "$key"
+}
+
 test_set_key_warns_on_a_key_of_another_form() {
   local key
   key=$(new_test_key other)
-  run_script_on_a_terminal "$KEY_PROMPT" "$key" -- set-key
+  run_script_on_a_terminal "$KEY_PROMPT" "$key" "$JUDGE_KEY_PROMPT" "$(new_test_key valid)" -- set-key
   expect_status 0
   expect_output_once "Warning: the Gemini key does not look like an AI Studio key"
   expect_no_part_of_the_key "$key"
@@ -1355,7 +1502,7 @@ test_a_set_key_killed_while_it_writes_leaves_the_old_key_whole() {
   given_a_saved_key "$(new_test_key valid)"
   cp "$root/.local-run/gemini.env" "$root/gemini.env.before"
   STUB_MV_KILLS_AT="$root/.local-run/gemini.env" \
-    run_script_on_a_terminal "$KEY_PROMPT" "$(new_test_key valid)" -- set-key
+    run_script_on_a_terminal "$KEY_PROMPT" "$(new_test_key valid)" "$JUDGE_KEY_PROMPT" "" -- set-key
   [ "$run_status" -ne 0 ] || fail_test "set-key was not killed"
   cmp -s "$root/.local-run/gemini.env" "$root/gemini.env.before" || fail_test "gemini.env changed"
   [ -e "$root/.local-run/gemini.env.partial" ] || fail_test "expected the temporary file of the killed write"
@@ -1394,12 +1541,14 @@ test_a_leftover_temporary_file_is_removed_at_the_next_start() {
 }
 
 test_a_key_with_a_dollar_is_saved_in_single_quotes_and_read_back_as_it_is() {
-  local key
+  local key judge_key
   given_ai_without_a_key
   key=$(new_test_key dollar)
-  run_script_on_a_terminal "$KEY_PROMPT" "$key" -- set-key
+  judge_key=$(new_test_key valid)
+  run_script_on_a_terminal "$KEY_PROMPT" "$key" "$JUDGE_KEY_PROMPT" "$judge_key" -- set-key
   expect_status 0
-  [ "$(cat "$root/.local-run/gemini.env")" = "GEMINI_API_KEY='$key'" ] || fail_test "gemini.env lacks the key in single quotes"
+  [ "$(cat "$root/.local-run/gemini.env")" = "GEMINI_API_KEY='$key'
+JUDGE_GEMINI_API_KEY='$judge_key'" ] || fail_test "gemini.env lacks the key in single quotes"
   run_script start --yes
   expect_status 0
   # Read back with its quotes, the key would get the warning of a paste mistake.
@@ -1412,7 +1561,7 @@ test_a_saved_key_of_the_ai_studio_form_is_read_back_without_a_warning() {
   local key
   given_ai_without_a_key
   key=$(new_test_key valid)
-  run_script_on_a_terminal "$KEY_PROMPT" "$key" -- set-key
+  run_script_on_a_terminal "$KEY_PROMPT" "$key" "$JUDGE_KEY_PROMPT" "$(new_test_key valid)" -- set-key
   expect_status 0
   run_script start --yes
   expect_status 0
@@ -1511,28 +1660,36 @@ test_a_second_start_with_ai_and_the_release_in_the_cache_asks_nothing() {
   expect_logged "LOCAL_RELEASE_FOLDER=$(cache_dir)/$RELEASE_ID "
 }
 
-# The steps of the CI job local-run-compose-ai, with the dummy key of that job read from the
+# The steps of the CI job local-run-compose-ai, with the dummy keys of that job read from the
 # workflow itself: `start --yes`, after a download or on a hit of the release cache, then `start`
 # without --yes and without a terminal (run_script reads /dev/null), which must ask nothing. The
-# key is not of the AI Studio form, so each start warns once, and a key of the environment is
-# never saved, so no question is due for it.
+# keys are not of the AI Studio form, so each start warns once for each, and a key of the
+# environment is never saved, so no question is due for it.
 run_the_steps_of_the_ci_job_with_ai() {
-  local first_start=$1 key
+  local first_start=$1 key judge_key
   local warning="Warning: the Gemini key does not look like an AI Studio key; ignore this if you are sure."
+  local judge_warning="Warning: the Gemini key of the judge does not look like an AI Studio key"
   key=$(sed -n 's/^ *GEMINI_API_KEY: //p' "$REPOSITORY_ROOT/.github/workflows/local-run.yml")
   [ -n "$key" ] || fail_test "the job local-run-compose-ai sets no GEMINI_API_KEY"
+  judge_key=$(sed -n 's/^ *JUDGE_GEMINI_API_KEY: //p' "$REPOSITORY_ROOT/.github/workflows/local-run.yml")
+  [ -n "$judge_key" ] || fail_test "the job local-run-compose-ai sets no JUDGE_GEMINI_API_KEY"
+  JUDGE_GEMINI_API_KEY=$judge_key
+  export JUDGE_GEMINI_API_KEY
   given_ai_without_a_key
   if [ "$first_start" = cache-hit ]; then given_the_release_in_the_cache; fi
   GEMINI_API_KEY=$key run_script start --yes
   expect_status 0
   expect_output_once "$warning"
+  expect_output_once "$judge_warning"
   if [ "$first_start" = cache-hit ]; then expect_not_logged "run "; else expect_logged "run "; fi
   expect_no_part_of_the_key "$key"
+  expect_no_part_of_the_key "$judge_key"
   : > "$root/docker.log"
   GEMINI_API_KEY=$key STUB_VOLUME_INSPECT_STATUS=0 STUB_DOWNLOAD_STATUS=5 run_script start
   expect_status 0
   expect_no_output "$QUESTION"
   expect_no_output "$KEY_PROMPT"
+  expect_no_output "$JUDGE_KEY_PROMPT"
   expect_output_once "$warning"
   expect_not_logged "run "
   expect_not_logged "pull "
@@ -1998,7 +2155,7 @@ main() {
   local seed=${TEST_SEED:-$RANDOM} name failed=0 count=0
   test_seed=$seed
   # The settings that a test sets itself never come from the environment of the person.
-  unset GEMINI_API_KEY GEMINI_MODEL LLM_INPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS \
+  unset GEMINI_API_KEY JUDGE_GEMINI_API_KEY GEMINI_MODEL LLM_INPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS \
     LLM_OUTPUT_PRICE_MICRO_USD_PER_MILLION_TOKENS LOCAL_GRAFANA_ADMIN_PASSWORD LOCAL_DB_PORT \
     SUPPORTIQ_RELEASE_CACHE SUPPORTIQ_RELEASE_TOKEN
   echo "test-local-run.sh: seed $seed"

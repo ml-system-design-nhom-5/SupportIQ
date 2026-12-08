@@ -30,6 +30,13 @@ from app.suggestions.domain.draft import (
     OrderFieldName,
     OutcomeDetails,
 )
+from app.suggestions.domain.judgment import (
+    DraftJudgmentInput,
+    DraftJudgmentResult,
+    JudgeUnavailableError,
+    ReleaseMismatchError,
+    UnmatchedCitationError,
+)
 from app.suggestions.domain.pipeline import (
     SuggestionPipeline,
     UnknownKbVersionError,
@@ -55,11 +62,14 @@ __all__ = [
     "DocumentIntents",
     "DocumentValidity",
     "Draft",
+    "DraftJudgmentInput",
+    "DraftJudgmentResult",
     "DraftOutcome",
     "DraftReady",
     "DraftSegment",
     "IntentCandidate",
     "IntentName",
+    "JudgeUnavailableError",
     "KbDocumentCitation",
     "LlmUsage",
     "MaskCounts",
@@ -73,6 +83,7 @@ __all__ = [
     "OutcomeDetails",
     "RankedDocument",
     "ReasonCode",
+    "ReleaseMismatchError",
     "Routing",
     "RoutingConfiguration",
     "RoutingRecommendation",
@@ -82,4 +93,5 @@ __all__ = [
     "SuggestionInput",
     "SuggestionPipeline",
     "UnknownKbVersionError",
+    "UnmatchedCitationError",
 ]

@@ -1,17 +1,19 @@
-"""The bodies of `ai-service` contract 1.0.0, mapped to and from the domain (ARCH-15).
+"""The bodies of `ai-service` contract 1.2.0, mapped to and from the domain (ARCH-15).
 
 Responses are parsed in strict mode with the generated models. A value outside the contract,
 such as an unknown status or reason code, is a contract error: the part becomes `unavailable`,
-because an unknown reason code could be one that requires authority (CON-22). Three rules of
-the contract that the generator cannot express are checked here: `ai-service` never sends the
-reason codes that only backend sets, an outcome without a draft never carries `draft`, and a
-KB document version is the one that its path named.
+because an unknown reason code could be one that requires authority (CON-22). The one value
+that the contract tells consumers to map instead is an unknown `judgment_status` of a draft
+outcome, which reads as `pending` (ADR-0045). Three rules of the contract that the generator
+cannot express are checked here: `ai-service` never sends the reason codes that only backend
+sets, an outcome without a draft never carries `draft`, and a KB document version is the one
+that its path named.
 """
 
 import json
 from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
-from typing import assert_never
+from typing import assert_never, cast
 
 from pydantic import MISSING, BaseModel, ConfigDict, JsonValue, ValidationError
 
@@ -35,6 +37,8 @@ from app.suggestions.domain import (
     DraftSegment,
     IntentAlternative,
     IntentLabel,
+    JudgeVerdict,
+    JudgmentRequest,
     KbDocumentCitation,
     KbDocumentId,
     KbDocumentVersion,
@@ -50,6 +54,7 @@ from app.suggestions.domain import (
     RankedDocument,
     ReceivedAnalysis,
     ReceivedDraftOutcome,
+    ReceivedJudgment,
     Routing,
     RoutingRecommendation,
     StaffIntent,
@@ -59,8 +64,15 @@ from app.suggestions.domain import (
 
 # The reason codes that only backend sets (`AiServiceReasonCode` in the contract).
 _BACKEND_ONLY_REASON_CODES = frozenset(
-    {AiReasonCode.AI_SERVICE_UNAVAILABLE, AiReasonCode.PSEUDONYMIZATION_FAILED}
+    {
+        AiReasonCode.AI_SERVICE_UNAVAILABLE,
+        AiReasonCode.PSEUDONYMIZATION_FAILED,
+        AiReasonCode.JUDGE_PENDING,
+        AiReasonCode.JUDGE_UNAVAILABLE,
+    }
 )
+_JUDGMENT_STATUS = "judgment_status"
+_DRAFT_READY = "draft_ready"
 
 
 class _RawDraftOutcome(BaseModel):
@@ -119,12 +131,90 @@ def parse_draft_response(body: bytes) -> ReceivedDraftOutcome:
     Raises:
         AiServiceContractError: The body does not match the contract.
     """
-    model = _validate(contract.DraftOutcome, body)
+    model = _validate(contract.DraftOutcome, _with_known_judgment_status(body))
     raw = _validate(_RawDraftOutcome, body)
     if not isinstance(model.root, contract.DraftReadyOutcome) and raw.draft is not MISSING:
         raise AiServiceContractError
     return ReceivedDraftOutcome(
         _to_draft_outcome(model), body.decode(), json.dumps(raw.analysis, ensure_ascii=False)
+    )
+
+
+def to_judgment_request_body(request: JudgmentRequest) -> str:
+    """Write the body of `createDraftJudgment`.
+
+    Every text in it is the pseudonymized text that `createDraft` received or returned, so no
+    restored text leaves backend (SEC-36).
+
+    Returns:
+        The JSON text, without absent fields (CON-08).
+
+    Raises:
+        AiServiceContractError: The stored draft no longer fits the request schema: a defect.
+    """
+    fields: dict[str, object] = {
+        "release_id": request.release_id,
+        "message": request.message,
+        "as_of": format_timestamp(request.as_of),
+        "intent": request.intent.value,
+        "is_authority_required": request.is_authority_required,
+        "is_clarification": request.is_clarification,
+        "draft": {
+            "segments": [
+                {
+                    "segment_id": segment.segment_id,
+                    "paragraph_index": segment.paragraph_index,
+                    "text": segment.text,
+                    "citation_ids": list(segment.citation_ids),
+                }
+                for segment in request.draft.segments
+            ],
+            "citations": [_to_citation_body(citation) for citation in request.draft.citations],
+        },
+    }
+    if request.order_context is not None:
+        fields["order_context"] = _to_contract_order_context(request.order_context)
+    try:
+        model = contract.DraftJudgmentRequest.model_validate(fields)
+    except ValidationError as error:
+        raise AiServiceContractError from error
+    return model.model_dump_json(exclude_none=True, by_alias=True)
+
+
+def parse_judgment_response(body: bytes) -> ReceivedJudgment:
+    """Parse the `200` body of `createDraftJudgment`.
+
+    Returns:
+        The verdict as received, with the JSON text of its evaluation.
+
+    Raises:
+        AiServiceContractError: The body does not match the contract.
+    """
+    model = _validate(contract.DraftJudgment, body)
+    return ReceivedJudgment(
+        verdict=JudgeVerdict(model.verdict.value),
+        reason_codes=_to_reason_codes(model.reason_codes),
+        staff_note=None if model.staff_note is MISSING else model.staff_note,
+        llm_usage=_optional(model.llm_usage, _to_llm_usage),
+        evaluation_body=model.evaluation.model_dump_json(exclude_none=True, by_alias=True),
+    )
+
+
+def parse_stored_request(request: object) -> SuggestionRequest:
+    """Read the request that a suggestion stored, for its deferred judgment.
+
+    Args:
+        request: The JSON value of `suggestions.request`.
+
+    Raises:
+        AiServiceContractError: The stored value no longer matches the contract: a defect.
+    """
+    model = _validate(contract.SuggestionRequest, _dump(request))
+    return SuggestionRequest(
+        message=model.message.root,
+        order_context=_optional(model.order_context, _to_order_context),
+        as_of=_to_time(model.as_of),
+        intent_override=_optional(model.intent_override, lambda label: IntentLabel(label.value)),
     )
 
 
@@ -184,7 +274,9 @@ def parse_stored_draft_outcome(result: object) -> DraftOutcome:
     Raises:
         AiServiceContractError: The stored value no longer matches the contract: a defect.
     """
-    return _to_draft_outcome(_validate(contract.DraftOutcome, _dump(result)))
+    return _to_draft_outcome(
+        _validate(contract.DraftOutcome, _with_known_judgment_status(_dump(result)))
+    )
 
 
 def parse_stored_order_context(request: object) -> OrderContext | None:
@@ -203,6 +295,25 @@ def parse_stored_order_context(request: object) -> OrderContext | None:
     if model.order_context is MISSING:
         return None
     return _to_order_context(model.order_context)
+
+
+def _with_known_judgment_status(body: bytes) -> bytes:
+    # Consumers treat an unknown `judgment_status` of a ready draft as `pending` (ai-service
+    # contract 1.2.0, CON-22), so the draft still reaches staff and is judged later. The body is
+    # stored as received; only the copy that the generated model validates is mapped.
+    try:
+        value: object = json.loads(body)
+    except ValueError as error:
+        raise AiServiceContractError from error
+    if not isinstance(value, dict):
+        return body
+    outcome = cast("dict[str, object]", value)  # A JSON object, read at the boundary.
+    status = outcome.get(_JUDGMENT_STATUS)
+    is_known = status is None or status in {item.value for item in contract.JudgmentStatus}
+    if is_known or outcome.get("status") != _DRAFT_READY or not isinstance(status, str):
+        return body
+    outcome[_JUDGMENT_STATUS] = contract.JudgmentStatus.pending.value
+    return _dump(outcome)
 
 
 def _validate[ModelT: BaseModel](model_type: type[ModelT], body: bytes) -> ModelT:
@@ -281,15 +392,7 @@ def _to_draft_outcome(model: contract.DraftOutcome) -> DraftOutcome:
             outcome.mask_count_by_type.phone,
             outcome.mask_count_by_type.card,
         ),
-        llm_usage=(
-            None
-            if outcome.llm_usage is MISSING
-            else LlmUsage(
-                outcome.llm_usage.input_token_count,
-                outcome.llm_usage.output_token_count,
-                outcome.llm_usage.cost_micro_usd,
-            )
-        ),
+        llm_usage=_optional(outcome.llm_usage, _to_llm_usage),
         evaluation=(
             outcome.evaluation if isinstance(outcome.evaluation, contract.JudgeEvaluation) else None
         ),
@@ -301,7 +404,11 @@ def _to_draft_outcome(model: contract.DraftOutcome) -> DraftOutcome:
     )
     match outcome:
         case contract.DraftReadyOutcome():
-            return DraftReady(details, _to_draft(outcome.draft))
+            return DraftReady(
+                details,
+                _to_draft(outcome.draft),
+                is_judgment_pending=outcome.judgment_status is contract.JudgmentStatus.pending,
+            )
         case contract.NoDraftOutcome():
             return NoDraft(NoDraftStatus(outcome.status), details)
         case _:
@@ -340,6 +447,30 @@ def _to_citation(
             )
         case _:
             assert_never(model)
+
+
+def _to_citation_body(citation: Citation) -> dict[str, object]:
+    match citation:
+        case KbDocumentCitation():
+            return {
+                "source_type": "kb_document",
+                "citation_id": citation.citation_id,
+                "document_id": citation.document_id,
+                "version": citation.version,
+                "snippet": citation.snippet,
+            }
+        case OrderContextCitation():
+            return {
+                "source_type": "order_context",
+                "citation_id": citation.citation_id,
+                "field": citation.field.value,
+            }
+        case _:
+            assert_never(citation)
+
+
+def _to_llm_usage(model: contract.LlmUsage) -> LlmUsage:
+    return LlmUsage(model.input_token_count, model.output_token_count, model.cost_micro_usd)
 
 
 def _to_versions(model: contract.AssetVersions) -> AssetVersions:

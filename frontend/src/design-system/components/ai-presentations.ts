@@ -40,6 +40,8 @@ export const presentationByAiReasonCode: Readonly<Record<AiReasonCodeName, Statu
   grounding_failed: aiFailure("Draft not supported by its sources"),
   judge_rejected: aiFailure("Draft rejected by the quality check"),
   judge_flagged: needsAttention("Quality check flagged issues"),
+  judge_pending: { tone: "warning", icon: Clock, label: "Not checked by the AI judge yet" },
+  judge_unavailable: needsAttention("AI judge could not check the draft"),
   llm_unavailable: aiFailure("Drafting failed"),
   llm_invalid_output: aiFailure("Draft failed the checks"),
   budget_exceeded: aiFailure("Time limit reached"),
@@ -73,6 +75,8 @@ export type AiReasonCodeName =
   | "grounding_failed"
   | "judge_rejected"
   | "judge_flagged"
+  | "judge_pending"
+  | "judge_unavailable"
   | "llm_unavailable"
   | "llm_invalid_output"
   | "budget_exceeded"

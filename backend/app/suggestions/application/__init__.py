@@ -10,7 +10,7 @@ from app.suggestions.application.ai_service_reads import (
     GetConsoleKbDocumentVersion,
     VersionsInUse,
 )
-from app.suggestions.application.claim_loop import ClaimLoop
+from app.suggestions.application.claim_loop import ClaimLoop, JobDispatcher
 from app.suggestions.application.create import (
     CreateSuggestion,
     CreateSuggestionPorts,
@@ -20,6 +20,10 @@ from app.suggestions.application.job_runner import (
     JobRunnerPorts,
     JobStores,
     SuggestionJobRunner,
+)
+from app.suggestions.application.judgment_runner import (
+    DraftJudgmentRunner,
+    JudgmentRunnerPorts,
 )
 from app.suggestions.application.start import (
     StartedSuggestion,
@@ -41,10 +45,13 @@ __all__ = [
     "CreateSuggestion",
     "CreateSuggestionPorts",
     "CreateSuggestionStores",
+    "DraftJudgmentRunner",
     "GetAdminVersions",
     "GetConsoleKbDocumentVersion",
+    "JobDispatcher",
     "JobRunnerPorts",
     "JobStores",
+    "JudgmentRunnerPorts",
     "ProgressSignals",
     "ProgressStores",
     "StartedSuggestion",

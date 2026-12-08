@@ -106,7 +106,7 @@ def test_importing_on_the_deploying_machine_without_a_release_folder_stops_the_d
 def test_the_app_and_its_secret_have_their_own_names(modal_app: ModuleType) -> None:
     assert modal_app.APP_NAME == "supportiq-ai-service"
     assert modal_app.SECRET_NAME == "supportiq-ai-service"
-    assert modal_app.SECRET_KEYS == ("GEMINI_API_KEY", "SERVICE_TOKEN")
+    assert modal_app.SECRET_KEYS == ("GEMINI_API_KEY", "JUDGE_GEMINI_API_KEY", "SERVICE_TOKEN")
 
 
 def test_the_committed_price_file_gives_the_four_settings_of_the_image(
@@ -127,6 +127,7 @@ def test_the_committed_prices_pass_every_rule_of_the_settings_of_ai_service(
         {
             "service_token": "synthetic-service-token",
             "gemini_api_key": "synthetic-gemini-key",
+            "judge_gemini_api_key": "synthetic-judge-gemini-key",
             "release_manifest_path": Path("/srv/release/release-manifest.json"),
             "gemini_model": prices.gemini_model,
             "llm_input_price_micro_usd_per_million_tokens": prices.input_price,

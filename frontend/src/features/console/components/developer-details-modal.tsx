@@ -126,7 +126,12 @@ export function DeveloperDetailsModal({
         {
           id: "judge",
           label: "LLM Judge",
-          content: <LlmJudgeTab judge={remoteDetails?.evaluation} />,
+          content: (
+            <LlmJudgeTab
+              judge={remoteDetails?.evaluation}
+              isJudgmentPending={details.judgmentStatus === "pending"}
+            />
+          ),
         },
       ]}
     />

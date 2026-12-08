@@ -1,6 +1,9 @@
 """The claim loop of one replica (ADR-0011, Suggestion job queue; ARCH-41).
 
 While a slot is free, the loop claims the oldest claimable job in one statement and runs it.
+It runs two kinds of job with the same slots, lease, and attempts: suggestion jobs first,
+because staff wait for their drafts, then the deferred judgments of drafts that staff can
+already read (ADR-0045, statement 3).
 When nothing is claimable, it sleeps `suggestion_queue_poll_ms`, or less when a use case of
 this replica wakes it after a commit. The wake-up holds no state: a lost one only delays the
 job until the next poll. Nothing re-queues jobs at startup: an expired lease recovers the jobs
@@ -11,7 +14,7 @@ import asyncio
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Protocol
+from typing import Protocol, assert_never
 
 from app.platform import (
     Clock,
@@ -21,6 +24,7 @@ from app.platform import (
 )
 from app.suggestions.domain import (
     ClaimedJob,
+    JobKind,
     QueueSettings,
     SuggestionId,
     SuggestionJobStore,
@@ -32,6 +36,29 @@ class JobRunner(Protocol):
     """Run one claimed job to its end; `SuggestionJobRunner` is the one of the replicas."""
 
     async def run(self, job: ClaimedJob) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class JobDispatcher:
+    """Run each claimed job with the runner of its kind.
+
+    Attributes:
+        suggestions: Runs suggestion jobs.
+        judgments: Runs the deferred judgments of drafts.
+    """
+
+    suggestions: JobRunner
+    judgments: JobRunner
+
+    async def run(self, job: ClaimedJob) -> None:
+        """Run the job with the runner of its kind."""
+        match job.kind:
+            case JobKind.SUGGESTION:
+                await self.suggestions.run(job)
+            case JobKind.JUDGMENT:
+                await self.judgments.run(job)
+            case _:
+                assert_never(job.kind)
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,7 +94,7 @@ class ClaimLoop:
         self._events = events
         self._wake_up = asyncio.Event()
         self._stop = asyncio.Event()
-        self._running: dict[SuggestionId, _RunningJob] = {}
+        self._running: dict[tuple[JobKind, SuggestionId], _RunningJob] = {}
 
     def notify_new_suggestion(
         self, ticket_id: SuggestionTicketId, suggestion_id: SuggestionId
@@ -80,7 +107,7 @@ class ClaimLoop:
             ticket_id: The ticket.
             suggestion_id: Its new current suggestion, committed already.
         """
-        for running_id, running in tuple(self._running.items()):
+        for (_kind, running_id), running in tuple(self._running.items()):
             if running.ticket_id == ticket_id and running_id != suggestion_id:
                 running.task.cancel()
                 self._events.record(
@@ -113,10 +140,10 @@ class ClaimLoop:
     def _keep_running(self, job: ClaimedJob, task: asyncio.Task[None]) -> None:
         # A job claimed again after its lease expired may still run its earlier attempt here;
         # that attempt can store nothing any more (ADR-0011, item 4), so it is cancelled.
-        earlier = self._running.get(job.suggestion_id)
+        earlier = self._running.get(_key(job))
         if earlier is not None:
             earlier.task.cancel()
-        self._running[job.suggestion_id] = _RunningJob(job.ticket_id, task)
+        self._running[_key(job)] = _RunningJob(job.ticket_id, task)
 
     def _has_free_slot(self) -> bool:
         return len(self._running) < self._settings.workers_per_replica
@@ -125,9 +152,10 @@ class ClaimLoop:
         now = self._clock.now()
         try:
             async with self._transactions.begin() as transaction:
-                job = await transaction.stores.claim_next(
-                    now, now + timedelta(milliseconds=self._settings.lease_ms)
-                )
+                lease_expires_at = now + timedelta(milliseconds=self._settings.lease_ms)
+                job = await transaction.stores.claim_next(now, lease_expires_at)
+                if job is None:
+                    job = await transaction.stores.claim_next_judgment(now, lease_expires_at)
                 await transaction.commit()
         except Exception as error:
             # Any failure of a claim is logged once and the loop polls again, so the loop
@@ -160,9 +188,9 @@ class ClaimLoop:
                     error_type=type(error).__name__,
                 )
         finally:
-            running = self._running.get(job.suggestion_id)
+            running = self._running.get(_key(job))
             if running is not None and running.task is asyncio.current_task():
-                del self._running[job.suggestion_id]
+                del self._running[_key(job)]
             self._wake_up.set()
 
 
@@ -181,6 +209,11 @@ async def wait_for_wake_up(clock: Clock, duration_ms: int, wake_up: asyncio.Even
         sleep.cancel()
         woken.cancel()
     wake_up.clear()
+
+
+def _key(job: ClaimedJob) -> tuple[JobKind, SuggestionId]:
+    # A suggestion job and the judgment of its draft are two jobs of one suggestion.
+    return (job.kind, job.suggestion_id)
 
 
 def _leaf_errors(group: BaseExceptionGroup[Exception]) -> Iterator[Exception]:

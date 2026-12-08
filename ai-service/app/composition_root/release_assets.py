@@ -163,7 +163,7 @@ class ReleaseServices:
     """What the application serves from one release.
 
     Attributes:
-        pipeline: The pipeline of `createAnalysis` and `createDraft`.
+        pipeline: The pipeline of `createAnalysis`, `createDraft`, and `createDraftJudgment`.
         kb_documents: The KB document versions of `getKbDocumentVersion`.
     """
 
@@ -292,7 +292,7 @@ def build_release_services(
         egress_client,
         GeminiOptions(
             model=settings.gemini_model,
-            api_key=settings.gemini_api_key,
+            api_key=settings.judge_gemini_api_key,
             max_output_tokens=settings.judge_max_output_tokens,
             temperature=0.0,
         ),
@@ -312,11 +312,15 @@ def build_release_services(
         timing.sleep,
         timing.random,
     )
+    # The deferred judge calls the Gemini judge once with its own timeout, without the retries
+    # of the inline judge: `backend` repeats a judgment that `ai-service` could not answer
+    # (deferred runtime judge design).
     ports = _pipeline_ports(
         assets,
         assets.models.classifier,
         assets.retriever,
         (writer, judge),
+        deferred_judge=gemini_judge,
     )
     return _release_services(assets, settings, events, ports, timing, tracer)
 
@@ -356,6 +360,7 @@ def _pipeline_ports(
     classifier: IntentClassifier,
     search: DocumentSearch,
     writer_judge: tuple[DraftWriter, DraftJudge | None],
+    deferred_judge: DraftJudge | None = None,
 ) -> PipelinePorts:
     # Tokens are always counted by the encoder of the release, as the index was built with it.
     encoder = assets.models.encoder
@@ -366,6 +371,7 @@ def _pipeline_ports(
         writer=writer,
         count_tokens=lambda text: len(encoder.token_spans(text)),
         judge=judge,
+        deferred_judge=deferred_judge,
     )
 
 
@@ -395,6 +401,9 @@ def _release_services(
             judge_min_regen_remaining_seconds=settings.judge_min_regen_remaining_ms
             / MILLISECONDS_PER_SECOND,
             judge_critical_score_min=settings.judge_critical_score_min,
+            is_judge_deferral_enabled=settings.judge_deferral_enabled,
+            judge_deferred_timeout_seconds=settings.judge_deferred_timeout_ms
+            / MILLISECONDS_PER_SECOND,
         ),
         events,
         timing.monotonic,

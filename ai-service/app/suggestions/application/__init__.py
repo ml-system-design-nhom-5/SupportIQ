@@ -5,6 +5,13 @@ from app.suggestions.application.release_pipeline import (
     PipelineValues,
     ReleasePipeline,
 )
-from app.suggestions.application.use_cases import CreateAnalysis, CreateDraft
+from app.suggestions.application.use_cases import CreateAnalysis, CreateDraft, CreateDraftJudgment
 
-__all__ = ["CreateAnalysis", "CreateDraft", "PipelinePorts", "PipelineValues", "ReleasePipeline"]
+__all__ = [
+    "CreateAnalysis",
+    "CreateDraft",
+    "CreateDraftJudgment",
+    "PipelinePorts",
+    "PipelineValues",
+    "ReleasePipeline",
+]

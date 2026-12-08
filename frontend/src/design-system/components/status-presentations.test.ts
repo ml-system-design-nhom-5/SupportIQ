@@ -9,6 +9,7 @@ import {
   presentationByCompletedDraftStatus,
   presentationByConsoleTicketStatus,
   presentationByDocumentValidity,
+  presentationByDraftJudgmentStatus,
   presentationByHandlingMode,
   presentationByInternalRole,
   presentationByOrderStatus,
@@ -123,6 +124,17 @@ describe("console status presentations (UI-12, console UI design)", () => {
     ["conflicting", "danger", "Conflicting"],
   ] as const)("presents the validity %s in the %s tone as %s", (validity, tone, label) => {
     expect(presentationByDocumentValidity[validity]).toMatchObject({ tone, label });
+  });
+
+  it.each([
+    ["pending", "info", "AI judge is checking this draft"],
+    ["pass", "success", "Passed by the AI judge"],
+    ["flag", "warning", "Flagged by the AI judge"],
+    ["fail", "danger", "Rejected by the AI judge"],
+    ["insufficient", "warning", "AI judge found missing information"],
+    ["unavailable", "warning", "Not checked by the AI judge"],
+  ] as const)("presents the judgment status %s in the %s tone as %s", (status, tone, label) => {
+    expect(presentationByDraftJudgmentStatus[status]).toMatchObject({ tone, label });
   });
 
   it("presents a ticket where authority is required in the warning tone", () => {

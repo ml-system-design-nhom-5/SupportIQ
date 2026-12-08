@@ -1,5 +1,6 @@
-"""Analyses and drafts need a loaded release and its KB version (DATA-56)."""
+"""Analyses, drafts, and judgments need a loaded release and its versions (DATA-56, ADR-0045)."""
 
+import dataclasses
 from datetime import UTC, datetime
 
 import pytest
@@ -8,11 +9,20 @@ from app.release import ReleaseNotLoadedError
 from app.suggestions import (
     CreateAnalysis,
     CreateDraft,
+    CreateDraftJudgment,
+    DraftJudgmentInput,
+    ReleaseMismatchError,
     SuggestionInput,
     UnknownKbVersionError,
 )
+from app.suggestions.domain import IntentName
 from tests.unit.release.fakes import EXAMPLE_RELEASE, EXAMPLE_VERSIONS, StaticReleaseSource
-from tests.unit.suggestions.fakes import EXAMPLE_ANALYSIS, EXAMPLE_DRAFT_READY, FakePipeline
+from tests.unit.suggestions.fakes import (
+    EXAMPLE_ANALYSIS,
+    EXAMPLE_DRAFT_READY,
+    EXAMPLE_JUDGMENT_PASS,
+    FakePipeline,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -23,6 +33,15 @@ LOADED_KB = SuggestionInput(
     message=REQUEST.message, as_of=REQUEST.as_of, kb_version=EXAMPLE_VERSIONS.kb_version
 )
 OTHER_KB = SuggestionInput(message=REQUEST.message, as_of=REQUEST.as_of, kb_version="kb-other")
+JUDGMENT = DraftJudgmentInput(
+    release_id=EXAMPLE_VERSIONS.release_id,
+    message=REQUEST.message,
+    as_of=REQUEST.as_of,
+    intent=IntentName("refund_status"),
+    is_authority_required=False,
+    is_clarification=False,
+    draft=EXAMPLE_DRAFT_READY.draft,
+)
 
 
 @pytest.mark.parametrize("request_input", [REQUEST, LOADED_KB])
@@ -70,3 +89,31 @@ async def test_another_kb_version_is_refused_before_the_pipeline_runs() -> None:
         await CreateDraft(StaticReleaseSource(), pipeline).execute(OTHER_KB)
 
     assert pipeline.requests == []
+
+
+async def test_a_judgment_runs_the_pipeline_of_the_release_of_the_draft() -> None:
+    pipeline = FakePipeline()
+
+    result = await CreateDraftJudgment(StaticReleaseSource(), pipeline).execute(JUDGMENT)
+
+    assert result == EXAMPLE_JUDGMENT_PASS
+    assert pipeline.judgment_requests == [(JUDGMENT, EXAMPLE_RELEASE)]
+
+
+async def test_a_judgment_for_another_release_is_refused_before_the_pipeline_runs() -> None:
+    pipeline = FakePipeline()
+    other_release = dataclasses.replace(JUDGMENT, release_id="release-other")
+
+    with pytest.raises(ReleaseMismatchError):
+        await CreateDraftJudgment(StaticReleaseSource(), pipeline).execute(other_release)
+
+    assert pipeline.judgment_requests == []
+
+
+async def test_a_judgment_without_a_loaded_release_is_refused() -> None:
+    pipeline = FakePipeline()
+
+    with pytest.raises(ReleaseNotLoadedError):
+        await CreateDraftJudgment(StaticReleaseSource(release=None), pipeline).execute(JUDGMENT)
+
+    assert pipeline.judgment_requests == []

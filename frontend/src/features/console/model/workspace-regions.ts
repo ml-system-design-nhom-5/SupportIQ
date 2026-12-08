@@ -2,6 +2,7 @@
  * Everything that the regions of the workspace derive from the ticket, built once per render
  * (TS-21): the state of each region, the warnings, the citation numbers, and the sources.
  */
+import { getVerdictWarnings } from "@/features/console/model/draft-judgment";
 import { getIntentAreaState, type IntentAreaState } from "@/features/console/model/intent-area";
 import type { SuggestionWarning } from "@/features/console/model/reason-codes";
 import { buildSources, numberCitedDocuments, type Source } from "@/features/console/model/sources";
@@ -19,7 +20,11 @@ type WorkspaceRegions = {
   readonly intent: IntentAreaState;
   readonly reply: ReplyAreaState;
   readonly sidebar: SidebarState;
-  /** The warnings of the analysis; empty without a ready analysis. */
+  /**
+   * The warnings that staff acknowledge with a checkbox: those of the analysis, then the warning of
+   * the verdict of a deferred judgment of the shown draft (ADR-0045); empty without a ready
+   * analysis.
+   */
   readonly warnings: readonly SuggestionWarning[];
   /** When the current suggestion started; the creation of the ticket without one. */
   readonly generatedAt: string;
@@ -39,12 +44,16 @@ export function buildWorkspaceRegions(workspace: TicketWorkspace): WorkspaceRegi
   const reply = getReplyAreaState(workspace);
   const sidebar = getSidebarState(workspace);
   const analysis = sidebar.kind === "analysis" ? sidebar.analysis : undefined;
-  const numberByKey = numberCitedDocuments(getShownDraft(reply));
+  const shownDraft = getShownDraft(reply);
+  const numberByKey = numberCitedDocuments(shownDraft);
   return {
     intent: getIntentAreaState(workspace),
     reply,
     sidebar,
-    warnings: analysis?.warnings ?? [],
+    warnings:
+      analysis === undefined
+        ? []
+        : [...analysis.warnings, ...getVerdictWarnings(shownDraft?.judgment)],
     generatedAt: workspace.suggestion?.createdAt ?? workspace.createdAt,
     numberByKey,
     sources: analysis === undefined ? [] : buildSources(analysis.documents, numberByKey),

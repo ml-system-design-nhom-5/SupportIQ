@@ -1,9 +1,11 @@
 """Follow the progress of a ticket's current suggestion as a stream (ADR-0022).
 
-A stream sends the current state first, then one item whenever the current suggestion or the
-status of one of its parts changes. It learns of a change as the claim loop does: from an
-in-process wake-up after a use case of this replica commits, and from a re-read every
-`suggestion_events_poll_ms` for a job that another replica finished. Each read is one short
+A stream sends the current state first, then one item whenever the current suggestion, the
+status of one of its parts, or the status of the deferred judgment of its draft changes; it
+stays open while a part or the judgment is pending (ADR-0045, statement 6). It learns of a
+change as the claim loop does: from an in-process wake-up after a use case of this replica
+commits, and from a re-read every `suggestion_events_poll_ms` for a job that another replica
+finished. Each read is one short
 transaction, so no connection is held between two reads.
 """
 
@@ -109,7 +111,10 @@ class WatchProgressPorts:
 
 
 class WatchSuggestionProgress:
-    """Follow the current suggestion of a ticket while a part is pending (`getSuggestionEvents`)."""
+    """Follow the current suggestion while a part or its judgment is pending.
+
+    It serves `getSuggestionEvents`.
+    """
 
     def __init__(
         self,
@@ -153,7 +158,8 @@ class WatchSuggestionProgress:
         Returns:
             The stream: the current state, then one item per change, and None when nothing
             changed for 15 s, for a ping. None instead of a stream when there is nothing to
-            follow: the ticket is not `open`, is in `manual` mode, or has no `pending` part.
+            follow: the ticket is not `open`, is in `manual` mode, or has no `pending` part and
+            no `pending` judgment.
 
         Raises:
             ResourceNotFoundError: The ticket is unknown.

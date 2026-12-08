@@ -15,6 +15,34 @@ VALID_SUGGESTION = {
     "as_of": "2026-11-05T09:30:00Z",
 }
 KB_DOCUMENTS = "/v1/kb-documents"
+# The request of `backend` for the draft of `createDraft/judgment-pending.json`.
+VALID_DRAFT_JUDGMENT = {
+    "release_id": "release-2026-11-12-sample",
+    "message": VALID_SUGGESTION["message"],
+    "as_of": VALID_SUGGESTION["as_of"],
+    "intent": "refund_status",
+    "is_authority_required": False,
+    "is_clarification": False,
+    "draft": {
+        "segments": [
+            {
+                "segment_id": "s1",
+                "paragraph_index": 0,
+                "text": "Your refund request is under review.",
+                "citation_ids": ["c1"],
+            }
+        ],
+        "citations": [
+            {
+                "source_type": "kb_document",
+                "citation_id": "c1",
+                "document_id": "SAMPLE-REFUND-001",
+                "version": "1.0",
+                "snippet": "This is sample text. It is not KB content and not a policy.",
+            }
+        ],
+    },
+}
 
 
 class Condition(StrEnum):
@@ -46,6 +74,7 @@ VALID_CALLS: Mapping[str, Call] = MappingProxyType(
     {
         "createAnalysis": Call("POST", "/v1/analyses", VALID_SUGGESTION),
         "createDraft": Call("POST", "/v1/drafts", VALID_SUGGESTION),
+        "createDraftJudgment": Call("POST", "/v1/draft-judgments", VALID_DRAFT_JUDGMENT),
         "getKbDocumentVersion": Call("GET", f"{KB_DOCUMENTS}/SAMPLE-REFUND-001/versions/1.0"),
         "getAssetVersions": Call("GET", "/v1/asset-versions"),
         "checkLiveness": Call("GET", "/health/live", has_service_token=False),
@@ -63,7 +92,8 @@ def without_service_token(call: Call) -> Call:
 
 
 def without_message(call: Call) -> Call:
-    return replace(call, body={"as_of": VALID_SUGGESTION["as_of"]})
+    body = {name: value for name, value in (call.body or {}).items() if name != "message"}
+    return replace(call, body=body)
 
 
 def with_unknown_version(call: Call) -> Call:
@@ -108,6 +138,7 @@ def _suggestion_outcomes(operation_id: str) -> tuple[Outcome, ...]:
 OUTCOMES = (
     *_suggestion_outcomes("createAnalysis"),
     *_suggestion_outcomes("createDraft"),
+    *_suggestion_outcomes("createDraftJudgment"),
     Outcome("getKbDocumentVersion", HTTPStatus.OK),
     Outcome("getKbDocumentVersion", HTTPStatus.UNAUTHORIZED, change=without_service_token),
     Outcome("getKbDocumentVersion", HTTPStatus.NOT_FOUND, change=with_unknown_version),

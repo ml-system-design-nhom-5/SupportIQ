@@ -14,8 +14,10 @@ from app.platform import InvalidRequestError
 from app.pseudonymization import contains_placeholder
 from app.suggestions import (
     Analysis,
+    SentDraftJudgment,
     Suggestion,
     SuggestionId,
+    describe_sent_judgment,
     get_part_status,
 )
 from app.tickets.domain.console import ConsoleTicket
@@ -99,7 +101,10 @@ class ReplyBasisInvalidError(InvalidRequestError):
 
 
 class WarningsNotAcknowledgedError(InvalidRequestError):
-    """A reply based on a draft does not acknowledge every warning of its suggestion (422)."""
+    """A reply based on a draft does not acknowledge every warning of its suggestion (422).
+
+    The warning of the deferred judgment of the draft is one of them (ADR-0045).
+    """
 
     def __init__(self) -> None:
         super().__init__(
@@ -231,13 +236,95 @@ def _validate_basis(
         raise ReplyBasisInvalidError.for_current_draft(reply.basis, suggestion)
 
 
+def is_based_on_draft(reply: ResolvedReply) -> bool:
+    """Tell whether a reply or a proposal sends the text of the AI draft (ADR-0045).
+
+    A reply on the draft, and a manager's send of a proposal on the draft, are; a reply that
+    rejects the draft or has none is not.
+
+    Args:
+        reply: The body of the request, with the proposal that it sends resolved.
+    """
+    match reply:
+        case SentProposal():
+            return reply.proposal.request.basis is ReplyBasis.AI_DRAFT
+        case AiDraftReply() | RejectedAiDraftReply() | NoAiDraftReply():
+            return reply.basis is ReplyBasis.AI_DRAFT
+        case _:
+            assert_never(reply)
+
+
+def describe_reply_judgment(
+    reply: SentReply, proposal: ReplyProposal | None, suggestion: Suggestion | None
+) -> SentDraftJudgment | None:
+    """Describe the deferred judgment of the draft that a reply sent.
+
+    Args:
+        reply: The reply.
+        proposal: The proposal that it sent, when its basis is `reply_proposal`.
+        suggestion: The suggestion that it names, when it names one.
+
+    Returns:
+        The judgment, or None when the reply does not send the draft, or the draft had no
+        deferred judgment.
+    """
+    is_on_draft = reply.basis is ReplyBasis.AI_DRAFT or (
+        reply.basis is ReplyBasis.REPLY_PROPOSAL
+        and proposal is not None
+        and proposal.request.basis is ReplyBasis.AI_DRAFT
+    )
+    return _sent_judgment(is_on_draft, reply.suggestion_id, reply.sent_at, suggestion)
+
+
+def describe_proposal_judgment(
+    proposal: ReplyProposal, suggestion: Suggestion | None
+) -> SentDraftJudgment | None:
+    """Describe the deferred judgment of the draft that a proposal is based on.
+
+    Args:
+        proposal: The proposal.
+        suggestion: The suggestion that it names, when it names one.
+
+    Returns:
+        The judgment, or None when the proposal is not based on the draft, or the draft had
+        no deferred judgment.
+    """
+    request = proposal.request
+    return _sent_judgment(
+        request.basis is ReplyBasis.AI_DRAFT,
+        request.suggestion_id,
+        proposal.created_at,
+        suggestion,
+    )
+
+
+def _sent_judgment(
+    is_on_draft: bool,
+    suggestion_id: SuggestionId | None,
+    stored_at: datetime,
+    suggestion: Suggestion | None,
+) -> SentDraftJudgment | None:
+    if not is_on_draft or suggestion is None or suggestion.suggestion_id != suggestion_id:
+        return None
+    if suggestion.judgment is None:
+        return None
+    return describe_sent_judgment(suggestion.judgment, stored_at)
+
+
 def _warning_ids(suggestion: Suggestion | None) -> frozenset[str]:
     # The warnings that the workspace shows: those of the analysis part, from the analysis
-    # call or, when that call failed, from the draft response. Two calls may name their
-    # warnings differently, so the analysis inside the draft response never decides.
-    if suggestion is None or not isinstance(suggestion.analysis, Analysis):
+    # call or, when that call failed, from the draft response, and the warning of the deferred
+    # judgment of the draft (ADR-0045). Two calls may name their warnings differently, so the
+    # analysis inside the draft response never decides.
+    if suggestion is None:
         return frozenset()
-    return frozenset(warning.warning_id for warning in suggestion.analysis.warnings)
+    warning_ids: set[str] = set()
+    if isinstance(suggestion.analysis, Analysis):
+        warning_ids.update(warning.warning_id for warning in suggestion.analysis.warnings)
+    judgment_warning = None if suggestion.judgment is None else suggestion.judgment.warning
+    if judgment_warning is not None:
+        warning_ids.add(judgment_warning.warning_id)
+    return frozenset(warning_ids)
 
 
 def _draft_status_name(suggestion: Suggestion | None) -> str:
