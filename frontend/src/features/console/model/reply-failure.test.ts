@@ -43,7 +43,7 @@ describe("describeReplyFailure of Send reply, a refusal that means the ticket ch
 });
 
 describe("describeReplyFailure of Send reply, other failures", () => {
-  it("keeps the editor after a 422, with the message of its category", () => {
+  it("reloads after a 422, because the AI judge may have added a warning (ADR-0045)", () => {
     expect(
       describeReplyFailure(
         {
@@ -56,10 +56,20 @@ describe("describeReplyFailure of Send reply, other failures", () => {
       ),
     ).toEqual({
       lead: "The reply was not sent.",
-      message: "The request was not accepted. Check what you entered and try again.",
-      shouldReload: false,
+      message:
+        "The draft may have a new warning, such as a verdict of the AI judge. Check every warning, then try again. Your text is kept.",
+      shouldReload: true,
       traceId: TRACE_ID,
     });
+  });
+
+  it.each([
+    ["submit_reply_proposal", true],
+    ["escalate", false],
+  ] as const)("reloads after a 422 of %s: %s", (write, shouldReload) => {
+    expect(
+      describeReplyFailure({ kind: "problem", status: 422, problemType: "invalid_request" }, write),
+    ).toMatchObject({ shouldReload });
   });
 
   it.each<RequestFailure>([

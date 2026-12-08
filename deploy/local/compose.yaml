@@ -174,9 +174,19 @@ services:
       HOME: /tmp
       SERVICE_TOKEN: ${LOCAL_SERVICE_TOKEN:?run deploy/local/local-run.sh start}
       RELEASE_MANIFEST_PATH: /srv/release/release-manifest.json
-      # The key of the user's environment, otherwise the one of .local-run/gemini.env
-      # (docs/design/local-run.md, Gemini key). Only this service receives it.
+      # The keys of the drafts and of the judge: each from the user's environment, otherwise
+      # from .local-run/gemini.env (docs/design/local-run.md, Gemini key). Only this service
+      # receives them.
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      JUDGE_GEMINI_API_KEY: ${JUDGE_GEMINI_API_KEY:-}
+      # The deferred judgment of ADR-0045, on in the local run (deferred runtime judge design,
+      # Rollout, step 5) unless the user's environment turns it off.
+      JUDGE_DEFERRAL_ENABLED: ${JUDGE_DEFERRAL_ENABLED:-true}
+      # The judge timeouts, only when the user's environment sets them; otherwise ai-service
+      # keeps its defaults. JUDGE_ATTEMPT_TIMEOUT_MS=10000 with JUDGE_DEFERRED_TIMEOUT_MS=10000
+      # defers the judgment of every first draft, to show the deferred judge.
+      JUDGE_ATTEMPT_TIMEOUT_MS:
+      JUDGE_DEFERRED_TIMEOUT_MS:
       # From deploy/llm-prices.env, so the model and its prices change together. local-run.sh
       # checks all three before it asks anything; the defaults only let Compose read this file
       # without the profile ai.

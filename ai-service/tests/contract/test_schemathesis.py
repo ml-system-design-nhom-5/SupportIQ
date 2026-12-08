@@ -26,13 +26,14 @@ EXAMPLES_PER_OPERATION = 25
 TRACEPARENT_REFERENCE = {"$ref": "#/components/parameters/Traceparent"}
 # The document version that the fake KB holds, so seeded requests reach it.
 SEEDED_PATH_VALUES = {"path.document_id": "SAMPLE-REFUND-001", "path.version": "1.0"}
-# The contract: a `kb_version` other than the loaded one, and a timestamp that matches the
-# pattern but is no real time, return `422`; a document version outside the loaded KB returns
-# `404`. So on these operations a request can match the schema and still get a 4xx. Every
-# other operation keeps the strict default of the check.
+# The contract: a `kb_version` or a `release_id` other than the loaded one, and a timestamp
+# that matches the pattern but is no real time, return `422`; a document version outside the
+# loaded KB returns `404`. So on these operations a request can match the schema and still get
+# a 4xx. Every other operation keeps the strict default of the check.
 OPERATIONS_WITH_A_DOCUMENTED_4XX_FOR_VALID_DATA = [
     "createAnalysis",
     "createDraft",
+    "createDraftJudgment",
     "getKbDocumentVersion",
 ]
 ACCEPTED_STATUSES = ["2xx", "3xx", "401", "404", "422", "5xx"]

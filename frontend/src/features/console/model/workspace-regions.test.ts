@@ -25,6 +25,18 @@ describe("buildWorkspaceRegions", () => {
     expect(regions.generatedAt).toBe("2026-11-05T08:12:30Z");
   });
 
+  it("adds the warning of a verdict of the AI judge after those of the analysis (ADR-0045)", () => {
+    expect(readRegions("judgment-failed").warnings).toMatchObject([
+      { warningId: "w1" },
+      { warningId: "judgment-fail", reasonCode: "judge_rejected" },
+    ]);
+  });
+
+  it("adds no checkbox warning while the AI judge has not checked the draft", () => {
+    expect(readRegions("judgment-pending").warnings).toMatchObject([{ warningId: "w1" }]);
+    expect(readRegions("judgment-pending").warnings).toHaveLength(1);
+  });
+
   it("lists the sources of an abstention without numbers", () => {
     expect(readRegions("abstained-low-confidence").sources).toMatchObject([
       { documentId: "SAMPLE-REFUND-001" },

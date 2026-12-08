@@ -344,6 +344,7 @@ def fake_application_factory(
         routes = [
             Route("/v1/analyses", application.analyses, methods=["POST"]),
             Route("/v1/drafts", application.drafts, methods=["POST"]),
+            Route("/v1/draft-judgments", _empty, methods=["POST"]),
             *(Route(path, _empty, methods=["GET"]) for path in _OTHER_PATHS),
         ]
         if extra_route is not None:
@@ -353,7 +354,7 @@ def fake_application_factory(
     return build
 
 
-# The paths of contract 1.0.0 besides the two operations that the gate calls.
+# The GET paths of the contract besides the two operations that the gate calls.
 _OTHER_PATHS = (
     "/v1/kb-documents/{document_id}/versions/{version}",
     "/v1/asset-versions",

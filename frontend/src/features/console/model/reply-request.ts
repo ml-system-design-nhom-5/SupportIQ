@@ -1,7 +1,8 @@
 /**
  * The bodies that Send reply and Submit for approval send (console UI design, Actions): the
  * `basis` follows from what staff did, and a reply on the AI draft names only the warnings that
- * staff acknowledged, so `422` stays the backstop of UI-18. A manager sends a proposal with the
+ * staff acknowledged, so `422` stays the backstop of UI-18; the warning of a pending judgment counts
+ * once staff confirmed that they send an unchecked draft (ADR-0045). A manager sends a proposal with the
  * basis `reply_proposal`. `backend` checks every rule again and refuses with `403`, `409`, or
  * `422` (FR-04, FR-06, SEC-38). Nothing here sends: only a staff click sends.
  */
@@ -14,6 +15,7 @@ import {
   type ComposerDraft,
   type ComposerTicket,
   getReplyBody,
+  getWarningIdsToAcknowledge,
 } from "@/features/console/model/composer-ticket";
 import type { ComposerState } from "@/features/console/model/reply-composer";
 import { staffReasonCodes } from "@/features/console/model/staff-reason-codes";
@@ -72,7 +74,7 @@ export function buildReplyProposalRequest(
         basis: "ai_draft",
         body,
         suggestion_id: draft.suggestionId,
-        acknowledged_warning_ids: ticket.warningIds.filter((warningId) =>
+        acknowledged_warning_ids: getWarningIdsToAcknowledge(ticket).filter((warningId) =>
           state.acknowledgedWarningIds.has(warningId),
         ),
       };

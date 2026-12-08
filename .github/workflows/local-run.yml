@@ -74,11 +74,13 @@ jobs:
     # waits of up to 600 s in each of two starts, so a slow run ends with the message of the script.
     timeout-minutes: 60
     env:
-      # A fixed dummy value, no secret: no step sends a customer message, so ai-service never
-      # calls the LLM, and smoke-check.sh ai proves it. It cannot match the key rule of gitleaks,
-      # and no 4 characters of it appear in what local-run.sh prints, so the script tests that read
-      # it from this file can check that no part of the key is shown.
+      # Fixed dummy values, no secrets: no step sends a customer message, so ai-service never
+      # calls the LLM, and smoke-check.sh ai proves it. They cannot match the key rule of
+      # gitleaks, they differ, because ai-service refuses a judge key equal to the key of the
+      # drafts, and no 4 characters of them appear in what local-run.sh prints, so the script tests
+      # that read them from this file can check that no part of a key is shown.
       GEMINI_API_KEY: CI-DUMMY-ZQXJ
+      JUDGE_GEMINI_API_KEY: CI-DUMMY-PWFY
     steps:
       - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

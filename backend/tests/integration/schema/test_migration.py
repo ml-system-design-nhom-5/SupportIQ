@@ -59,14 +59,15 @@ SCHEMA_OBJECTS = text(
     " EXISTS (SELECT FROM pg_namespace, aclexplode(nspacl) AS acl"
     " WHERE nspname = 'public' AND acl.grantee = 'supportiq_app'::regrole)"
 )
-HEAD_REVISION = "0006"
+HEAD_REVISION = "0007"
 FOUNDATION_REVISION = "0001"
 # The three trigger functions of `r0001`, the one of `r0002`, and the three of `r0003`; `r0005`
-# adds one and `r0006` drops it.
+# adds one, `r0006` drops it, and `r0007` adds it again.
 FOUNDATION_TRIGGER_FUNCTION_COUNT = 3
-TRIGGER_FUNCTION_COUNT = 7
+TRIGGER_FUNCTION_COUNT = 8
 # The tables of `r0001`; `r0002` adds none, `r0003` adds the eight of the ticket workflow, and
-# `r0004` adds `reply_ratings`; `r0005` adds `draft_judgments` and `r0006` drops it.
+# `r0004` adds `reply_ratings`; `r0005` adds `draft_judgments`, `r0006` drops it, and `r0007`
+# adds it again.
 FOUNDATION_TABLE_COUNT = 13
 NEW_EVENT_TYPE_COUNT = 3
 TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736"
@@ -80,9 +81,10 @@ INSERT_ENTRIES_OF_THE_NEW_EVENT_TYPES = (
 
 # The revision before `r0004`, and an audit entry of its new event type (ADR-0041).
 TICKET_WORKFLOW_REVISION = "0003"
-# The revisions before `r0005` and `r0006`, and the objects that `r0005` adds.
+# The revisions before `r0005`, `r0006`, and `r0007`, and the objects that `r0005` and `r0007` add.
 REPLY_RATINGS_REVISION = "0004"
 DRAFT_JUDGMENTS_REVISION = "0005"
+DROPPED_DRAFT_JUDGMENTS_REVISION = "0006"
 DRAFT_JUDGMENTS_OBJECTS = text(
     "SELECT to_regclass('draft_judgments') IS NOT NULL,"
     " (SELECT count(*) FROM pg_proc WHERE proname = 'reject_final_judgment_change'),"
@@ -250,6 +252,30 @@ async def test_r0004_downgrade_keeps_reply_rated_entries_and_refuses_new_ones(
     assert refused == CHECK_VIOLATION
     assert kept == 1
     assert ratings_table is None
+
+
+async def test_head_has_the_objects_of_r0007(
+    migration_engine: AsyncEngine,
+) -> None:
+    await upgrade_database(migration_engine)
+
+    async with migration_engine.connect() as connection:
+        objects = (await connection.execute(DRAFT_JUDGMENTS_OBJECTS)).one()
+
+    assert tuple(objects) == (True, 1, True)
+
+
+async def test_r0007_downgrade_drops_the_judgments_and_their_trigger_function(
+    migration_engine: AsyncEngine,
+) -> None:
+    await upgrade_database(migration_engine)
+
+    revision = await downgrade_database(migration_engine, revision=DROPPED_DRAFT_JUDGMENTS_REVISION)
+    async with migration_engine.connect() as connection:
+        objects = (await connection.execute(NO_DRAFT_JUDGMENTS_OBJECTS)).one()
+
+    assert revision == DROPPED_DRAFT_JUDGMENTS_REVISION
+    assert tuple(objects) == (False, 0)
 
 
 async def test_r0006_downgrade_restores_the_objects_of_r0005(

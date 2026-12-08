@@ -25,19 +25,21 @@ from app.generated import (
     StaffNoteText,
     TicketSummaryIntent,
 )
+from app.generated import DraftJudgmentStatus as ContractDraftJudgmentStatus
 from app.generated import DraftStatus as ContractDraftStatus
 from app.generated import HandlingMode as ContractHandlingMode
 from app.generated import IntentLabel as ContractIntentLabel
 from app.generated import RefundStatus as ContractRefundStatus
 from app.generated import ReplyBasis as ContractReplyBasis
 from app.generated import ReplyProposalBasis as ContractReplyProposalBasis
+from app.generated import SentDraftJudgment as ContractSentDraftJudgment
 from app.generated import ShipmentStatus as ContractShipmentStatus
 from app.generated import StaffReasonCode as ContractStaffReasonCode
 from app.generated import TicketAction as ContractTicketAction
 from app.generated import TicketSummary as ContractTicketSummary
 from app.generated import TicketWorkspace as ContractTicketWorkspace
 from app.platform.web import format_optional_timestamp, format_timestamp
-from app.suggestions import get_part_status
+from app.suggestions import SentDraftJudgment, get_part_status
 from app.tickets.api.console_suggestion_views import to_suggestion_view
 from app.tickets.api.console_view_mappers import ConsoleViewMappers
 from app.tickets.api.order_views import OrderViewMappers
@@ -149,6 +151,7 @@ def to_reply_view(record: ReplyRecord) -> ConsoleReplyView:
         proposal_id=MISSING if reply.proposal_id is None else str(reply.proposal_id),
         sent_by=StaffMemberView(account_id=reply.sent_by, display_name=record.sent_by_display_name),
         sent_at=format_timestamp(reply.sent_at),
+        draft_judgment=_to_sent_judgment(record.draft_judgment),
     )
 
 
@@ -171,6 +174,20 @@ def to_proposal_view(record: ProposalRecord) -> ReplyProposalView:
             account_id=proposal.proposed_by, display_name=record.proposed_by_display_name
         ),
         created_at=format_timestamp(proposal.created_at),
+        draft_judgment=_to_sent_judgment(record.draft_judgment),
+    )
+
+
+def _to_sent_judgment(
+    judgment: SentDraftJudgment | None,
+) -> ContractSentDraftJudgment | MISSING:
+    # The deferred judgment of the draft of a reply or a proposal (ADR-0045).
+    if judgment is None:
+        return MISSING
+    return ContractSentDraftJudgment(
+        status=ContractDraftJudgmentStatus(judgment.status.value),
+        is_sent_before_verdict=judgment.is_sent_before_verdict,
+        is_review_needed=judgment.is_review_needed,
     )
 
 
