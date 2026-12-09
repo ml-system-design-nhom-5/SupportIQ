@@ -9,7 +9,7 @@ export { OrdersPage } from "@/features/shop/components/orders-page";
 export { ProductPage } from "@/features/shop/components/product-page";
 export { ProductsPage } from "@/features/shop/components/products-page";
 export { SupportPage } from "@/features/shop/components/support-page";
-export { PRODUCT_ROUTE, PRODUCTS_PATH } from "@/features/shop/model/catalog-paths";
+export { isCatalogPath, PRODUCT_ROUTE, PRODUCTS_PATH } from "@/features/shop/model/catalog-paths";
 export { ORDER_ROUTE, ORDERS_PATH, ORDERS_ROUTE } from "@/features/shop/model/order-paths";
 export { SHOP_NAME } from "@/features/shop/model/shop-title";
 export { SUPPORT_PATH, SUPPORT_ROUTE } from "@/features/shop/model/support-paths";

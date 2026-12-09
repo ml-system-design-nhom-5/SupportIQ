@@ -146,6 +146,14 @@ describe("The confirmation of Send reply (UI-17, FR-04)", () => {
 });
 
 describe("The focus after an action (UI-30)", () => {
+  it("moves into the editor after Edit draft", async () => {
+    const { user, main } = await openReplyArea();
+
+    await user.click(within(main).getByRole("button", { name: "Edit draft" }));
+
+    expect(within(main).getByRole("textbox", { name: "Reply to the customer" })).toHaveFocus();
+  });
+
   it("moves to Draft rejected after Reject draft", async () => {
     const { user, main } = await openReplyArea();
 

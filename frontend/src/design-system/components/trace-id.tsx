@@ -36,7 +36,7 @@ type TraceIdProps = {
  * @returns The details line.
  */
 export function TraceId({ traceId, traceHref }: TraceIdProps) {
-  const { copyOutcome, copy } = useCopyToClipboard();
+  const { copyOutcome, copy } = useCopyToClipboard(traceId);
   return (
     <span className="inline-flex flex-wrap items-center gap-2 text-xs text-text-muted">
       <span>
@@ -47,7 +47,7 @@ export function TraceId({ traceId, traceHref }: TraceIdProps) {
         aria-label="Copy trace ID"
         className={cn("rounded-sm p-1 text-text-muted hover:text-text", FOCUS_RING_CLASSES)}
         onClick={() => {
-          void copy(traceId);
+          void copy();
         }}
       >
         <Icon icon={Copy} />

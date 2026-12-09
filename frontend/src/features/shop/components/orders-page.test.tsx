@@ -45,6 +45,14 @@ describe("OrdersPage", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
   });
 
+  it("keeps the name of the page in the browser tab when the orders could not be loaded", async () => {
+    openOrders({ kind: "body", status: 200, body: {} });
+
+    await screen.findByRole("heading", { name: "Your orders could not be loaded" });
+
+    expect(document.title).toBe("My orders · Demo Shop");
+  });
+
   it("shows the largest page and the page after it without a duplicate or a lost order", async () => {
     const fullPage = readFullPageOfExampleItem(
       { folder: "listShopOrders", name: "first-page", index: 0 },

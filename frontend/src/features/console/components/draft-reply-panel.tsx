@@ -5,8 +5,11 @@
  * that staff worked on, their text stays in the editor and the new draft shows above it, read-only
  * (Errors and guardrails, "The draft was superseded"). Warnings sit at the top, next to the action
  * they block, and each needs an acknowledgement while staff may use the draft (UI-18). AI content
- * carries the `ai` marker (UI-13); text in the editor is staff text.
+ * carries the `ai` marker (UI-13); text in the editor is staff text. Edit draft moves the focus
+ * into the editor, so staff type at once (UI-30).
  */
+import { useEffect } from "react";
+
 import {
   Panel,
   PanelSection,
@@ -37,6 +40,9 @@ import {
   startEditing,
   toggleReasonCode,
 } from "@/features/console/model/reply-composer";
+
+/** The `id` of the editor after Edit draft, which takes the focus. */
+const EDIT_DRAFT_EDITOR_ID = "edit-draft-editor";
 
 /** What a draft needs: its warnings, its time, and its citations. */
 export type DraftContext = {
@@ -159,9 +165,7 @@ function DraftBody({ composer, draft, context }: DraftReplyPanelProps) {
         </PanelSection>
       );
     case "editing":
-      return (
-        <ReplyEditorSection value={state.body} onChange={changeBody} hints={[EDITED_TEXT_HINT]} />
-      );
+      return <EditDraftEditor value={state.body} onChange={changeBody} />;
     case "keeping":
       return (
         <>
@@ -199,4 +203,31 @@ function DraftBody({ composer, draft, context }: DraftReplyPanelProps) {
     default:
       assertNever(state.draftMode);
   }
+}
+
+/**
+ * Render the editor of Edit draft, and move the focus into it when it appears: only Edit draft
+ * leads to it.
+ *
+ * @param props - The text and its change handler.
+ * @returns The section with the editor.
+ */
+function EditDraftEditor({
+  value,
+  onChange,
+}: {
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+}) {
+  useEffect(() => {
+    document.getElementById(EDIT_DRAFT_EDITOR_ID)?.focus();
+  }, []);
+  return (
+    <ReplyEditorSection
+      value={value}
+      onChange={onChange}
+      hints={[EDITED_TEXT_HINT]}
+      inputId={EDIT_DRAFT_EDITOR_ID}
+    />
+  );
 }

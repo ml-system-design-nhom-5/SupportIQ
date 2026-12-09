@@ -86,16 +86,19 @@ export function AccountsPage() {
 
   if (accountsQuery.data === undefined && loadFailure !== undefined) {
     return (
-      <AreaLoadFailure
-        area="admin"
-        title="The accounts could not be loaded"
-        failure={loadFailure}
-        headingLevel={1}
-        isRetrying={accountsQuery.isFetching}
-        onRetry={() => {
-          void accountsQuery.refetch();
-        }}
-      />
+      <>
+        <title>Accounts · SupportIQ Admin</title>
+        <AreaLoadFailure
+          area="admin"
+          title="The accounts could not be loaded"
+          failure={loadFailure}
+          headingLevel={1}
+          isRetrying={accountsQuery.isFetching}
+          onRetry={() => {
+            void accountsQuery.refetch();
+          }}
+        />
+      </>
     );
   }
   const denial = findPermissionDenial(changeFailure, notice);

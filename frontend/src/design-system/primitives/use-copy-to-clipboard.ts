@@ -9,29 +9,40 @@ export type CopyOutcome = "idle" | "copied" | "failed";
 
 /** The copy function and the outcome of the last copy. */
 type ClipboardCopy = {
+  /** The outcome of the last copy, or `idle` once the text differs from the text that was copied. */
   readonly copyOutcome: CopyOutcome;
   /** Copies the text; a refusal of the browser becomes the `failed` outcome. */
-  readonly copy: (text: string) => Promise<void>;
+  readonly copy: () => Promise<void>;
+};
+
+/** The last copy: the text it copied and what it did. */
+type LastCopy = {
+  readonly text: string;
+  readonly outcome: Exclude<CopyOutcome, "idle">;
 };
 
 /**
- * Copy text to the clipboard.
+ * Copy text to the clipboard. The outcome belongs to the text that was copied, so a changed text,
+ * such as a password the admin typed after Copy password, never shows "Password copied." for a
+ * value that is not on the clipboard.
  *
- * @returns The copy function and the outcome of the last copy.
+ * @param text - The text to copy.
+ * @returns The copy function and the outcome of the last copy of this text.
  */
-export function useCopyToClipboard(): ClipboardCopy {
-  const [copyOutcome, setCopyOutcome] = useState<CopyOutcome>("idle");
-  const copy = async (text: string) => {
+export function useCopyToClipboard(text: string): ClipboardCopy {
+  const [lastCopy, setLastCopy] = useState<LastCopy | undefined>(undefined);
+  const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
-      setCopyOutcome("copied");
+      setLastCopy({ text, outcome: "copied" });
     } catch (error) {
       if (!isClipboardRefusal(error)) {
         throw error;
       }
-      setCopyOutcome("failed");
+      setLastCopy({ text, outcome: "failed" });
     }
   };
+  const copyOutcome = lastCopy?.text === text ? lastCopy.outcome : "idle";
   return { copyOutcome, copy };
 }
 

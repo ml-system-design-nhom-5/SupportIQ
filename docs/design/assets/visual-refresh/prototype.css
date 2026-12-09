@@ -1,0 +1,116 @@
+/* Visual refresh prototype, round 1: palette B "Graphite" and token-level styles.
+   Review material injected into the running frontend at capture time; not frontend code. */
+
+/* ---------- Palette B "Graphite": near-black primary, cool slate neutrals, slate-indigo AI ---------- */
+html[data-proto] {
+  --color-background: #f5f6f8;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-border: #e4e7ec;
+  --color-border-strong: #6b7280;
+  --color-text: #111827;
+  --color-text-muted: #4b5563;
+  --color-primary: #1f2937;
+  --color-focus-ring: #2563eb;
+  --color-info: #0e6390;
+  --color-info-subtle: #eef6fb;
+  --color-ai: #3f4a85;
+  --color-ai-subtle: #eff1f8;
+  --proto-brand-mark: #1f2937;
+}
+
+/* ---------- Shared structure. Every value stays on the token scales: sizes 12/14/16/18/20/24/30 px,
+   weights 400/500/600, spacing on the 4 px grid (UI-07, UI-08). ---------- */
+html[data-proto] {
+  --radius-lg: 6px;
+  --radius-md: 4px;
+  --radius-sm: 4px;
+  --shadow-sm: none;
+  --shadow-md: 0 4px 16px rgb(17 24 39 / 0.08);
+  /* Proposed new token: letter spacing for uppercase labels. */
+  --tracking-label: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-proto] h1 { letter-spacing: -0.02em; }
+
+/* Brand: a small solid mark before the product name. */
+html[data-proto] header > p.font-semibold::before {
+  content: "";
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  border-radius: 4px;
+  background: var(--proto-brand-mark);
+}
+html[data-proto] header > p.font-semibold > svg { display: none; }
+
+/* 1. No sparkles. Decorative ones go; in a status tag, a plain icon takes their place, because a
+   status keeps an icon and a label (UI-11). AI content keeps its text label (UI-13). */
+html[data-proto] svg.lucide-sparkles,
+html[data-proto] svg.lucide-sparkle,
+html[data-proto] svg.lucide-wand-sparkles { display: none; }
+html[data-proto] .pi-ico::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: var(--pi-ico) center / contain no-repeat;
+  mask: var(--pi-ico) center / contain no-repeat;
+}
+html[data-proto] .pi-ico-file { --pi-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z'/%3E%3Cpath d='M14 2v5a1 1 0 0 0 1 1h5'/%3E%3Cpath d='M10 9H8'/%3E%3Cpath d='M16 13H8'/%3E%3Cpath d='M16 17H8'/%3E%3C/svg%3E"); }
+html[data-proto] .pi-ico-bulb { --pi-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5'/%3E%3Cpath d='M9 18h6'/%3E%3Cpath d='M10 22h4'/%3E%3C/svg%3E"); }
+html[data-proto] .pi-ico-cpu { --pi-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20v2'/%3E%3Cpath d='M12 2v2'/%3E%3Cpath d='M17 20v2'/%3E%3Cpath d='M17 2v2'/%3E%3Cpath d='M2 12h2'/%3E%3Cpath d='M2 17h2'/%3E%3Cpath d='M2 7h2'/%3E%3Cpath d='M20 12h2'/%3E%3Cpath d='M20 17h2'/%3E%3Cpath d='M20 7h2'/%3E%3Cpath d='M7 20v2'/%3E%3Cpath d='M7 2v2'/%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Crect x='8' y='8' width='8' height='8' rx='1'/%3E%3C/svg%3E"); }
+
+/* 2. Panel heading icons go. */
+html[data-proto] [data-panel-header] > svg { display: none; }
+
+/* 3. AI panels lose the tinted border. */
+html[data-proto] .border-ai\/35:not(.rounded-full) { border-color: var(--color-border); }
+
+/* 4. Pills become square tags without a border; the icon stays (UI-11). */
+html[data-proto] .rounded-full.border.font-medium {
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 24px;
+  gap: 4px;
+}
+/* Facts, not alerts: icon and text without a fill. */
+html[data-proto] .proto-plain {
+  background: transparent !important;
+  padding: 0 !important;
+  color: var(--color-text-muted) !important;
+}
+
+/* 5. Tables: quiet uppercase column labels (column headers only). */
+html[data-proto] thead th {
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: var(--tracking-label);
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+/* Shop: tinted neutral image, whole card clickable. */
+html[data-proto] .proto-img { background: color-mix(in srgb, var(--color-primary) 6%, white); color: color-mix(in srgb, var(--color-primary) 45%, white); }
+html[data-proto] .proto-img.alt1, html[data-proto] .proto-img.alt2 { background: color-mix(in srgb, var(--color-primary) 6%, white); }
+html[data-proto] .proto-card { position: relative; transition: border-color 100ms, box-shadow 100ms; }
+html[data-proto] .proto-card:hover { border-color: var(--color-border-strong); box-shadow: var(--shadow-md); }
+html[data-proto] .proto-card a { color: var(--color-text); }
+html[data-proto] .proto-card a::after { content: ""; position: absolute; inset: 0; }
+
+/* Reports: column flow, no holes. */
+html[data-proto][data-page="reports"] .grid.items-start {
+  display: block;
+  columns: 3;
+  column-gap: 16px;
+}
+html[data-proto][data-page="reports"] .grid.items-start > * {
+  break-inside: avoid;
+  margin-bottom: 16px;
+}
+html[data-proto] .proto-dash { color: var(--color-text-muted); }

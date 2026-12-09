@@ -73,13 +73,16 @@ export function OrderPage({ orderId, renderSupport }: OrderPageProps) {
 
   if (order === undefined && failure !== undefined) {
     return (
-      <OrderLoadFailure
-        failure={failure}
-        isRetrying={orderQuery.isFetching}
-        onRetry={() => {
-          void orderQuery.refetch();
-        }}
-      />
+      <>
+        <title>{buildShopTitle(`Order ${orderId}`)}</title>
+        <OrderLoadFailure
+          failure={failure}
+          isRetrying={orderQuery.isFetching}
+          onRetry={() => {
+            void orderQuery.refetch();
+          }}
+        />
+      </>
     );
   }
   return (

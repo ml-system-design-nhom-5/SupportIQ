@@ -33,16 +33,19 @@ export function SupportPage() {
 
   if (ticketsQuery.data === undefined && failure !== undefined) {
     return (
-      <AreaLoadFailure
-        area="shop"
-        title="Your messages could not be loaded"
-        failure={failure}
-        headingLevel={1}
-        isRetrying={ticketsQuery.isFetching}
-        onRetry={() => {
-          void ticketsQuery.refetch();
-        }}
-      />
+      <>
+        <title>{buildShopTitle("Support")}</title>
+        <AreaLoadFailure
+          area="shop"
+          title="Your messages could not be loaded"
+          failure={failure}
+          headingLevel={1}
+          isRetrying={ticketsQuery.isFetching}
+          onRetry={() => {
+            void ticketsQuery.refetch();
+          }}
+        />
+      </>
     );
   }
   const tickets =

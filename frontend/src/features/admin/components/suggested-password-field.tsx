@@ -47,7 +47,7 @@ export function SuggestedPasswordField({
   error,
   onChange,
 }: SuggestedPasswordFieldProps) {
-  const { copyOutcome, copy } = useCopyToClipboard();
+  const { copyOutcome, copy } = useCopyToClipboard(password);
   return (
     <FormField inputId={inputId} label={accountFormText.passwordLabel} hint={hint} error={error}>
       <Stack direction="row" gap="2" align="center">
@@ -64,7 +64,7 @@ export function SuggestedPasswordField({
         <Button
           leadingIcon={Copy}
           onClick={() => {
-            void copy(password);
+            void copy();
           }}
         >
           {accountFormText.copyPassword}

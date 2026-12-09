@@ -33,16 +33,19 @@ export function OrdersPage() {
 
   if (ordersQuery.data === undefined && failure !== undefined) {
     return (
-      <AreaLoadFailure
-        area="shop"
-        title="Your orders could not be loaded"
-        failure={failure}
-        headingLevel={1}
-        isRetrying={ordersQuery.isFetching}
-        onRetry={() => {
-          void ordersQuery.refetch();
-        }}
-      />
+      <>
+        <title>{buildShopTitle("My orders")}</title>
+        <AreaLoadFailure
+          area="shop"
+          title="Your orders could not be loaded"
+          failure={failure}
+          headingLevel={1}
+          isRetrying={ordersQuery.isFetching}
+          onRetry={() => {
+            void ordersQuery.refetch();
+          }}
+        />
+      </>
     );
   }
   const orders =
