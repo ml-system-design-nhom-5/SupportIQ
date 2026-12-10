@@ -300,7 +300,7 @@ def test_any_answer_but_y_declines_after_the_lookup_and_creates_nothing(
     status = _download()
 
     assert status == EXIT_DECLINED
-    assert len(workspace.github.requests) == 1
+    assert workspace.github.methods() == ["HEAD", "HEAD"]
     assert not workspace.cache.exists()
 
 
@@ -312,7 +312,7 @@ def test_too_little_free_space_exits_2_before_the_download_and_creates_nothing(
     status = _download("--yes")
 
     assert status == EXIT_INPUT_INVALID
-    assert len(workspace.github.requests) == 1
+    assert workspace.github.methods() == ["HEAD", "HEAD"]
     assert not workspace.cache.exists()
 
 
@@ -367,7 +367,7 @@ def test_an_archive_of_another_size_than_the_pinned_file_exits_6_before_the_down
     status = _download("--yes")
 
     assert status == EXIT_CHECK_FAILED
-    assert len(workspace.github.requests) == 1
+    assert workspace.github.methods() == ["HEAD", "HEAD"]
 
 
 def test_a_cached_folder_that_was_edited_exits_6_and_is_left_as_it_is(
