@@ -49,13 +49,16 @@ export function ProductPage({ productId }: ProductPageProps) {
 
   if (product === undefined && failure !== undefined) {
     return (
-      <ProductLoadFailure
-        failure={failure}
-        isRetrying={productQuery.isFetching}
-        onRetry={() => {
-          void productQuery.refetch();
-        }}
-      />
+      <>
+        <title>{buildShopTitle("Product")}</title>
+        <ProductLoadFailure
+          failure={failure}
+          isRetrying={productQuery.isFetching}
+          onRetry={() => {
+            void productQuery.refetch();
+          }}
+        />
+      </>
     );
   }
   const productName = product?.name ?? "Product";

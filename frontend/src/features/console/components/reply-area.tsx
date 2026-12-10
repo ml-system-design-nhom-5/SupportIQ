@@ -5,11 +5,13 @@
  * every action disabled and the reason. A ticket awaiting approval shows the proposal next to the
  * AI draft, and an escalated ticket shows its escalation above the editor (console UI design,
  * States).
- * Send reply opens the confirmation, which the workspace shows (UI-17).
+ * Send reply opens the confirmation, which the workspace shows (UI-17). A status line that stays
+ * on the page announces when a pending suggestion completes (UI-30).
  */
 import { RotateCcw } from "lucide-react";
+import { useState } from "react";
 
-import { Button, PanelSection } from "@/design-system";
+import { Button, PanelSection, VisuallyHidden } from "@/design-system";
 import { assertNever, type RequestFailure } from "@/features/backend-requests";
 import type { SuggestionRequests } from "@/features/console/api/use-create-suggestion";
 import { DraftModeActions } from "@/features/console/components/draft-mode-actions";
@@ -27,6 +29,7 @@ import { ReplyActionBar } from "@/features/console/components/reply-action-bar";
 import { ReplyEditorSection } from "@/features/console/components/reply-editor-section";
 import { SentReplyPanel } from "@/features/console/components/sent-reply-panel";
 import type { ReplyComposer } from "@/features/console/components/use-reply-composer";
+import { describeAiProgress } from "@/features/console/model/ai-progress";
 import type { TicketEscalation } from "@/features/console/model/manager-handoff";
 import { describeAiUnavailable } from "@/features/console/model/manual-handling";
 import { describeSuggestionFailure } from "@/features/console/model/suggestion-failure";
@@ -65,6 +68,22 @@ type SuggestionReplyAreaState = Exclude<
  * @returns The panel of the state.
  */
 export function ReplyArea(props: ReplyAreaProps) {
+  return (
+    <>
+      <AiProgressStatus state={props.state} />
+      <ReplyAreaPanel {...props} />
+    </>
+  );
+}
+
+/**
+ * Render the panel of the state.
+ *
+ * @param props - The props of {@link ReplyArea}.
+ * @returns The panel of a handed-over ticket, or of the current suggestion with the escalation
+ *   above it.
+ */
+function ReplyAreaPanel(props: ReplyAreaProps) {
   const { state, escalation } = props;
   if (state.kind === "sent" || state.kind === "proposal" || state.kind === "escalated") {
     return <HandedOverReplyArea {...props} state={state} />;
@@ -76,6 +95,27 @@ export function ReplyArea(props: ReplyAreaProps) {
       )}
       <SuggestionReplyArea {...props} state={state} />
     </>
+  );
+}
+
+/**
+ * Render the status line that announces the end of a pending suggestion. It stays on the page in
+ * every state, so a screen reader reads the new text when the suggestion completes.
+ *
+ * @param props - The state of the reply area.
+ * @returns A visually hidden status line, out of the flow of the column.
+ */
+function AiProgressStatus({ state }: { readonly state: ReplyAreaState }) {
+  const [shownKind, setShownKind] = useState(state.kind);
+  const [announcement, setAnnouncement] = useState("");
+  if (state.kind !== shownKind) {
+    setShownKind(state.kind);
+    setAnnouncement(describeAiProgress(shownKind, state) ?? "");
+  }
+  return (
+    <VisuallyHidden>
+      <span role="status">{announcement}</span>
+    </VisuallyHidden>
   );
 }
 

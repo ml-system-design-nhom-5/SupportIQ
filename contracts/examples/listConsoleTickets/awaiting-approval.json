@@ -12,6 +12,7 @@
         "customer": {
           "display_name": "Lan Tran"
         },
+        "order_id": "ORD-20931",
         "message_excerpt": "The headphones stopped working. I want my money back.",
         "draft_status": "draft_ready",
         "predicted_intent": {

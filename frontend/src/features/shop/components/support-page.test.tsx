@@ -62,6 +62,23 @@ describe("SupportPage", () => {
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
 
+  it("loads the tickets again with Check for replies, and says when that fails", async () => {
+    const { user, backend } = openSupport(
+      exampleAnswer(200, "listShopTickets", "empty"),
+      exampleAnswer(200, "listShopTickets", "last-page"),
+      exampleAnswer(503, "problems", "not-ready"),
+    );
+    const check = await screen.findByRole("button", { name: "Check for replies" });
+
+    await user.click(check);
+    expect(await findTicketLinks()).toHaveLength(countExampleItems("listShopTickets", "last-page"));
+
+    await user.click(check);
+    expect(await screen.findByRole("alert")).toHaveTextContent("We could not check for replies.");
+    expect(await findTicketLinks()).toHaveLength(countExampleItems("listShopTickets", "last-page"));
+    expect(backend.requestsTo(listShopTicketsRoute)).toHaveLength(3);
+  });
+
   it("shows a loading state until the first page arrives (UI-24)", async () => {
     openSupport({ kind: "no_answer" });
 
@@ -145,6 +162,14 @@ describe("SupportPage, failures", () => {
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await findTicketLinks()).toHaveLength(2);
+  });
+
+  it("keeps the name of the page in the browser tab when the messages could not be loaded", async () => {
+    openSupport({ kind: "ingress", status: 502 });
+
+    await screen.findByRole("heading", { level: 1, name: "Your messages could not be loaded" });
+
+    expect(document.title).toBe("Support · Demo Shop");
   });
 
   it("keeps the tickets shown when the next page fails", async () => {

@@ -40,6 +40,17 @@ describe("ShopLayout", () => {
     expect(screen.getByRole("main")).toBeInTheDocument();
   });
 
+  it("marks Products as current on the page of a product", async () => {
+    openWithSession("/shop/products/PRD-1001", "customer");
+
+    const bar = await screen.findByRole("banner");
+
+    expect(within(bar).getByRole("link", { name: "Products" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
   it("shows only the brand to a session of another role (shop UI design, Permission denied)", async () => {
     openWithSession("/shop", "staff");
 

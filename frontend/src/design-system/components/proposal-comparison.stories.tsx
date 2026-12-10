@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Clock } from "lucide-react";
 import { expect, fn, within } from "storybook/test";
 
 import { CitationMarker } from "@/design-system/components/citation-marker";
@@ -74,7 +73,7 @@ const meta = {
   decorators: [
     (Story) => (
       <Panel as="section" label="Reply for approval" density="compact">
-        <PanelHeader icon={Clock} level={2} title="Reply for approval" />
+        <PanelHeader level={2} title="Reply for approval" />
         <PanelSection>
           <Story />
         </PanelSection>

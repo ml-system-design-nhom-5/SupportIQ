@@ -4,11 +4,12 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from app.commerce import AddressedOrder, Order
-from app.suggestions import SentDraftJudgment, Suggestion
+from app.suggestions import IntentLabel, SentDraftJudgment, Suggestion
 from app.tickets.domain.console import ConsoleTicket, TicketAction
 from app.tickets.domain.escalations import Escalation
 from app.tickets.domain.proposals import ReplyProposal
 from app.tickets.domain.replies import SentReply
+from app.tickets.domain.reply_requests import StaffReasonCode
 from app.tickets.domain.tickets import TicketId, TicketStatus
 
 # The workspace lists at most this many other orders of the customer (`backend` contract
@@ -118,6 +119,26 @@ class TicketSummary:
     ticket: ConsoleTicket
     customer_display_name: str
     suggestion: Suggestion | None
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class ConsoleTicketFilter:
+    """What narrows a console queue (inbox search and filters design).
+
+    Several conditions combine with AND; the values of one condition with OR. A filter never
+    widens what a role may list.
+
+    Attributes:
+        search: Text that the ticket ID or the order ID equals, or that the customer's name
+            contains, ignoring case and accents. Confidential: never in a cursor or a log.
+        intents: The current intents to keep; empty means every intent.
+        escalation_reasons: The staff reason codes of the escalation to keep; empty means no
+            condition on the escalation.
+    """
+
+    search: str | None = None
+    intents: frozenset[IntentLabel] = frozenset()
+    escalation_reasons: frozenset[StaffReasonCode] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)

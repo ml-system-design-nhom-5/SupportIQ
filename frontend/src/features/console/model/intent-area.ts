@@ -109,6 +109,19 @@ const inScopeGroups: readonly {
   { name: "Human support", labels: ["human_agent"] },
 ];
 
+/**
+ * List the 12 in-scope intents by business area, as the Filters menu of the inbox offers them
+ * (inbox search and filters design).
+ *
+ * @returns The groups, in the order of requirements §3.2.
+ */
+export function listInScopeIntentGroups(): readonly ChoosableIntentGroup[] {
+  return inScopeGroups.map((group) => ({
+    name: group.name,
+    intents: group.labels.map((label) => ({ label, name: toIntent(label).name })),
+  }));
+}
+
 /** The name of the group of the labels outside the 12 in-scope intents. */
 export const UNSUPPORTED_INTENT_GROUP_NAME = "Not a supported intent";
 

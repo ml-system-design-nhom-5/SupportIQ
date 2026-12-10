@@ -58,6 +58,14 @@ describe("ProductPage", () => {
     ).toBeVisible();
   });
 
+  it("keeps the name of the page in the browser tab when the product could not be loaded", async () => {
+    openProduct({ kind: "ingress", status: 502 });
+
+    await screen.findByRole("heading", { level: 1, name: "This product could not be loaded" });
+
+    expect(document.title).toBe("Product · Demo Shop");
+  });
+
   it("shows the error state for an ingress failure", async () => {
     openProduct({ kind: "ingress", status: 502 });
 

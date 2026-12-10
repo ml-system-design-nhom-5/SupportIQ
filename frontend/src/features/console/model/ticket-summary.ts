@@ -1,10 +1,11 @@
 /**
  * The tickets of a console queue (console UI design, Inbox) and their mapping from `TicketSummary`
- * (TS-09). Each item shows the ticket ID, the time received, the customer, the message excerpt,
+ * (TS-09). Each item shows the ticket ID, the time received, the customer and the order, the
+ * message excerpt,
  * the predicted intent with its confidence, the AI status, the authority flag, and who opened it.
  */
 import type { AiStatusName, ConfidenceBandName, ConsoleTicketStatusName } from "@/design-system";
-import { requireMembers } from "@/features/backend-requests";
+import { optionalField, requireMembers } from "@/features/backend-requests";
 import type {
   TicketSummaryContract,
   TicketSummaryPageContract,
@@ -32,11 +33,16 @@ export type SummaryBadge =
   | { readonly kind: "ai"; readonly status: AiStatusName }
   | { readonly kind: "ticket"; readonly status: ConsoleTicketStatusName };
 
-/** One ticket of a queue. The customer name and the excerpt are Confidential: never logged. */
+/**
+ * One ticket of a queue. The customer name, the order ID, and the excerpt are Confidential: never
+ * logged.
+ */
 export type TicketSummary = {
   readonly ticketId: string;
   readonly createdAt: string;
   readonly customerName: string;
+  /** The order of the ticket; absent for an imported ticket without an order. */
+  readonly orderId?: string;
   readonly excerpt: string;
   readonly intent: SummaryIntent;
   readonly badge: SummaryBadge;
@@ -71,6 +77,7 @@ export function toTicketSummary(summary: TicketSummaryContract): TicketSummary {
     ticketId: summary.ticket_id,
     createdAt: summary.created_at,
     customerName: summary.customer.display_name,
+    ...optionalField("orderId", summary.order_id),
     excerpt: summary.message_excerpt,
     intent: toSummaryIntent(summary),
     badge: toSummaryBadge(summary),

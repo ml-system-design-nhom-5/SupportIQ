@@ -34,6 +34,8 @@ const LAYER_CLASSES =
 export type ReplyEditorProps = {
   /** The accessible name of the editor; the heading of the reply area shows what it is. */
   readonly label: string;
+  /** The `id` of the text area, for a caller that moves the focus to it. */
+  readonly id?: string;
   readonly value: string;
   readonly onChange: (value: string) => void;
   /** The runs of `value` in order, each marked or not; joined, they give `value`. */
@@ -47,12 +49,13 @@ export type ReplyEditorProps = {
 /**
  * Render the editor and its hints.
  *
- * @param props - The name, the text and its handler, the marked runs, the placeholder, and the
- *   hints.
+ * @param props - The name, the `id`, the text and its handler, the marked runs, the placeholder,
+ *   and the hints.
  * @returns The editor.
  */
 export function ReplyEditor({
   label,
+  id,
   value,
   onChange,
   markedParts,
@@ -74,6 +77,7 @@ export function ReplyEditor({
           {BACKDROP_END}
         </div>
         <textarea
+          id={id}
           aria-label={label}
           aria-describedby={hasHints ? hintsId : undefined}
           value={value}

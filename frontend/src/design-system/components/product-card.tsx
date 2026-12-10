@@ -1,6 +1,7 @@
 /**
- * A product in the catalog grid (shop UI design, Products): the neutral image, the name as a link
- * to the product page, the category, and the price.
+ * A product in the catalog grid (shop UI design, Products): the neutral image, the name, the
+ * category, and the price. The whole card is the link to the product page, named by the product
+ * name, and its border darkens on hover (visual refresh design, Smaller details of round 1).
  */
 import { MoneyText } from "@/design-system/components/money-text";
 import { ProductImage } from "@/design-system/components/product-image";
@@ -24,13 +25,13 @@ type ProductCardProps = {
  */
 export function ProductCard({ name, category, price, href }: ProductCardProps) {
   return (
-    <li className="flex flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-sm transition-colors duration-100 hover:border-border-strong">
+    <li className="relative flex flex-col overflow-hidden rounded-lg border border-border bg-surface transition-colors duration-100 hover:border-border-strong">
       <div className="border-b border-border">
         <ProductImage size="card" />
       </div>
       <div className="flex flex-col gap-1 px-4 py-3">
         <h2 className="text-base">
-          <TextLink to={href} emphasis="strong">
+          <TextLink to={href} emphasis="card">
             {name}
           </TextLink>
         </h2>

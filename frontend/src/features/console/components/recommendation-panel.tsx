@@ -3,7 +3,6 @@
  * its reason codes, marked as an AI suggestion. Staff and managers decide. When drafting failed
  * after the analysis, the panel also says that the AI is unavailable, with the reason.
  */
-import { Sparkles } from "lucide-react";
 
 import {
   type AiReasonCodeName,
@@ -40,9 +39,8 @@ export function RecommendationPanel({
   draftFailure,
 }: RecommendationPanelProps) {
   return (
-    <Panel density="compact" as="section" label="AI recommendation" tone="ai">
+    <Panel density="compact" as="section" label="AI recommendation">
       <PanelHeader
-        icon={Sparkles}
         level={2}
         title="AI recommendation"
         trailing={<Tag tone="ai">AI suggestion</Tag>}

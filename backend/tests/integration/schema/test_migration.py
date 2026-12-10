@@ -59,7 +59,7 @@ SCHEMA_OBJECTS = text(
     " EXISTS (SELECT FROM pg_namespace, aclexplode(nspacl) AS acl"
     " WHERE nspname = 'public' AND acl.grantee = 'supportiq_app'::regrole)"
 )
-HEAD_REVISION = "0007"
+HEAD_REVISION = "0008"
 FOUNDATION_REVISION = "0001"
 # The three trigger functions of `r0001`, the one of `r0002`, and the three of `r0003`; `r0005`
 # adds one, `r0006` drops it, and `r0007` adds it again.
@@ -94,6 +94,9 @@ NO_DRAFT_JUDGMENTS_OBJECTS = text(
     "SELECT to_regclass('draft_judgments') IS NOT NULL,"
     " (SELECT count(*) FROM pg_proc WHERE proname = 'reject_final_judgment_change')"
 )
+# The revision before `r0008`, and the extension that `r0008` installs for the console search.
+DRAFT_JUDGMENTS_RECREATED_REVISION = "0007"
+UNACCENT_INSTALLED = text("SELECT EXISTS (SELECT FROM pg_extension WHERE extname = 'unaccent')")
 INSERT_A_REPLY_RATED_ENTRY = (
     "INSERT INTO audit_log_entries (entry_id, occurred_at, event_type, trace_id, data) VALUES"
     " (gen_random_uuid(), now(), 'reply.rated', :trace_id, '{\"stars\": 4}')"
@@ -302,3 +305,27 @@ async def test_r0005_downgrade_drops_the_judgments_and_their_trigger_function(
 
     assert revision == REPLY_RATINGS_REVISION
     assert tuple(objects) == (False, 0)
+
+
+async def test_r0008_installs_unaccent_which_removes_vietnamese_accents(
+    migration_engine: AsyncEngine,
+) -> None:
+    await upgrade_database(migration_engine)
+
+    async with migration_engine.connect() as connection:
+        plain = await connection.scalar(text("SELECT unaccent('Trần Thị Đào Ngọc')"))
+
+    assert plain == "Tran Thi Dao Ngoc"
+
+
+async def test_r0008_downgrade_removes_unaccent(migration_engine: AsyncEngine) -> None:
+    await upgrade_database(migration_engine)
+
+    revision = await downgrade_database(
+        migration_engine, revision=DRAFT_JUDGMENTS_RECREATED_REVISION
+    )
+    async with migration_engine.connect() as connection:
+        installed = await connection.scalar(UNACCENT_INSTALLED)
+
+    assert revision == DRAFT_JUDGMENTS_RECREATED_REVISION
+    assert installed is False

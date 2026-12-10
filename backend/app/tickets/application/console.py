@@ -26,6 +26,7 @@ from app.tickets.application.draft_judgments import load_named_suggestions
 from app.tickets.domain import (
     OTHER_ORDERS_LIMIT,
     ConsoleTicket,
+    ConsoleTicketFilter,
     ConsoleTicketPosition,
     Escalation,
     EscalationRecord,
@@ -79,14 +80,19 @@ class ListConsoleTickets:
         self,
         support: SupportPrincipal,
         status: TicketStatus,
+        ticket_filter: ConsoleTicketFilter,
         after: ConsoleTicketPosition | None,
         limit: int,
     ) -> TicketSummaryPage:
-        """Load one page of a queue.
+        """Load one page of a queue, narrowed by the search and the filters.
+
+        The role is checked before anything is read, so a filter never widens what a role may
+        list (FR-08).
 
         Args:
             support: The caller, from `authorize`.
             status: The queue; staff may ask for `open` only.
+            ticket_filter: The search and the filters; an empty filter keeps every ticket.
             after: The last ticket of the previous page, or None for the first page.
             limit: The maximum number of tickets.
 
@@ -99,7 +105,7 @@ class ListConsoleTickets:
         async with self._transactions.begin() as transaction:
             stores = transaction.stores
             tickets = await stores.tickets.load_console_tickets(
-                status, after=after, limit=limit + 1
+                status, ticket_filter, after=after, limit=limit + 1
             )
             page = tickets[:limit]
             names = await stores.records.load_display_names(

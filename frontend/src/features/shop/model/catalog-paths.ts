@@ -21,3 +21,14 @@ export const PRODUCT_ROUTE = `${PRODUCTS_SEGMENT}/:productId`;
 export function buildProductPath(productId: string): string {
   return `${PRODUCTS_PATH}/${PRODUCTS_SEGMENT}/${encodeURIComponent(productId)}`;
 }
+
+/**
+ * Tell whether a path belongs to the catalog: Products or the page of a product. The navigation
+ * marks Products as current on both, since a product page is part of the catalog (UI-30).
+ *
+ * @param pathname - The path of the current page.
+ * @returns True on `/shop` and below `/shop/products/`.
+ */
+export function isCatalogPath(pathname: string): boolean {
+  return pathname === PRODUCTS_PATH || pathname.startsWith(`${PRODUCTS_PATH}/${PRODUCTS_SEGMENT}/`);
+}

@@ -1,0 +1,10 @@
+{
+  "summary": "A filter holds an unknown or repeated value, or too many values",
+  "value": {
+    "type": "urn:supportiq:problem:invalid-request",
+    "title": "Invalid request",
+    "status": 422,
+    "detail": "The parameter intent is not valid.",
+    "trace_id": "9c0af7651916cd43dd8448eb211c8031"
+  }
+}

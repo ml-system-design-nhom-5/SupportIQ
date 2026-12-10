@@ -3,7 +3,7 @@
 - **Status:** In review
 - **Owner:** frontend engineer
 - **Reviewers:** backend engineer, contracts gatekeeper
-- **Last reviewed:** 2026-12-02
+- **Last reviewed:** 2026-12-10
 - **Related:** [Requirements](../product/requirements.md) (FR-08, FR-11), [ADR-0008](../decisions/0008-ui-design-system.md), [ADR-0009](../decisions/0009-demo-accounts-and-cookie-sessions.md), [ADR-0012](../decisions/0012-roles-v1.md), [ADR-0013](../decisions/0013-shop-demo-with-read-only-catalog.md), [ADR-0015](../decisions/0015-account-creation-and-password-changes.md), [contracts v1 design](contracts-v1.md) (revision 2, in review), [account management design](account-management.md), [console UI design](console-ui.md) (tokens), [UI rules](../rules/ui.md#shop)
 
 ## Summary
@@ -13,6 +13,8 @@ This design fixes the screens of `/shop`, where simulated customers browse a rea
 On 2026-11-05 the team chose the layout: My orders is a list, and each order page holds the order details, every ticket about that order with its reply, and a message box. A Support page lists every ticket, and each one opens on the page of its order.
 
 **Revision of 2026-11-07, decided by the project lead:** after a timeout, a lost connection, `502`, or `504`, nobody knows whether a message arrived: `backend` may finish a write after `frontend` stopped waiting (`backend` contract, Timeouts), and a write in flight can fail with `502` ([ADR-0011](../decisions/0011-deployment-and-runtime-topology.md)). Version 1.0.1 of the `backend` contract states this in its text on responses from the ingress. The same holds for a `2xx` whose body cannot be read, and for a later failure with the same key, unless `backend` refuses it with `422` or `404`. The `Idempotency-Key` now stays with a message until the send succeeds or the text changes, and the banner says that the message may have arrived. The first decision is kept under [Alternatives considered](#alternatives-considered). The revision also records that a product appears at most once in an order, and where the focus goes after sending.
+
+**Revision of 2026-12-10, approved by the project lead on 2026-12-10, for Check for replies:** the order page and Support get a Check for replies button, which loads the ticket list again on demand, so a reply that staff sent while the page was open appears without polling and without waiting for the window to regain focus ([Check for replies](#check-for-replies)). The decision of 2026-11-05 not to poll stands. A notice of unread replies and pushed updates were not chosen ([Alternatives considered](#alternatives-considered)).
 
 **Revision of 2026-11-11, for [ADR-0015](../decisions/0015-account-creation-and-password-changes.md):** the account menu replaces the customer's display name and Sign out in the top bar, and adds Change password, which opens the shared page `/change-password`. Both are defined in the [account management design](account-management.md#account-menu). The earlier top bar is kept under [Alternatives considered](#alternatives-considered).
 
@@ -95,6 +97,14 @@ The order page ends with one card that holds the tickets of the order and the me
 
 ![After sending a message](assets/shop-ui/order-sent.png)
 
+### Check for replies
+
+From the revision of 2026-12-10. The header of Support for this order and the header of Support hold a Check for replies button, once their ticket list has loaded.
+
+- **What it does:** it loads the ticket list again, every page already shown, with `listShopTickets`. The tickets, the message box and its text, and the focus stay as they are while it loads, and the button shows progress ([UI-34](../rules/ui.md#layout-and-performance)).
+- **After a failure:** a banner says "We could not check for replies." with what to do and a copyable trace ID when there is one ([UI-25](../rules/ui.md#states)). The tickets already shown stay. The banner goes away when a later load of the list succeeds.
+- **Before the list has loaded,** the button is absent: the loading state or Try again of the list covers that case.
+
 ### Flow
 
 ```mermaid
@@ -163,7 +173,7 @@ sequenceDiagram
 2. The customer writes a message of 1 to 2 000 characters and chooses Send message.
 3. `frontend` sends `createShopTicket` with an `Idempotency-Key` that stays with the message until the send succeeds or the text changes. Automatic retries follow [TS-29](../rules/typescript.md#api-access) and [ERR-12](../rules/errors-and-reliability.md#retries) and reuse the key. Sending the same text again after a failure reuses it too, so neither creates a second ticket: `backend` remembers a success and answers with the original ticket. Changed text gets a new key, and so does the next message after a success.
 4. On `201`, the new ticket appears as Received with "No reply yet. A person from our support team replies here."
-5. When staff send the reply, the ticket shows Replied and the reply. The shop does not poll. The order page loads its order and tickets again in the background when the browser window regains focus, so the reply appears then, or the next time the customer opens the page. The page and the text in the message box stay as they are while it loads.
+5. When staff send the reply, the ticket shows Replied and the reply. The shop does not poll. The order page loads its order and tickets again in the background when the browser window regains focus, so the reply appears then, or the next time the customer opens the page. The customer can also choose Check for replies on the order page or on Support ([Check for replies](#check-for-replies)). The page and the text in the message box stay as they are while it loads.
 6. To ask again, the customer sends another message, which creates a new ticket.
 
 ### States
@@ -177,6 +187,7 @@ sequenceDiagram
 | Sending | After Send message | The button shows progress; the text stays | — |
 | Outcome unknown | A timeout, a lost connection, `502`, `504`, or a `2xx` with an unreadable body on Send message, or a later failure with the same key, unless `backend` refuses it with `422` or `404` | A banner says that the message may have arrived and that sending the same text again is safe; the text stays | — |
 | Reloading on focus | The browser window regains focus on the order page | No skeleton: the page and the message box stay until the new data arrives. A network error, `5xx`, or a response from the ingress changes nothing | — |
+| Checking for replies | After Check for replies | The button shows progress; the page and the message box stay. On an error, "We could not check for replies." and the tickets already shown | — |
 | Loading more | After Show more | The button shows progress; the items already shown stay. On an error, a message under the list and the button again. The button is hidden when there is no next page | — |
 | Received | `customer_status` is `received` | Badge Received and the "No reply yet" line | [order-sent.png](assets/shop-ui/order-sent.png) |
 | Replied | `customer_status` is `replied` | Badge Replied and the reply | [order.png](assets/shop-ui/order.png) |
@@ -233,13 +244,14 @@ Each badge has an icon and a label, so color is never the only signal. The tones
 - **A Contact support button in the bottom right corner of every shop page:** removed by the author on 2026-12-02, after it was built. It opened a panel that asked which order a question was about and led to that order's message box ([mockup](assets/shop-ui/proposal-contact-panel.png)). The Contact support button at the top of the order page stays.
 - **Support questions that are not about an order:** not chosen. They need a revision of ADR-0013, a contract change for tickets without an order, and a new view in the console.
 - **Polling for the reply while the page is open:** not chosen, because the customer does not wait on the page. On 2026-11-05 the project lead decided that the order page loads its data again when the window regains focus instead.
+- **A notice of unread replies on the Support link and on each ticket, or replies pushed with server-sent events:** considered for the revision of 2026-12-10 and not chosen. Pushed replies need a long-lived stream for every open shop page, which [ADR-0022](../decisions/0022-server-sent-events-for-suggestion-progress.md) keeps short because of the limits of the hosting, and an unread notice needs a record of what the customer has read. Check for replies needs neither.
 - **The customer's display name and Sign out directly in the top bar:** the layout of this design until 2026-11-11. Replaced by the account menu, so that every role finds Change password in the same place ([ADR-0015](../decisions/0015-account-creation-and-password-changes.md)).
 - **A new `Idempotency-Key` for each Send message, and "Your message was not sent" after every failure:** the first decision of this design, replaced on 2026-11-07. After a timeout, a lost connection, `502`, or `504`, `backend` may still finish the write, so that banner could be false, and sending again with a new key could create a second ticket.
 
 ## Testing and evaluation
 
 - **Storybook:** a story for every block (top bar, product card, order row, order summary, ticket item, message box) in every state, with axe checks ([UI-32](../rules/ui.md#accessibility)).
-- **Component tests:** the message counter and Send message enablement, Contact support moving focus to the message box, the status presentations, the mapping of every problem type to a state, the reload on window focus, which keeps the text in the message box also when it fails, the key of a message sent again (same text, changed text, and a new message after a success), the focus after sending, and the 360 px layout.
+- **Component tests:** the message counter and Send message enablement, Contact support moving focus to the message box, the status presentations, the mapping of every problem type to a state, the reload on window focus, which keeps the text in the message box also when it fails, Check for replies on the order page and on Support with its failure banner, the key of a message sent again (same text, changed text, and a new message after a success), the focus after sending, and the 360 px layout.
 - **End-to-end tests (Playwright):** a customer signs in, opens an order, and sends a message; staff send the reply in the console; the customer sees Replied and the reply on the order page and in Support. The same flow runs at a 360 px viewport. The account menu and the password change at 360 px are tested as the [account management design](account-management.md#testing-and-evaluation) lists.
 - No model metric changes.
 
@@ -263,6 +275,7 @@ Each badge has an icon and a label, so color is never the only signal. The tones
 4. Implementation: the shop blocks join the design system with stories first ([UI-38](../rules/ui.md#shop)), then the screens, against Prism mocks.
 5. Done on 2026-11-11: the project lead approved the revision of 2026-11-11, in place of a PR review. The account menu is built after `backend` contract 1.1.0 ([account management design](account-management.md#rollout)).
 6. For the revision of 2026-12-02: the project lead reviews it. The `frontend` code of PR #79 already builds the rating of replies of the [reply ratings design](reply-ratings.md); the status of this design changes to Approved when the lead records the approval.
+7. For the revision of 2026-12-10: the project lead approved it on 2026-12-10. The `frontend` code already builds Check for replies; no contract change is needed.
 
 ### Mockup sources
 

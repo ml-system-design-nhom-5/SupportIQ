@@ -79,14 +79,11 @@ describe("VersionsPage, the versions in use", () => {
     expect(backend.requestsTo(getAdminVersionsRoute)).toHaveLength(1);
   });
 
-  it("says that the screen is read-only, offers no action, and names the browser tab", async () => {
+  it("offers no action and names the browser tab", async () => {
     openVersions();
 
     await readVersionRows("backend");
     expect(screen.getByRole("heading", { level: 1, name: "Versions in use" })).toBeVisible();
-    expect(
-      screen.getByText("Read-only. Versions change only through the release process."),
-    ).toBeVisible();
     expect(within(screen.getByRole("main")).queryByRole("button")).not.toBeInTheDocument();
     expect(document.title).toBe("Versions in use · SupportIQ Admin");
   });

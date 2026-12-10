@@ -32,7 +32,7 @@ type CopyableTextProps = {
  * @returns The region.
  */
 export function CopyableText({ label, children }: CopyableTextProps) {
-  const { copyOutcome, copy } = useCopyToClipboard();
+  const { copyOutcome, copy } = useCopyToClipboard(children);
   return (
     <section
       aria-label={label}
@@ -44,7 +44,7 @@ export function CopyableText({ label, children }: CopyableTextProps) {
           size="sm"
           leadingIcon={Copy}
           onClick={() => {
-            void copy(children);
+            void copy();
           }}
         >
           Copy text

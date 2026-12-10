@@ -4,7 +4,6 @@
  * the reason. A reply sent before the verdict of the AI judge says so, and says when it needs
  * review (ADR-0045). Text is rendered as text (SEC-22).
  */
-import { CircleCheck } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Panel, PanelHeader, PanelSection, RelativeTime, Text } from "@/design-system";
@@ -31,7 +30,6 @@ export function SentReplyPanel({ reply, children }: SentReplyPanelProps) {
   return (
     <Panel density="compact" height="fill" as="section" label="Reply sent">
       <PanelHeader
-        icon={CircleCheck}
         level={2}
         title="Reply sent"
         focusTargetId={SENT_REPLY_HEADING_ID}

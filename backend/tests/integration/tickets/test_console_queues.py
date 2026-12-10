@@ -29,6 +29,7 @@ pytestmark = pytest.mark.anyio
 
 STATUS_DETAIL = "The parameter status must be open, awaiting_approval, escalated, or closed."
 CURSOR_DETAIL = "The parameter cursor is not a cursor of this operation."
+SEARCH_DETAIL = "The parameter q is not valid."
 OPEN_QUEUE = {"status": "open"}
 
 
@@ -50,6 +51,7 @@ async def test_open_queue_lists_a_ticket_in_the_shape_of_the_contract(
                 "handling_mode": "assisted",
                 "is_authority_required": False,
                 "customer": {"display_name": CUSTOMER_NAME},
+                "order_id": ticket.order_id,
                 "message_excerpt": MESSAGE,
             }
         ]
@@ -182,3 +184,95 @@ async def test_list_without_a_session_returns_401(backend: RunningBackend) -> No
     response = await backend.client.get(CONSOLE_TICKETS, params=OPEN_QUEUE, headers=ORIGIN_HEADERS)
 
     assert response.status_code == HTTPStatus.UNAUTHORIZED
+
+
+async def test_search_by_order_id_lists_only_the_ticket_of_that_order(
+    backend: RunningBackend, builder: DatabaseBuilder
+) -> None:
+    headers = (await sign_in_as_support(builder)).headers
+    ticket = await open_ticket(builder)
+    await open_ticket(builder, TicketSpec(created_at=TICKET_CREATED_AT + timedelta(minutes=1)))
+
+    response = await backend.client.get(
+        CONSOLE_TICKETS, params={**OPEN_QUEUE, "q": ticket.order_id}, headers=headers
+    )
+
+    assert response.status_code == HTTPStatus.OK
+    assert [item["ticket_id"] for item in response.json()["items"]] == [ticket.ticket_id]
+
+
+async def test_repeated_intent_parameters_keep_any_of_the_intents(
+    backend: RunningBackend, builder: DatabaseBuilder
+) -> None:
+    headers = (await sign_in_as_support(builder)).headers
+    ticket = await open_ticket(builder)
+    await insert_suggestion(builder, ticket.ticket_id, analysis_ready_draft_pending())
+    await open_ticket(builder, TicketSpec(created_at=TICKET_CREATED_AT + timedelta(minutes=1)))
+
+    response = await backend.client.get(
+        CONSOLE_TICKETS,
+        params=[("status", "open"), ("intent", PREDICTED_INTENT), ("intent", "refund_status")],
+        headers=headers,
+    )
+
+    assert response.status_code == HTTPStatus.OK
+    assert [item["ticket_id"] for item in response.json()["items"]] == [ticket.ticket_id]
+
+
+@pytest.mark.parametrize(
+    ("params", "detail"),
+    [
+        ({"q": "   "}, SEARCH_DETAIL),
+        ({"q": "x" * 101}, SEARCH_DETAIL),
+        ({"intent": "refund"}, "The parameter intent is not valid."),
+        ({"escalation_reason": "wrong"}, "The parameter escalation_reason is not valid."),
+    ],
+)
+async def test_an_invalid_search_or_filter_returns_422(
+    backend: RunningBackend, builder: DatabaseBuilder, params: dict[str, str], detail: str
+) -> None:
+    headers = (await sign_in_as_support(builder)).headers
+
+    response = await backend.client.get(
+        CONSOLE_TICKETS, params={**OPEN_QUEUE, **params}, headers=headers
+    )
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
+    assert response.json()["type"] == INVALID_REQUEST
+    assert response.json()["detail"] == detail
+
+
+async def test_cursor_of_other_filters_returns_422(
+    backend: RunningBackend, builder: DatabaseBuilder
+) -> None:
+    headers = (await sign_in_as_support(builder)).headers
+    for minutes in (0, 1):
+        ticket = await open_ticket(
+            builder, TicketSpec(created_at=TICKET_CREATED_AT + timedelta(minutes=minutes))
+        )
+        await insert_suggestion(builder, ticket.ticket_id, analysis_ready_draft_pending())
+    filtered = {**OPEN_QUEUE, "intent": PREDICTED_INTENT}
+    first_page = await backend.client.get(
+        CONSOLE_TICKETS, params={**filtered, "limit": "1"}, headers=headers
+    )
+
+    response = await backend.client.get(
+        CONSOLE_TICKETS,
+        params={**OPEN_QUEUE, "cursor": first_page.json()["next_cursor"]},
+        headers=headers,
+    )
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
+    assert response.json()["detail"] == CURSOR_DETAIL
+
+
+async def test_staff_searching_another_queue_than_open_get_403(
+    backend: RunningBackend, builder: DatabaseBuilder
+) -> None:
+    headers = (await sign_in_as_support(builder)).headers
+
+    response = await backend.client.get(
+        CONSOLE_TICKETS, params={"status": "closed", "q": "Lan"}, headers=headers
+    )
+
+    assert response.status_code == HTTPStatus.FORBIDDEN

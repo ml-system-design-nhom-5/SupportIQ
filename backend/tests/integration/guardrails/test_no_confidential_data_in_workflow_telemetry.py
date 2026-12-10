@@ -183,6 +183,10 @@ async def use_the_console(
     read = headers_of(staff)
     path = f"/v1/console/tickets/{ticket_id}"
     await client.get("/v1/console/tickets", params={"status": "open"}, headers=read)
+    # The search is Confidential: neither a log line nor a span may carry it (LOG-29).
+    await client.get(
+        "/v1/console/tickets", params={"status": "open", "q": DISPLAY_NAME}, headers=read
+    )
     await client.get(path, headers=read)
     await client.post(f"{path}/views", headers=headers_of(staff, VIEW_KEY))
     created = await client.post(

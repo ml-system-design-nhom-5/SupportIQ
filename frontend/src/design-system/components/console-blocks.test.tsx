@@ -86,8 +86,21 @@ describe("IntentStrip", () => {
     );
 
     const strip = screen.getByRole("region", { name: "Intent" });
-    expect(strip).toHaveTextContent("Refund statusConfidence High · 91%Predicted");
+    expect(strip).toHaveTextContent("Refund statusConfidence High · 91%AI prediction");
     expect(strip).toHaveTextContent("Next candidates:Request refund 5%");
+  });
+
+  it("marks a predicted intent with the ai tag, like every AI region (UI-13)", () => {
+    renderUi(
+      <IntentStrip
+        intentName="Refund status"
+        confidence={{ band: "high", probability: 0.91 }}
+        candidates={[]}
+      />,
+    );
+
+    const tag = within(screen.getByRole("region", { name: "Intent" })).getByText("AI prediction");
+    expect(tag).toHaveClass("bg-ai-subtle", "text-ai");
   });
 
   it("marks an intent that staff chose, without a confidence or candidates", () => {
@@ -95,6 +108,7 @@ describe("IntentStrip", () => {
 
     const strip = screen.getByRole("region", { name: "Intent" });
     expect(within(strip).getByText("Chosen by staff")).toBeVisible();
+    expect(strip).not.toHaveTextContent("AI prediction");
     expect(strip).not.toHaveTextContent("Confidence");
     expect(strip).not.toHaveTextContent("Next candidates");
   });

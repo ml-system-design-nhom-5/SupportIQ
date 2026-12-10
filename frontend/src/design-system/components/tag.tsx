@@ -1,6 +1,6 @@
 /**
- * A short label that is not a status, such as "AI suggestion", "Predicted", or "This ticket", in a
- * badge of its tone. A label of AI content uses the `ai` tone (UI-13); a status uses
+ * A short label that is not a status, such as "AI suggestion", "AI prediction", or "This ticket",
+ * in a badge of its tone. A label of AI content uses the `ai` tone (UI-13); a status uses
  * {@link StatusBadge} with its one presentation (UI-12).
  */
 import type { LucideIcon } from "lucide-react";

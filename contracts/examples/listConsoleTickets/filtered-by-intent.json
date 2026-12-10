@@ -1,0 +1,26 @@
+{
+  "summary": "The open queue filtered by one intent",
+  "description": "The request has intent=refund_status. TCK-1038 has no ready analysis, so it never matches an intent filter.",
+  "value": {
+    "items": [
+      {
+        "ticket_id": "TCK-1042",
+        "created_at": "2026-11-05T08:12:30Z",
+        "status": "open",
+        "handling_mode": "assisted",
+        "is_authority_required": false,
+        "customer": {
+          "display_name": "Lan Tran"
+        },
+        "order_id": "ORD-20931",
+        "message_excerpt": "I asked for a refund for the headphones three weeks ago. When will it be paid?",
+        "draft_status": "draft_ready",
+        "predicted_intent": {
+          "label": "refund_status",
+          "probability": 0.88,
+          "confidence_band": "high"
+        }
+      }
+    ]
+  }
+}

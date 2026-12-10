@@ -77,6 +77,7 @@ describe("a defect while data loads", () => {
       await screen.findByRole("heading", { level: 1, name: "This page could not be shown" }),
     ).toBeInTheDocument();
     expect(screen.queryByText(/A defect in frontend/)).not.toBeInTheDocument();
+    expect(document.title).toBe("This page could not be shown · SupportIQ");
   });
 });
 

@@ -347,7 +347,7 @@ function ConsoleColumns({ inbox, sidebar, sidebarMark }: ConsoleColumnsProps) {
             </Panel>
           }
           sidebar={
-            <Panel density="compact" tone="ai">
+            <Panel density="compact">
               <PanelSection>
                 <Skeleton width="half" />
               </PanelSection>

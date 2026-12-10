@@ -1,5 +1,5 @@
 import { screen, waitFor } from "@testing-library/react";
-import { FileText, LifeBuoy } from "lucide-react";
+import { FileText } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 
 import { DescriptionList } from "@/design-system/primitives/description-list";
@@ -91,7 +91,7 @@ describe("Panel density", () => {
   ] as const)("gives a %s panel headings of its size", (density, sizeClass) => {
     renderUi(
       <Panel density={density}>
-        <PanelHeader icon={LifeBuoy} level={2} title="Sources" />
+        <PanelHeader level={2} title="Sources" />
       </Panel>,
     );
 

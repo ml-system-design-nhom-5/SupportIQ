@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SupportIQ backend API
-  version: 1.7.0
+  version: 1.8.0
   description: |
     The contract between `frontend` and `backend` for sign-in, the read-only shop, the review
     console of staff and managers, and the admin area. Version 1.0.1 holds the operations of
@@ -24,7 +24,9 @@ info:
     deferred judgment of a draft of
     [ADR-0045](../docs/decisions/0045-deferred-runtime-judge.md): `judgment` on a ready draft,
     `judgment_status` on a progress event, the reason codes `judge_pending` and
-    `judge_unavailable`, and the judgment of the draft of a reply or a proposal.
+    `judge_unavailable`, and the judgment of the draft of a reply or a proposal. Version 1.8.0
+    adds the search and the filters of `listConsoleTickets` and `order_id` in `TicketSummary`,
+    from the [inbox search and filters design](../docs/design/inbox-search-and-filters.md).
 
     ## Responsibility
 
@@ -698,7 +700,11 @@ paths:
         by `created_at`, oldest first, so the ticket that waited longest comes first; `closed`
         tickets are ordered by `closed_at`, newest first. Tickets with the same time are ordered
         by `ticket_id`, ascending by Unicode code point. All staff share one queue: no ticket is
-        assigned to a person (contracts v1 design, non-goals).
+        assigned to a person (contracts v1 design, non-goals). `q`, `intent`, and
+        `escalation_reason` narrow the page to the matching tickets of the status, in the same
+        order; several of them combine with AND, and the values of one repeated parameter with
+        OR. They never widen what a role may list: staff still get `403` for every status other
+        than `open`.
       security:
         - sessionCookie: []
       x-supportiq-roles:
@@ -707,6 +713,9 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Traceparent'
         - $ref: '#/components/parameters/ConsoleTicketStatusFilter'
+        - $ref: '#/components/parameters/ConsoleTicketSearch'
+        - $ref: '#/components/parameters/ConsoleTicketIntentFilter'
+        - $ref: '#/components/parameters/ConsoleTicketEscalationReasonFilter'
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:
@@ -725,6 +734,10 @@ paths:
                   $ref: ./examples/listConsoleTickets/escalated.json
                 closed:
                   $ref: ./examples/listConsoleTickets/closed.json
+                search-by-order:
+                  $ref: ./examples/listConsoleTickets/search-by-order.json
+                filtered-by-intent:
+                  $ref: ./examples/listConsoleTickets/filtered-by-intent.json
                 empty:
                   $ref: ./examples/listConsoleTickets/empty.json
         '401':
@@ -1769,7 +1782,9 @@ components:
         Confidential value. Send it with the same filter parameters as the first page; `limit`
         may change from page to page. With another `order_id` on `listShopTickets`, the page
         holds the tickets of that order that come after the cursor's position in the sort
-        order. Following `next_cursor` from the first page returns each item at most once and
+        order. With another `q` on `listConsoleTickets`, the page holds the matching tickets that
+        come after the cursor's position; `q` is never in the cursor, because it is
+        Confidential. Following `next_cursor` from the first page returns each item at most once and
         skips no item that existed when the first page was read. A malformed cursor, or a cursor
         returned by another operation, returns `422`. Data class: Internal.
       schema:
@@ -1831,6 +1846,61 @@ components:
         value returns `422`. Data class: Internal.
       schema:
         $ref: '#/components/schemas/ConsoleTicketStatus'
+    ConsoleTicketSearch:
+      name: q
+      in: query
+      required: false
+      description: >-
+        Lists only the tickets whose `ticket_id` equals the value, whose order ID equals the
+        value, or whose customer's display name contains the value, ignoring case and accents:
+        "tran" matches "Trần". `%`, `_`, and `\` match themselves. Leading and trailing white
+        space is ignored; what remains must have from 1 to 100 characters, counted in Unicode
+        code points, or the request returns `422`. Absent means no search. The value is never
+        logged and never in a cursor. Data class: Confidential.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+    ConsoleTicketIntentFilter:
+      name: intent
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: >-
+        Lists only the tickets whose current intent is one of the values: the intent of the
+        ready analysis of the current suggestion, whether the model predicted it or staff chose
+        it. A ticket without a ready analysis never matches. Repeat the parameter for several
+        values, at most 12, without repeats; an unknown or repeated value, or more values,
+        returns `422`. Absent means every intent. A cursor holds the values, so a cursor sent
+        with other values returns `422`. Data class: Internal.
+      schema:
+        type: array
+        minItems: 1
+        maxItems: 12
+        uniqueItems: true
+        items:
+          $ref: '#/components/schemas/IntentLabel'
+    ConsoleTicketEscalationReasonFilter:
+      name: escalation_reason
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: >-
+        Lists only the tickets with an escalation that has at least one of the values among its
+        `staff_reason_codes`. A ticket that was never escalated never matches. Repeat the
+        parameter for several values, at most 8, without repeats; an unknown or repeated value,
+        or more values, returns `422`. Absent means no condition on the escalation. A cursor
+        holds the values, so a cursor sent with other values returns `422`. Data class:
+        Internal.
+      schema:
+        type: array
+        minItems: 1
+        maxItems: 8
+        uniqueItems: true
+        items:
+          $ref: '#/components/schemas/StaffReasonCode'
     KbDocumentIdPath:
       name: document_id
       in: path
@@ -2246,8 +2316,10 @@ components:
     InvalidConsoleListRequest:
       description: >-
         `invalid-request`: `status` is missing or unknown, `limit` is not an integer from 1 to
-        100, or `cursor` is empty, malformed, or returned by another operation or for another
-        `status` (CON-14).
+        100, `cursor` is empty, malformed, or returned by another operation or for another
+        `status`, `intent`, or `escalation_reason` (CON-14), `q` has fewer than 1 or more than
+        100 characters once trimmed, or `intent` or `escalation_reason` holds an unknown or
+        repeated value or too many values.
       content:
         application/problem+json:
           schema:
@@ -2259,6 +2331,10 @@ components:
               $ref: ./examples/problems/invalid-limit.json
             invalid-cursor:
               $ref: ./examples/problems/invalid-cursor.json
+            invalid-search:
+              $ref: ./examples/problems/invalid-search.json
+            invalid-filter:
+              $ref: ./examples/problems/invalid-filter.json
     InvalidReportPeriod:
       description: >-
         `invalid-request`: `start_at` or `end_at` is missing or not a `Timestamp`, or `start_at`
@@ -3181,6 +3257,12 @@ components:
           $ref: '#/components/schemas/ConsoleCustomerView'
           description: >-
             The customer who wrote the message. Data class: Confidential.
+        order_id:
+          description: >-
+            The order that the ticket is about (CON-15). Absent for an imported ticket without
+            an order. Data class: Confidential.
+          type: string
+          minLength: 1
         message_excerpt:
           description: >-
             The start of the customer's message as written: its first 160 characters, counted

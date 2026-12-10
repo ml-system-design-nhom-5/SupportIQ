@@ -48,7 +48,7 @@ export function OrderSummary({ statuses, lines, total }: OrderSummaryProps) {
   return (
     <section
       aria-label="Order details"
-      className="flex flex-col rounded-lg border border-border bg-surface shadow-sm"
+      className="flex flex-col rounded-lg border border-border bg-surface"
     >
       <dl className="grid grid-cols-1 gap-3 px-4 py-4 sm:grid-cols-3 sm:gap-4 sm:px-6">
         {statuses.map((status) => (

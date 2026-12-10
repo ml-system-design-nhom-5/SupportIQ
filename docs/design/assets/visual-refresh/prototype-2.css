@@ -1,0 +1,130 @@
+/* Visual refresh prototype, round 2: layout changes on top of palette B. Injected at capture time; not frontend code. */
+
+/* ---------- 1. Inbox: three lines per ticket ---------- */
+html[data-proto2] a.pi-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "name op   time"
+    "ex   tags tags"
+    "an   an   an";
+  column-gap: 8px;
+  row-gap: 4px;
+  align-items: center;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+html[data-proto2] a.pi-item > .pi-idrow { display: contents; }
+html[data-proto2] a.pi-item .pi-id { display: none; }
+html[data-proto2] a.pi-item .pi-time { grid-area: time; justify-self: end; }
+html[data-proto2] a.pi-item .pi-name { grid-area: name; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-proto2] a.pi-item .pi-ex { grid-area: ex; min-width: 0; }
+html[data-proto2] a.pi-item .pi-an { grid-area: an; min-width: 0; overflow: hidden; }
+html[data-proto2] a.pi-item .pi-an, html[data-proto2] a.pi-item .pi-an * { font-size: 12px; white-space: nowrap; }
+html[data-proto2] a.pi-item .pi-tags { grid-area: tags; justify-self: end; flex-wrap: nowrap; }
+html[data-proto2] a.pi-item.pi-no-an .pi-an { display: none; }
+html[data-proto2] a.pi-item .pi-op { grid-area: op; padding: 0; font-size: 0; }
+/* Selected ticket: neutral fill and a dark bar instead of a blue tint. */
+html[data-proto2] a.pi-item[aria-current="page"] {
+  background: color-mix(in srgb, var(--color-text) 5%, white) !important;
+  border-left-color: var(--color-text) !important;
+}
+
+/* ---------- 2. AI recommendation folded into the reply panel ---------- */
+html[data-proto2] section[aria-label="AI recommendation"] { display: none; }
+html[data-proto2] .pi-recstrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-ai-subtle) 70%, white);
+  font-size: 14px;
+}
+html[data-proto2] .pi-recstrip > .pi-reclabel {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  color: var(--color-ai);
+}
+
+/* ---------- 3. The editor fills the reply panel ---------- */
+html[data-proto2] section.min-h-reply-panel > div:has(textarea) {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+html[data-proto2] section.min-h-reply-panel > div:has(textarea) > div:has(textarea) { flex: 1 1 auto; }
+html[data-proto2] section.min-h-reply-panel div.grid:has(> textarea) {
+  flex: 1 1 auto;
+  grid-template-rows: minmax(0, 1fr);
+}
+html[data-proto2] section.min-h-reply-panel div.grid > textarea { min-height: 100%; }
+
+/* ---------- 8. Reports: KPI row ---------- */
+html[data-proto2] .pi-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+html[data-proto2] .pi-kpi {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 16px;
+}
+html[data-proto2] .pi-kpi-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+html[data-proto2] .pi-kpi-value {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  margin-top: 4px;
+  color: var(--color-text);
+}
+html[data-proto2] .pi-kpi-sub { font-size: 12px; color: var(--color-text-muted); }
+
+/* ---------- 9. Reports: no Target column; the target sits under its figure ---------- */
+html[data-proto2][data-page="reports"] thead th:nth-child(3),
+html[data-proto2][data-page="reports"] tbody td:nth-child(3) { display: none; }
+html[data-proto2] .pi-target { display: block; font-size: 12px; color: var(--color-text-muted); }
+
+/* ---------- 10. Sign-in: one neutral title, no example login, a reason after a timeout ---------- */
+html[data-proto2] main h1 > .pi-area { display: none; }
+html[data-proto2] .pi-signin-sub { margin: 0; font-size: 14px; color: var(--color-text-muted); }
+html[data-proto2] .pi-expired {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-info-subtle);
+  color: var(--color-info);
+  font-size: 14px;
+}
+
+/* ---------- 13. Admin: Reset password visible, the rest in a menu ---------- */
+html[data-proto2] .pi-hidden-action { display: none !important; }
+html[data-proto2] .pi-more { min-width: 32px; }
+html[data-proto2] .pi-menu {
+  position: absolute;
+  z-index: 20;
+  min-width: 240px;
+  padding: 4px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  text-align: left;
+}
+html[data-proto2] .pi-menu > div { padding: 8px 12px; border-radius: var(--radius-sm); font-size: 14px; }
+html[data-proto2] .pi-menu > div:first-child { background: var(--color-background); }
+html[data-proto2] .pi-menu > hr { border: 0; border-top: 1px solid var(--color-border); margin: 4px 0; }
+html[data-proto2] .pi-menu > .pi-danger { color: var(--color-danger); }

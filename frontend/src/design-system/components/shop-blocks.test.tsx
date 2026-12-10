@@ -43,7 +43,7 @@ describe("ProductCardSkeleton", () => {
 });
 
 describe("ProductDetails", () => {
-  it("shows the name as the page heading, the price, the description, and the no-cart note", () => {
+  it("shows the name as the page heading, the price, and the description", () => {
     renderUi(
       <ProductDetails
         name="Wireless headphones"
@@ -56,8 +56,5 @@ describe("ProductDetails", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Wireless headphones" })).toBeVisible();
     expect(screen.getByText("$89.00")).toBeVisible();
     expect(screen.getByText("Over-ear headphones with a 30-hour battery.")).toBeVisible();
-    expect(
-      screen.getByText("The demo shop has no cart. Questions about an order go through My orders."),
-    ).toBeVisible();
   });
 });

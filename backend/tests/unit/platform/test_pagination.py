@@ -171,3 +171,29 @@ def test_cursor_timestamp_field_refuses_anything_but_a_time_in_utc(value: str) -
 def test_encode_cursor_refuses_a_cursor_longer_than_the_contract_allows() -> None:
     with pytest.raises(CursorTooLongError):
         encode_cursor(OPERATION, {"name": "x" * CURSOR_MAX_LENGTH, "product_id": "PRD-1"})
+
+
+def test_decode_cursor_accepts_an_optional_field_present_or_absent() -> None:
+    with_field = encode_cursor(OPERATION, {"name": "Lamp", "product_id": "PRD-1", "kind": "x"})
+    without_field = encode_cursor(OPERATION, {"name": "Lamp", "product_id": "PRD-1"})
+
+    present = decode_cursor(with_field, OPERATION, FIELDS, frozenset({"kind"}))
+    absent = decode_cursor(without_field, OPERATION, FIELDS, frozenset({"kind"}))
+
+    assert present is not None
+    assert absent is not None
+    assert (present.optional_text("kind"), absent.optional_text("kind")) == ("x", None)
+
+
+def test_decode_cursor_refuses_a_field_that_is_neither_required_nor_optional() -> None:
+    cursor = encode_cursor(OPERATION, {"name": "Lamp", "product_id": "PRD-1", "other": "x"})
+
+    with pytest.raises(InvalidCursorError):
+        decode_cursor(cursor, OPERATION, FIELDS, frozenset({"kind"}))
+
+
+def test_decode_cursor_still_requires_every_required_field() -> None:
+    cursor = encode_cursor(OPERATION, {"name": "Lamp", "kind": "x"})
+
+    with pytest.raises(InvalidCursorError):
+        decode_cursor(cursor, OPERATION, FIELDS, frozenset({"kind"}))

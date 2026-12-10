@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { INBOX_POLLING_INTERVAL_MS } from "@/features/console/model/polling";
 import { listConsoleTicketsRoute } from "@/test/backend-routes";
 import { openConsole } from "@/test/console-screen";
-import { exampleAnswer } from "@/test/fake-backend";
+import { exampleAnswer, type FakeBackend } from "@/test/fake-backend";
 
 /**
  * Find the inbox, once the session is known.
@@ -28,6 +28,63 @@ describe("The inbox", () => {
     expect(links[0]).toHaveTextContent("No analysisAI unavailableOpened");
     expect(links[1]).toHaveTextContent("Refund statusConfidence High · 88%Draft ready");
     expect(within(await findInbox()).getByText("Oldest first")).toBeVisible();
+  });
+
+  it("moves the focus between tickets with the arrow keys, Home, and End, and opens one with Enter (console UI design, Inbox)", async () => {
+    const { user, router } = openConsole("/console");
+
+    const list = await screen.findByRole("list", { name: "Open tickets" });
+    const [first, second] = within(list).getAllByRole("link");
+    first?.focus();
+
+    await user.keyboard("{ArrowDown}");
+    expect(second).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(second).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(first).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(second).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(first).toHaveFocus();
+    expect(router.state.location.pathname).toBe("/console");
+
+    await user.keyboard("{ArrowDown}{Enter}");
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/console/tickets/TCK-1042");
+    });
+  });
+
+  it("loads the queue again with Check for new tickets, for staff", async () => {
+    const { user, backend } = openConsole("/console", {
+      queue: [
+        exampleAnswer(200, "listConsoleTickets", "empty"),
+        exampleAnswer(200, "listConsoleTickets", "open-queue"),
+      ],
+    });
+    expect(await within(await findInbox()).findByText("No open tickets")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Check for new tickets" }));
+
+    expect(await screen.findByRole("list", { name: "Open tickets" })).toBeVisible();
+    expect(backend.requestsTo(listConsoleTicketsRoute)).toHaveLength(2);
+  });
+
+  it("says that the check failed and keeps the tickets, for a manager", async () => {
+    const { user } = openConsole("/console", {
+      session: "manager",
+      queue: [
+        exampleAnswer(200, "listConsoleTickets", "open-queue"),
+        exampleAnswer(503, "problems", "not-ready"),
+      ],
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Check for new tickets" }));
+
+    expect(await within(await findInbox()).findByRole("alert")).toHaveTextContent(
+      "The inbox could not be updated.",
+    );
+    expect(screen.getByRole("list", { name: "Open tickets" })).toBeVisible();
   });
 
   it("marks the open ticket in the inbox", async () => {
@@ -141,6 +198,192 @@ describe("The inbox", () => {
     ).toBeVisible();
     expect(screen.queryByRole("navigation", { name: "Inbox" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeVisible();
+  });
+});
+
+/**
+ * Find the requests for the queue that carry a parameter.
+ *
+ * @param backend - The fake backend.
+ * @param name - The parameter.
+ * @returns The values that the requests sent, in order.
+ */
+function sentValues(backend: FakeBackend, name: string): readonly string[][] {
+  return backend
+    .requestsTo(listConsoleTicketsRoute)
+    .map((request) => request.searchParams.getAll(name))
+    .filter((values) => values.length > 0);
+}
+
+describe("The search and filters of the inbox (inbox search and filters design)", () => {
+  it("shows the order ID of each ticket that has one", async () => {
+    openConsole("/console");
+
+    const list = await screen.findByRole("list", { name: "Open tickets" });
+    expect(within(list).getByRole("link", { name: /TCK-1038/ })).toHaveTextContent("ORD-20990");
+  });
+
+  it("searches with Enter, trims the text, and keeps it out of the address", async () => {
+    const { user, backend, router } = openConsole("/console", {
+      queue: [
+        exampleAnswer(200, "listConsoleTickets", "open-queue"),
+        exampleAnswer(200, "listConsoleTickets", "search-by-order"),
+      ],
+    });
+    await screen.findByRole("list", { name: "Open tickets" });
+
+    await user.type(
+      screen.getByRole("searchbox", { name: "Search tickets" }),
+      "  ORD-20931 {Enter}",
+    );
+
+    const inbox = await findInbox();
+    expect(await within(inbox).findByText("Showing tickets that match")).toBeVisible();
+    expect(within(inbox).getAllByRole("link", { name: /TCK-/ })).toHaveLength(1);
+    expect(sentValues(backend, "q")).toContainEqual(["ORD-20931"]);
+    expect(router.state.location.search).toBe("");
+    expect(window.location.href).not.toContain("ORD-20931");
+  });
+
+  it("searches once typing pauses, and never sends an empty search", async () => {
+    const { user, backend } = openConsole("/console");
+    await screen.findByRole("list", { name: "Open tickets" });
+    const field = screen.getByRole("searchbox", { name: "Search tickets" });
+
+    await user.type(field, "   {Enter}");
+    await user.clear(field);
+    await user.type(field, "Lan");
+
+    await waitFor(() => {
+      expect(sentValues(backend, "q")).toEqual([["Lan"]]);
+    });
+  });
+
+  it("clears the search and shows the whole queue again", async () => {
+    const { user } = openConsole("/console", {
+      queue: [
+        exampleAnswer(200, "listConsoleTickets", "open-queue"),
+        exampleAnswer(200, "listConsoleTickets", "search-by-order"),
+        exampleAnswer(200, "listConsoleTickets", "open-queue"),
+      ],
+    });
+    await screen.findByRole("list", { name: "Open tickets" });
+    const field = screen.getByRole("searchbox", { name: "Search tickets" });
+    await user.type(field, "ORD-20931{Enter}");
+    const inbox = await findInbox();
+    await within(inbox).findByText("Showing tickets that match");
+
+    const [clearInField] = within(inbox).getAllByRole("button", { name: "Clear search" });
+    await user.click(clearInField ?? field);
+
+    expect(field).toHaveValue("");
+    expect(within(inbox).queryByText("Showing tickets that match")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(within(inbox).getAllByRole("link", { name: /TCK-/ })).toHaveLength(2);
+    });
+  });
+
+  it("says that no ticket matches, with Clear search", async () => {
+    const { user } = openConsole("/console", {
+      queue: [
+        exampleAnswer(200, "listConsoleTickets", "open-queue"),
+        exampleAnswer(200, "listConsoleTickets", "empty"),
+      ],
+    });
+    await screen.findByRole("list", { name: "Open tickets" });
+
+    await user.type(screen.getByRole("searchbox", { name: "Search tickets" }), "Nobody{Enter}");
+
+    const inbox = await findInbox();
+    expect(await within(inbox).findByText("No tickets match this search.")).toBeVisible();
+    expect(within(inbox).getAllByRole("button", { name: "Clear search" })).toHaveLength(2);
+  });
+
+  it("says that a search was refused with 422, and keeps its text", async () => {
+    const { user } = openConsole("/console", {
+      queue: [
+        exampleAnswer(200, "listConsoleTickets", "open-queue"),
+        exampleAnswer(422, "problems", "invalid-search"),
+      ],
+    });
+    await screen.findByRole("list", { name: "Open tickets" });
+    const field = screen.getByRole("searchbox", { name: "Search tickets" });
+
+    await user.type(field, "ORD{Enter}");
+
+    expect(await within(await findInbox()).findByRole("alert")).toHaveTextContent(
+      "This search could not be run.",
+    );
+    expect(field).toHaveValue("ORD");
+  });
+
+  it("sends the search again with Check for new tickets", async () => {
+    const { user, backend } = openConsole("/console", {
+      queue: [
+        exampleAnswer(200, "listConsoleTickets", "open-queue"),
+        exampleAnswer(200, "listConsoleTickets", "search-by-order"),
+      ],
+    });
+    await screen.findByRole("list", { name: "Open tickets" });
+    await user.type(screen.getByRole("searchbox", { name: "Search tickets" }), "ORD-20931{Enter}");
+    await within(await findInbox()).findByText("Showing tickets that match");
+
+    await user.click(screen.getByRole("button", { name: "Check for new tickets" }));
+
+    await waitFor(() => {
+      expect(sentValues(backend, "q")).toHaveLength(2);
+    });
+  });
+
+  it("offers staff the intents only, and keeps a chosen intent in the address and the links", async () => {
+    const { user, backend, router } = openConsole("/console", {
+      queue: [
+        exampleAnswer(200, "listConsoleTickets", "open-queue"),
+        exampleAnswer(200, "listConsoleTickets", "filtered-by-intent"),
+      ],
+    });
+    await screen.findByRole("list", { name: "Open tickets" });
+
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    expect(screen.queryByRole("group", { name: "Escalation reason" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "Refund status" }));
+    await user.keyboard("{Escape}");
+
+    expect(await screen.findByRole("button", { name: "Filters, 1 on" })).toBeVisible();
+    expect(router.state.location.search).toBe("?intent=refund_status");
+    await waitFor(() => {
+      expect(sentValues(backend, "intent")).toContainEqual(["refund_status"]);
+    });
+    expect(await screen.findByRole("link", { name: /TCK-1042/ })).toHaveAttribute(
+      "href",
+      "/console/tickets/TCK-1042?intent=refund_status",
+    );
+  });
+
+  it("filters an escalated queue by reason code and drops the code in the Open queue", async () => {
+    const { user, backend, router } = openConsole("/console?status=escalated", {
+      session: "manager",
+      queue: [exampleAnswer(200, "listConsoleTickets", "escalated")],
+    });
+    await screen.findByRole("list", { name: "Escalated tickets" });
+
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    await user.click(await screen.findByRole("menuitemcheckbox", { name: "KB gap" }));
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "Human agent" }));
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => {
+      expect(sentValues(backend, "escalation_reason")).toContainEqual(["kb_gap"]);
+    });
+    expect(screen.getByRole("button", { name: "Filters, 2 on" })).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Ticket status: Escalated" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Open" }));
+
+    await waitFor(() => {
+      expect(router.state.location.search).toBe("?intent=human_agent");
+    });
+    expect(screen.getByRole("button", { name: "Filters, 1 on" })).toBeVisible();
   });
 });
 

@@ -46,7 +46,7 @@ describe("The workspace of a ready draft", () => {
       "I asked for a refund for the headphones three weeks ago. When will it be paid?",
     );
     expect(getPanel(main, "Intent")).toHaveTextContent(
-      "Refund statusConfidence High · 88%Predicted",
+      "Refund statusConfidence High · 88%AI prediction",
     );
     const draft = getPanel(main, "AI draft");
     expect(draft).toHaveTextContent("1 warning to check before sending");
@@ -61,7 +61,7 @@ describe("The workspace of a ready draft", () => {
     const main = await openWorkspace(workspaceExample("draft-ready"));
 
     expect(within(getPanel(main, "AI recommendation")).getByText("AI suggestion")).toBeVisible();
-    expect(within(getPanel(main, "Intent")).getByText("Predicted")).toBeVisible();
+    expect(within(getPanel(main, "Intent")).getByText("AI prediction")).toBeVisible();
     expect(
       within(getPanel(main, "AI draft")).getByRole("button", {
         name: "Order facts, from order records, not AI",

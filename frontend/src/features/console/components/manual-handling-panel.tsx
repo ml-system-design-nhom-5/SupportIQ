@@ -3,7 +3,6 @@
  * the manual-process instructions and the reminder to route refund decisions and disputes to a
  * manager. Every non-AI tool keeps working.
  */
-import { User } from "lucide-react";
 import type { ReactNode } from "react";
 
 import {
@@ -42,7 +41,6 @@ export function ManualHandlingPanel({ aiStatus, reason, children }: ManualHandli
   return (
     <Panel density="compact" height="fill" as="section" label="Manual handling">
       <PanelHeader
-        icon={User}
         level={2}
         title="Manual handling"
         trailing={<StatusBadge presentation={presentationByAiStatus[aiStatus]} />}

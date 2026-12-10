@@ -7,7 +7,8 @@ ticket run one after the other, whatever replica answers (backend ticket workflo
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Row, Select, and_, collate, or_, select, update
+from sqlalchemy import ColumnElement, Row, Select, Text, and_, collate, func, or_, select, update
+from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts import CustomerId
@@ -21,14 +22,24 @@ from app.suggestions import (
     TicketMessage,
 )
 from app.tickets.adapters.identifiers import to_optional_suggestion_id
-from app.tickets.adapters.tables import CustomerMessageRow, TicketRow
+from app.tickets.adapters.queue_filter_tables import CUSTOMERS, SUGGESTION_PARTS
+from app.tickets.adapters.tables import CustomerMessageRow, EscalationRow, TicketRow
 from app.tickets.domain import (
     ConsoleTicket,
+    ConsoleTicketFilter,
     ConsoleTicketPosition,
     HandlingMode,
     TicketId,
     TicketStatus,
 )
+
+# The analysis part of a suggestion, and the status of an analysis that has an intent.
+_ANALYSIS_PART = "analysis"
+_READY_STATUS = "ready"
+# The escape character of the name pattern, so `%`, `_`, and itself in a search match
+# themselves (inbox search and filters design).
+_LIKE_ESCAPE = "\\"
+_LIKE_SPECIAL_CHARACTERS = ("\\", "%", "_")
 
 type _ConsoleColumns = tuple[
     str,
@@ -97,12 +108,21 @@ class PostgresConsoleTicketStore:
         return None if row is None else _to_console_ticket(row)
 
     async def load_console_tickets(
-        self, status: TicketStatus, *, after: ConsoleTicketPosition | None, limit: int
+        self,
+        status: TicketStatus,
+        ticket_filter: ConsoleTicketFilter,
+        *,
+        after: ConsoleTicketPosition | None,
+        limit: int,
     ) -> tuple[ConsoleTicket, ...]:
-        """Load the tickets in one status, in the order of their queue.
+        """Load the tickets in one status that match a filter, in the order of their queue.
+
+        Every value of the filter is a bound parameter, never part of the SQL text, so the
+        search never reaches `db.statement` (LOG-29).
 
         Args:
             status: The queue.
+            ticket_filter: The search and the filters; an empty filter keeps every ticket.
             after: The last ticket of the previous page, or None for the first page.
             limit: The maximum number of tickets.
 
@@ -110,7 +130,9 @@ class PostgresConsoleTicketStore:
             UnexpectedFailureError: A stored text is no value of its enum: a defect.
         """
         ticket_order = collate(TicketRow.ticket_id, BYTE_ORDER_COLLATION)
-        statement = _select_console_tickets().where(TicketRow.status == status.value)
+        statement = _select_console_tickets().where(
+            TicketRow.status == status.value, *_filter_conditions(ticket_filter)
+        )
         if status is TicketStatus.CLOSED:
             moment = TicketRow.closed_at
             ordered = statement.order_by(moment.desc(), ticket_order)
@@ -248,6 +270,70 @@ class PostgresTicketLinks:
             .where(TicketRow.ticket_id == ticket_id, TicketRow.is_authority_required.is_(False))
             .values(is_authority_required=True)
         )
+
+
+def _filter_conditions(ticket_filter: ConsoleTicketFilter) -> list[ColumnElement[bool]]:
+    conditions: list[ColumnElement[bool]] = []
+    if ticket_filter.search is not None:
+        conditions.append(_matches_search(ticket_filter.search))
+    if ticket_filter.intents:
+        conditions.append(_has_current_intent(sorted(ticket_filter.intents)))
+    if ticket_filter.escalation_reasons:
+        conditions.append(_has_escalation_reason(sorted(ticket_filter.escalation_reasons)))
+    return conditions
+
+
+def _matches_search(search: str) -> ColumnElement[bool]:
+    """Match the ticket ID or the order ID exactly, or the customer's name in part.
+
+    The name ignores case and accents: `unaccent` removes the accents of both sides, and
+    `ILIKE` the case.
+    """
+    pattern = f"%{_escape_like(search)}%"
+    name_matches = (
+        select(CUSTOMERS.c.customer_id)
+        .where(
+            CUSTOMERS.c.customer_id == TicketRow.customer_id,
+            func.unaccent(CUSTOMERS.c.display_name, type_=Text).ilike(
+                func.unaccent(pattern, type_=Text), escape=_LIKE_ESCAPE
+            ),
+        )
+        .exists()
+    )
+    return or_(TicketRow.ticket_id == search, TicketRow.order_id == search, name_matches)
+
+
+def _has_current_intent(intents: list[str]) -> ColumnElement[bool]:
+    """Match the intent of the ready analysis of the current suggestion, model or staff."""
+    label = SUGGESTION_PARTS.c.result["intent"]["label"].astext
+    return (
+        select(SUGGESTION_PARTS.c.suggestion_id)
+        .where(
+            SUGGESTION_PARTS.c.suggestion_id == TicketRow.current_suggestion_id,
+            SUGGESTION_PARTS.c.part == _ANALYSIS_PART,
+            SUGGESTION_PARTS.c.status == _READY_STATUS,
+            label.in_(intents),
+        )
+        .exists()
+    )
+
+
+def _has_escalation_reason(reasons: list[str]) -> ColumnElement[bool]:
+    """Match a ticket whose escalation has at least one of the staff reason codes."""
+    return (
+        select(EscalationRow.escalation_id)
+        .where(
+            EscalationRow.ticket_id == TicketRow.ticket_id,
+            EscalationRow.staff_reason_codes.has_any(array(reasons, type_=Text)),
+        )
+        .exists()
+    )
+
+
+def _escape_like(text: str) -> str:
+    for character in _LIKE_SPECIAL_CHARACTERS:
+        text = text.replace(character, _LIKE_ESCAPE + character)
+    return text
 
 
 def _select_console_tickets() -> Select[_ConsoleColumns]:

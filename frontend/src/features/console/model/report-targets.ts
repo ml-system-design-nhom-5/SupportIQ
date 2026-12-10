@@ -1,6 +1,6 @@
 /**
  * The targets of the report figures, in one place (UI-44): the text that the requirements give
- * for a figure, or "No target". The UI shows a target next to its figure and never compares the
+ * for a figure, or "—" (no target). The UI shows a target next to its figure and never compares the
  * figure with it.
  */
 
@@ -18,4 +18,4 @@ export const LATENCY_P95_TARGET_TEXT = "At most 12 s";
 export const ASSISTED_HANDLING_TIME_TARGET_TEXT = "At least 20% shorter than manual";
 
 /** Every figure for which the requirements give no target. */
-export const NO_TARGET_TEXT = "No target";
+export const NO_TARGET_TEXT = "—";

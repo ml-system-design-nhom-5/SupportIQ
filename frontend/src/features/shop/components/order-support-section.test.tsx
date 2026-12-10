@@ -130,6 +130,50 @@ describe("OrderSupportSection, earlier tickets", () => {
   });
 });
 
+describe("OrderSupportSection, Check for replies", () => {
+  it("loads the tickets again on demand, so a new reply appears, and keeps the box text", async () => {
+    const { user, backend } = openOrderSupport({
+      tickets: [
+        exampleAnswer(200, "listShopTickets", "empty"),
+        exampleAnswer(200, "listShopTickets", "last-page"),
+      ],
+    });
+    await user.type(await screen.findByRole("textbox", { name: BOX_NAME }), "Still here");
+
+    await user.click(await screen.findByRole("button", { name: "Check for replies" }));
+
+    expect(await screen.findByRole("list", { name: "Tickets about this order" })).toBeVisible();
+    expect(backend.requestsTo(listShopTicketsRoute)).toHaveLength(2);
+    expect(backend.requestsTo(listShopTicketsRoute)[1]?.searchParams.get("order_id")).toBe(
+      "ORD-20931",
+    );
+    expect(screen.getByRole("textbox", { name: BOX_NAME })).toHaveValue("Still here");
+  });
+
+  it("says that the check failed and keeps the tickets", async () => {
+    const { user } = openOrderSupport({
+      tickets: [
+        exampleAnswer(200, "listShopTickets", "last-page"),
+        exampleAnswer(503, "problems", "not-ready"),
+      ],
+    });
+
+    await user.click(await screen.findByRole("button", { name: "Check for replies" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("We could not check for replies.");
+    expect(screen.getByRole("list", { name: "Tickets about this order" })).toBeVisible();
+  });
+
+  it("offers no check until the tickets have loaded", async () => {
+    openOrderSupport({ tickets: [exampleAnswer(503, "problems", "not-ready")] });
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Your tickets could not be loaded" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Check for replies" })).not.toBeInTheDocument();
+  });
+});
+
 describe("OrderSupportSection, a ticket list of the wrong shape", () => {
   it.each([
     ["no member", { items: [{}] }],

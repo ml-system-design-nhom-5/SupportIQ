@@ -6,7 +6,6 @@
  * the draft, every header but Draft rejected carries the tag "AI judge is checking this draft"
  * (ADR-0045). Draft rejected takes the focus when it replaces Reject draft, which held it (UI-30).
  */
-import { Pencil, PenLine, Sparkles, X } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 
 import {
@@ -54,7 +53,7 @@ export function DraftPanelHeader({ state, generatedAt, isJudgmentPending }: Draf
       return state.keptTextOrigin === "edited_draft" ? (
         <EditDraftHeader judgmentTag={judgmentTag} />
       ) : (
-        <PanelHeader icon={PenLine} level={2} title="Reply" trailing={judgmentTag} />
+        <PanelHeader level={2} title="Reply" trailing={judgmentTag} />
       );
     default:
       assertNever(state.draftMode);
@@ -106,7 +105,6 @@ function AiDraftHeader({
 }) {
   return (
     <PanelHeader
-      icon={Sparkles}
       level={2}
       title="AI draft"
       trailing={
@@ -131,14 +129,11 @@ function AiDraftHeader({
 function EditDraftHeader({ judgmentTag }: { readonly judgmentTag: ReactNode }) {
   return (
     <PanelHeader
-      icon={Pencil}
       level={2}
       title="Edit draft"
       trailing={
         <Stack direction="row" gap="2" align="center">
-          <Tag tone="ai" icon={Sparkles}>
-            Started from AI draft
-          </Tag>
+          <Tag tone="ai">Started from AI draft</Tag>
           {judgmentTag}
         </Stack>
       }
@@ -158,7 +153,6 @@ function RejectedDraftHeader() {
   }, []);
   return (
     <PanelHeader
-      icon={X}
       level={2}
       title="Draft rejected"
       focusTargetId={REJECTED_DRAFT_HEADING_ID}

@@ -9,7 +9,8 @@
  * 2.5.3). More is absent without items. Otherwise it is enabled, and a disabled item stays disabled
  * inside the menu; More is disabled only when the role may use none of its items. The bar sticks to
  * the bottom of the scrolling column, so it stays visible while the reply area scrolls (placement
- * rule 4).
+ * rule 4). The reason line is a status region that stays in the bar, so a screen reader reads a
+ * new reason, such as after a warning is acknowledged (UI-30, WCAG 4.1.3).
  */
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { Ellipsis, Info, type LucideIcon } from "lucide-react";
@@ -71,12 +72,16 @@ export function ActionBar({
   primaryAction,
 }: ActionBarProps) {
   return (
-    <div className="sticky bottom-0 mt-auto flex flex-col gap-2 border-t border-border bg-surface px-4 py-3">
-      {reason === undefined ? null : (
-        <InlineMessage tone="muted" icon={Info}>
-          {reason}
-        </InlineMessage>
-      )}
+    <div className="sticky bottom-0 mt-auto flex flex-col border-t border-border bg-surface px-4 py-3">
+      <div role="status">
+        {reason === undefined ? null : (
+          <div className="mb-2">
+            <InlineMessage tone="muted" icon={Info}>
+              {reason}
+            </InlineMessage>
+          </div>
+        )}
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap items-center gap-1">
           {actions}

@@ -46,11 +46,7 @@ export function VersionsPage() {
   return (
     <Stack gap="4">
       <title>{DOCUMENT_TITLE}</title>
-      <PageHeader
-        title="Versions in use"
-        density="compact"
-        meta="Read-only. Versions change only through the release process."
-      />
+      <PageHeader title="Versions in use" density="compact" />
       {versionsQuery.data === undefined ? (
         <VersionsLoading />
       ) : (

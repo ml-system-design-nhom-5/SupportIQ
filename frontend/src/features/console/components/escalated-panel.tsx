@@ -4,7 +4,6 @@
  * editor of the manager. Staff see it read-only, because an escalated ticket is read-only for them
  * (dialog-escalate.png). Text is rendered as text (SEC-22).
  */
-import { CircleArrowUp } from "lucide-react";
 import type { ReactNode } from "react";
 
 import {
@@ -48,7 +47,6 @@ export function EscalatedPanel({ escalation, height, children }: EscalatedPanelP
   return (
     <Panel density="compact" height={height} as="section" label={title}>
       <PanelHeader
-        icon={CircleArrowUp}
         level={2}
         title={title}
         focusTargetId={ESCALATED_HEADING_ID}

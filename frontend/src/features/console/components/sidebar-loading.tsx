@@ -12,7 +12,7 @@ import { Panel, PanelSection, Skeleton, VisuallyHidden } from "@/design-system";
 export function SidebarLoading() {
   return (
     <>
-      <Panel density="compact" as="section" label="AI recommendation" tone="ai">
+      <Panel density="compact" as="section" label="AI recommendation">
         <PanelSection>
           <p role="status">
             <VisuallyHidden>Loading the AI recommendation…</VisuallyHidden>

@@ -1,22 +1,26 @@
 /**
  * The classes of a badge in each tone (UI-06), shared by {@link StatusBadge} and {@link Tag}, so a
- * tone looks the same on both (CODE-48).
+ * tone looks the same on both (CODE-48). A badge is a square tag without a border, on the subtle
+ * fill of its tone; a fact that is not a status to act on keeps its icon and label without the
+ * fill, in `text-muted` (visual refresh design, Tags instead of pills).
  */
 import { cva } from "class-variance-authority";
 
 /** The badge classes of each tone. */
 export const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full border px-2 py-0 text-sm font-medium whitespace-nowrap",
+  "inline-flex h-6 items-center gap-1 rounded-md text-xs font-medium whitespace-nowrap",
   {
     variants: {
       tone: {
-        neutral: "border-border bg-background text-text-muted",
-        info: "border-info/35 bg-info-subtle text-info",
-        success: "border-success/35 bg-success-subtle text-success",
-        warning: "border-warning/35 bg-warning-subtle text-warning",
-        danger: "border-danger/35 bg-danger-subtle text-danger",
-        ai: "border-ai/35 bg-ai-subtle text-ai",
+        neutral: "bg-background text-text-muted",
+        info: "bg-info-subtle text-info",
+        success: "bg-success-subtle text-success",
+        warning: "bg-warning-subtle text-warning",
+        danger: "bg-danger-subtle text-danger",
+        ai: "bg-ai-subtle text-ai",
       },
+      isFact: { false: "px-2", true: "bg-transparent px-0 text-text-muted" },
     },
+    defaultVariants: { isFact: false },
   },
 );

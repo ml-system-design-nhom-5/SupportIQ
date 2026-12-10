@@ -111,6 +111,18 @@ describe("The suggestion progress stream (ADR-0022, statement 6)", () => {
     });
   });
 
+  it("announces the status of the draft once it is ready (UI-30)", async () => {
+    const { eventSources } = await openWorkspace([pendingWorkspace, readyWorkspace]);
+
+    lastStream(eventSources).emit(progressData("draft_ready"));
+
+    await waitFor(() => {
+      expect(screen.getAllByRole("status").map((status) => status.textContent)).toContain(
+        "Draft ready",
+      );
+    });
+  });
+
   it("closes the stream after an event that shows no pending part", async () => {
     const { eventSources } = await openWorkspace([pendingWorkspace, readyWorkspace]);
 

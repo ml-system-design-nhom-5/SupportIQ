@@ -2,7 +2,6 @@
  * The customer message (console UI design, Workspace regions): the text exactly as written, as
  * plain text (SEC-22), with the customer and the time.
  */
-import { MessageSquare } from "lucide-react";
 
 import { Panel, PanelHeader, PanelSection, RelativeTime, Text } from "@/design-system";
 
@@ -23,7 +22,7 @@ type CustomerMessagePanelProps = {
 export function CustomerMessagePanel({ customerName, body, sentAt }: CustomerMessagePanelProps) {
   return (
     <Panel density="compact" as="section" label="Customer message">
-      <PanelHeader icon={MessageSquare} level={2} title="Customer message" />
+      <PanelHeader level={2} title="Customer message" />
       <PanelSection>
         <Text overflow="preserve">{body}</Text>
         <Text tone="muted">

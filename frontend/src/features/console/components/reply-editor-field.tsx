@@ -16,18 +16,21 @@ export type ReplyEditorFieldProps = {
   readonly onChange: (value: string) => void;
   /** Lines under the editor, such as "Edited text is not checked against the sources." */
   readonly hints?: readonly string[];
+  /** The `id` of the text area, for a caller that moves the focus to it. */
+  readonly inputId?: string;
 };
 
 /**
  * Render the editor, with every placeholder highlighted and its label among the hints (UI-43).
  *
- * @param props - The text, its change handler, and the hints.
+ * @param props - The text, its change handler, the hints, and the `id` of the text area.
  * @returns The editor, such as inside the proposal card of a manager.
  */
-export function ReplyEditorField({ value, onChange, hints = [] }: ReplyEditorFieldProps) {
+export function ReplyEditorField({ value, onChange, hints = [], inputId }: ReplyEditorFieldProps) {
   return (
     <ReplyEditor
       label="Reply to the customer"
+      {...(inputId === undefined ? {} : { id: inputId })}
       value={value}
       onChange={onChange}
       markedParts={splitPlaceholders(value)}

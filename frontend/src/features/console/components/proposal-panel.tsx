@@ -6,7 +6,7 @@
  * every action disabled. A proposal submitted before the verdict of the AI judge says so, and says
  * when it needs review (ADR-0045). Text is rendered as text (SEC-22).
  */
-import { Clock, Pencil, X } from "lucide-react";
+import { Pencil, X } from "lucide-react";
 
 import {
   Button,
@@ -58,7 +58,6 @@ export function ProposalPanel({ composer, state, context }: ProposalPanelProps) 
   return (
     <Panel density="compact" height="fill" as="section" label="Reply for approval">
       <PanelHeader
-        icon={Clock}
         level={2}
         title="Reply for approval"
         focusTargetId={PROPOSAL_HEADING_ID}

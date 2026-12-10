@@ -4,7 +4,6 @@
  * The note of a verdict of the AI judge (ADR-0045) follows the note of the draft, under a label
  * that names its author. Text is rendered as text (SEC-22).
  */
-import { Info } from "lucide-react";
 
 import { Panel, PanelHeader, PanelSection, Stack, StaffNote, Tag, Text } from "@/design-system";
 
@@ -24,13 +23,8 @@ type StaffNotePanelProps = {
  */
 export function StaffNotePanel({ note, judgmentNote }: StaffNotePanelProps) {
   return (
-    <Panel density="compact" as="section" label="For staff only" tone="ai">
-      <PanelHeader
-        icon={Info}
-        level={2}
-        title="For staff only"
-        trailing={<Tag tone="ai">AI note</Tag>}
-      />
+    <Panel density="compact" as="section" label="For staff only">
+      <PanelHeader level={2} title="For staff only" trailing={<Tag tone="ai">AI note</Tag>} />
       <PanelSection>
         {note === undefined ? null : <StaffNote>{note}</StaffNote>}
         {judgmentNote === undefined ? null : (

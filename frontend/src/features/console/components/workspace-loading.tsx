@@ -36,12 +36,12 @@ export function WorkspaceLoading() {
               <Skeleton width="half" />
             </PanelSection>
           </Panel>
-          <Panel density="compact" tone="ai">
+          <Panel density="compact">
             <PanelSection>
               <Skeleton width="half" />
             </PanelSection>
           </Panel>
-          <Panel density="compact" tone="ai">
+          <Panel density="compact">
             <PanelSection>
               <Skeleton width="full" />
               <Skeleton width="three-quarters" />

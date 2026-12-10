@@ -1975,6 +1975,13 @@ class TicketSummary(BaseModel):
         ConsoleCustomerView,
         Field(description="The customer who wrote the message. Data class: Confidential."),
     ]
+    order_id: Annotated[
+        str | MISSING,
+        Field(
+            description="The order that the ticket is about (CON-15). Absent for an imported ticket without an order. Data class: Confidential.",
+            min_length=1,
+        ),
+    ] = MISSING
     message_excerpt: Annotated[
         str,
         Field(

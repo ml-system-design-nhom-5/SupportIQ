@@ -13,6 +13,7 @@
         "customer": {
           "display_name": "Lan Tran"
         },
+        "order_id": "ORD-20990",
         "message_excerpt": "Can you tell me when my desk lamp will arrive?",
         "draft_status": "unavailable"
       },
@@ -25,6 +26,7 @@
         "customer": {
           "display_name": "Lan Tran"
         },
+        "order_id": "ORD-20931",
         "message_excerpt": "I asked for a refund for the headphones three weeks ago. When will it be paid?",
         "draft_status": "draft_ready",
         "predicted_intent": {

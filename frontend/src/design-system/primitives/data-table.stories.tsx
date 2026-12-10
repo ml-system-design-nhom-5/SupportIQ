@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Users } from "lucide-react";
 import { expect, within } from "storybook/test";
 
 import { DataTable } from "@/design-system/primitives/data-table";
@@ -74,7 +73,7 @@ export const Compact: Story = {
   decorators: [
     (Story) => (
       <Panel density="compact">
-        <PanelHeader icon={Users} level={2} title="Internal accounts" />
+        <PanelHeader level={2} title="Internal accounts" />
         <Story />
       </Panel>
     ),

@@ -166,6 +166,7 @@ uv run datamodel-codegen --profile ai-service
 - Migration `r0003` adds the tables of the ticket workflow ([design, Tables](../docs/design/backend-ticket-workflow.md#tables)). Triggers keep a final suggestion part and a stored request unchanged, and let `tickets.status` change only along the state machine. `supportiq_app` may only select and insert pseudonym maps, replies, proposals, escalations, and staff decisions.
 - Migration `r0004` adds `reply_ratings` and the audit event type `reply.rated` ([reply ratings design](../docs/design/reply-ratings.md#data-and-contracts), ADR-0041). `supportiq_app` may only select and insert ratings, so a rating never changes.
 - Migration `r0005` adds `draft_judgments`, the deferred judgments of ready drafts, with the job columns of `suggestion_jobs` ([deferred runtime judge design](../docs/design/deferred-runtime-judge.md), ADR-0045). The trigger `draft_judgments_final_judgments_stay_final` keeps a final judgment unchanged. The judge was reverted after `r0005` had reached the deployed database, so `r0006` drops the table and its trigger function, and `r0007` creates them again unchanged when the judge comes back. All three stay in the chain (PY-40).
+- Migration `r0008` installs the extension `unaccent`, so the search of `listConsoleTickets` matches a customer's name ignoring accents ([inbox search and filters design](../docs/design/inbox-search-and-filters.md)). It adds no table and no column, and its downgrade removes the extension.
 
 ### TLS to the database
 

@@ -20,3 +20,6 @@ d53a86ff352d96006d911e73e9f06d4ec9b4e5aa:tests/unit/test_system_review_probes.py
 # new IDs (they were ee6445c and e552a43).
 c543b1953ebf8102396d1a17a5f19f876fb31661:eval/research/adaptive_context_masking/context_masking_research.md:generic-api-key:3
 d4465b9973d468e3e15f6b9b2d29eb63a2596f47:.gitleaksignore:generic-api-key:17
+# A dummy password typed in the test of the copy-to-clipboard hook in 57b7aa2, which is pushed,
+# so its history stays.
+57b7aa2c2f05fc94a64dd2375cb65902040322d9:frontend/src/design-system/primitives/use-copy-to-clipboard.test.ts:generic-api-key:8
