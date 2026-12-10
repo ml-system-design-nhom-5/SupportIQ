@@ -132,6 +132,14 @@ class CheckDashboardsTest(unittest.TestCase):
             "Grafana Cloud",
         )
 
+    def test_check_of_a_data_source_variable_with_the_regex_of_another_type_fails(self) -> None:
+        self.assert_fails_with(
+            "data-source-variable-with-another-regex",
+            'the data source variable "logs" has the regex "/^(?!grafanacloud-)|-prom$/", not '
+            '"/^(?!grafanacloud-)|-logs$/", which keeps only the stack\'s own data source on '
+            "Grafana Cloud",
+        )
+
     def test_check_of_a_text_tile_with_a_query_fails_twice(self) -> None:
         path = fixture("text-tile-with-query")
 

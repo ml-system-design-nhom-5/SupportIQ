@@ -20,7 +20,7 @@ SupportIQ's `ai-service` generates customer reply drafts inside [release_pipelin
 - Enforce `factual_grounding` and `policy_compliance` as non-compensable critical gates.
 - Permit at most one regeneration attempt on `FAIL` when sufficient shared request budget remains; never auto-regenerate on `INSUFFICIENT`.
 - Enforce one shared 10,000 ms `RequestBudget` (`NFR-07`) and cumulative `LlmUsage` accounting across generation, evaluation, and optional regeneration.
-- Fail closed on technical Evaluator errors (timeout, provider error, malformed JSON, invalid enum) by returning `NoDraft(status="llm_unavailable")`.
+- Retry a transient technical Evaluator error within `llm_max_attempts` and the shared budget. When the Evaluator still fails (timeout, provider error, malformed JSON, invalid enum) or cannot start, fail closed by returning `NoDraft(status="llm_unavailable")`; with `judge_deferral_enabled`, return a first draft as `draft_ready` with `judgment_status: pending` instead ([deferred runtime judge design](deferred-runtime-judge.md)).
 - Preserve `DraftOutcome` discriminated union statuses (`draft_ready`, `abstained`, `escalation_recommended`, `llm_unavailable`) and add `judge_flagged` via the contract-first process.
 
 ### Non-goals
@@ -51,9 +51,10 @@ All Evaluator components live inside `ai-service`:
 
 - **`RequestBudget`** (new domain helper in `app/drafting/domain/request_budget.py`): Holds a single shared `monotonic()` deadline (`10_000 ms` total per `NFR-07`) and accumulates `TokenUsage` across every LLM call in one request. Both `BudgetedDraftWriter` and `GeminiJudgeClient` compute per-attempt `timeout_seconds = min(step_attempt_timeout, budget.remaining())`.
 - **Shared Gemini transport helper** (extracted in `app/drafting/adapters/`): Reuses `GeminiClient`'s `generateContent` HTTP call, `x-goog-api-key` header handling, Gemini 2.5 vs. Gemini 3 config branching, and `GeminiCallError` status/quota mapping (`SEC-40` egress allow-listed `httpx.Client` and `Clock`).
-- **`DraftJudge`** (new domain port in `app/drafting/domain/judge.py`) and **`GeminiJudgeClient`** (new adapter in `app/drafting/adapters/gemini_judge.py`): Uses the shared transport helper with `responseMimeType="application/json"`, strict `responseSchema` (`SEC-25`), `max_attempts=1`, `judge_max_output_tokens=256`, `judge_attempt_timeout_ms=2_500`, and `temperature=0` (where supported; thinking config for Gemini 3). Reuses the single configured `gemini_model` and `TokenPrices` for v1.
+- **`DraftJudge`** (new domain port in `app/drafting/domain/judge.py`) and **`GeminiJudgeClient`** (new adapter in `app/drafting/adapters/gemini_judge.py`): Uses the shared transport helper with `responseMimeType="application/json"`, strict `responseSchema` (`SEC-25`), `judge_max_output_tokens=256`, and `temperature=0` (where supported; thinking config for Gemini 3). Sends only `judge_gemini_api_key` (ADR-0044). Reuses the single configured `gemini_model` and `TokenPrices` for v1.
+- **`BudgetedDraftJudge`** ([budgeted_draft_judge.py](../../ai-service/app/drafting/adapters/budgeted_draft_judge.py)): Wraps `GeminiJudgeClient` and retries a transient failure within `llm_max_attempts` (2 by default) and the shared `RequestBudget`, giving each attempt at most `judge_attempt_timeout_ms` (4 500 ms by default).
 - **`ReleasePipeline`** ([release_pipeline.py](../../ai-service/app/suggestions/application/release_pipeline.py)):
-  - Reserves `min_judge_ms = 2_500` during `Generation 1` retries so `DraftWriter` retries cannot starve `Evaluation 1`.
+  - Reserves one judge attempt, `judge_attempt_timeout_ms`, during `Generation 1` retries so `DraftWriter` retries cannot starve `Evaluation 1`.
   - Runs `mask_personal_data()` before every downstream LLM call (`written_draft.text` and `regeneration_feedback`, `SEC-06`).
   - Synthesizes `staff_note` deterministically in domain code from structured `JudgeVerdict` fields (`failed_criteria`, `insufficiency_type`, bounded `issues`) using fixed templates, validates `placeholders_in(staff_note) <= placeholders_in(request.message)` (`ADR-0010`, failing closed with `llm_invalid_output`) and `1 <= len(staff_note) <= 1000`, and passes `staff_note` to `_details()` and `_no_draft()`.
   - Reads cumulative `TokenUsage` from `RequestBudget` and sums all LLM call durations into `StepLatencies.llm_ms` for both `DraftReady` and `NoDraft`.
@@ -68,9 +69,11 @@ flowchart TD
     Gen1 -->|LlmCallError| NoDraftErr["NoDraft (llm_unavailable / budget_exceeded)"]
     Gen1 -->|DraftReply| Det1["check_placeholders() and check_grounding()"]
     Det1 -->|Fail or Unanswerable| NoDraftDet["NoDraft (grounding_failed / llm_invalid_output / abstained)"]
-    Det1 -->|Pass + mask_personal_data| Judge1["Evaluation 1 (DraftJudge, max_attempts=1)"]
+    Det1 -->|Pass + mask_personal_data| Judge1["Evaluation 1 (BudgetedDraftJudge, up to llm_max_attempts)"]
 
-    Judge1 -->|Timeout / HTTP Error / Invalid JSON| FailClosed["Fail closed: NoDraft (llm_unavailable / llm_invalid_output)"]
+    Judge1 -->|"Cannot start, or Timeout / HTTP Error / Invalid JSON after the retries"| DeferCheck{"judge_deferral_enabled?"}
+    DeferCheck -->|No| FailClosed["Fail closed: NoDraft (llm_unavailable / llm_invalid_output / budget_exceeded)"]
+    DeferCheck -->|Yes| Pending["DraftReady (judgment_status: pending); backend asks createDraftJudgment later"]
     Judge1 -->|PASS| ReadyPass["Response Handler (preserve requires_authority) -> DraftReady"]
     Judge1 -->|FLAG| ReadyFlag["Response Handler -> DraftReady + judge_flagged warning + staff_note"]
     Judge1 -->|INSUFFICIENT| InsuffCheck{"insufficiency_type?"}
@@ -84,10 +87,10 @@ flowchart TD
     Gen2 -->|LlmCallError| NoDraftErr
     Gen2 -->|DraftReply| Det2["check_placeholders() and check_grounding()"]
     Det2 -->|Fail or Unanswerable| NoDraftDet
-    Det2 -->|Pass + mask_personal_data| Judge2["Evaluation 2 (DraftJudge, max_attempts=1)"]
+    Det2 -->|Pass + mask_personal_data| Judge2["Evaluation 2 (BudgetedDraftJudge, up to llm_max_attempts)"]
     Judge2 -->|PASS| ReadyPass
     Judge2 -->|FLAG / FAIL / INSUFFICIENT| RejectGrounding
-    Judge2 -->|Timeout / HTTP Error / Invalid JSON| FailClosed
+    Judge2 -->|"Cannot start, or Timeout / HTTP Error / Invalid JSON after the retries (never deferred)"| FailClosed
 ```
 
 ### Data and contracts
@@ -112,7 +115,8 @@ flowchart TD
 | `FAIL` (exhausted or budget skipped) | `NoDraft` (`llm_unavailable`) | `judge_rejected` |
 | `INSUFFICIENT` (`missing_source_evidence` or non-clarification) | `NoDraft` (`abstained`) | `missing_information` / `no_valid_document` + `staff_note` |
 | `INSUFFICIENT` (`missing_customer_info` & `is_clarification=True`) | `DraftReady` (`is_clarification=True`) | `missing_information` |
-| Technical Judge error / wall-clock overrun | `NoDraft` (`llm_unavailable`) | `llm_unavailable`, `llm_invalid_output`, or `budget_exceeded` |
+| Technical Judge error after the retries / wall-clock overrun | `NoDraft` (`llm_unavailable`) | `llm_unavailable`, `llm_invalid_output`, or `budget_exceeded` |
+| Technical Judge error, or the Judge cannot start, on the first draft with `judge_deferral_enabled` | `DraftReady` (`draft_ready`, `judgment_status: pending`) | `judge_pending`, added by `backend` ([deferred runtime judge design](deferred-runtime-judge.md)) |
 
 - **Contract-first updates:** Add `judge_flagged` to [AiReasonCode.yaml](../../contracts/schemas/AiReasonCode.yaml) and `JUDGE_FLAGGED = "judge_flagged"` to [labels.py](../../backend/app/suggestions/domain/labels.py) (required because `ai_service_payloads.py:_to_reason_code()` maps into a closed `StrEnum`). Because `judge_flagged` is a warning-only code (emitted in `Analysis.warnings`, not `Routing.reason_codes` or `DraftOutcomeFields.reason_codes`), exclude it from `AiServiceReasonCode` alongside the backend-only codes or update `maxItems` on both `Routing.reason_codes` and `DraftOutcomeFields.reason_codes` in [ai-service.openapi.yaml](../../contracts/ai-service.openapi.yaml). Document post-drafting warnings on `createDraft`'s embedded `Analysis.warnings`, and use sequential `warning_id` (`f"warning-{len(analysis.warnings) + 1}"`) via `dataclasses.replace(analysis, warnings=...)`.
 
@@ -123,8 +127,9 @@ flowchart TD
 | Failure | Behavior | Test |
 |---|---|---|
 | `check_placeholders` or `check_grounding` fails | Skip `DraftJudge`; return existing `NoDraft` (`grounding_failed` / `llm_invalid_output`) | Unit test: a failure of `check_placeholders` or `check_grounding` skips Judge |
-| `DraftJudge` timeout / HTTP error / overrun | Fail closed: `NoDraft(llm_unavailable)` with `llm_unavailable` or `budget_exceeded` | Unit test: Judge timeout & overrun |
-| `DraftJudge` malformed JSON / invalid enum | Fail closed: `NoDraft(llm_unavailable)` with `llm_invalid_output` | Unit test: invalid JSON/enum |
+| `DraftJudge` transient error with attempts and budget left | Retry within `llm_max_attempts`, each attempt at most `judge_attempt_timeout_ms` | Unit test: Judge retry |
+| `DraftJudge` timeout / HTTP error / overrun after the retries | Fail closed: `NoDraft(llm_unavailable)` with `llm_unavailable` or `budget_exceeded`; with `judge_deferral_enabled`, a first draft is returned pending instead | Unit test: Judge timeout & overrun; deferral |
+| `DraftJudge` malformed JSON / invalid enum after the retries | Fail closed: `NoDraft(llm_unavailable)` with `llm_invalid_output`; with `judge_deferral_enabled`, a first draft is returned pending instead | Unit test: invalid JSON/enum; deferral |
 | Critical score `< 0.7` or `critical_policy_violation` | Force `FAIL` regardless of other scores | Unit test: critical gate non-compensable |
 | `FAIL` with `budget.remaining() < 4_000 ms` | Skip `Generation 2`; return `NoDraft(llm_unavailable, judge_rejected)` | Unit test: insufficient regen budget |
 | `Evaluation 2` returns non-`PASS` | Reject: `NoDraft(llm_unavailable, judge_rejected)` (max 1 regen) | Unit test: regen `FLAG`/`FAIL` rejected |
@@ -135,7 +140,7 @@ flowchart TD
 
 ### Before the revision of 2026-12-10
 
-The judge sent the key of the drafts, made one attempt (`max_attempts=1`), had `min_judge_ms = 2_500` reserved during the retries of the draft, and every technical failure of the judge discarded the draft with `NoDraft(status="llm_unavailable")`. ADR-0044 and ADR-0045 replaced these decisions; see the revision in the [Summary](#summary).
+The judge sent the key of the drafts, made one attempt (`max_attempts=1`) of at most `judge_attempt_timeout_ms=2_500`, had `min_judge_ms = 2_500` reserved during the retries of the draft, and every technical failure of the judge discarded the draft with `NoDraft(status="llm_unavailable")`. ADR-0044 and ADR-0045 replaced these decisions; see the revision in the [Summary](#summary).
 
 ### Alternative A: Replace `check_placeholders` and `check_grounding` with the LLM-as-a-Judge
 
@@ -225,7 +230,7 @@ None. All four initial open questions (`NFR-07` 10,000 ms budget, `4,000 ms` reg
 #### 6. [`budgeted_draft_client.py`](../../ai-service/app/drafting/adapters/budgeted_draft_client.py), [`gemini.py`](../../ai-service/app/drafting/adapters/gemini.py), `ai-service/app/drafting/adapters/gemini_judge.py`, & [`prompt_files.py`](../../ai-service/app/drafting/adapters/prompt_files.py) (Create / Modify)
 
 - **Type / Scope:** Python Adapters & Prompt Assets
-- **Proposed Changes:** Extract shared `generateContent` transport helper from `gemini.py`; implement `GeminiJudgeClient` (`max_attempts=1`, `judge_max_output_tokens=256`, `temperature=0`); accept optional shared `RequestBudget` and `min_judge_ms` reservation in `BudgetedDraftWriter.write()`; serialize `regeneration_feedback` in `contents` JSON; update `_PROMPT_FILE_NAMES` in `prompt_files.py` and release prompt bundles to include `judge-system.txt`.
+- **Proposed Changes:** Extract shared `generateContent` transport helper from `gemini.py`; implement `GeminiJudgeClient` (`judge_max_output_tokens=256`, `temperature=0`) and its retry wrapper `BudgetedDraftJudge`; accept optional shared `RequestBudget` and a reservation of one judge attempt (`min_reserve_seconds`) in `BudgetedDraftWriter.write()`; serialize `regeneration_feedback` in `contents` JSON; update `_PROMPT_FILE_NAMES` in `prompt_files.py` and release prompt bundles to include `judge-system.txt`.
 
 #### 7. [`release_pipeline.py`](../../ai-service/app/suggestions/application/release_pipeline.py) (Modify)
 
@@ -235,7 +240,7 @@ None. All four initial open questions (`NFR-07` 10,000 ms budget, `4,000 ms` reg
 #### 8. [`events.py`](../../ai-service/app/platform/domain/events.py), [`logging_setup.py`](../../ai-service/app/platform/adapters/logging_setup.py), [`settings.py`](../../ai-service/app/platform/settings.py), `ai-service/.env.example`, & [`release_assets.py`](../../ai-service/app/composition_root/release_assets.py) (Modify)
 
 - **Type / Scope:** Configuration, Telemetry, & Composition Root
-- **Proposed Changes:** Add `draft.judged`, `draft.judge_failed`, `draft.regenerated` to `EventName`/`EVENT_DESCRIPTIONS`; add Judge attributes to `ALLOWED_ATTRIBUTES` in `logging_setup.py`; add typed Judge settings (`llm_budget_ms=10_000`, `judge_attempt_timeout_ms=2_500`, `judge_min_regen_remaining_ms=4_000`, `judge_critical_score_min=0.7`, `judge_max_output_tokens=256`) with `@model_validator` in `settings.py` and `ai-service/.env.example`; wire `GeminiJudgeClient` in `release_assets.py` (`PipelinePorts` and `CandidatePorts`).
+- **Proposed Changes:** Add `draft.judged`, `draft.judge_failed`, `draft.regenerated` to `EventName`/`EVENT_DESCRIPTIONS`; add Judge attributes to `ALLOWED_ATTRIBUTES` in `logging_setup.py`; add typed Judge settings (`llm_budget_ms=10_000`, `judge_attempt_timeout_ms=4_500`, `judge_min_regen_remaining_ms=4_000`, `judge_critical_score_min=0.7`, `judge_max_output_tokens=256`) with `@model_validator` in `settings.py` and `ai-service/.env.example`; wire `GeminiJudgeClient` in `release_assets.py` (`PipelinePorts` and `CandidatePorts`).
 
 #### 9. `ai-service/tests/unit/` & `backend/tests/unit/` (Create / Modify)
 
