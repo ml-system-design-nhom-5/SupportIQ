@@ -1,6 +1,6 @@
 # Local run of the whole system
 
-> **Status:** Active · **Owner:** project lead · **Last reviewed:** 2026-12-03
+> **Status:** Active · **Owner:** project lead · **Last reviewed:** 2026-12-10
 
 This guide starts the whole SupportIQ system on your machine with one command: PostgreSQL 17, `backend` with the simulated demo data, `frontend`, `ai-service` with the newest published release unless you turn the AI off, and optionally the local Grafana stack. It is for testers and developers of the team. The [local run design](../design/local-run.md) records why it works this way.
 
@@ -178,7 +178,7 @@ deploy/local/local-run.sh releases
 - **A release folder on your machine,** such as the output of `supportiq-release publish-candidate`: `deploy/local/local-run.sh start --release-folder <folder>`. It is used as it is, without the cache and without a download.
 - **The release cache** is `~/.cache/supportiq/releases/<release_id>/`, or the folder that `SUPPORTIQ_RELEASE_CACHE` names. It must be an absolute path, and on macOS it must lie in your home folder. The download command of the [release download design](../design/release-download-and-modal-deploy.md#download), `supportiq-release download-release`, downloads the release once, checks every file against the manifest in git, and only then renames it into the cache, so a later start needs no network for it. `start` runs that command in a container of the uv image and keeps its packages in the Docker volume `supportiq-local_release-tool`.
 - **Never copy a folder into the release cache by hand.** A copied folder skips the comparison of its manifest with the one in git. Use `--release-folder <folder>` for a release folder that is already on your machine.
-- **A token is optional.** The repository is public, so the release downloads without one. Anonymous downloads have a rate limit per IP address; to use a token, set `SUPPORTIQ_RELEASE_TOKEN` in your shell. It goes to the download command by name only, and is never written to a file.
+- **A token is optional.** The repository is public, so the release downloads without one, through the direct link of its archive, its download URL on GitHub. When the download fails with status 5 and a message above it that names `SUPPORTIQ_RELEASE_TOKEN`, GitHub refused that link: set `SUPPORTIQ_RELEASE_TOKEN` in your shell, and the download goes through the GitHub API instead. It goes to the download command by name only, and is never written to a file.
 
 ## Logs, status, and stop
 

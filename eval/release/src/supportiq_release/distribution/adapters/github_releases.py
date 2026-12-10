@@ -1,104 +1,67 @@
 """Read the GitHub Release of a release ID, and download its archive, over the GitHub REST API.
 
-The release is `GET /repos/{owner}/{repo}/releases/tags/{tag}`, whose tag is the release ID, and
-its archive is `GET /repos/{owner}/{repo}/releases/assets/{asset_id}` with
-`Accept: application/octet-stream`, which answers `200` or redirects with `302` (GitHub:
-Release assets). The client reads no proxy setting and no `.netrc` (`trust_env=False`) and
-follows no redirect by itself. This module follows at most 3, only to `https://` URLs, and sends
-the token, when there is one, only in the first request to `api.github.com`, never after a
-redirect (ADR-0030, Download, statement 2). No request is retried (ERR-12): the caller runs the
-command again. Every request asks for no content encoding, and the body of the archive is counted
-as raw bytes, so its size is the size that GitHub states.
+The download takes this path only with a token; without one it takes the direct link of
+`github_direct_link.py` (release download design, amended on 2026-12-10). The release is
+`GET /repos/{owner}/{repo}/releases/tags/{tag}`, whose tag is the release ID, and its archive is
+`GET /repos/{owner}/{repo}/releases/assets/{asset_id}` with `Accept: application/octet-stream`,
+which answers `200` or redirects with `302` (GitHub: Release assets). The token, when there is
+one, goes only in the first request to `api.github.com`, never after a redirect (ADR-0030,
+Download, statement 2). The client, the redirects, and the body follow `github_http.py`.
 """
 
-import asyncio
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from enum import StrEnum
 from http import HTTPStatus
 from pathlib import Path
 from typing import cast
 
 import httpx
-from pydantic import SecretStr
 
+from supportiq_release.distribution.adapters.github_http import (
+    ARCHIVE_MEDIA_TYPE,
+    REPOSITORY,
+    GitHubAccess,
+    GitHubUnreachableError,
+    NetworkProblem,
+    check_ok,
+    follow_redirects,
+    new_client,
+    request_headers,
+    send,
+    write_body,
+)
 from supportiq_release.distribution.domain import (
     AssetState,
     ReleaseAsset,
     ReleaseProblem,
     ReleaseRefusedError,
 )
-from supportiq_release.errors import NetworkFailedError, ReleaseCommandError
 
 GITHUB_API_ORIGIN = "https://api.github.com"
-REPOSITORY = "ml-system-design-nhom-5/SupportIQ"
-# The version of the releases page of the GitHub REST API, read on 2026-11-23.
-_API_VERSION = "2026-03-10"
-_USER_AGENT = "supportiq-release"
 _JSON_MEDIA_TYPE = "application/vnd.github+json"
-_ASSET_MEDIA_TYPE = "application/octet-stream"
-_CONNECT_TIMEOUT_MS = 10_000
-# Each read of the body, not the whole download, which takes minutes on a slow line.
-_READ_TIMEOUT_MS = 60_000
-_MILLISECONDS_PER_SECOND = 1000
-_MAX_REDIRECTS = 3
-_REDIRECT_STATUSES = frozenset(
-    {HTTPStatus.MOVED_PERMANENTLY, HTTPStatus.FOUND, HTTPStatus.TEMPORARY_REDIRECT}
-)
-_RATE_LIMIT_REMAINING = "x-ratelimit-remaining"
-
-
-class NetworkProblem(StrEnum):
-    """Why a request to GitHub did not give a usable answer."""
-
-    CONNECTION_FAILED = "connection_failed"
-    TIMED_OUT = "timed_out"
-    RATE_LIMITED = "rate_limited"
-    SERVER_ERROR = "server_error"
-    UNEXPECTED_STATUS = "unexpected_status"
-    RESPONSE_INVALID = "response_invalid"
-    REDIRECT_REFUSED = "redirect_not_https_or_too_many"
-
-
-class GitHubUnreachableError(NetworkFailedError):
-    """A request to GitHub failed. The message names the problem and the status, never a header."""
-
-    def __init__(self, problem: NetworkProblem, status: int | None = None) -> None:
-        """Build the error with a message that names the problem and the HTTP status.
-
-        Args:
-            problem: Why the request failed.
-            status: The HTTP status of the answer, when there was one.
-        """
-        where = "" if status is None else f" status={status}"
-        super().__init__(f"The request to GitHub failed: {problem}.{where}")
-        self.problem = problem
-        self.status = status
-
-
-class TokenRefusedError(ReleaseCommandError):
-    """GitHub refused the token (`401`): a setting to fix, not a failure to retry (status 2)."""
-
-    def __init__(self) -> None:
-        """Build the error with a message that names the setting, never its value."""
-        super().__init__(
-            "GitHub refused the token: token_refused. Fix SUPPORTIQ_RELEASE_TOKEN, or unset it"
-            " to download anonymously."
-        )
 
 
 @dataclass(frozen=True, slots=True)
-class GitHubAccess:
-    """How the command reaches GitHub.
+class AssetArchive:
+    """The archive asset of a GitHub Release, downloaded through the GitHub API.
 
     Attributes:
-        token: The token of `SUPPORTIQ_RELEASE_TOKEN`, or None for an anonymous request.
-        transport: The transport of the client; None for the network. Tests pass a fake.
+        access: The token and the transport.
+        asset: The uploaded archive asset of the release.
     """
 
-    token: SecretStr | None
-    transport: httpx.AsyncBaseTransport | None = None
+    access: GitHubAccess
+    asset: ReleaseAsset
+
+    @property
+    def size_bytes(self) -> int:
+        """Return the size that GitHub states for the asset."""
+        return self.asset.size_bytes
+
+    async def download(self, destination: Path) -> None:
+        """Download the asset into a new file, as `download_asset` does."""
+        await download_asset(self.access, self.asset, destination)
 
 
 async def look_up_assets(access: GitHubAccess, release_id: str) -> tuple[ReleaseAsset, ...]:
@@ -117,12 +80,12 @@ async def look_up_assets(access: GitHubAccess, release_id: str) -> tuple[Release
             release.
     """
     url = f"{GITHUB_API_ORIGIN}/repos/{REPOSITORY}/releases/tags/{release_id}"
-    async with _client(access) as client:
-        response = await _send(client, _first_request(client, access, url, _JSON_MEDIA_TYPE))
+    async with new_client(access) as client:
+        response = await send(client, _first_request(client, access, url, _JSON_MEDIA_TYPE))
         try:
             if response.status_code == HTTPStatus.NOT_FOUND:
                 raise ReleaseRefusedError(ReleaseProblem.NOT_PUBLISHED)
-            _check_ok(response)
+            check_ok(response)
             body = await response.aread()
         finally:
             await response.aclose()
@@ -144,107 +107,23 @@ async def download_asset(access: GitHubAccess, asset: ReleaseAsset, destination:
         OSError: The file cannot be written.
     """
     url = f"{GITHUB_API_ORIGIN}/repos/{REPOSITORY}/releases/assets/{asset.asset_id}"
-    async with _client(access) as client:
-        request = _first_request(client, access, url, _ASSET_MEDIA_TYPE)
-        for _hop in range(_MAX_REDIRECTS + 1):
-            response = await _send(client, request)
-            try:
-                location = _redirect_location(response)
-                if location is None:
-                    _check_ok(response)
-                    await _write_body(response, destination, asset.size_bytes)
-                    return
-            finally:
-                await response.aclose()
-            # Never the token after a redirect, whatever the host (ADR-0030, Download, 2).
-            request = client.build_request("GET", location, headers=_headers(_ASSET_MEDIA_TYPE))
-    raise GitHubUnreachableError(NetworkProblem.REDIRECT_REFUSED)
-
-
-def _client(access: GitHubAccess) -> httpx.AsyncClient:
-    timeout = httpx.Timeout(
-        _READ_TIMEOUT_MS / _MILLISECONDS_PER_SECOND,
-        connect=_CONNECT_TIMEOUT_MS / _MILLISECONDS_PER_SECOND,
-    )
-    return httpx.AsyncClient(
-        transport=access.transport, timeout=timeout, trust_env=False, follow_redirects=False
-    )
-
-
-def _headers(media_type: str) -> dict[str, str]:
-    # No content encoding, so the bytes received are the bytes that GitHub states the size of.
-    return {
-        "Accept": media_type,
-        "Accept-Encoding": "identity",
-        "User-Agent": _USER_AGENT,
-        "X-GitHub-Api-Version": _API_VERSION,
-    }
+    async with new_client(access) as client:
+        request = _first_request(client, access, url, ARCHIVE_MEDIA_TYPE)
+        response = await follow_redirects(client, request, ARCHIVE_MEDIA_TYPE)
+        try:
+            check_ok(response)
+            await write_body(response, destination, asset.size_bytes)
+        finally:
+            await response.aclose()
 
 
 def _first_request(
     client: httpx.AsyncClient, access: GitHubAccess, url: str, media_type: str
 ) -> httpx.Request:
-    headers = _headers(media_type)
+    headers = request_headers(media_type)
     if access.token is not None:
         headers["Authorization"] = f"Bearer {access.token.get_secret_value()}"
     return client.build_request("GET", url, headers=headers)
-
-
-async def _send(client: httpx.AsyncClient, request: httpx.Request) -> httpx.Response:
-    try:
-        return await client.send(request, stream=True)
-    except httpx.TimeoutException as error:
-        raise GitHubUnreachableError(NetworkProblem.TIMED_OUT) from error
-    except httpx.TransportError as error:
-        raise GitHubUnreachableError(NetworkProblem.CONNECTION_FAILED) from error
-
-
-def _redirect_location(response: httpx.Response) -> str | None:
-    if response.status_code not in _REDIRECT_STATUSES:
-        return None
-    location = response.headers.get("location")
-    if location is None:
-        raise GitHubUnreachableError(NetworkProblem.RESPONSE_INVALID, response.status_code)
-    target = response.url.join(location)
-    if target.scheme != "https":
-        raise GitHubUnreachableError(NetworkProblem.REDIRECT_REFUSED, response.status_code)
-    return str(target)
-
-
-def _check_ok(response: httpx.Response) -> None:
-    status = response.status_code
-    if status == HTTPStatus.OK:
-        return
-    # Only a request that sent the token can blame it: an anonymous request, or one after a
-    # redirect, which never carries the token, gets an unexpected status instead.
-    if status == HTTPStatus.UNAUTHORIZED and "Authorization" in response.request.headers:
-        raise TokenRefusedError
-    is_rate_limited = status == HTTPStatus.TOO_MANY_REQUESTS or (
-        status == HTTPStatus.FORBIDDEN and response.headers.get(_RATE_LIMIT_REMAINING) == "0"
-    )
-    if is_rate_limited:
-        raise GitHubUnreachableError(NetworkProblem.RATE_LIMITED, status)
-    if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
-        raise GitHubUnreachableError(NetworkProblem.SERVER_ERROR, status)
-    raise GitHubUnreachableError(NetworkProblem.UNEXPECTED_STATUS, status)
-
-
-async def _write_body(response: httpx.Response, destination: Path, size_bytes: int) -> None:
-    written = 0
-    with destination.open("xb") as file:
-        try:
-            # The raw bytes, never decoded, so a content encoding cannot change the size.
-            async for chunk in response.aiter_raw():
-                written += len(chunk)
-                if written > size_bytes:
-                    break
-                await asyncio.to_thread(file.write, chunk)
-        except httpx.TimeoutException as error:
-            raise GitHubUnreachableError(NetworkProblem.TIMED_OUT) from error
-        except httpx.TransportError as error:
-            raise GitHubUnreachableError(NetworkProblem.CONNECTION_FAILED) from error
-    if written != size_bytes:
-        raise ReleaseRefusedError(ReleaseProblem.DOWNLOAD_SIZE_DIFFERS)
 
 
 def _assets(body: bytes) -> tuple[ReleaseAsset, ...]:

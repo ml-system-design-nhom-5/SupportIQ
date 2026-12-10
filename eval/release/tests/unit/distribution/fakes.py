@@ -47,6 +47,7 @@ ASSET_ID = 4242
 REDIRECT_ORIGIN = "https://release-assets.example.test"
 TAG_PATH = f"/repos/{REPOSITORY}/releases/tags/{RELEASE_ID}"
 ASSET_PATH = f"/repos/{REPOSITORY}/releases/assets/{ASSET_ID}"
+LINK_PATH = f"/{REPOSITORY}/releases/download/{RELEASE_ID}/{ARCHIVE_NAME}"
 _PASSED = GateOutcome(
     cases=(CaseResult("real", "ESC-04", CaseKind.REAL_MODEL, None, ()),),
     checks=tuple(CheckResult(check) for check in CandidateCheck),
@@ -159,7 +160,13 @@ class FakeGitHub:
         tag_status: The status of the release lookup.
         tag_headers: The headers of a lookup that does not answer `200`.
         asset_status: The status of the asset request: `302` follows `redirects`.
-        redirects: The redirects of the asset, each a URL the next request goes to.
+        link_status: The status of the direct link, for `HEAD` and `GET`: `302` follows
+            `redirects`.
+        redirects: The redirects of the asset and of the direct link, each a URL the next
+            request goes to. Each announces a `content-length` of 0, as GitHub's do.
+        final_status: The status of the answer after the last redirect.
+        final_headers: The headers of the `200` after the last redirect, by method, in place
+            of a `content-length` of `asset_size`.
         failure: An error that every request raises, when not None.
         body_failure: An error that the body of the archive raises after its first chunk.
         requests: Every request, in order.
@@ -170,11 +177,22 @@ class FakeGitHub:
     assets: list[dict[str, object]] | None = None
     tag_status: int = HTTPStatus.OK
     asset_status: int = HTTPStatus.FOUND
+    link_status: int = HTTPStatus.FOUND
     redirects: list[str] = field(default_factory=lambda: [f"{REDIRECT_ORIGIN}/archive"])
+    final_status: int = HTTPStatus.OK
     failure: BaseException | None = None
     body_failure: type[BaseException] | None = None
     tag_headers: dict[str, str] = field(default_factory=dict[str, str])
+    final_headers: dict[str, dict[str, str]] = field(default_factory=dict[str, dict[str, str]])
     requests: list[httpx.Request] = field(default_factory=list[httpx.Request])
+
+    def methods(self) -> list[str]:
+        """Return the method of every request, in order.
+
+        Returns:
+            Such as `["HEAD", "HEAD"]` for the direct link and its redirect.
+        """
+        return [request.method for request in self.requests]
 
     def transport(self) -> httpx.MockTransport:
         """Return a transport that answers every request with this fake.
@@ -190,22 +208,37 @@ class FakeGitHub:
             raise self.failure
         if request.url.path == TAG_PATH:
             return self._release()
+        if request.url.path == LINK_PATH:
+            if self.link_status != HTTPStatus.FOUND:
+                return httpx.Response(self.link_status)
+            return self._hop(request, 0)
         if request.url.path != ASSET_PATH:
-            return self._hop(self.redirects.index(str(request.url)) + 1)
+            return self._hop(request, self.redirects.index(str(request.url)) + 1)
         if self.asset_status != HTTPStatus.FOUND:
             return httpx.Response(self.asset_status, stream=StreamedBody(self.archive))
-        return self._hop(0)
+        return self._hop(request, 0)
 
-    def _hop(self, index: int) -> httpx.Response:
+    def _hop(self, request: httpx.Request, index: int) -> httpx.Response:
         # The next redirect, or the archive after the last one, as a stream, as on the network.
         if index < len(self.redirects):
-            return httpx.Response(HTTPStatus.FOUND, headers={"location": self.redirects[index]})
-        return httpx.Response(HTTPStatus.OK, stream=StreamedBody(self.archive, self.body_failure))
+            headers = {"location": self.redirects[index], "content-length": "0"}
+            return httpx.Response(HTTPStatus.FOUND, headers=headers)
+        if self.final_status != HTTPStatus.OK:
+            return httpx.Response(self.final_status)
+        default = {"content-length": str(self._size())}
+        headers = self.final_headers.get(request.method, default)
+        if request.method == "HEAD":
+            return httpx.Response(HTTPStatus.OK, headers=headers)
+        body = StreamedBody(self.archive, self.body_failure)
+        return httpx.Response(HTTPStatus.OK, headers=headers, stream=body)
+
+    def _size(self) -> int:
+        return len(self.archive) if self.asset_size is None else self.asset_size
 
     def _release(self) -> httpx.Response:
         if self.tag_status != HTTPStatus.OK:
             return httpx.Response(self.tag_status, headers=self.tag_headers)
-        size = len(self.archive) if self.asset_size is None else self.asset_size
+        size = self._size()
         archive = {"id": ASSET_ID, "name": ARCHIVE_NAME, "state": "uploaded", "size": size}
         assets = [archive] if self.assets is None else self.assets
         body = {"tag_name": RELEASE_ID, "draft": False, "assets": assets}

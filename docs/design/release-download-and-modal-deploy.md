@@ -3,7 +3,7 @@
 - **Status:** Approved
 - **Owner:** project lead
 - **Reviewers:** ML engineer, backend engineer, and a second reviewer for [SEC-35](../rules/security-and-privacy.md#security-review)
-- **Last reviewed:** 2026-11-28
+- **Last reviewed:** 2026-12-10
 - **Related:** [ADR-0018](../decisions/0018-hosting-of-ai-service-on-modal.md), [ADR-0030](../decisions/0030-release-archives-and-the-modal-function-of-ai-service.md), [ADR-0021, Release and the offline evaluation gate](../decisions/0021-repository-layout-and-ai-ml-migration.md#release-and-the-offline-evaluation-gate), [local run design](local-run.md), [release command README](../../eval/release/README.md), [DATA-36, DATA-56, DATA-57](../rules/data-and-ml.md#models-and-artifacts), [SEC-10](../rules/security-and-privacy.md#secrets), [SEC-40](../rules/security-and-privacy.md#transport-and-runtime), [WF-27 to WF-30](../rules/workflow.md#dependencies), [#41](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/41)
 
 ## Summary
@@ -32,6 +32,12 @@ No release of contract 1.0.0 is deployed, because the repository has neither the
 - On 2026-11-25 the step failed on the pull request run of `e9347db` (run 45544569823) and in both attempts on `682fd11` (run 45551410061). The start of `local-run-compose-ai`, which downloads the release too, failed on `e9347db` (run 45544569326), and passed on `682fd11` (run 45551409903). The logs, read by the reviewer, state `rate_limited` and status `403`; they need a sign-in on GitHub.
 
 **Also amended on 2026-11-25 with the project lead's approval.** The download with a token (step 2) and steps 4, 5, and 6 of the runs by hand follow the merge, before step 7, because the redeploy to Modal and Render comes after the merge. #41 stays open until they are recorded, and their rows stay "Not run yet". Until then, nothing is recorded of a Modal deploy of this app, of the refusal without the Secret, and of the paid tier. No real key of a deployment is used before step 5 is recorded ([Testing and evaluation](#testing-and-evaluation)).
+
+**Also amended on 2026-12-10 with the project lead's approval.** Without `SUPPORTIQ_RELEASE_TOKEN`, `download-release` sends no request to `api.github.com`. It sends `HEAD` to the direct link of the archive, `https://github.com/ml-system-design-nhom-5/SupportIQ/releases/download/<release_id>/<release_id>.tar.gz`, before the plan and before anything is written, and `GET` to the same link after the question. With the token, it uses the GitHub API exactly as before ([Download](#download), HTTP). ADR-0030, Download, statement 2, already allows an anonymous download, so no ADR changes; its Negative consequence on the shared limit of 60 requests now holds only for `check-pinned-release --remote` without a token. `check-pinned-release`, the CI workflows, the hooks, rule 13 of the workflow convention, and `local-run.sh` do not change. The reasons:
+
+- An anonymous request to `api.github.com` counts against 60 requests per hour for each IP address, so the download failed with status 5, `rate_limited`, on 2026-11-25 and on 2026-12-03.
+- The direct link is not counted that way. On 2026-12-10 the project lead downloaded `release-2026-12-02-01` through it with `curl`, and its size equaled `archive_size_bytes` of the pinned file. GitHub documents no limit for the link and no stable host for its redirect, so the redirect host is not restricted. The integrity of a release still rests on the manifest in git, the archive size, the member checks, `verify_release`, the atomic rename, the cleanup on failure, and the check of the free space.
+- The token stays the way out when GitHub refuses the link with `403` or `429`: the message of status 5 names `SUPPORTIQ_RELEASE_TOKEN`.
 
 ## Goals and non-goals
 
@@ -171,6 +177,7 @@ Rolling back to the previous release: the project lead reverts the commit of the
 sequenceDiagram
     participant U as Caller (project lead or local-run.sh)
     participant D as download-release
+    participant L as github.com (direct link)
     participant G as api.github.com
     participant O as Redirect host
     participant C as Release cache
@@ -187,14 +194,33 @@ sequenceDiagram
     else Not in the cache, no terminal, and no --yes
         D-->>U: Status 4, before any request
     end
-    D->>G: GET releases/tags/{release_id}, token only when set
-    alt Connection error, timeout, 5xx, 403 or 429 over the rate limit, or a 401 without a token
-        G-->>D: Failure
-        D-->>U: Status 5, nothing written
-    else 401 of a request that sent the token
-        D-->>U: Status 2, token_refused, nothing written
-    else 404, not exactly one asset release_id.tar.gz uploaded, or another size than the pinned file
-        D-->>U: Status 6, nothing written
+    alt No SUPPORTIQ_RELEASE_TOKEN: the direct link, no request to api.github.com
+        D->>L: HEAD releases/download/{release_id}/{release_id}.tar.gz, no Authorization
+        opt 302 to an HTTPS host, at most 3 times
+            L-->>D: Location
+            D->>O: HEAD without Authorization
+        end
+        alt 404
+            D-->>U: Status 6: no published release, a draft, no asset of that name,<br/>or a private repository, nothing written
+        else 403 or 429, also from the redirect host
+            D-->>U: Status 5, rate_limited, the message names SUPPORTIQ_RELEASE_TOKEN,<br/>nothing written
+        else Connection error, timeout, 5xx, 401, or a redirect that is not allowed
+            D-->>U: Status 5, nothing written
+        else content-length missing or not a number, or a content encoding announced
+            D-->>U: Status 5, response_invalid, nothing written
+        else 200 whose content-length differs from the pinned file
+            D-->>U: Status 6, nothing written
+        end
+    else SUPPORTIQ_RELEASE_TOKEN set: the GitHub API
+        D->>G: GET releases/tags/{release_id}, with the token
+        alt Connection error, timeout, 5xx, or 403 or 429 over the rate limit
+            G-->>D: Failure
+            D-->>U: Status 5, nothing written
+        else 401
+            D-->>U: Status 2, token_refused, nothing written
+        else 404, not exactly one asset release_id.tar.gz uploaded, or another size than the pinned file
+            D-->>U: Status 6, nothing written
+        end
     end
     D->>D: Enough free space, on the nearest folder that exists, for the archive and the files?
     alt Not enough space
@@ -205,13 +231,30 @@ sequenceDiagram
         D-->>U: Status 4, nothing written
     end
     D->>C: Create the cache folder if it does not exist
-    D->>G: GET releases/assets/{id}, Accept: application/octet-stream
-    alt 302 to an HTTPS host
-        G-->>D: Location
-        D->>O: GET without Authorization
-        O-->>D: The archive bytes
-    else 200
-        G-->>D: The archive bytes
+    alt No token: the direct link
+        D->>L: GET the same link, no Authorization
+        opt 302 to an HTTPS host, at most 3 times
+            L-->>D: Location
+            D->>O: GET without Authorization
+        end
+        alt 404
+            D-->>U: Status 6, before any byte is written, cache unchanged
+        else 403, 429, 401, 5xx, timeout, connection error, a redirect that is not allowed,<br/>or content-length missing, not a number, or with a content encoding
+            D-->>U: Status 5, before any byte is written, cache unchanged
+        else 200 that announces another size than HEAD
+            D-->>U: Status 6, before any byte is written, cache unchanged
+        else 200 that announces the size of HEAD
+            O-->>D: The archive bytes
+        end
+    else Token set: the GitHub API
+        D->>G: GET releases/assets/{id}, Accept: application/octet-stream
+        alt 302 to an HTTPS host
+            G-->>D: Location
+            D->>O: GET without Authorization
+            O-->>D: The archive bytes
+        else 200
+            G-->>D: The archive bytes
+        end
     end
     D->>C: Archive into cache/.release_id.tar.gz.partial-hex,<br/>stopped at the announced size
     D->>C: Unpack into the staging folder cache/.release_id.partial-hex
@@ -243,9 +286,11 @@ sequenceDiagram
 
 - One httpx client with `trust_env=False`, so no proxy setting and no `.netrc` from the environment is used, and `follow_redirects=False`. A connection timeout of 10 s, a read timeout of 60 s for each read, and no total timeout, because 400 MB takes minutes on a slow line. Each is a named constant. No request is retried ([ERR-12](../rules/errors-and-reliability.md#retries)): the caller runs the command again.
 - Every request sends `Accept`, `Accept-Encoding: identity`, `X-GitHub-Api-Version: 2026-03-10` (the version of the releases page, read on 2026-11-23), and `User-Agent: supportiq-release`, which names no person or machine. The body of the archive is counted as raw bytes, never decoded, so a content encoding cannot change its size.
+- **Two paths** (amended on 2026-12-10). Without the token, the direct link: `HEAD` of `https://github.com/<repository>/releases/download/<release_id>/<release_id>.tar.gz` before the plan and before anything is written, then, after the question, `GET` of the same link. No request goes to `api.github.com`, and none sends `Authorization`. With the token, the GitHub API: `GET releases/tags/<release_id>`, then `GET releases/assets/<id>`.
 - **Token.** When `SUPPORTIQ_RELEASE_TOKEN` is set and not empty, the two requests to `api.github.com` send `Authorization: Bearer <token>`. The value is held in a type whose `repr` hides it, is never part of a message, and is never written. A `401` of a request that sent it is `token_refused`, status 2, with a message to fix or unset the setting; a `401` of any other request is an unexpected status, 5.
-- **Redirects.** The command follows at most 3 redirects of the asset request, only to `https://` URLs, and never sends `Authorization` after the first request, whatever the host. A redirect to `http://`, or a fourth one, is status 5.
-- **Sizes.** The archive must be exactly one uploaded asset named `<release_id>.tar.gz`, and GitHub's `size` must equal `archive_size_bytes` for the pinned release. The download stops at that size plus one byte, and a body of another length is status 6.
+- **Redirects.** The command follows at most 3 redirects of the asset request and of each request of the direct link, only to `https://` URLs, and never sends `Authorization` after the first request, whatever the host. The host of a redirect is not restricted, because GitHub documents no stable host for it. A redirect to `http://`, a fourth one, or one without `Location` is status 5.
+- **Sizes.** With the token, the archive must be exactly one uploaded asset named `<release_id>.tar.gz`, and GitHub's `size` must equal `archive_size_bytes` for the pinned release. Without it, the size is the `content-length` of the last answer of `HEAD`: a decimal number of at most `MAX_ARCHIVE_SIZE_BYTES` (2,147,483,647, the bound of the pinned file) in an answer without a content encoding, or status 5, `response_invalid`. It must equal `archive_size_bytes` for the pinned release, and the `GET` must announce the same size, or status 6. The download stops at that size plus one byte, and a body of another length is status 6.
+- **Statuses of the direct link.** `404`, whether no published GitHub Release has the tag, the release is a draft, it has no asset of that name, or the repository is private, is status 6 with one message that names all four. `403` or `429`, also from the redirect host, is status 5, `rate_limited`, and the message names `SUPPORTIQ_RELEASE_TOKEN` as the way out. `401` is an unexpected status, 5, never `token_refused`.
 
 **Unpacking.** The archive is untrusted until every check has passed. The command never calls `extractall`.
 
@@ -257,7 +302,7 @@ sequenceDiagram
 6. `staging/release-manifest.json` must be byte for byte the manifest in git.
 7. `verify_release(staging/release-manifest.json)` must pass. It checks every size and SHA-256, and that the folder holds nothing else. The command reuses it instead of a second copy of its rules, as the project lead decided on 2026-11-22 (CODE-52).
 
-**Output.** On status 0, standard output holds exactly one line: the absolute path of `<cache>/<release_id>`. Every other message goes to standard error, names IDs, sizes, paths, and reasons, and never holds the token.
+**Output.** On status 0, standard output holds exactly one line: the absolute path of `<cache>/<release_id>`. Every other message goes to standard error, names IDs, sizes, paths, and reasons, and never holds the token or the URL of a redirect.
 
 **In a container.** The command runs as the caller's UID and GID, with only the paths of the repository that the command reads mounted read-only, an empty tmpfs over `.local-run/`, and the cache mounted writable at the same absolute path. The [local run design](local-run.md#release) lists the paths; a run on a read-only copy of only those paths, with uv outside it, read and wrote nothing else (2026-11-23). `UV_PROJECT_ENVIRONMENT`, `UV_CACHE_DIR`, `UV_PYTHON_INSTALL_DIR`, and `HOME` point to writable folders, and it runs with `uv run --locked --project eval/release` at uv 0.11.11 and the Python of `.python-version`. The caller always sets `SUPPORTIQ_RELEASE_CACHE` to the absolute path of the cache on the host. `HOME` in the container points into the volume of uv, so the default would put the release into that volume instead of the host's cache, and the printed path would not exist on the host. The command writes only into the cache. Its container belongs to the local run ([local run design](local-run.md)).
 
@@ -270,8 +315,8 @@ sequenceDiagram
 | 2 | An input that cannot be used, a local file that cannot be written, too little free space, a token that GitHub refuses (`token_refused`: a `401` of a request that sent it), or an unexpected error, which prints only its type | Every command, as now |
 | 3 | A quarantine that waits for an accepting issue | `ingest-kb` only, as now |
 | 4 | Declined: the answer was not `y`, or there is no terminal and no `--yes` | `download-release` |
-| 5 | Network: a connection error, a timeout, a `5xx`, a rate limit (`403` or `429`), another unexpected status such as a `401` without a token, or a redirect that is not allowed | `download-release`, `check-pinned-release --remote` |
-| 6 | Check failed: no published GitHub Release for the tag, not exactly one uploaded asset of that name, another size, a member that is not allowed or is missing, a manifest that differs from git, `verify_release` refuses, or a cached folder fails its check | `download-release`, `check-pinned-release` |
+| 5 | Network: a connection error, a timeout, a `5xx`, a rate limit (`403` or `429`; on the direct link, the message names `SUPPORTIQ_RELEASE_TOKEN`), another unexpected status such as a `401` without a token, a redirect that is not allowed, or an answer that cannot be used (`response_invalid`, such as a `content-length` of the direct link that is missing or not a number, or a content encoding) | `download-release`, `check-pinned-release --remote` |
+| 6 | Check failed: no published GitHub Release for the tag, not exactly one uploaded asset of that name, a `404` of the direct link, another size, a member that is not allowed or is missing, a manifest that differs from git, `verify_release` refuses, or a cached folder fails its check | `download-release`, `check-pinned-release` |
 
 A Ctrl+C ends the command as Python does on `SIGINT`, which the shell reports as 130, after the staging folder is removed. The [local run design](local-run.md) maps 5 to "network, try again or use `--without-ai`", 6 to a failed check that names the cache folder, and 2 to bad input.
 
@@ -412,7 +457,14 @@ SUPPORTIQ_RELEASE_FOLDER="$release_folder" uv run --locked --project ai-service 
 | In the cache and checked | Status 0, the path only on stdout, no request | Unit test |
 | In the cache but edited | Status 6, the folder unchanged | Unit tests with an extra file and with a changed byte |
 | Connection error, timeout, `500`, `403` or `429` with `x-ratelimit-remaining: 0` | Status 5, nothing in the cache | Unit tests with a fake transport |
-| `404` for the tag, no asset, two assets, an asset in the state `open`, or another size than the pinned file | Status 6 before the download | Unit tests |
+| With the token or `--remote`: `404` for the tag, no asset, two assets, an asset in the state `open`, or another size than the pinned file | Status 6 before the download | Unit tests |
+| No token | No request goes to `api.github.com`; `HEAD` of the direct link comes before the plan and before anything is written, and its size is the one in the plan | Unit tests that inspect every request of the fake transport and the cache |
+| No token: `404` of the direct link | Status 6, one message that names a missing release, a draft, a missing asset, and a private repository; nothing written | Unit test |
+| No token: `403` or `429`, from the link or from the redirect host | Status 5, `rate_limited`, the message names `SUPPORTIQ_RELEASE_TOKEN`; nothing written | Unit tests |
+| No token: `content-length` missing or not a number, or a content encoding announced, in the answer of `HEAD` or `GET` | Status 5, `response_invalid`; nothing written | Unit tests |
+| No token: the size of `HEAD` differs from the pinned file, or `GET` announces another size than `HEAD` | Status 6, the cache unchanged | Unit tests |
+| No token: `401`, `5xx`, timeout, connection error, `302` to `http://`, or a fourth redirect | Status 5, never `token_refused` | Unit tests |
+| No token: any failure | No output holds the URL of a redirect | Unit test that searches every output |
 | `302` to another host | The redirected request has no `Authorization` | Unit test that inspects every request of the fake transport |
 | `401` of a request that sent the token | Status 2, `token_refused`, with a message to fix or unset `SUPPORTIQ_RELEASE_TOKEN` | Unit tests of the adapter and of the command |
 | `401` of an anonymous request, or after a redirect | Status 5, an unexpected status: it does not blame a token | Unit tests |
@@ -465,6 +517,8 @@ The change touches no guardrail of `ai-service` or `backend`. Staff still approv
 - **The `deploy` group as a default group of uv.** A plain `uv sync` would then install `modal` for every teammate, and `uv sync --no-dev` in the Dockerfile would install it into the image too, which the project lead ruled out on 2026-11-22.
 - **Every run by hand before the implementation PR is ready.** The design until 2026-11-25. Replaced by the project lead's decision of 2026-11-25: the redeploy to Modal and Render comes after the merge, so the runs that need it do too.
 - **An anonymous CI check.** The design until 2026-11-25: `GITHUB_TOKEN` has 1,000 requests per hour, but rule 13 of the workflow convention let only `deploy.yml` read a secret, and the anonymous check runs only for a change of the pinned file, so the shared limit of 60 was said not to matter for it. Replaced on 2026-11-25 by the token of the run in this one step, because every run of the PR into `main` is a change of the pinned file ([Summary](#summary)).
+- **The GitHub API for every download.** The design until 2026-12-10. An anonymous download spent 2 of the 60 requests per hour of its IP address, and failed when they were used up. Replaced on 2026-12-10 by the direct link without a token ([Summary](#summary)).
+- **No GitHub API at all, also for `check-pinned-release` and with a token.** Proposed on 2026-11-25 with the direct link. It would drop the token, the private-repository case, and the only way out when GitHub refuses the link itself, and the remote check could no longer see the count of assets or their state. It also needs a new ADR in place of ADR-0030, Download, statement 2. The project lead chose the direct link without a token and the API with one.
 - **A Modal Secret from a `.env` file (`--from-dotenv`).** It would put the key into a file on disk, which the project lead ruled out.
 
 ## Testing and evaluation

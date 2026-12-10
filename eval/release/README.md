@@ -381,19 +381,23 @@ archive_size_bytes=<the size that pack-release prints>
 
 1. The release is `--release`, checked against the pattern of a release ID, or the one of the pinned file. Its published manifest must be in `eval/releases/`.
 2. A release that is already in the cache, with the manifest of git and with `verify_release` passing, is a cache hit: no request, no question, status 0. A cached folder that fails its check is never repaired or deleted: the command exits with status 6, names the folder, and says to remove it to download the release again.
-3. The command looks up the GitHub Release of the tag. It must have exactly one uploaded asset, `<release_id>.tar.gz`. Without `--release`, its size must also be the one in the pinned file.
+3. The command reads the size of the archive, in one of two ways:
+   - **Without `SUPPORTIQ_RELEASE_TOKEN`**, it sends no request to `api.github.com`. It sends `HEAD` to the direct link of the archive, `https://github.com/ml-system-design-nhom-5/SupportIQ/releases/download/<release_id>/<release_id>.tar.gz`, and the size is the `content-length` of the last answer, after the redirects. A `404` there means that no published GitHub Release has the tag, the release is a draft, it has no asset of that name, or the repository is private.
+   - **With the token**, it looks up the GitHub Release of the tag through the GitHub API. It must have exactly one uploaded asset, `<release_id>.tar.gz`.
+
+   Without `--release`, the size must also be the one in the pinned file.
 4. It checks the free space of the nearest folder of the cache that exists, for the archive and the unpacked files.
 5. It prints the plan on standard error (the release ID, the size, and the folder) and asks `Proceed? [y/N]`. Only `y` goes on. `--yes` answers for it. Without a terminal on standard input and without `--yes`, it exits with status 4 before any request, so it never waits.
-6. Only then does it create the cache folder, stream the archive into a hidden partial file, and unpack it into a hidden staging folder. It never calls `extractall`: every member must be a regular file named in the manifest of git, appear once, and have exactly the size that the manifest states. Then the unpacked manifest must equal the one in git, and `verify_release` must pass.
+6. Only then does it create the cache folder, stream the archive into a hidden partial file, and unpack it into a hidden staging folder. Without the token, the archive comes from `GET` of the same direct link, which must announce the size of `HEAD` again. It never calls `extractall`: every member must be a regular file named in the manifest of git, appear once, and have exactly the size that the manifest states. Then the unpacked manifest must equal the one in git, and `verify_release` must pass.
 7. It renames the staging folder to `<cache>/<release_id>/`, removes the archive, and prints the absolute path of that folder.
 
-On status 0, standard output holds only that path. Every other message goes to standard error and never holds the token. A failure removes the partial archive and the staging folder, Ctrl+C included, so the cache gets no new release. A declined run, or one that fails before the answer, creates nothing. A failure after the answer leaves at most the empty cache folder and the parents that it needed, when the cache folder did not exist before.
+On status 0, standard output holds only that path. Every other message goes to standard error and never holds the token or the URL of a redirect. A failure removes the partial archive and the staging folder, Ctrl+C included, so the cache gets no new release. A declined run, or one that fails before the answer, creates nothing. A failure after the answer leaves at most the empty cache folder and the parents that it needed, when the cache folder did not exist before.
 
 ### Settings
 
 | Name | Default | Meaning |
 |---|---|---|
-| `SUPPORTIQ_RELEASE_TOKEN` | Not set | Optional, Secret ([SEC-01](../../docs/rules/security-and-privacy.md#data-classification)). A GitHub token sent as `Authorization: Bearer` to `api.github.com` only, for a higher rate limit. The repository is public, so no token is needed. It is never printed or written |
+| `SUPPORTIQ_RELEASE_TOKEN` | Not set | Optional, Secret ([SEC-01](../../docs/rules/security-and-privacy.md#data-classification)). The repository is public, so no token is needed: without it, `download-release` uses the direct link of the archive and never calls the GitHub API. With it, `download-release` uses the GitHub API, which has a limit of its own for the token, and sends it as `Authorization: Bearer` to `api.github.com` only. Set it when GitHub refuses the direct link with `403` or `429` (status 5), or when the repository becomes private. It is never printed or written |
 | `SUPPORTIQ_RELEASE_CACHE` | `$HOME/.cache/supportiq/releases` | The cache folder, an absolute path. The default ignores `XDG_CACHE_HOME`, so the bash of the local run computes the same path. In a container, set it to the path on the host |
 | `HOME` | From the system | Read only for the default of the cache, and then an absolute path |
 
@@ -403,7 +407,8 @@ An empty value counts as not set. A value that breaks its rule stops the command
 
 - Every client has `trust_env=False`, so no proxy setting and no `.netrc` of the environment is used, and `follow_redirects=False`, so the command follows each redirect itself. Connection timeout 10 s, read timeout 60 s for each read, no total timeout, and no retry ([ERR-12](../../docs/rules/errors-and-reliability.md#retries)): run the command again.
 - Every request sends `Accept-Encoding: identity`, `X-GitHub-Api-Version: 2026-03-10`, and `User-Agent: supportiq-release`. The archive is counted as raw bytes and stops at its announced size.
-- The asset request follows at most 3 redirects, only to `https://`. The token goes only with the first request, whatever the host of a redirect.
+- The asset request and both requests of the direct link follow at most 3 redirects, only to `https://`, to any host, because GitHub documents no stable host for them. The token goes only with the first request to `api.github.com`, whatever the host of a redirect, and never with a request of the direct link.
+- The size of the direct link is the `content-length` of the last answer, the `200` after the redirects, never that of a redirect. It must be a number of ASCII digits, at most 2,147,483,647, in an answer without `content-encoding`, or the command exits with status 5, `response_invalid`.
 
 ### Exit statuses
 
@@ -414,8 +419,8 @@ An empty value counts as not set. A value that breaks its rule stops the command
 | 2 | An input that cannot be used, a file that cannot be written, too little free space, a token that GitHub refuses (`token_refused`: a `401` of a request that sent it; fix or unset `SUPPORTIQ_RELEASE_TOKEN`), or an unexpected error, which prints only its type | Every command |
 | 3 | A quarantine that waits for an accepting issue | `ingest-kb` |
 | 4 | Declined: the answer was not `y`, or no terminal and no `--yes` | `download-release` |
-| 5 | Network: a connection error, a timeout, a `5xx`, a rate limit (`403` or `429`), another unexpected status such as a `401` without a token, or a redirect that is not allowed. Run the command again | `download-release`, `check-pinned-release --remote` |
-| 6 | Check failed: no published GitHub Release for the tag, not exactly one uploaded asset of that name, another size, a member that is not allowed or is missing, a manifest that differs from git, `verify_release` refuses, a cached folder fails its check, or a pinned file that breaks its format for `check-pinned-release` | `download-release`, `check-pinned-release` |
+| 5 | Network: a connection error, a timeout, a `5xx`, a rate limit (`403` or `429`), another unexpected status such as a `401` without a token, a redirect that is not allowed, or an answer that cannot be used (`response_invalid`). Run the command again. When the direct link answers `403` or `429`, also from the host of its redirect, the message names `SUPPORTIQ_RELEASE_TOKEN`: set it to download through the GitHub API | `download-release`, `check-pinned-release --remote` |
+| 6 | Check failed: no published GitHub Release for the tag, not exactly one uploaded asset of that name, a `404` of the direct link (`no_archive_at_the_direct_link`), another size, a `GET` of the direct link that announces another size than `HEAD` (`announced_size_differs_from_head`), a member that is not allowed or is missing, a manifest that differs from git, `verify_release` refuses, a cached folder fails its check, or a pinned file that breaks its format for `check-pinned-release` | `download-release`, `check-pinned-release` |
 
 ### The check of the pinned file
 
@@ -500,5 +505,6 @@ The build backend is `uv_build`, from the same release as uv (MIT or Apache-2.0)
 - `ai-service.yml` runs the checks of this project until `eval.yml` exists ([ADR-0021, CI](../../docs/decisions/0021-repository-layout-and-ai-ml-migration.md#ci), statement 7). Its step for the pinned file moves there with issue [#34](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/34).
 - The release download ignores proxy settings and `.netrc` (`trust_env=False`), so it does not work where a proxy is the only way out.
 - The download is the whole archive in one request, and it cannot resume: a failed run starts again. No request is retried.
+- GitHub documents no limit for the direct link of an archive, and no promise that the link stays open. When it answers `403` or `429`, only `SUPPORTIQ_RELEASE_TOKEN` gets the release, through the GitHub API.
 - A process that is killed, not stopped with Ctrl+C, can leave a hidden entry in the cache: `.<release_id>.partial-<hex>` or `.<release_id>.tar.gz.partial-<hex>`. No command reads it. Remove it by hand.
 - A cache hit hashes every file of the release, 385 MiB for `release-2026-11-18-02`.
