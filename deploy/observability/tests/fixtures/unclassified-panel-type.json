@@ -18,12 +18,14 @@
       {
         "type": "datasource",
         "name": "metrics",
-        "query": "prometheus"
+        "query": "prometheus",
+        "regex": "/^(?!grafanacloud-)|-prom$/"
       },
       {
         "type": "datasource",
         "name": "logs",
-        "query": "loki"
+        "query": "loki",
+        "regex": "/^(?!grafanacloud-)|-logs$/"
       },
       {
         "type": "constant",

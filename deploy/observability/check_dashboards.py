@@ -8,6 +8,8 @@ run by pre-commit on `deploy/observability/dashboards/*.json` (RULE-03). A file 
 - a panel that shows values has no unit (LOG-28);
 - a panel has a type that this check does not classify;
 - a data source variable chooses a type other than Prometheus, Loki, or Tempo;
+- a data source variable lacks the regex of its type, which keeps only the stack's own data
+  source on Grafana Cloud;
 - a panel, a target, or a query variable names a data source other than a data source variable
   of the dashboard, or names none.
 
@@ -40,7 +42,16 @@ VALUE_PANEL_TYPES = frozenset({"bargauge", "gauge", "stat", "table", "timeseries
 NO_VALUE_PANEL_TYPES = frozenset({"logs", "row", "text", "traces"})
 # Panels that show no value and run no query.
 STATIC_PANEL_TYPES = frozenset({"row", "text"})
-DATA_SOURCE_TYPES = frozenset({"loki", "prometheus", "tempo"})
+# Grafana Cloud adds data sources of the same types as the stack's own, such as the Loki data
+# source of the alert state history, and a data source variable picks the first one by name.
+# The regex keeps every name outside Grafana Cloud, such as the local ones, and the stack's own:
+# `grafanacloud-<stack>-logs`, `-prom`, and `-traces` (deploy/README.md, Setup order, step 9.4).
+DATA_SOURCE_REGEX_BY_TYPE = {
+    "loki": "/^(?!grafanacloud-)|-logs$/",
+    "prometheus": "/^(?!grafanacloud-)|-prom$/",
+    "tempo": "/^(?!grafanacloud-)|-traces$/",
+}
+DATA_SOURCE_TYPES = frozenset(DATA_SOURCE_REGEX_BY_TYPE)
 DATA_SOURCE_VARIABLE_TYPE = "datasource"
 QUERY_VARIABLE_TYPE = "query"
 # `${name}` or `$name`, the two forms in which Grafana refers to a variable.
@@ -107,6 +118,7 @@ def check_dashboard(dashboard: JsonObject, *, expected_uid: str) -> list[str]:
         *_tag_problems(dashboard),
         *_links_bar_problems(dashboard),
         *_data_source_variable_problems(dashboard),
+        *_data_source_regex_problems(dashboard),
         *_query_variable_problems(dashboard, variable_type_by_name),
     ]
     for panel in _panels(dashboard.get("panels")):
@@ -163,6 +175,22 @@ def _data_source_variable_problems(dashboard: JsonObject) -> list[str]:
         for name, kind in _data_source_variables(dashboard).items()
         if kind not in DATA_SOURCE_TYPES
     ]
+
+
+def _data_source_regex_problems(dashboard: JsonObject) -> list[str]:
+    problems: list[str] = []
+    for variable in _variables(dashboard):
+        expected = DATA_SOURCE_REGEX_BY_TYPE.get(str(variable.get("query")))
+        if variable.get("type") != DATA_SOURCE_VARIABLE_TYPE or expected is None:
+            continue
+        regex = variable.get("regex")
+        if regex != expected:
+            problems.append(
+                f"the data source variable {json.dumps(variable.get('name'))} has the regex "
+                f"{json.dumps(regex)}, not {json.dumps(expected)}, which keeps only the "
+                "stack's own data source on Grafana Cloud"
+            )
+    return problems
 
 
 def _query_variable_problems(
