@@ -1,6 +1,6 @@
 # Documentation handbook
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-30
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-10
 
 This handbook tells you where each document lives and how to write it. It applies to every contributor, human or AI agent. A change is not done until its documentation is correct.
 
@@ -18,6 +18,7 @@ This handbook tells you where each document lives and how to write it. It applie
 |---|---|---|
 | [`README.md`](../README.md) | Project entry point: what, why, status, where to go next | team |
 | [`docs/overview.md`](overview.md) | The whole system on one page, for new members and presentations, each point linked to its source | team |
+| [`docs/overview.html`](overview.html) | The visual version of docs/overview.md, one section per screen, for the team and presentations | team |
 | [`docs/product/`](product/requirements.md) | Requirements and scope | team |
 | [`docs/decisions/`](decisions/README.md) | Architecture decision records (ADRs): why we chose what we chose | team |
 | [`docs/design/`](design/contracts-v1.md) | Design docs: how a feature will work, written before code | feature owner |
