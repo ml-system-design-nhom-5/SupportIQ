@@ -12,6 +12,7 @@
         "customer": {
           "display_name": "Lan Tran"
         },
+        "order_id": "ORD-20990",
         "message_excerpt": "I want to talk to a person about my order, please.",
         "draft_status": "escalation_recommended",
         "predicted_intent": {

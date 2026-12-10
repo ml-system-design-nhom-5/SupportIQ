@@ -5,7 +5,6 @@
  * so staff see what is being replaced.
  * The analysis shows as soon as it is ready.
  */
-import { Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 
 import {
@@ -48,9 +47,8 @@ export function PendingDraftPanel({
   children,
 }: PendingDraftPanelProps) {
   return (
-    <Panel density="compact" height="fill" as="section" label="AI draft" tone="ai">
+    <Panel density="compact" height="fill" as="section" label="AI draft">
       <PanelHeader
-        icon={Sparkles}
         level={2}
         title="AI draft"
         focusTargetId={PENDING_DRAFT_HEADING_ID}

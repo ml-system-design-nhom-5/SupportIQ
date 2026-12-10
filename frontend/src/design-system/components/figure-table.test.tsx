@@ -1,5 +1,4 @@
 import { screen, within } from "@testing-library/react";
-import { Gauge } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
 import { FigureTable } from "@/design-system/components/figure-table";
@@ -14,9 +13,7 @@ const latencyRow = {
 
 describe("FigureTable", () => {
   it("shows each figure as a named row with its value and its target", () => {
-    renderUi(
-      <FigureTable icon={Gauge} title="Speed" rows={[latencyRow]} emptyText="No figures." />,
-    );
+    renderUi(<FigureTable title="Speed" rows={[latencyRow]} emptyText="No figures." />);
 
     expect(screen.getByRole("heading", { level: 2, name: "Speed" })).toBeVisible();
     const table = screen.getByRole("table", { name: "Speed" });
@@ -37,7 +34,6 @@ describe("FigureTable", () => {
   it("keeps a short target such as No target on one line, and lets a long one wrap", () => {
     renderUi(
       <FigureTable
-        icon={Gauge}
         title="Speed"
         rows={[
           { id: "count", label: "Tickets measured", value: "4 tickets", target: "No target" },
@@ -61,7 +57,6 @@ describe("FigureTable", () => {
   it("says that there are no figures instead of showing an empty table", () => {
     renderUi(
       <FigureTable
-        icon={Gauge}
         title="AI outcomes"
         rows={[]}
         emptyText="No suggestions were completed in this period."

@@ -18,7 +18,7 @@ from app.tickets.domain.tickets import (
     TicketPosition,
     TicketStatus,
 )
-from app.tickets.domain.workspace import ConsoleTicketPosition
+from app.tickets.domain.workspace import ConsoleTicketFilter, ConsoleTicketPosition
 
 
 class TicketStore(Protocol):
@@ -99,15 +99,21 @@ class ConsoleTicketStore(Protocol):
         ...
 
     async def load_console_tickets(
-        self, status: TicketStatus, *, after: ConsoleTicketPosition | None, limit: int
+        self,
+        status: TicketStatus,
+        ticket_filter: ConsoleTicketFilter,
+        *,
+        after: ConsoleTicketPosition | None,
+        limit: int,
     ) -> tuple[ConsoleTicket, ...]:
-        """Load the tickets in one status, in the order of their queue.
+        """Load the tickets in one status that match a filter, in the order of their queue.
 
         `open`, `awaiting_approval`, and `escalated` are ordered by `created_at`, oldest
         first; `closed` by `closed_at`, newest first; then by ticket ID by code point.
 
         Args:
             status: The queue.
+            ticket_filter: The search and the filters; an empty filter keeps every ticket.
             after: The last ticket of the previous page, or None for the first page.
             limit: The maximum number of tickets.
         """

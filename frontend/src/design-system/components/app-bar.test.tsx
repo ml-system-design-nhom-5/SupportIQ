@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react";
-import { LayoutGrid, ShoppingBag } from "lucide-react";
+import { LayoutGrid } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
 import { AccountMenu } from "@/design-system/components/account-menu";
@@ -16,7 +16,6 @@ describe("AppBar", () => {
       <AppBar
         variant="shop"
         brandName="Demo Shop"
-        brandIcon={ShoppingBag}
         navigation={
           <NavItem to="/shop" icon={LayoutGrid}>
             Products

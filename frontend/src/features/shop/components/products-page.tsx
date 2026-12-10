@@ -56,7 +56,7 @@ export function ProductsPage() {
     return (
       <Stack gap="6">
         <title>{buildShopTitle("Products")}</title>
-        <PageHeader title="Products" meta="A read-only catalog for the demo" />
+        <PageHeader title="Products" />
         <ProductsLoading />
       </Stack>
     );
@@ -70,7 +70,7 @@ export function ProductsPage() {
   return (
     <Stack gap="6">
       <title>{buildShopTitle("Products")}</title>
-      <PageHeader title="Products" meta="A read-only catalog for the demo" />
+      <PageHeader title="Products" />
       {products.length === 0 ? (
         <StateMessage icon={Inbox} headingLevel={2} title="No products to show." />
       ) : (

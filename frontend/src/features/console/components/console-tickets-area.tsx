@@ -16,6 +16,7 @@ import {
 import { useResizableColumn } from "@/features/console/api/use-resizable-column";
 import { useTicketQueue } from "@/features/console/api/use-ticket-queue";
 import { TicketInbox } from "@/features/console/components/ticket-inbox";
+import { useInboxSearch } from "@/features/console/components/use-inbox-search";
 import { useQueueStatus } from "@/features/console/components/use-queue-status";
 import { AreaPermissionDenied } from "@/features/session";
 
@@ -32,8 +33,12 @@ type ConsoleTicketsAreaProps = {
  * @returns The two columns, or the permission-denied state.
  */
 export function ConsoleTicketsArea({ children }: ConsoleTicketsAreaProps) {
-  const { status, statuses, changeStatus } = useQueueStatus();
-  const queueQuery = useTicketQueue(status);
+  const { status, statuses, filter, changeStatus, changeFilter } = useQueueStatus();
+  const search = useInboxSearch();
+  const queueQuery = useTicketQueue(status, {
+    filter,
+    ...optionalField("search", search.search),
+  });
   const inboxColumn = useResizableColumn("inbox");
   const aiDetailsColumn = useResizableColumn("aiDetails");
   const failure = getRequestFailure(queueQuery.error);
@@ -56,6 +61,9 @@ export function ConsoleTicketsArea({ children }: ConsoleTicketsAreaProps) {
           status={status}
           statuses={statuses}
           onStatusChange={changeStatus}
+          filter={filter}
+          onFilterChange={changeFilter}
+          search={search}
           queueQuery={queueQuery}
           onCollapse={() => {
             inboxColumn.onChange({ width: inboxColumn.width, isCollapsed: true });

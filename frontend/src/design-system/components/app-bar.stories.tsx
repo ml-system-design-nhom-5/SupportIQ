@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { LayoutGrid, LifeBuoy, Package, ShoppingBag, Users } from "lucide-react";
+import { LayoutGrid, LifeBuoy, Package, Users } from "lucide-react";
 import { expect, fn } from "storybook/test";
 
 import { AccountMenu, type AccountMenuProps } from "@/design-system/components/account-menu";
@@ -50,7 +50,6 @@ export const ConsoleWithLongUnbrokenDisplayName: Story = {
 };
 export const LongUnbrokenDisplayName: Story = {
   args: {
-    brandIcon: ShoppingBag,
     account: renderAccountMenu({
       variant: "shop",
       displayName: "N".repeat(200),
@@ -61,7 +60,6 @@ export const LongUnbrokenDisplayName: Story = {
 };
 export const Shop: Story = {
   args: {
-    brandIcon: ShoppingBag,
     navigation: (
       <>
         <NavItem to="/" icon={LayoutGrid} current={{ by: "exact-path" }}>
@@ -82,7 +80,7 @@ export const Shop: Story = {
     }),
   },
 };
-export const ShopWithoutNavigation: Story = { args: { brandIcon: ShoppingBag } };
+export const ShopWithoutNavigation: Story = {};
 export const Console: Story = {
   args: {
     variant: "console",

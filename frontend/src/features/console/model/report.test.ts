@@ -44,30 +44,30 @@ const weekFigureCases: readonly (readonly [ReportSectionId, readonly (readonly s
   [
     "reply_ratings",
     [
-      ["Ratings", "12 ratings", "No target"],
-      ["Average", "4 out of 5", "No target"],
-      ["5 stars", "6 ratings", "No target"],
-      ["4 stars", "3 ratings", "No target"],
-      ["3 stars", "1 rating", "No target"],
-      ["2 stars", "1 rating", "No target"],
-      ["1 star", "1 rating", "No target"],
+      ["Ratings", "12 ratings", "—"],
+      ["Average", "4 out of 5", "—"],
+      ["5 stars", "6 ratings", "—"],
+      ["4 stars", "3 ratings", "—"],
+      ["3 stars", "1 rating", "—"],
+      ["2 stars", "1 rating", "—"],
+      ["1 star", "1 rating", "—"],
     ],
   ],
   [
     "tickets",
     [
-      ["Created, assisted", "5 tickets", "No target"],
-      ["Created, manual", "1 ticket", "No target"],
-      ["Closed, assisted", "2 tickets", "No target"],
-      ["Closed, manual", "0 tickets", "No target"],
+      ["Created, assisted", "5 tickets", "—"],
+      ["Created, manual", "1 ticket", "—"],
+      ["Closed, assisted", "2 tickets", "—"],
+      ["Closed, manual", "0 tickets", "—"],
     ],
   ],
   [
     "draft_decisions",
     [
-      ["Approved", "1 reply · 50%", "No target"],
-      ["Edited", "1 reply · 50%", "No target"],
-      ["Rejected", "0 replies · 0%", "No target"],
+      ["Approved", "1 reply · 50%", "—"],
+      ["Edited", "1 reply · 50%", "—"],
+      ["Rejected", "0 replies · 0%", "—"],
     ],
   ],
   [
@@ -75,44 +75,44 @@ const weekFigureCases: readonly (readonly [ReportSectionId, readonly (readonly s
     [
       ["End-to-end latency p50", "3.6 s", "At most 4 s"],
       ["End-to-end latency p95", "9.8 s", "At most 12 s"],
-      ["Tickets measured for latency", "4 tickets", "No target"],
+      ["Tickets measured for latency", "4 tickets", "—"],
       ["Handling time p50, assisted", "17 min 30 s", "At least 20% shorter than manual"],
-      ["Handling time p50, manual", "No data", "No target"],
-      ["Closed tickets measured, assisted", "2 tickets", "No target"],
-      ["Closed tickets measured, manual", "0 tickets", "No target"],
+      ["Handling time p50, manual", "No data", "—"],
+      ["Closed tickets measured, assisted", "2 tickets", "—"],
+      ["Closed tickets measured, manual", "0 tickets", "—"],
     ],
   ],
   [
     "ai_health_and_cost",
     [
-      ["AI error rate", "25% · 1 of 4 suggestions", "No target"],
-      ["LLM cost, total", "$0.00042", "No target"],
-      ["LLM cost per suggestion that called the LLM", "$0.00021", "No target"],
-      ["Suggestions that called the LLM", "2 suggestions", "No target"],
+      ["AI error rate", "25% · 1 of 4 suggestions", "—"],
+      ["LLM cost, total", "$0.00042", "—"],
+      ["LLM cost per suggestion that called the LLM", "$0.00021", "—"],
+      ["Suggestions that called the LLM", "2 suggestions", "—"],
     ],
   ],
   [
     "escalations",
     [
-      ["Escalations", "1 escalation", "No target"],
-      ["Other", "1 escalation", "No target"],
+      ["Escalations", "1 escalation", "—"],
+      ["Other", "1 escalation", "—"],
     ],
   ],
   [
     "ai_outcomes",
     [
-      ["Draft ready", "2 suggestions", "No target"],
-      ["Escalation recommended", "1 suggestion", "No target"],
-      ["AI unavailable", "1 suggestion", "No target"],
+      ["Draft ready", "2 suggestions", "—"],
+      ["Escalation recommended", "1 suggestion", "—"],
+      ["AI unavailable", "1 suggestion", "—"],
     ],
   ],
-  ["edits_and_rejections", [["Edited: Tone or clarity", "1 reply", "No target"]]],
+  ["edits_and_rejections", [["Edited: Tone or clarity", "1 reply", "—"]]],
   [
     "ai_reasons",
     [
-      ["Human agent requested", "1 suggestion", "No target"],
-      ["Requires authority", "1 suggestion", "No target"],
-      ["AI service unavailable", "1 suggestion", "No target"],
+      ["Human agent requested", "1 suggestion", "—"],
+      ["Requires authority", "1 suggestion", "—"],
+      ["AI service unavailable", "1 suggestion", "—"],
     ],
   ],
 ];
@@ -208,9 +208,9 @@ describe("toConsoleReport with rejections", () => {
     });
 
     expect(readFigures(report, "edits_and_rejections")).toEqual([
-      ["Edited: Tone or clarity", "1 reply", "No target"],
-      ["Rejected: KB gap", "2 replies", "No target"],
-      ["Rejected: Case exception", "1 reply", "No target"],
+      ["Edited: Tone or clarity", "1 reply", "—"],
+      ["Rejected: KB gap", "2 replies", "—"],
+      ["Rejected: Case exception", "1 reply", "—"],
     ]);
   });
 });
@@ -269,12 +269,12 @@ describe("toConsoleReport with a period without any record", () => {
       "0 tickets",
     ]);
     expect(readFigures(emptyPeriod, "escalations")).toEqual([
-      ["Escalations", "0 escalations", "No target"],
+      ["Escalations", "0 escalations", "—"],
     ]);
     expect(readFigures(emptyPeriod, "ai_health_and_cost")[1]).toEqual([
       "LLM cost, total",
       "$0.00",
-      "No target",
+      "—",
     ]);
   });
 });
@@ -322,8 +322,8 @@ describe("toCompletedDraftStatus", () => {
 describe("toConsoleReport, reply ratings of an empty period", () => {
   it("says that the period has no ratings instead of an average", () => {
     expect(readFigures(emptyPeriod, "reply_ratings").slice(0, 2)).toEqual([
-      ["Ratings", "0 ratings", "No target"],
-      ["Average", "No ratings", "No target"],
+      ["Ratings", "0 ratings", "—"],
+      ["Average", "No ratings", "—"],
     ]);
   });
 });

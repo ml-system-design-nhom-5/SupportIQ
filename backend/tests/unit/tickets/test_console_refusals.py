@@ -13,6 +13,7 @@ from app.accounts import ForbiddenRoleError, Principal
 from app.idempotency import IdempotencyKeyReusedError
 from app.platform import DatabaseUnavailableError, EventName
 from app.tickets import (
+    ConsoleTicketFilter,
     EscalationRequest,
     NoAiDraftReply,
     ProposalReply,
@@ -181,7 +182,9 @@ async def test_unavailable_database_reaches_the_queue() -> None:
     harness = with_failing_suggestion_store(build_console_harness(build_console_ticket()))
 
     with pytest.raises(DatabaseUnavailableError):
-        await build_list(harness).execute(MANAGER, TicketStatus.OPEN, None, PAGE_LIMIT)
+        await build_list(harness).execute(
+            MANAGER, TicketStatus.OPEN, ConsoleTicketFilter(), None, PAGE_LIMIT
+        )
 
 
 async def test_unavailable_database_reaches_the_workspace() -> None:

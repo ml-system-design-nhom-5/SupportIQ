@@ -4,6 +4,22 @@ All notable changes to the contracts in this folder. The format follows [Keep a 
 
 ## `backend.openapi.yaml`
 
+### [1.7.0] - 2026-12-10
+
+Adds the search and the filters of the console inbox and the order of each ticket in a queue, from the [inbox search and filters design](../docs/design/inbox-search-and-filters.md). The change is compatible (CON-19): three new optional query parameters and a new optional field in a response.
+
+#### Added
+
+- `q` on `listConsoleTickets`: lists only the tickets whose ticket ID or order ID equals it, or whose customer's display name contains it, ignoring case and accents. Confidential: never logged and never in a cursor.
+- `intent` on `listConsoleTickets`, repeatable: lists only the tickets whose current intent is one of the values.
+- `escalation_reason` on `listConsoleTickets`, repeatable: lists only the tickets with an escalation that has one of the staff reason codes.
+- `order_id` in `TicketSummary`, absent for an imported ticket without an order.
+- The examples `listConsoleTickets/search-by-order.json`, `listConsoleTickets/filtered-by-intent.json`, `problems/invalid-search.json`, and `problems/invalid-filter.json`; `order_id` in the other examples of `listConsoleTickets`.
+
+#### Changed
+
+- `InvalidConsoleListRequest` and the description of `Cursor` cover the new parameters: a cursor sent with other `intent` or `escalation_reason` values returns `422`, and with another `q` the page holds the matching tickets after its position.
+
 ### [1.6.0] - 2026-12-02
 
 Adds the star ratings of support replies of [ADR-0041](../docs/decisions/0041-star-ratings-of-support-replies.md) and the [reply ratings design](../docs/design/reply-ratings.md). The change is compatible (CON-19): one new operation, a new optional field in a response, and a new field in the report.

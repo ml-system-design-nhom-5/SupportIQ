@@ -9,6 +9,7 @@ from app.commerce import OrderId
 from app.platform import BackendError
 from app.tickets import (
     ConsoleTicket,
+    ConsoleTicketFilter,
     ConsoleTicketPosition,
     Escalation,
     ManagerQueue,
@@ -94,6 +95,7 @@ class FakeConsoleTicketStore:
     """Keep console tickets by ID."""
 
     tickets: dict[TicketId, ConsoleTicket] = field(default_factory=dict[TicketId, ConsoleTicket])
+    filters: list[ConsoleTicketFilter] = field(default_factory=list[ConsoleTicketFilter])
 
     async def lock_console_ticket(self, ticket_id: TicketId) -> ConsoleTicket | None:
         """Return the ticket."""
@@ -104,10 +106,16 @@ class FakeConsoleTicketStore:
         return self.tickets.get(ticket_id)
 
     async def load_console_tickets(
-        self, status: TicketStatus, *, after: ConsoleTicketPosition | None, limit: int
+        self,
+        status: TicketStatus,
+        ticket_filter: ConsoleTicketFilter,
+        *,
+        after: ConsoleTicketPosition | None,
+        limit: int,
     ) -> tuple[ConsoleTicket, ...]:
-        """Return the tickets of a status in insertion order."""
+        """Return the tickets of a status in insertion order, and record the filter."""
         del after
+        self.filters.append(ticket_filter)
         return tuple(ticket for ticket in self.tickets.values() if ticket.status is status)[:limit]
 
 

@@ -43,9 +43,6 @@ describe("AccountsPage, the list", () => {
 
     expect(router.state.location.pathname).toBe("/admin/accounts");
     expect(screen.getByRole("heading", { level: 1, name: "Accounts" })).toBeVisible();
-    expect(
-      screen.getByText("Internal accounts only. Customer accounts are never listed."),
-    ).toBeVisible();
     expect(within(row).getByText("Staff")).toBeVisible();
     expect(within(row).getByText("Deactivated")).toBeVisible();
     expect(screen.queryByText("0b2d4f6a-8c1e-4a3b-9d5f-7e9a1c3e5b18")).not.toBeInTheDocument();

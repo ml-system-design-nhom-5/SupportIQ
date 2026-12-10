@@ -7,7 +7,6 @@
  * one interaction from where the intent is shown. The strip is AI output, so it carries the `ai`
  * marker (UI-13).
  */
-import { Sparkles } from "lucide-react";
 
 import {
   type ConfidenceBandName,
@@ -21,7 +20,6 @@ import {
 import { Tag } from "@/design-system/components/tag";
 import { formatPercent } from "@/design-system/format/number";
 import { Button } from "@/design-system/primitives/button";
-import { Icon } from "@/design-system/primitives/icon";
 import { Panel } from "@/design-system/primitives/panel";
 import { VisuallyHidden } from "@/design-system/primitives/visually-hidden";
 
@@ -65,12 +63,9 @@ export function IntentStrip<Value extends string = string>({
   correction,
 }: IntentStripProps<Value>) {
   return (
-    <Panel as="section" label="Intent" tone="ai" density="compact">
+    <Panel as="section" label="Intent" density="compact">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
-        <h2 className="flex items-center gap-2 font-semibold text-text">
-          <Icon icon={Sparkles} tone="ai" />
-          Intent
-        </h2>
+        <h2 className="font-semibold text-text">Intent</h2>
         <p className="flex flex-wrap items-center gap-2">
           <span className="text-base font-semibold text-text">{intentName}</span>
           {confidence === undefined ? null : (
@@ -79,7 +74,9 @@ export function IntentStrip<Value extends string = string>({
           {confidence === undefined ? (
             <Tag tone="neutral">Chosen by staff</Tag>
           ) : (
-            <Tag tone="ai">Predicted</Tag>
+            <Tag tone="ai" isFact>
+              Predicted
+            </Tag>
           )}
         </p>
         {correction === undefined ? (

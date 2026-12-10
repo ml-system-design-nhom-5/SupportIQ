@@ -26,7 +26,7 @@ export type ReportFigure = {
   readonly label: string;
   /** The value with its unit, or "No data" when `backend` left it out. */
   readonly value: string;
-  /** The target from the requirements, or "No target". */
+  /** The target from the requirements, or "—" (no target). */
   readonly target: string;
 };
 
@@ -46,7 +46,7 @@ type UntargetedFigure = Omit<ReportFigure, "target">;
  * Build a figure for which the requirements give no target.
  *
  * @param figure - The ID, the label, and the value.
- * @returns The figure with "No target".
+ * @returns The figure with "—" (no target).
  */
 export function buildFigure(figure: UntargetedFigure): ReportFigure {
   return { ...figure, target: NO_TARGET_TEXT };

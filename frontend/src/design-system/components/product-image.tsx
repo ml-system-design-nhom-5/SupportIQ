@@ -1,12 +1,13 @@
 /**
- * The neutral product image: the same for every product (UI-38, ADR-0013).
+ * The neutral product image: the same for every product (UI-38, ADR-0013), on a light tint of
+ * `primary` (visual refresh design, Smaller details of round 1).
  */
 import { cva } from "class-variance-authority";
 import { Box } from "lucide-react";
 
 import { Icon } from "@/design-system/primitives/icon";
 
-const productImageVariants = cva("flex items-center justify-center bg-background text-text-muted", {
+const productImageVariants = cva("flex items-center justify-center bg-primary/5 text-primary/50", {
   variants: {
     size: {
       card: "h-product-card w-full",

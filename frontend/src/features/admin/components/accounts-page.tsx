@@ -136,7 +136,6 @@ export function AccountsPage() {
       <PageHeader
         title="Accounts"
         density="compact"
-        meta="Internal accounts only. Customer accounts are never listed."
         action={
           <Button
             id={CREATE_ACCOUNT_BUTTON_ID}

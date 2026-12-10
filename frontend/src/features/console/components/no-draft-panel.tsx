@@ -4,7 +4,6 @@
  * of the abstention (ESC-02, ESC-04) or of the escalation recommendation (ESC-03). The area shows
  * no draft and no filler text.
  */
-import { PenLine, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 
 import {
@@ -36,7 +35,7 @@ export function NoDraftPanel({ outcome, children }: NoDraftPanelProps) {
   if (outcome.kind === "choose_intent") {
     return (
       <Panel density="compact" height="fill" as="section" label="AI draft">
-        <PanelHeader icon={Sparkles} level={2} title="AI draft" />
+        <PanelHeader level={2} title="AI draft" />
         <PanelSection layout="centered">
           <Text tone="muted">No draft is created until you choose an intent.</Text>
         </PanelSection>
@@ -48,7 +47,6 @@ export function NoDraftPanel({ outcome, children }: NoDraftPanelProps) {
   return (
     <Panel density="compact" height="fill" as="section" label="Reply">
       <PanelHeader
-        icon={PenLine}
         level={2}
         title="Reply"
         trailing={<StatusBadge presentation={presentationByAiStatus[outcome.status]} />}

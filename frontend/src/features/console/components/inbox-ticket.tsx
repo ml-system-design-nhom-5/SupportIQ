@@ -16,6 +16,7 @@ import {
 import { optionalField } from "@/features/backend-requests";
 import { buildTicketPath } from "@/features/console/model/console-paths";
 import type { QueueStatus } from "@/features/console/model/queue";
+import type { QueueFilter } from "@/features/console/model/queue-filter";
 import type { SummaryBadge, TicketSummary } from "@/features/console/model/ticket-summary";
 
 /** Props of {@link InboxTicket}. */
@@ -23,23 +24,26 @@ type InboxTicketProps = {
   readonly ticket: TicketSummary;
   /** The queue that the inbox shows, which the link keeps. */
   readonly queueStatus: QueueStatus;
+  /** The filters of the inbox, which the link keeps. */
+  readonly queueFilter: QueueFilter;
 };
 
 /**
  * Render a ticket of the inbox.
  *
- * @param props - The ticket and the queue.
+ * @param props - The ticket, the queue, and its filters.
  * @returns The inbox item.
  */
-export function InboxTicket({ ticket, queueStatus }: InboxTicketProps) {
+export function InboxTicket({ ticket, queueStatus, queueFilter }: InboxTicketProps) {
   const intent = ticket.intent;
   return (
     <InboxItem
-      to={buildTicketPath(ticket.ticketId, queueStatus)}
+      to={buildTicketPath(ticket.ticketId, queueStatus, queueFilter)}
       ticketId={ticket.ticketId}
       createdAt={ticket.createdAt}
       customerName={ticket.customerName}
       excerpt={ticket.excerpt}
+      {...optionalField("orderId", ticket.orderId)}
       {...optionalField("openedAt", ticket.openedAt)}
     >
       <Stack direction="row" gap="2" align="center">

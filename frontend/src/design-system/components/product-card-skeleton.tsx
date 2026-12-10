@@ -12,7 +12,7 @@ export function ProductCardSkeleton() {
   return (
     <li
       aria-hidden="true"
-      className="flex flex-col gap-3 overflow-hidden rounded-lg border border-border bg-surface pb-4 shadow-sm"
+      className="flex flex-col gap-3 overflow-hidden rounded-lg border border-border bg-surface pb-4"
     >
       <Skeleton height="block" />
       <div className="flex flex-col gap-2 px-4">

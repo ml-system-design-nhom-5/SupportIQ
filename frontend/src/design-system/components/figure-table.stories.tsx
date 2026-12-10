@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Gauge, Inbox } from "lucide-react";
 import { expect, within } from "storybook/test";
 
 import { FigureTable } from "@/design-system/components/figure-table";
@@ -8,7 +7,6 @@ const meta = {
   title: "Design system/Components/FigureTable",
   component: FigureTable,
   args: {
-    icon: Gauge,
     title: "Speed",
     rows: [
       { id: "latency-p50", label: "End-to-end latency p50", value: "3.6 s", target: "At most 4 s" },
@@ -32,7 +30,6 @@ export const WithTargets: Story = {};
 
 export const WithoutFigures: Story = {
   args: {
-    icon: Inbox,
     title: "AI outcomes",
     rows: [],
     emptyText: "No suggestions were completed in this period.",

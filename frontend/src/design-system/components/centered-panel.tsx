@@ -18,7 +18,7 @@ type CenteredPanelProps = {
 export function CenteredPanel({ children }: CenteredPanelProps) {
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
-      <div className="flex w-full max-w-sign-in flex-col gap-3 rounded-lg border border-border bg-surface p-6 shadow-sm">
+      <div className="flex w-full max-w-sign-in flex-col gap-3 rounded-lg border border-border bg-surface p-6">
         {children}
       </div>
     </main>

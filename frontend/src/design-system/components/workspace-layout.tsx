@@ -7,7 +7,7 @@
  * marks of what it hides. The AI sidebar keeps its width when the window grows, so the middle
  * column takes the rest. Each column scrolls on its own.
  */
-import { PanelRightClose, PanelRightOpen, Sparkles } from "lucide-react";
+import { Lightbulb, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { type ReactNode, use } from "react";
 import { Group, Panel } from "react-resizable-panels";
 
@@ -18,7 +18,6 @@ import {
 } from "@/design-system/components/column-rail";
 import { ColumnSeparator } from "@/design-system/primitives/column-separator";
 import { ConsoleColumnsContext } from "@/design-system/primitives/console-columns-context";
-import { Icon } from "@/design-system/primitives/icon";
 import { IconButton } from "@/design-system/primitives/icon-button";
 import { type ResizableColumn, useColumnPanel } from "@/design-system/primitives/use-column-panel";
 import { consoleColumnSizes } from "@/design-system/tokens/column-sizes";
@@ -123,7 +122,7 @@ export function WorkspaceLayout({
               <ColumnRail
                 openLabel="Open AI details"
                 openIcon={PanelRightOpen}
-                icon={Sparkles}
+                icon={Lightbulb}
                 mark={sidebarMark}
                 onOpen={() => {
                   setIsCollapsed(false);
@@ -135,7 +134,6 @@ export function WorkspaceLayout({
                 {/* A label, not a heading: the panels of the sidebar are level-2 headings, like
                     those of the middle column. PanelHeader draws a panel header, not this label. */}
                 <div className="flex items-center gap-2 text-xs font-semibold text-text-muted">
-                  <Icon icon={Sparkles} size="sm" />
                   AI details
                   <span className="ml-auto">
                     <IconButton

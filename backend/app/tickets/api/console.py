@@ -35,8 +35,11 @@ from app.suggestions import (
     SuggestionTicketId,
 )
 from app.tickets.api.console_queues import (
+    TicketFilterParameters,
     parse_console_cursor,
     parse_status_filter,
+    parse_ticket_filter,
+    read_ticket_filter_parameters,
     to_summary_page,
 )
 from app.tickets.api.console_suggestion_views import to_pending_suggestion_view
@@ -102,21 +105,28 @@ def _add_read_routes(router: APIRouter, routes: ConsoleTicketRoutes) -> None:
     current_session = Depends(routes.guards.current_session)
     list_tickets = Depends(provide(routes.list_tickets))
     get_ticket = Depends(provide(routes.get_ticket))
+    filter_parameters_dependency = Depends(read_ticket_filter_parameters)
 
     @router.get("/v1/console/tickets", status_code=HTTPStatus.OK)
     async def handle_list_console_tickets(
         session: Annotated[AuthenticatedSession, current_session],
         use_case: Annotated[ListConsoleTickets, list_tickets],
+        filter_parameters: Annotated[TicketFilterParameters, filter_parameters_dependency],
         status: Annotated[str | None, Query()] = None,
         limit: Annotated[str | None, Query()] = None,
         cursor: Annotated[str | None, Query()] = None,
     ) -> Response:
         support = use_case.authorize(session.principal)
         queue = parse_status_filter(status)
+        ticket_filter = parse_ticket_filter(filter_parameters)
         page = await use_case.execute(
-            support, queue, parse_console_cursor(cursor, queue), parse_limit(limit)
+            support,
+            queue,
+            ticket_filter,
+            parse_console_cursor(cursor, queue, ticket_filter),
+            parse_limit(limit),
         )
-        return json_response(to_summary_page(page))
+        return json_response(to_summary_page(page, ticket_filter))
 
     @router.get("/v1/console/tickets/{ticket_id}", status_code=HTTPStatus.OK)
     async def handle_get_console_ticket(

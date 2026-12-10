@@ -5,7 +5,6 @@
  * below them is for an intent that is not among the three. The list is AI output, so it carries the
  * `ai` marker (UI-13).
  */
-import { Sparkles } from "lucide-react";
 
 import { presentationByAiReasonCode } from "@/design-system/components/ai-presentations";
 import {
@@ -55,9 +54,8 @@ export function IntentChoice<Value extends string = string>({
   correction,
 }: IntentChoiceProps<Value>) {
   return (
-    <Panel as="section" label="Choose an intent" tone="ai" density="compact">
+    <Panel as="section" label="Choose an intent" density="compact">
       <PanelHeader
-        icon={Sparkles}
         level={2}
         title="Choose an intent"
         trailing={<StatusBadge presentation={presentationByAiReasonCode.low_confidence} />}

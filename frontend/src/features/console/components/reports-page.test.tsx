@@ -57,13 +57,13 @@ const weekFigureCases: readonly (readonly [string, ShownFigure])[] = [
       target: "At least 20% shorter than manual",
     },
   ],
-  ["Tickets", { label: "Created, assisted", value: "5 tickets", target: "No target" }],
+  ["Tickets", { label: "Created, assisted", value: "5 tickets", target: "—" }],
   [
     "AI health and cost",
     {
       label: "LLM cost per suggestion that called the LLM",
       value: "$0.00021",
-      target: "No target",
+      target: "—",
     },
   ],
 ];

@@ -16,13 +16,14 @@ import {
   CircleX,
   ClipboardList,
   Clock,
+  Cpu,
+  FileText,
   LoaderCircle,
   type LucideIcon,
   Minus,
   Package,
   PackageOpen,
   Shield,
-  Sparkles,
   TriangleAlert,
   User,
   Warehouse,
@@ -126,7 +127,7 @@ export const presentationByConsoleTicketStatus: Readonly<
  */
 export const presentationByAiStatus: Readonly<Record<AiStatusName, StatusPresentation>> = {
   pending: { tone: "info", icon: LoaderCircle, label: "Generating draft" },
-  draft_ready: { tone: "ai", icon: Sparkles, label: "Draft ready" },
+  draft_ready: { tone: "ai", icon: FileText, label: "Draft ready" },
   abstained: { tone: "warning", icon: TriangleAlert, label: "AI abstained" },
   escalation_recommended: { tone: "warning", icon: CircleArrowUp, label: "Escalation recommended" },
   unavailable: { tone: "danger", icon: CircleX, label: "AI unavailable" },
@@ -151,7 +152,7 @@ export const presentationByCompletedDraftStatus: Readonly<
 
 /** Handling modes: console UI design, Status presentations and the ticket header. */
 export const presentationByHandlingMode: Readonly<Record<HandlingModeName, StatusPresentation>> = {
-  assisted: { tone: "neutral", icon: Sparkles, label: "Assisted" },
+  assisted: { tone: "neutral", icon: Cpu, label: "Assisted", isFact: true },
   manual: manualHandlingPresentation,
 };
 
@@ -159,7 +160,7 @@ export const presentationByHandlingMode: Readonly<Record<HandlingModeName, Statu
 export const presentationByDocumentValidity: Readonly<
   Record<DocumentValidityName, StatusPresentation>
 > = {
-  valid: { tone: "success", icon: CircleCheck, label: "In effect" },
+  valid: { tone: "success", icon: CircleCheck, label: "In effect", isFact: true },
   expired: { tone: "warning", icon: Clock, label: "Expired" },
   conflicting: { tone: "danger", icon: TriangleAlert, label: "Conflicting" },
 };
@@ -179,6 +180,11 @@ export type StatusPresentation = {
   readonly tone: StatusTone;
   readonly icon: LucideIcon;
   readonly label: string;
+  /**
+   * A fact that is not a status to act on, such as "Assisted" or "In effect": its badge has no
+   * fill (visual refresh design, Tags instead of pills).
+   */
+  readonly isFact?: true;
 };
 
 /** Order statuses (`OrderStatus` of the contract). */

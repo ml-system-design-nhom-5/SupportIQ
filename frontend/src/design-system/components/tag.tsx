@@ -13,18 +13,20 @@ import { Icon } from "@/design-system/primitives/icon";
 type TagProps = {
   readonly tone: StatusTone;
   readonly icon?: LucideIcon;
+  /** A fact, such as "Predicted": no fill, in `text-muted` (visual refresh design). */
+  readonly isFact?: boolean;
   readonly children: string;
 };
 
 /**
  * Render a tag.
  *
- * @param props - The tone, an optional icon, and the label.
+ * @param props - The tone, an optional icon, whether it is a fact, and the label.
  * @returns The tag.
  */
-export function Tag({ tone, icon, children }: TagProps) {
+export function Tag({ tone, icon, isFact = false, children }: TagProps) {
   return (
-    <span className={badgeVariants({ tone })}>
+    <span className={badgeVariants({ tone, isFact })}>
       {icon === undefined ? null : <Icon icon={icon} />}
       {children}
     </span>

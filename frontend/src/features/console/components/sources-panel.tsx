@@ -3,7 +3,6 @@
  * the analysis retrieved, with its citation number, validity, and effective period. Opening one
  * shows its full text in a side sheet.
  */
-import { FileText } from "lucide-react";
 
 import {
   Panel,
@@ -33,16 +32,7 @@ export function SourcesPanel({ sources, onOpenSource }: SourcesPanelProps) {
   const sourceByKey = new Map(sources.map((source) => [source.key, source]));
   return (
     <Panel density="compact" as="section" label="Sources">
-      <PanelHeader
-        icon={FileText}
-        level={2}
-        title="Sources"
-        trailing={
-          <Text size="xs" tone="muted">
-            Open a source to read the full version
-          </Text>
-        }
-      />
+      <PanelHeader level={2} title="Sources" />
       <PanelSection>
         {sources.length === 0 ? (
           <Text tone="muted">No document in effect supports this request.</Text>

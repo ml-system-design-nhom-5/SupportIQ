@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react";
-import { CircleCheck, LifeBuoy } from "lucide-react";
+import { CircleCheck } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
 import { Grid } from "@/design-system/primitives/grid";
@@ -43,7 +43,7 @@ describe("Panel", () => {
   it("holds a header with a heading of the given level and sections", () => {
     renderUi(
       <Panel as="section" label="Support for this order">
-        <PanelHeader icon={LifeBuoy} level={2} title="Support for this order" trailing="2" />
+        <PanelHeader level={2} title="Support for this order" trailing="2" />
         <PanelSection>
           <Text>Tickets</Text>
         </PanelSection>
@@ -60,27 +60,14 @@ describe("Panel", () => {
   it("can use a level-3 heading inside a section", () => {
     renderUi(
       <Panel>
-        <PanelHeader icon={LifeBuoy} level={3} title="Lines" />
+        <PanelHeader level={3} title="Lines" />
       </Panel>,
     );
 
     expect(screen.getByRole("heading", { level: 3, name: "Lines" })).toBeVisible();
   });
 
-  it("shows the icon of the header, hidden from assistive technology", () => {
-    renderUi(
-      <Panel as="section" label="Lines">
-        <PanelHeader icon={LifeBuoy} level={2} title="Lines" />
-      </Panel>,
-    );
-
-    expect(screen.getByRole("region", { name: "Lines" }).querySelector("svg")).toHaveAttribute(
-      "aria-hidden",
-      "true",
-    );
-  });
-
-  it("shows no icon in a header without an icon", () => {
+  it("shows no icon in the header", () => {
     renderUi(
       <Panel as="section" label="backend">
         <PanelHeader level={2} title="backend" />

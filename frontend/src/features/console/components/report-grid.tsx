@@ -1,35 +1,10 @@
 /**
- * The figures of a report (console UI design, reports.png): one panel per section in a grid of
- * three columns at the console width, each figure with its value and its target (UI-44).
+ * The figures of a report (console UI design, reports.png): one panel per section, flowing down
+ * three columns at the console width (visual refresh design), each figure with its value and its
+ * target (UI-44).
  */
-import {
-  Activity,
-  CircleArrowUp,
-  FileCheck,
-  Inbox,
-  ListChecks,
-  type LucideIcon,
-  PencilLine,
-  Sparkles,
-  Star,
-  Timer,
-} from "lucide-react";
-
 import { FigureTable, Grid } from "@/design-system";
-import type { ReportSection, ReportSectionId } from "@/features/console/model/report-section";
-
-/** The icon in the header of each section. */
-const iconBySectionId: Readonly<Record<ReportSectionId, LucideIcon>> = {
-  tickets: Inbox,
-  draft_decisions: FileCheck,
-  speed: Timer,
-  reply_ratings: Star,
-  ai_health_and_cost: Activity,
-  escalations: CircleArrowUp,
-  ai_outcomes: Sparkles,
-  edits_and_rejections: PencilLine,
-  ai_reasons: ListChecks,
-};
+import type { ReportSection } from "@/features/console/model/report-section";
 
 /** Props of {@link ReportGrid}. */
 type ReportGridProps = {
@@ -44,11 +19,10 @@ type ReportGridProps = {
  */
 export function ReportGrid({ sections }: ReportGridProps) {
   return (
-    <Grid align="start">
+    <Grid align="flow">
       {sections.map((section) => (
         <FigureTable
           key={section.id}
-          icon={iconBySectionId[section.id]}
           title={section.title}
           rows={section.figures}
           emptyText={section.emptyText}

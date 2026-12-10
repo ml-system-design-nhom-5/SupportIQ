@@ -130,6 +130,8 @@ function RowActions({
         <Button
           key={action}
           size="sm"
+          // Deactivate takes the `danger` role, as its confirmation does (visual refresh design).
+          variant={action === "deactivate" ? "danger" : "secondary"}
           onClick={(event) => {
             const opener = event.currentTarget;
             if (action === "reset_password") {

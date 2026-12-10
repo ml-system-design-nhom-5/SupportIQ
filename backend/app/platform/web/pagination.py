@@ -65,6 +65,17 @@ class CursorFields:
             raise InvalidCursorError
         return value
 
+    def optional_text(self, name: str) -> str | None:
+        """Return a non-empty text field that a cursor may leave out.
+
+        Returns:
+            The text, or None when the cursor has no such field.
+
+        Raises:
+            InvalidCursorError: The field is present but empty, not text, or not storable.
+        """
+        return None if name not in self._values else self.text(name)
+
     def timestamp(self, name: str) -> datetime:
         """Return a field that holds a time in UTC, as `format_timestamp` writes it.
 
@@ -136,14 +147,19 @@ def encode_cursor(operation_id: str, fields: Mapping[str, CursorValue]) -> str:
 
 
 def decode_cursor(
-    raw: str | None, operation_id: str, field_names: frozenset[str]
+    raw: str | None,
+    operation_id: str,
+    field_names: frozenset[str],
+    optional_field_names: frozenset[str] = frozenset(),
 ) -> CursorFields | None:
     """Read the `cursor` query parameter of one operation.
 
     Args:
         raw: The parameter as sent, or None when absent.
         operation_id: The operation that reads the cursor.
-        field_names: The exact fields that the operation's cursors hold, besides `op`.
+        field_names: The fields that every cursor of the operation holds, besides `op`.
+        optional_field_names: The fields that a cursor of the operation may hold; no other
+            field is allowed.
 
     Returns:
         The fields, or None when the parameter is absent, which means the first page.
@@ -154,10 +170,12 @@ def decode_cursor(
     if raw is None:
         return None
     values = _decode_object(raw)
-    if values.get(OPERATION_FIELD) != operation_id or set(values) != {
-        OPERATION_FIELD,
-        *field_names,
-    }:
+    names = set(values) - {OPERATION_FIELD}
+    if (
+        values.get(OPERATION_FIELD) != operation_id
+        or not field_names <= names
+        or not names <= field_names | optional_field_names
+    ):
         raise InvalidCursorError
     return CursorFields({name: value for name, value in values.items() if name != OPERATION_FIELD})
 

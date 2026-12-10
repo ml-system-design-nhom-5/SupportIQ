@@ -15,7 +15,11 @@ import { FOCUS_RING_CLASSES } from "@/design-system/primitives/focus-ring";
 
 const cellVariants = cva("px-4 align-middle", {
   variants: {
-    kind: { columnHeader: "py-2 text-xs font-semibold", rowHeader: "", data: "" },
+    kind: {
+      columnHeader: "py-2 text-xs font-semibold tracking-label uppercase",
+      rowHeader: "",
+      data: "",
+    },
     density: { comfortable: "", compact: "" },
     align: { start: "text-left", end: "text-right" },
   },
@@ -147,9 +151,7 @@ export function DataTable<Key extends string>({
     return scrollBox;
   }
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
-      {scrollBox}
-    </div>
+    <div className="overflow-hidden rounded-lg border border-border bg-surface">{scrollBox}</div>
   );
 }
 

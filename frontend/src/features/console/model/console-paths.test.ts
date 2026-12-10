@@ -10,6 +10,15 @@ describe("buildQueueSearch", () => {
   ] as const)("builds the search of the %s queue", (status, search) => {
     expect(buildQueueSearch(status)).toBe(search);
   });
+
+  it("adds each filter value as its own parameter (inbox search and filters design)", () => {
+    expect(
+      buildQueueSearch("escalated", {
+        intents: ["track_order", "refund_status"],
+        escalationReasons: ["kb_gap"],
+      }),
+    ).toBe("?status=escalated&intent=track_order&intent=refund_status&escalation_reason=kb_gap");
+  });
 });
 
 describe("buildTicketPath", () => {
@@ -17,6 +26,12 @@ describe("buildTicketPath", () => {
     expect(buildTicketPath("TCK-1042", "escalated")).toBe(
       "/console/tickets/TCK-1042?status=escalated",
     );
+  });
+
+  it("keeps the filters of the inbox", () => {
+    expect(
+      buildTicketPath("TCK-1042", "open", { intents: ["refund_status"], escalationReasons: [] }),
+    ).toBe("/console/tickets/TCK-1042?intent=refund_status");
   });
 
   it("encodes a ticket ID that is not safe in a path (CON-15)", () => {

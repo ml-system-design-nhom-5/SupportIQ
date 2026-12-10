@@ -5,7 +5,7 @@
  * and sends the edited text; both use the basis `reply_proposal` (FR-06). Staff read it, with
  * every action disabled. Text is rendered as text (SEC-22).
  */
-import { Clock, Pencil, X } from "lucide-react";
+import { Pencil, X } from "lucide-react";
 
 import {
   Button,
@@ -56,7 +56,6 @@ export function ProposalPanel({ composer, state, context }: ProposalPanelProps) 
   return (
     <Panel density="compact" height="fill" as="section" label="Reply for approval">
       <PanelHeader
-        icon={Clock}
         level={2}
         title="Reply for approval"
         focusTargetId={PROPOSAL_HEADING_ID}

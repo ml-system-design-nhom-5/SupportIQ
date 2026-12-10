@@ -20,7 +20,7 @@ export function RowList({ label, children }: RowListProps) {
   return (
     <ul
       aria-label={label}
-      className="flex flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-sm"
+      className="flex flex-col overflow-hidden rounded-lg border border-border bg-surface"
     >
       {children}
     </ul>

@@ -17,12 +17,14 @@ from app.suggestions import (
     AiReasonCode,
     AiServiceContractError,
     AiServiceUnavailableError,
+    IntentLabel,
     SuggestionPendingError,
     SuggestionTrigger,
 )
 from app.tickets import (
     AiDraftReply,
     AuthorityRequiredError,
+    ConsoleTicketFilter,
     DecisionType,
     HandlingMode,
     NoAiDraftReply,
@@ -325,7 +327,9 @@ async def test_staff_may_list_only_the_open_queue() -> None:
     harness = build_console_harness(build_console_ticket())
 
     with pytest.raises(ForbiddenRoleError):
-        await build_list(harness).execute(STAFF, TicketStatus.CLOSED, None, 10)
+        await build_list(harness).execute(
+            STAFF, TicketStatus.CLOSED, ConsoleTicketFilter(search="Lan"), None, 10
+        )
 
     (denied,) = harness.events.of(EventName.PERMISSION_DENIED)
     assert denied.attributes == {
@@ -371,7 +375,9 @@ async def test_a_manager_lists_a_queue_with_the_customer_and_the_suggestion() ->
         build_console_harness(build_console_ticket()), build_ready_suggestion()
     )
 
-    page = await build_list(harness).execute(MANAGER, TicketStatus.OPEN, None, 10)
+    page = await build_list(harness).execute(
+        MANAGER, TicketStatus.OPEN, ConsoleTicketFilter(), None, 10
+    )
 
     (summary,) = page.items
     assert summary.customer_display_name == "Lan Tran"
@@ -407,3 +413,17 @@ async def test_a_reply_without_a_draft_records_no_decision() -> None:
 
     assert harness.replies.decisions == []
     assert harness.replies.replies[TICKET_ID].suggestion_id == SUGGESTION_ID
+
+
+@pytest.mark.anyio
+async def test_the_list_passes_the_search_and_the_filters_to_the_store() -> None:
+    harness = build_console_harness(build_console_ticket())
+    ticket_filter = ConsoleTicketFilter(
+        search="ORD-20931",
+        intents=frozenset({IntentLabel.REFUND_STATUS}),
+        escalation_reasons=frozenset({StaffReasonCode.KB_GAP}),
+    )
+
+    await build_list(harness).execute(MANAGER, TicketStatus.ESCALATED, ticket_filter, None, 10)
+
+    assert harness.tickets.filters == [ticket_filter]

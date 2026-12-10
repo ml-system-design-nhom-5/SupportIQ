@@ -23,6 +23,7 @@ from app.platform import DatabaseOperationError
 from app.platform.adapters.database import create_session_factory
 from app.tickets import (
     ConsoleTicket,
+    ConsoleTicketFilter,
     ConsoleTicketPosition,
     HandlingMode,
     ManagerQueue,
@@ -99,12 +100,13 @@ async def list_queue(
     engine: AsyncEngine,
     status: TicketStatus,
     *,
+    ticket_filter: ConsoleTicketFilter | None = None,
     after: ConsoleTicketPosition | None = None,
     limit: int = PAGE_LIMIT,
 ) -> tuple[TicketId, ...]:
     async with create_session_factory(engine)() as session:
         tickets = await PostgresConsoleTicketStore(session).load_console_tickets(
-            status, after=after, limit=limit
+            status, ticket_filter or ConsoleTicketFilter(), after=after, limit=limit
         )
     return tuple(ticket.ticket_id for ticket in tickets)
 

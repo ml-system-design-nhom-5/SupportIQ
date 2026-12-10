@@ -1,6 +1,7 @@
-import { CircleCheck, CircleX } from "lucide-react";
+import { CircleCheck, CircleX, Cpu, FileText, Lightbulb } from "lucide-react";
 import { describe, expect, it } from "vitest";
 
+import { presentationByRecommendation } from "@/design-system/components/ai-presentations";
 import {
   authorityRequiredPresentation,
   presentationByAccountStatus,
@@ -145,6 +146,39 @@ describe("report status presentations (UI-12, UI-44)", () => {
     "presents the completed draft status %s in the %s tone as %s",
     (status, tone, label) => {
       expect(presentationByCompletedDraftStatus[status]).toMatchObject({ tone, label });
+    },
+  );
+});
+
+describe("icons without sparkles (visual refresh design, AI marker without decoration)", () => {
+  it("presents a ready draft with a document icon, in the ai tone", () => {
+    expect(presentationByAiStatus.draft_ready).toEqual({
+      tone: "ai",
+      icon: FileText,
+      label: "Draft ready",
+    });
+  });
+
+  it("presents the assisted handling mode with a chip icon, as a fact without a fill", () => {
+    expect(presentationByHandlingMode.assisted).toEqual({
+      tone: "neutral",
+      icon: Cpu,
+      label: "Assisted",
+      isFact: true,
+    });
+  });
+
+  it("presents a document in effect as a fact without a fill", () => {
+    expect(presentationByDocumentValidity.valid).toMatchObject({
+      label: "In effect",
+      isFact: true,
+    });
+  });
+
+  it.each(["draft", "choose_intent", "abstain", "escalate"] as const)(
+    "presents the recommendation %s with a light bulb",
+    (recommendation) => {
+      expect(presentationByRecommendation[recommendation].icon).toBe(Lightbulb);
     },
   );
 });

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { LifeBuoy, MessageSquare, Pencil, Send, Sparkles } from "lucide-react";
+import { Pencil, Send } from "lucide-react";
 import { expect, within } from "storybook/test";
 
 import { ActionBar } from "@/design-system/components/action-bar";
@@ -27,7 +27,7 @@ export const WithHeaderAndSections: Story = {
     label: "Support for this order",
     children: (
       <>
-        <PanelHeader icon={LifeBuoy} level={2} title="Support for this order" />
+        <PanelHeader level={2} title="Support for this order" />
         <PanelSection>
           <Text size="base">The tickets of the order.</Text>
         </PanelSection>
@@ -55,7 +55,6 @@ export const WithTrailingHeaderContent: Story = {
     children: (
       <>
         <PanelHeader
-          icon={LifeBuoy}
           level={2}
           title="Support for this order"
           trailing={<Text tone="muted">2 tickets</Text>}
@@ -93,15 +92,14 @@ export const CenteredSection: Story = {
   },
 };
 
-export const CompactAiPanel: Story = {
+export const CompactPanel: Story = {
   args: {
     as: "section",
     label: "AI recommendation",
-    tone: "ai",
     density: "compact",
     children: (
       <>
-        <PanelHeader icon={LifeBuoy} level={2} title="AI recommendation" />
+        <PanelHeader level={2} title="AI recommendation" />
         <PanelSection>
           <Text>A console panel of AI output.</Text>
         </PanelSection>
@@ -118,12 +116,11 @@ export const FillsItsColumn: Story = {
   args: {
     as: "section",
     label: "AI draft",
-    tone: "ai",
     height: "fill",
     density: "compact",
     children: (
       <>
-        <PanelHeader icon={Sparkles} level={2} title="AI draft" />
+        <PanelHeader level={2} title="AI draft" />
         <PanelSection>
           <Text>Thank you for your patience.</Text>
         </PanelSection>
@@ -144,7 +141,7 @@ export const FillsItsColumn: Story = {
       className="flex h-screen flex-col gap-4 overflow-y-auto p-4"
     >
       <Panel as="section" label="Customer message" density="compact">
-        <PanelHeader icon={MessageSquare} level={2} title="Customer message" />
+        <PanelHeader level={2} title="Customer message" />
         <PanelSection>
           <Text>Can you check what is happening with my refund?</Text>
         </PanelSection>

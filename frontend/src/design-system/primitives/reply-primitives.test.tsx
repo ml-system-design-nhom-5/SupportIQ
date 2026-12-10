@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react";
-import { CircleArrowUp, Send, Sparkles } from "lucide-react";
+import { CircleArrowUp, Send } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ConfirmDialog, type ConfirmDialogText } from "@/design-system/primitives/confirm-dialog";
@@ -144,7 +144,7 @@ describe("PanelHeader, the focus target", () => {
   it("lets a script move the focus to the heading by its ID, but not Tab (UI-30)", () => {
     renderUi(
       <Panel>
-        <PanelHeader icon={Sparkles} level={2} title="AI draft" focusTargetId={HEADING_ID} />
+        <PanelHeader level={2} title="AI draft" focusTargetId={HEADING_ID} />
       </Panel>,
     );
 
@@ -158,7 +158,7 @@ describe("PanelHeader, the focus target", () => {
   it("keeps a heading without a focus target out of the focus order", () => {
     renderUi(
       <Panel>
-        <PanelHeader icon={Sparkles} level={2} title="AI draft" />
+        <PanelHeader level={2} title="AI draft" />
       </Panel>,
     );
 

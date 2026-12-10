@@ -6,7 +6,6 @@
 import { Info } from "lucide-react";
 
 import {
-  InlineMessage,
   LoadMoreButton,
   PageHeader,
   RowList,
@@ -15,9 +14,15 @@ import {
   StateMessage,
   VisuallyHidden,
 } from "@/design-system";
-import { collectPageItems, FailureBanner, getRequestFailure } from "@/features/backend-requests";
+import {
+  collectPageItems,
+  FailureBanner,
+  getRequestFailure,
+  optionalField,
+} from "@/features/backend-requests";
 import { AreaLoadFailure } from "@/features/session";
 import { useAllTickets } from "@/features/shop/api/use-ticket-lists";
+import { useCheckForReplies } from "@/features/shop/components/check-for-replies";
 import { SupportTicketRow } from "@/features/shop/components/support-ticket-row";
 import { buildShopTitle } from "@/features/shop/model/shop-title";
 import type { ShopTicket } from "@/features/shop/model/ticket";
@@ -29,6 +34,7 @@ import type { ShopTicket } from "@/features/shop/model/ticket";
  */
 export function SupportPage() {
   const ticketsQuery = useAllTickets();
+  const checkForReplies = useCheckForReplies(ticketsQuery);
   const failure = getRequestFailure(ticketsQuery.error);
 
   if (ticketsQuery.data === undefined && failure !== undefined) {
@@ -60,10 +66,8 @@ export function SupportPage() {
   return (
     <Stack gap="6">
       <title>{buildShopTitle("Support")}</title>
-      <PageHeader title="Support" />
-      <InlineMessage tone="muted" icon={Info}>
-        Your messages to support, newest first. Each one opens on the page of its order.
-      </InlineMessage>
+      <PageHeader title="Support" {...optionalField("action", checkForReplies.button)} />
+      {checkForReplies.failureBanner}
       {tickets === undefined ? <SupportLoading /> : <SupportTicketList tickets={tickets} />}
       {loadMoreFailure === undefined ? null : (
         <FailureBanner lead="More messages could not be loaded." failure={loadMoreFailure} />

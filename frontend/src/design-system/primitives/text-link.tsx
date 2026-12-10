@@ -11,12 +11,26 @@ import { FOCUS_RING_CLASSES } from "@/design-system/primitives/focus-ring";
 
 /** The classes of a link in text, with the focus ring, shared with the link that leaves the app. */
 export const textLinkVariants = cva(
-  cn("rounded-sm text-primary hover:underline", FOCUS_RING_CLASSES),
-  { variants: { emphasis: { default: "", strong: "font-medium" } } },
+  cn("rounded-sm text-primary", FOCUS_RING_CLASSES),
+  // `primary` is close to `text`, so a link in text is underlined: color alone does not mark it
+  // (UI-30, WCAG 1.4.1; visual refresh design, Palette).
+  {
+    variants: {
+      emphasis: {
+        default: "underline",
+        strong: "font-medium hover:underline",
+        card: "font-medium text-text after:absolute after:inset-0",
+      },
+    },
+  },
 );
 
-/** `default` for links in text, `strong` for the name of an item in a list or a card. */
-export type TextLinkEmphasis = "default" | "strong";
+/**
+ * `default` for links in text, always underlined; `strong` for the name of an item in a list or a
+ * card, which its place marks as a link; `card` for the name of a card that the whole card opens:
+ * the link covers its nearest positioned ancestor.
+ */
+export type TextLinkEmphasis = "default" | "strong" | "card";
 
 /** Props of {@link TextLink}. */
 type TextLinkProps = {

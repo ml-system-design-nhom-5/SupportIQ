@@ -46,6 +46,7 @@ describe("toTicketSummary", () => {
       ticketId: "TCK-1042",
       createdAt: "2026-11-05T08:12:30Z",
       customerName: "Lan Tran",
+      orderId: "ORD-20931",
       excerpt: "I asked for a refund for the headphones three weeks ago. When will it be paid?",
       intent: { kind: "predicted", name: "Refund status", band: "high", probability: 0.88 },
       badge: { kind: "ai", status: "draft_ready" },
@@ -67,6 +68,12 @@ describe("toTicketSummary", () => {
     ["closed", "closed"],
   ] as const)("shows the ticket status of a ticket in the %s queue", (name, status) => {
     expect(toTicketSummary(readQueueItem(name, 0)).badge).toEqual({ kind: "ticket", status });
+  });
+
+  it("leaves out the order of an imported ticket without one", () => {
+    expect(toTicketSummary(withoutMembers(readyTicket, ["order_id"]))).not.toHaveProperty(
+      "orderId",
+    );
   });
 
   it("marks a ticket where authority is required", () => {

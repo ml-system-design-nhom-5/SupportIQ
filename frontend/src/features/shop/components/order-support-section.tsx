@@ -4,7 +4,6 @@
  * (TS-29, shop UI design, Flow). After sending, the box empties, a banner confirms it, and the new
  * ticket shows as Received. When sending fails, the text stays in the box.
  */
-import { LifeBuoy } from "lucide-react";
 import { useState } from "react";
 
 import { MessageBox, Panel, PanelHeader, PanelSection, Stack, StatusBanner } from "@/design-system";
@@ -21,6 +20,7 @@ import {
 } from "@/features/backend-requests";
 import { useCreateShopTicket } from "@/features/shop/api/use-create-shop-ticket";
 import { useOrderTickets } from "@/features/shop/api/use-ticket-lists";
+import { useCheckForReplies } from "@/features/shop/components/check-for-replies";
 import { OrderTickets } from "@/features/shop/components/order-tickets";
 
 /** Props of {@link OrderSupportSection}. */
@@ -38,6 +38,7 @@ type OrderSupportSectionProps = {
  */
 export function OrderSupportSection({ orderId, messageBoxId }: OrderSupportSectionProps) {
   const ticketsQuery = useOrderTickets(orderId);
+  const checkForReplies = useCheckForReplies(ticketsQuery);
   const createTicket = useCreateShopTicket(orderId);
   const createIdempotencyKey = useCreateIdempotencyKey();
   const [message, setMessage] = useState("");
@@ -70,7 +71,14 @@ export function OrderSupportSection({ orderId, messageBoxId }: OrderSupportSecti
         </StatusBanner>
       ) : null}
       <Panel as="section" label="Support for this order">
-        <PanelHeader icon={LifeBuoy} level={2} title="Support for this order" />
+        <PanelHeader
+          level={2}
+          title="Support for this order"
+          {...optionalField("trailing", checkForReplies.button)}
+        />
+        {checkForReplies.failureBanner === undefined ? null : (
+          <PanelSection>{checkForReplies.failureBanner}</PanelSection>
+        )}
         <OrderTickets query={ticketsQuery} />
         <PanelSection>
           <MessageBox

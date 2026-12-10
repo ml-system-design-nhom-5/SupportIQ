@@ -4,7 +4,6 @@
  * manual-handling panel in manual mode, so the layout does not move (UI-15). The workspace adds
  * the developer details below them in dev mode (developer-details-panel.tsx).
  */
-import { CircleX, User } from "lucide-react";
 
 import {
   Panel,
@@ -43,7 +42,7 @@ export function AiSidebar({ state, sources, onOpenSource }: AiSidebarProps) {
     case "manual_mode":
       return (
         <Panel density="compact">
-          <PanelHeader icon={User} level={2} title="Manual handling" />
+          <PanelHeader level={2} title="Manual handling" />
           <PanelSection>
             <Text>This ticket is handled without AI suggestions, so the AI panels stay empty.</Text>
           </PanelSection>
@@ -55,7 +54,6 @@ export function AiSidebar({ state, sources, onOpenSource }: AiSidebarProps) {
       return (
         <Panel density="compact" as="section" label="AI recommendation">
           <PanelHeader
-            icon={CircleX}
             level={2}
             title="AI recommendation"
             trailing={<StatusBadge presentation={presentationByAiStatus.unavailable} />}

@@ -3,11 +3,9 @@
  * with the title, then a compact {@link DataTable} with the columns Figure, Value, and Target.
  * Each figure names its row, so a screen reader announces it with its value and its target. The
  * value keeps its unit on one line with tabular figures, and the target is muted, as in
- * reports.png; a short target of at most two words, such as "No target", stays on one line. A panel without
+ * reports.png; a short target of at most two words, such as "—" (no target), stays on one line. A panel without
  * figures says so instead of showing an empty table.
  */
-import type { LucideIcon } from "lucide-react";
-
 import {
   DataTable,
   type DataTableColumn,
@@ -35,13 +33,12 @@ type FigureTableRow = {
   readonly label: string;
   /** The value with its unit, such as "120 tickets". */
   readonly value: string;
-  /** The target with its unit, such as "At most 4 s", or "No target". */
+  /** The target with its unit, such as "At most 4 s", or "—" (no target). */
   readonly target: string;
 };
 
 /** Props of {@link FigureTable}. */
 type FigureTableProps = {
-  readonly icon: LucideIcon;
   /** The heading of the panel and the name of its table, such as "Tickets". */
   readonly title: string;
   readonly rows: readonly FigureTableRow[];
@@ -52,13 +49,13 @@ type FigureTableProps = {
 /**
  * Render a panel of figures.
  *
- * @param props - The icon, the title, the figures, and the text without figures.
+ * @param props - The title, the figures, and the text without figures.
  * @returns The panel with its table, or with the text without figures.
  */
-export function FigureTable({ icon, title, rows, emptyText }: FigureTableProps) {
+export function FigureTable({ title, rows, emptyText }: FigureTableProps) {
   return (
     <Panel density="compact">
-      <PanelHeader icon={icon} level={2} title={title} />
+      <PanelHeader level={2} title={title} />
       {rows.length === 0 ? (
         <PanelSection>
           <Text tone="muted">{emptyText}</Text>
@@ -102,7 +99,7 @@ function buildFigureRow(row: FigureTableRow): DataTableRow<FigureColumn> {
 const SHORT_TEXT_WORD_COUNT = 2;
 
 /**
- * Tell whether a text is short enough to keep on one line, such as "No target".
+ * Tell whether a text is short enough to keep on one line, such as "—" (no target).
  *
  * @param text - The text.
  * @returns True for at most two words.

@@ -36,7 +36,7 @@ export function StateMessage({
 }: StateMessageProps) {
   const Heading = headingLevel === 1 ? "h1" : "h2";
   return (
-    <section className="flex flex-col items-center gap-2 rounded-lg border border-border bg-surface px-6 py-4 text-center shadow-sm">
+    <section className="flex flex-col items-center gap-2 rounded-lg border border-border bg-surface px-6 py-4 text-center">
       <Icon icon={icon} size="md" tone="muted" />
       <Heading className="text-base font-semibold text-text">{title}</Heading>
       {description === undefined ? null : <p className="text-text-muted">{description}</p>}

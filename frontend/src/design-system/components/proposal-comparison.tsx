@@ -8,7 +8,7 @@
  * assistive technology, with a level 3 heading under the level 2 heading of the reply area.
  */
 import { cva } from "class-variance-authority";
-import { type LucideIcon, Sparkles, User } from "lucide-react";
+import { FileText, type LucideIcon, User } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { RelativeTime } from "@/design-system/components/relative-time";
@@ -18,7 +18,7 @@ import { Text } from "@/design-system/primitives/text";
 
 const cardVariants = cva("flex flex-col gap-2 rounded-md border p-3", {
   variants: {
-    tone: { proposal: "border-border-strong", ai: "border-ai/35 bg-ai-subtle/50" },
+    tone: { proposal: "border-border-strong", ai: "border-border bg-ai-subtle/50" },
   },
 });
 
@@ -71,7 +71,7 @@ export function ProposalComparison({ proposal, aiDraft }: ProposalComparisonProp
         <ComparisonCard
           tone="ai"
           label="AI draft for comparison"
-          icon={Sparkles}
+          icon={FileText}
           title="AI draft"
           trailing={<Tag tone="ai">For comparison</Tag>}
         >

@@ -122,7 +122,7 @@ export const WorkspaceLoading: Story = {
             </Panel>
           }
           sidebar={
-            <Panel density="compact" tone="ai">
+            <Panel density="compact">
               <PanelSection>
                 <Skeleton width="half" />
               </PanelSection>

@@ -5,8 +5,21 @@ import { consoleQueryKeys } from "@/features/console/api/console-query-keys";
 describe("consoleQueryKeys", () => {
   it("puts every queue under one prefix, so one invalidation reloads them all (TS-19)", () => {
     expect(consoleQueryKeys.queues()).toEqual(["console", "queues"]);
-    expect(consoleQueryKeys.queue("open")).toEqual(["console", "queues", "open"]);
-    expect(consoleQueryKeys.queue("closed")).toEqual(["console", "queues", "closed"]);
+    const filter = { intents: ["refund_status"], escalationReasons: [] } as const;
+    expect(consoleQueryKeys.queue("open", filter, undefined)).toEqual([
+      "console",
+      "queues",
+      "open",
+      filter,
+      null,
+    ]);
+    expect(consoleQueryKeys.queue("closed", filter, "Lan")).toEqual([
+      "console",
+      "queues",
+      "closed",
+      filter,
+      "Lan",
+    ]);
   });
 });
 

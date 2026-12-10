@@ -62,6 +62,23 @@ describe("SupportPage", () => {
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
 
+  it("loads the tickets again with Check for replies, and says when that fails", async () => {
+    const { user, backend } = openSupport(
+      exampleAnswer(200, "listShopTickets", "empty"),
+      exampleAnswer(200, "listShopTickets", "last-page"),
+      exampleAnswer(503, "problems", "not-ready"),
+    );
+    const check = await screen.findByRole("button", { name: "Check for replies" });
+
+    await user.click(check);
+    expect(await findTicketLinks()).toHaveLength(countExampleItems("listShopTickets", "last-page"));
+
+    await user.click(check);
+    expect(await screen.findByRole("alert")).toHaveTextContent("We could not check for replies.");
+    expect(await findTicketLinks()).toHaveLength(countExampleItems("listShopTickets", "last-page"));
+    expect(backend.requestsTo(listShopTicketsRoute)).toHaveLength(3);
+  });
+
   it("shows a loading state until the first page arrives (UI-24)", async () => {
     openSupport({ kind: "no_answer" });
 

@@ -8,8 +8,8 @@ import {
   CircleHelp,
   CircleX,
   Clock,
+  Lightbulb,
   Shield,
-  Sparkles,
   TriangleAlert,
 } from "lucide-react";
 
@@ -52,10 +52,10 @@ export const presentationByAiReasonCode: Readonly<Record<AiReasonCodeName, Statu
 export const presentationByRecommendation: Readonly<
   Record<RecommendationName, StatusPresentation>
 > = {
-  draft: { tone: "ai", icon: Sparkles, label: "Reply with a draft" },
-  choose_intent: { tone: "ai", icon: Sparkles, label: "Choose an intent" },
-  abstain: { tone: "ai", icon: Sparkles, label: "Handle manually" },
-  escalate: { tone: "ai", icon: Sparkles, label: "Recommend escalation" },
+  draft: { tone: "ai", icon: Lightbulb, label: "Reply with a draft" },
+  choose_intent: { tone: "ai", icon: Lightbulb, label: "Choose an intent" },
+  abstain: { tone: "ai", icon: Lightbulb, label: "Handle manually" },
+  escalate: { tone: "ai", icon: Lightbulb, label: "Recommend escalation" },
 };
 
 /** An AI reason code, or `unknown` for a code that this version does not know. */

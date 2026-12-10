@@ -58,8 +58,8 @@ def to_ticket_summary(summary: TicketSummary) -> ContractTicketSummary:
         summary: The ticket, its customer's name, and its current suggestion.
 
     Returns:
-        The contract model; the draft status is absent in manual mode, and the predicted
-        intent is absent without a model analysis.
+        The contract model; the order ID is absent for a ticket without an order, the draft
+        status in manual mode, and the predicted intent without a model analysis.
     """
     ticket = summary.ticket
     suggestion = summary.suggestion
@@ -73,6 +73,7 @@ def to_ticket_summary(summary: TicketSummary) -> ContractTicketSummary:
         handling_started_at=format_optional_timestamp(ticket.handling_started_at),
         closed_at=format_optional_timestamp(ticket.closed_at),
         customer=ConsoleCustomerView(display_name=summary.customer_display_name),
+        order_id=MISSING if ticket.order_id is None else ticket.order_id,
         message_excerpt=ticket.message_excerpt,
         draft_status=(
             MISSING

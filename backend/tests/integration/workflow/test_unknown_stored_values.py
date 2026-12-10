@@ -26,7 +26,7 @@ from app.suggestions.adapters.suggestion_store import (
     PostgresSuggestionStore,
 )
 from app.suggestions.adapters.tables import SuggestionJobRow
-from app.tickets import ConsoleTicket, TicketId, TicketStatus
+from app.tickets import ConsoleTicket, ConsoleTicketFilter, TicketId, TicketStatus
 from app.tickets.adapters.console_store import (
     PostgresConsoleTicketStore,
     PostgresTicketLinks,
@@ -85,7 +85,7 @@ async def load_open_tickets(
     session: AsyncSession, _: SuggestionTicketId
 ) -> tuple[ConsoleTicket, ...]:
     return await PostgresConsoleTicketStore(session).load_console_tickets(
-        TicketStatus.OPEN, after=None, limit=PAGE_LIMIT
+        TicketStatus.OPEN, ConsoleTicketFilter(), after=None, limit=PAGE_LIMIT
     )
 
 

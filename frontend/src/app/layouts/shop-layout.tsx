@@ -5,7 +5,7 @@
  * session of another role sees only the brand: every shop operation answers it with `403`, which
  * the screen shows.
  */
-import { LayoutGrid, LifeBuoy, Package, ShoppingBag } from "lucide-react";
+import { LayoutGrid, LifeBuoy, Package } from "lucide-react";
 import { Outlet, useLocation } from "react-router";
 
 import { AppBar, NavItem, PageColumn } from "@/design-system";
@@ -32,7 +32,7 @@ export function ShopLayout() {
           {session.role === "customer" ? (
             renderCustomerBar(session, isCatalogPath(pathname))
           ) : (
-            <AppBar variant="shop" brandName={SHOP_NAME} brandIcon={ShoppingBag} />
+            <AppBar variant="shop" brandName={SHOP_NAME} />
           )}
           <PageColumn area="shop">
             <Outlet />
@@ -55,7 +55,6 @@ function renderCustomerBar(session: Session, isCatalogOpen: boolean) {
     <AppBar
       variant="shop"
       brandName={SHOP_NAME}
-      brandIcon={ShoppingBag}
       navigation={
         <>
           <NavItem

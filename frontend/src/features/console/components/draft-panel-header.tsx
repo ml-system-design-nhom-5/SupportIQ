@@ -5,7 +5,6 @@
  * a new draft is a Reply, never marked as started from the AI. Draft rejected takes the focus when
  * it replaces Reject draft, which held it (UI-30).
  */
-import { Pencil, PenLine, Sparkles, X } from "lucide-react";
 import { useEffect } from "react";
 
 import {
@@ -48,7 +47,7 @@ export function DraftPanelHeader({ state, generatedAt }: DraftPanelHeaderProps) 
       return state.keptTextOrigin === "edited_draft" ? (
         <EditDraftHeader />
       ) : (
-        <PanelHeader icon={PenLine} level={2} title="Reply" />
+        <PanelHeader level={2} title="Reply" />
       );
     default:
       assertNever(state.draftMode);
@@ -85,7 +84,6 @@ export function getDraftPanelTitle(state: ComposerState): string {
 function AiDraftHeader({ generatedAt }: { readonly generatedAt: string }) {
   return (
     <PanelHeader
-      icon={Sparkles}
       level={2}
       title="AI draft"
       trailing={
@@ -108,14 +106,9 @@ function AiDraftHeader({ generatedAt }: { readonly generatedAt: string }) {
 function EditDraftHeader() {
   return (
     <PanelHeader
-      icon={Pencil}
       level={2}
       title="Edit draft"
-      trailing={
-        <Tag tone="ai" icon={Sparkles}>
-          Started from AI draft
-        </Tag>
-      }
+      trailing={<Tag tone="ai">Started from AI draft</Tag>}
     />
   );
 }
@@ -132,7 +125,6 @@ function RejectedDraftHeader() {
   }, []);
   return (
     <PanelHeader
-      icon={X}
       level={2}
       title="Draft rejected"
       focusTargetId={REJECTED_DRAFT_HEADING_ID}

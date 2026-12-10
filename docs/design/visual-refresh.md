@@ -1,6 +1,6 @@
 # Design: Visual refresh
 
-- **Status:** Draft
+- **Status:** Approved
 - **Owner:** frontend engineer
 - **Reviewers:** project lead, backend engineer, ML engineer
 - **Last reviewed:** 2026-12-08

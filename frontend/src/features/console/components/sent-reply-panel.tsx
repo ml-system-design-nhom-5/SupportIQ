@@ -3,7 +3,6 @@
  * reply, read-only, with who sent it and when, above the action bar whose actions are disabled with
  * the reason. Text is rendered as text (SEC-22).
  */
-import { CircleCheck } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Panel, PanelHeader, PanelSection, RelativeTime, Text } from "@/design-system";
@@ -29,7 +28,6 @@ export function SentReplyPanel({ reply, children }: SentReplyPanelProps) {
   return (
     <Panel density="compact" height="fill" as="section" label="Reply sent">
       <PanelHeader
-        icon={CircleCheck}
         level={2}
         title="Reply sent"
         focusTargetId={SENT_REPLY_HEADING_ID}

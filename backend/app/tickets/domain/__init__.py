@@ -78,6 +78,7 @@ from app.tickets.domain.tickets import (
 )
 from app.tickets.domain.workspace import (
     OTHER_ORDERS_LIMIT,
+    ConsoleTicketFilter,
     ConsoleTicketPosition,
     EscalationRecord,
     ProposalRecord,
@@ -94,6 +95,7 @@ __all__ = [
     "AiDraftReply",
     "AuthorityRequiredError",
     "ConsoleTicket",
+    "ConsoleTicketFilter",
     "ConsoleTicketPosition",
     "ConsoleTicketStore",
     "DecisionId",

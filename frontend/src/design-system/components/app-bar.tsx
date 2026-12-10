@@ -4,10 +4,7 @@
  * the shop navigation moves to a second row.
  */
 import { cva } from "class-variance-authority";
-import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-
-import { Icon } from "@/design-system/primitives/icon";
 
 const barVariants = cva("flex items-center border-b border-border bg-surface", {
   variants: {
@@ -32,7 +29,6 @@ type AppBarProps = {
   readonly brandName: string;
   /** The area after the brand, in muted text, for example "Console". */
   readonly areaName?: string;
-  readonly brandIcon?: LucideIcon;
   /** The navigation entries; absent when the account may not use the area. */
   readonly navigation?: ReactNode;
   /** The account menu, and a message when sign-out failed. */
@@ -45,18 +41,12 @@ type AppBarProps = {
  * @param props - The variant, the brand, the navigation, and the account.
  * @returns The `header` landmark.
  */
-export function AppBar({
-  variant,
-  brandName,
-  areaName,
-  brandIcon,
-  navigation,
-  account,
-}: AppBarProps) {
+export function AppBar({ variant, brandName, areaName, navigation, account }: AppBarProps) {
   return (
     <header className={barVariants({ variant })}>
       <p className={brandVariants({ variant })}>
-        {brandIcon === undefined ? null : <Icon icon={brandIcon} />}
+        {/* A plain mark in `primary` before the name (visual refresh design, Shape and type). */}
+        <span aria-hidden="true" className="size-4 shrink-0 rounded-sm bg-primary" />
         {brandName}
         {areaName === undefined ? null : (
           <span className="font-normal text-text-muted">{areaName}</span>

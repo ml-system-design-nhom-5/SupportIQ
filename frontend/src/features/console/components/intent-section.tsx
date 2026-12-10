@@ -6,7 +6,6 @@
  * draft is generating (UI-22). A failed correction shows below the strip, with its trace ID
  * (UI-25).
  */
-import { Sparkles } from "lucide-react";
 
 import {
   IntentChoice,
@@ -86,7 +85,7 @@ function IntentRegion({
       return null;
     case "loading":
       return (
-        <Panel density="compact" as="section" label="Intent" tone="ai">
+        <Panel density="compact" as="section" label="Intent">
           <PanelSection>
             <p role="status">
               <VisuallyHidden>Analyzing the message…</VisuallyHidden>
@@ -97,8 +96,8 @@ function IntentRegion({
       );
     case "unknown":
       return (
-        <Panel density="compact" as="section" label="Intent" tone="ai">
-          <PanelHeader icon={Sparkles} level={2} title="Intent" />
+        <Panel density="compact" as="section" label="Intent">
+          <PanelHeader level={2} title="Intent" />
           <PanelSection>
             <Text tone="muted">The AI returned an intent that this console does not know.</Text>
           </PanelSection>
