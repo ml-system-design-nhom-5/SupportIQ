@@ -14,7 +14,7 @@ On 2026-11-05 the team chose the layout: My orders is a list, and each order pag
 
 **Revision of 2026-11-07, decided by the project lead:** after a timeout, a lost connection, `502`, or `504`, nobody knows whether a message arrived: `backend` may finish a write after `frontend` stopped waiting (`backend` contract, Timeouts), and a write in flight can fail with `502` ([ADR-0011](../decisions/0011-deployment-and-runtime-topology.md)). Version 1.0.1 of the `backend` contract states this in its text on responses from the ingress. The same holds for a `2xx` whose body cannot be read, and for a later failure with the same key, unless `backend` refuses it with `422` or `404`. The `Idempotency-Key` now stays with a message until the send succeeds or the text changes, and the banner says that the message may have arrived. The first decision is kept under [Alternatives considered](#alternatives-considered). The revision also records that a product appears at most once in an order, and where the focus goes after sending.
 
-**Revision of 2026-12-10, in review, for Check for replies:** the order page and Support get a Check for replies button, which loads the ticket list again on demand, so a reply that staff sent while the page was open appears without polling and without waiting for the window to regain focus ([Check for replies](#check-for-replies)). The decision of 2026-11-05 not to poll stands. A notice of unread replies and pushed updates were not chosen ([Alternatives considered](#alternatives-considered)).
+**Revision of 2026-12-10, approved by the project lead on 2026-12-10, for Check for replies:** the order page and Support get a Check for replies button, which loads the ticket list again on demand, so a reply that staff sent while the page was open appears without polling and without waiting for the window to regain focus ([Check for replies](#check-for-replies)). The decision of 2026-11-05 not to poll stands. A notice of unread replies and pushed updates were not chosen ([Alternatives considered](#alternatives-considered)).
 
 **Revision of 2026-11-11, for [ADR-0015](../decisions/0015-account-creation-and-password-changes.md):** the account menu replaces the customer's display name and Sign out in the top bar, and adds Change password, which opens the shared page `/change-password`. Both are defined in the [account management design](account-management.md#account-menu). The earlier top bar is kept under [Alternatives considered](#alternatives-considered).
 
@@ -275,7 +275,7 @@ Each badge has an icon and a label, so color is never the only signal. The tones
 4. Implementation: the shop blocks join the design system with stories first ([UI-38](../rules/ui.md#shop)), then the screens, against Prism mocks.
 5. Done on 2026-11-11: the project lead approved the revision of 2026-11-11, in place of a PR review. The account menu is built after `backend` contract 1.1.0 ([account management design](account-management.md#rollout)).
 6. For the revision of 2026-12-02: the project lead reviews it. The `frontend` code of PR #79 already builds the rating of replies of the [reply ratings design](reply-ratings.md); the status of this design changes to Approved when the lead records the approval.
-7. For the revision of 2026-12-10: the project lead reviews it. The `frontend` code already builds Check for replies; no contract change is needed.
+7. For the revision of 2026-12-10: the project lead approved it on 2026-12-10. The `frontend` code already builds Check for replies; no contract change is needed.
 
 ### Mockup sources
 
