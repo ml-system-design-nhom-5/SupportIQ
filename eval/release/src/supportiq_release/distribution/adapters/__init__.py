@@ -1,12 +1,23 @@
 """The files and requests of the release download: archive, cache, pinned file, and GitHub."""
 
-from supportiq_release.distribution.adapters.github_releases import (
-    GITHUB_API_ORIGIN,
+from supportiq_release.distribution.adapters.github_direct_link import (
+    LinkedArchive,
+    LinkedArchiveMissingError,
+    LinkRefusedError,
+    direct_link,
+    look_up_linked_archive,
+)
+from supportiq_release.distribution.adapters.github_http import (
     REPOSITORY,
     GitHubAccess,
     GitHubUnreachableError,
     NetworkProblem,
+    RemoteArchive,
     TokenRefusedError,
+)
+from supportiq_release.distribution.adapters.github_releases import (
+    GITHUB_API_ORIGIN,
+    AssetArchive,
     download_asset,
     look_up_assets,
 )
@@ -46,10 +57,14 @@ __all__ = [
     "FOLDER_MODE",
     "GITHUB_API_ORIGIN",
     "REPOSITORY",
+    "AssetArchive",
     "CachedReleaseInvalidError",
     "CachedReleaseProblem",
     "GitHubAccess",
     "GitHubUnreachableError",
+    "LinkRefusedError",
+    "LinkedArchive",
+    "LinkedArchiveMissingError",
     "NetworkProblem",
     "PackProblem",
     "PackRefusedError",
@@ -57,15 +72,18 @@ __all__ = [
     "PublishedProblem",
     "ReleaseFilesRefusedError",
     "ReleaseNotPublishedError",
+    "RemoteArchive",
     "TokenRefusedError",
     "can_answer",
     "check_cached_release",
     "confirms",
+    "direct_link",
     "download_asset",
     "free_bytes",
     "install_release",
     "is_cached",
     "look_up_assets",
+    "look_up_linked_archive",
     "new_partial_archive",
     "read_pinned_release",
     "read_published_manifest",

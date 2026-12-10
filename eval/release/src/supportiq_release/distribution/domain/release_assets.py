@@ -29,6 +29,9 @@ class ReleaseProblem(StrEnum):
     NOT_UPLOADED = "asset_not_uploaded"
     SIZE_DIFFERS_FROM_THE_PINNED_FILE = "archive_size_differs_from_the_pinned_file"
     DOWNLOAD_SIZE_DIFFERS = "downloaded_size_differs_from_the_asset"
+    # The direct link, without the GitHub API: a `404`, and a `GET` that announces another size.
+    NO_ARCHIVE_AT_THE_DIRECT_LINK = "no_archive_at_the_direct_link"
+    ANNOUNCED_SIZE_DIFFERS = "announced_size_differs_from_head"
 
 
 class ReleaseRefusedError(ReleaseCheckFailedError):
@@ -112,15 +115,16 @@ def archive_asset(release_id: str, assets: tuple[ReleaseAsset, ...]) -> ReleaseA
     return asset
 
 
-def check_pinned_size(asset: ReleaseAsset, archive_size_bytes: int) -> None:
+def check_pinned_size(size_bytes: int, archive_size_bytes: int) -> None:
     """Check that the archive on GitHub has the size that the pinned file states.
 
     Args:
-        asset: The archive asset.
+        size_bytes: The size of the archive that GitHub states for the asset, or announces at
+            the direct link.
         archive_size_bytes: The size of the pinned file.
 
     Raises:
         ReleaseRefusedError: The sizes differ.
     """
-    if asset.size_bytes != archive_size_bytes:
+    if size_bytes != archive_size_bytes:
         raise ReleaseRefusedError(ReleaseProblem.SIZE_DIFFERS_FROM_THE_PINNED_FILE)

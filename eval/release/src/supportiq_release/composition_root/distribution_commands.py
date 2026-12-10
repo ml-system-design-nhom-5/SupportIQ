@@ -3,7 +3,9 @@
 - `pack-release` writes the archive of a published release folder, and with `--pin` the pinned
   file (ADR-0030, Release archives).
 - `download-release` puts a published release into the cache, from its GitHub Release, and
-  prints only the path of its folder on standard output (ADR-0030, Download).
+  prints only the path of its folder on standard output (ADR-0030, Download). Without a token it
+  reads the direct link of the archive, with one the GitHub API (release download design,
+  amended on 2026-12-10).
 - `check-pinned-release` checks the pinned file in the repository, and with `--remote` against
   the GitHub Release of its tag (ADR-0030, Release archives, statement 5).
 
@@ -26,19 +28,21 @@ from supportiq_release.candidate.domain import MANIFEST_FILE_NAME
 from supportiq_release.composition_root.download_settings import load_download_settings
 from supportiq_release.composition_root.exit_statuses import EXIT_CHECK_FAILED, EXIT_SUCCESS
 from supportiq_release.distribution.adapters import (
+    AssetArchive,
     GitHubAccess,
     PackProblem,
     PackRefusedError,
     PublishedManifest,
     ReleaseNotPublishedError,
+    RemoteArchive,
     can_answer,
     check_cached_release,
     confirms,
-    download_asset,
     free_bytes,
     install_release,
     is_cached,
     look_up_assets,
+    look_up_linked_archive,
     new_partial_archive,
     read_pinned_release,
     read_published_manifest,
@@ -49,7 +53,6 @@ from supportiq_release.distribution.adapters import (
 from supportiq_release.distribution.domain import (
     PinnedRelease,
     PinnedReleaseInvalidError,
-    ReleaseAsset,
     archive_asset,
     archive_name,
     check_pinned_size,
@@ -122,17 +125,17 @@ def download_release(arguments: argparse.Namespace) -> int:
         if not arguments.yes and not can_answer():
             raise DownloadDeclinedError
         access = GitHubAccess(token=settings.release_token, transport=github_transport())
-        asset = archive_asset(release_id, asyncio.run(look_up_assets(access, release_id)))
+        archive = asyncio.run(_remote_archive(access, release_id))
         if pinned_size is not None:
-            check_pinned_size(asset, pinned_size)
+            check_pinned_size(archive.size_bytes, pinned_size)
         # Nothing is created before the answer, so a declined run, or one that fails before it,
         # writes nothing.
-        published.contents().check_free_space(asset.size_bytes, free_bytes(cache))
-        sys.stderr.write(_plan(published, asset, folder))
+        published.contents().check_free_space(archive.size_bytes, free_bytes(cache))
+        sys.stderr.write(_plan(published, archive.size_bytes, folder))
         if not arguments.yes and not confirms("Proceed? [y/N] "):
             raise DownloadDeclinedError
         cache.mkdir(parents=True, exist_ok=True)
-        _fetch(access, asset, published, folder)
+        _fetch(archive, published, folder)
     sys.stdout.write(f"{folder}\n")
     return EXIT_SUCCESS
 
@@ -157,7 +160,8 @@ def check_pinned_release(arguments: argparse.Namespace) -> int:
         settings = load_download_settings()
         access = GitHubAccess(token=settings.release_token, transport=github_transport())
         assets = asyncio.run(look_up_assets(access, pinned.release_id))
-        check_pinned_size(archive_asset(pinned.release_id, assets), pinned.archive_size_bytes)
+        asset = archive_asset(pinned.release_id, assets)
+        check_pinned_size(asset.size_bytes, pinned.archive_size_bytes)
     sys.stdout.write(
         f"pinned release_id={pinned.release_id} archive_size_bytes={pinned.archive_size_bytes}"
         f" github={'checked' if arguments.remote else 'not checked'}\n"
@@ -195,22 +199,29 @@ def _chosen_release(requested: str | None, records: Path) -> tuple[str, int | No
     return pinned.release_id, pinned.archive_size_bytes
 
 
-def _plan(published: PublishedManifest, asset: ReleaseAsset, folder: Path) -> str:
+async def _remote_archive(access: GitHubAccess, release_id: str) -> RemoteArchive:
+    # Without a token, no request goes to api.github.com, whose anonymous limit of 60 requests
+    # per hour for each IP address stopped downloads (release download design, 2026-12-10).
+    if access.token is None:
+        return await look_up_linked_archive(access, release_id)
+    assets = await look_up_assets(access, release_id)
+    return AssetArchive(access, archive_asset(release_id, assets))
+
+
+def _plan(published: PublishedManifest, size_bytes: int, folder: Path) -> str:
     # Written to standard error, so standard output holds only the path of the folder.
     unpacked = mebibytes(sum(published.size_bytes_by_path.values()))
     return (
-        f"Release {published.release_id}: archive of {asset.size_bytes} bytes"
-        f" ({mebibytes(asset.size_bytes)} MiB, {unpacked} MiB unpacked), into {folder}.\n"
+        f"Release {published.release_id}: archive of {size_bytes} bytes"
+        f" ({mebibytes(size_bytes)} MiB, {unpacked} MiB unpacked), into {folder}.\n"
     )
 
 
-def _fetch(
-    access: GitHubAccess, asset: ReleaseAsset, published: PublishedManifest, folder: Path
-) -> None:
-    archive = new_partial_archive(folder.parent, published.release_id)
+def _fetch(archive: RemoteArchive, published: PublishedManifest, folder: Path) -> None:
+    partial = new_partial_archive(folder.parent, published.release_id)
     try:
-        asyncio.run(download_asset(access, asset, archive))
-        install_release(archive, published, folder)
+        asyncio.run(archive.download(partial))
+        install_release(partial, published, folder)
     finally:
-        archive.unlink(missing_ok=True)
+        partial.unlink(missing_ok=True)
     sys.stderr.write(f"Release {published.release_id} is downloaded and checked.\n")

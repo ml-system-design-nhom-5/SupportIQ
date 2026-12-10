@@ -60,9 +60,9 @@ def test_an_asset_whose_upload_is_not_finished_is_refused() -> None:
 
 
 def test_the_archive_must_have_the_size_of_the_pinned_file() -> None:
-    check_pinned_size(ARCHIVE, 1234)
+    check_pinned_size(ARCHIVE.size_bytes, 1234)
 
     with pytest.raises(ReleaseRefusedError) as refused:
-        check_pinned_size(ARCHIVE, 1235)
+        check_pinned_size(ARCHIVE.size_bytes, 1235)
 
     assert refused.value.problem is ReleaseProblem.SIZE_DIFFERS_FROM_THE_PINNED_FILE
