@@ -1,6 +1,6 @@
 # Logging and observability rules
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-03
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-10
 
 Telemetry that is easy to read, collected in one place, and viewed on one screen. It must trace any ticket across components, help reconstruct any suggestion (FR-07), and measure latency, cost, and product value, without carrying confidential data. The stack is defined in [ADR-0007](../decisions/0007-observability-stack.md).
 
@@ -27,7 +27,7 @@ flowchart LR
 
 **LOG-02.** Each component also writes its logs to stdout as JSON lines, so logs remain available when the collector is down. A telemetry export failure never fails a request.
 
-**LOG-03.** Each component has exactly one logging and telemetry setup module (in `platform/`). It configures format, redaction, and export. No other code configures logging.
+**LOG-03.** Each component configures logging and telemetry only in its setup modules in `platform/adapters/`, such as `logging_setup.py` and `telemetry.py`. They configure format, redaction, and export, and may be split to respect the module size limit ([CODE-19](code.md#modules-and-classes)). No other code configures logging.
 
 **LOG-04.** `frontend` does not export telemetry in v1. Traces start at the `backend` HTTP entry point. `backend` returns the trace ID in Problem Details responses (`trace_id` extension member) and stores it with each suggestion, so the UI can show it ([UI-35](ui.md#developer-views)).
 
@@ -59,7 +59,7 @@ flowchart LR
 | `error_type` | string, optional | Domain error type name |
 | `release_id`, `model_version`, `kb_version`, `prompt_version` | string, optional | Versions involved |
 
-**LOG-10.** Additional attributes are allowed only from an allow-list kept in the setup module. Attribute values are scalars (string, number, boolean). Logging whole objects, dictionaries, request bodies, or response bodies is forbidden.
+**LOG-10.** Additional attributes are allowed only from an allow-list kept in the setup modules (LOG-03). Attribute values are scalars (string, number, boolean). Logging whole objects, dictionaries, request bodies, or response bodies is forbidden.
 
 ## Event names
 
@@ -167,7 +167,7 @@ A count that can carry several reason codes has two metrics: one data point per 
 
 **LOG-29.** Telemetry MUST NOT contain Confidential or Secret data ([data classification](security-and-privacy.md#data-classification)): no customer message text (raw or pseudonymized), draft text, reply text, staff note text, names, emails, phone numbers, addresses, order IDs, the original values behind pseudonyms, payment data, credentials, or session tokens.
 
-**LOG-30.** The setup module drops attributes that are not allow-listed and masks known personal-data patterns. A test sends confidential samples through the logger and asserts they never appear in the output ([TEST-26](testing.md#guardrail-tests)).
+**LOG-30.** The setup modules drop attributes that are not allow-listed and mask known personal-data patterns. A test sends confidential samples through the logger and asserts they never appear in the output ([TEST-26](testing.md#guardrail-tests)).
 
 **LOG-31.** Prompt and completion capture is off by default. It may be enabled only in a local environment, only with synthetic data, only inside `ai-service`, and only to a git-ignored local file. It is never exported to the collector.
 

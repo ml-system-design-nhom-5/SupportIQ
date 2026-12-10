@@ -1,14 +1,16 @@
 # Design: Runtime LLM-as-a-Judge Evaluator in ai-service
 
-- **Status:** Approved
+- **Status:** In review
 - **Owner:** FatPandaC8
 - **Reviewers:** Goldfish review panel (egm-review)
-- **Last reviewed:** 2026-12-03
+- **Last reviewed:** 2026-12-10
 - **Related:** [Requirements](../product/requirements.md) (FR-03, FR-04, FR-06, NFR-07, NFR-08), [Errors and reliability](../rules/errors-and-reliability.md) (ERR-10), [Security and privacy](../rules/security-and-privacy.md) (SEC-06, SEC-24, SEC-25, SEC-26, SEC-40), [Logging and observability](../rules/logging-and-observability.md) (LOG-09 to LOG-12, LOG-20, LOG-29), [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md)
 
 ## Summary
 
 SupportIQ's `ai-service` generates customer reply drafts inside [release_pipeline.py](../../ai-service/app/suggestions/application/release_pipeline.py) and validates them with deterministic rules (`check_placeholders` and `check_grounding` in [grounding.py](../../ai-service/app/suggestions/domain/grounding.py)). This design adds a synchronous runtime LLM-as-a-Judge Evaluator (`DraftJudge`) inside `ai-service` that runs after every draft passes `check_placeholders` and `check_grounding`. The Evaluator scores five criteria with non-compensable critical gates on factual grounding and policy compliance, allows at most one budget-gated regeneration on `FAIL`, abstains by default on `INSUFFICIENT`, fails closed on technical errors, and maps verdicts into the existing `DraftOutcome` contract using a new warning-only `judge_flagged` reason code.
+
+**Revision of 2026-12-10.** This revision records what [ADR-0044](../decisions/0044-a-gemini-api-key-of-its-own-for-the-runtime-judge.md) and [ADR-0045](../decisions/0045-deferred-runtime-judge.md) changed, as the Follow-ups of ADR-0045 ask. The judge sends only its own key, the required setting `judge_gemini_api_key`, which must differ from `gemini_api_key`. `BudgetedDraftJudge` retries a technical failure within `llm_max_attempts` (2 by default) and the shared budget, and gives each attempt at most `judge_attempt_timeout_ms` (4 500 ms by default) ([`settings.py`](../../ai-service/app/platform/settings.py), [`release_assets.py`](../../ai-service/app/composition_root/release_assets.py)). With `judge_deferral_enabled`, which is `false` by default, a first draft whose judge cannot start or fails technically is returned as `draft_ready` with `judgment_status: pending`, and `backend` asks for the verdict later through `createDraftJudgment` ([deferred runtime judge design](deferred-runtime-judge.md)). A regenerated draft whose judge fails still fails closed. The decisions that this revision replaces are under [Alternatives considered](#before-the-revision-of-2026-12-10).
 
 ## Goals and non-goals
 
@@ -130,6 +132,10 @@ flowchart TD
 | `staff_note` has unknown placeholder (`ADR-0010`) | Fail closed: `NoDraft(llm_unavailable, llm_invalid_output)` | Unit test: `staff_note` placeholder check |
 
 ## Alternatives considered
+
+### Before the revision of 2026-12-10
+
+The judge sent the key of the drafts, made one attempt (`max_attempts=1`), had `min_judge_ms = 2_500` reserved during the retries of the draft, and every technical failure of the judge discarded the draft with `NoDraft(status="llm_unavailable")`. ADR-0044 and ADR-0045 replaced these decisions; see the revision in the [Summary](#summary).
 
 ### Alternative A: Replace `check_placeholders` and `check_grounding` with the LLM-as-a-Judge
 
