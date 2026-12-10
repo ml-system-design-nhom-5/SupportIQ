@@ -941,7 +941,7 @@
         "name": "metrics",
         "label": "Metrics",
         "query": "prometheus",
-        "regex": "",
+        "regex": "/^(?!grafanacloud-)|-prom$/",
         "current": {},
         "hide": 0,
         "includeAll": false,

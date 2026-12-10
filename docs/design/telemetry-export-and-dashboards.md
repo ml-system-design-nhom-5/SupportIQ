@@ -1,9 +1,9 @@
 # Design: Telemetry export and dashboards
 
-- **Status:** Approved
+- **Status:** In review
 - **Owner:** Project lead
 - **Reviewers:** Project lead; FatPandaC8, the second approver for the telemetry redaction ([SEC-35](../rules/security-and-privacy.md#security-review)); the owners of `backend`, `ai-service`, and `deploy/`
-- **Last reviewed:** 2026-12-03
+- **Last reviewed:** 2026-12-10
 - **Related:** FR-07, FR-10, NFR-08, NFR-10, NFR-11; [ADR-0007](../decisions/0007-observability-stack.md), [ADR-0016](../decisions/0016-hosting-on-free-tiers.md#telemetry-on-grafana-cloud), [ADR-0039](../decisions/0039-telemetry-export-from-ai-service.md), [ADR-0038](../decisions/0038-ai-service-changes-with-the-fit3-v19-release.md), [developer observability design](developer-observability.md); [logging and observability rules](../rules/logging-and-observability.md); [#2](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/2), [#27](https://github.com/ml-system-design-nhom-5/SupportIQ/issues/27)
 
 ## Summary
@@ -11,6 +11,8 @@
 Today only the traces of `backend` leave a process, the local run is the only place that receives them, and no dashboard exists. This design completes the telemetry of [ADR-0007](../decisions/0007-observability-stack.md) as one goal, built in parallel streams. It names two phases only because phase B also needs [ADR-0039](../decisions/0039-telemetry-export-from-ai-service.md). Phase A, which needs no new decision: `backend` exports metrics and logs next to its traces, emits every metric of [LOG-24](../rules/logging-and-observability.md#metrics) from data it already holds, and six dashboards, the four of [LOG-27](../rules/logging-and-observability.md#dashboards) and one per component, become files in the repository, loaded into the local Grafana and imported into Grafana Cloud, with System overview as the home screen. Phase B, only after [ADR-0039](../decisions/0039-telemetry-export-from-ai-service.md) is Accepted: `ai-service` exports the spans of its pipeline steps, its own step metrics, and its logs. Developers get one Grafana screen for both the local run and the deployed demo; managers keep the report of FR-10, which never reads telemetry ([LOG-33](../rules/logging-and-observability.md#alerts-and-retention)).
 
 **Revision of 2026-12-03, decided by the project lead:** the readiness of `ai-service` on System overview counts suggestions, not failed calls. It is the share of suggestions, without `cancelled`, whose draft part did not end `unavailable` with the reason code `ai_service_unavailable`, from `supportiq.suggestion.reason_codes` over `supportiq.suggestion.outcomes`. A suggestion counts once, however many of its calls to `ai-service` failed and were retried. A job that runs out of attempts also ends its draft part `unavailable` with `ai_service_unavailable`, so it counts as not ready too. The local run showed that `supportiq.ai_service.unavailable` counts every retried call, so the first formula showed a share below the real one. The project lead approved this revision on 2026-12-03. The first formula is kept under [Alternatives considered](#alternatives-considered).
+
+**Revision of 2026-12-10, for the dashboards on Grafana Cloud:** every data source variable carries a regex that keeps only the stack's own data source on Grafana Cloud, and `dashboards-check` checks it (statement 5 of [Dashboards](#dashboards)). On the stack, the Logs variable picked the Loki data source of the alert state history, the first by name, so the log panels of Backend, ai-service, and Ticket trace showed no data. The variables without a regex are kept under [Alternatives considered](#alternatives-considered).
 
 ## Goals and non-goals
 
@@ -174,7 +176,7 @@ flowchart TD
 2. System overview is the home screen: the home dashboard of the local Grafana, set by the provisioning of the local run, and of the Grafana Cloud stack, set by an Editor in the preferences of the organization. Its first row holds one tile per other dashboard.
 3. The Backend and ai-service dashboards have a variable `route`, filled from the values of `http.route`, so one dashboard covers every route of its component. No dashboard exists per route.
 4. The files are `deploy/observability/dashboards/system-overview.json`, `ai-pipeline.json`, `staff-outcomes.json`, `ticket-trace.json`, `backend.json`, and `ai-service.json`. Each dashboard has a fixed UID, `supportiq-` followed by the file name without `.json`, so links stay valid after an import.
-5. Data sources are dashboard variables of type data source, chosen by type (Prometheus, Loki, Tempo), so one file works in `otel-lgtm` and in Grafana Cloud without editing.
+5. Data sources are dashboard variables of type data source, chosen by type (Prometheus, Loki, Tempo), so one file works in `otel-lgtm` and in Grafana Cloud without editing. Each variable carries the regex of its type, `/^(?!grafanacloud-)|-logs$/`, `-prom$`, or `-traces$` in the same form: it keeps every data source outside Grafana Cloud and, on Grafana Cloud, only the stack's own data source `grafanacloud-<stack>-logs`, `-prom`, or `-traces`. Grafana Cloud adds other data sources of the same types, such as the Loki data source of the alert state history, and a variable without the regex picks the first one by name. `dashboards-check` fails on a data source variable without the regex of its type ([repository checks](../guides/repository-checks.md#what-runs-where)).
 
 | Dashboard | Panels | Source | Unit | Target line |
 |---|---|---|---|---|
@@ -269,6 +271,7 @@ The product guardrails are not affected: telemetry never decides, sends, or bloc
 ## Alternatives considered
 
 - **Readiness of `ai-service` from `supportiq.ai_service.unavailable` over the suggestions.** The design before the revision of 2026-12-03. Replaced, because the counter counts every failed call, and a suggestion whose call was retried counted more than once, so the share fell below the real one.
+- **Data source variables without a regex.** The design before the revision of 2026-12-10. Replaced, because a variable chosen only by type picks the first data source of that type by name, and Grafana Cloud adds data sources of the same types as the stack's own.
 - **Keep `TRACE_EXPORTER` and add one endpoint setting per signal.** It changes no existing name, but three endpoints for one destination can point at different hosts, which the outbound guardrail test would have to check one by one, and "trace exporter" would also govern metrics and logs. One switch and one base URL follow the OTLP convention of signal paths and stay the same in both components.
 - **Derive metrics from the events of the event recorder.** It needs no new port, but events do not carry the token counts, the cost, the step latencies, or the mask counts, and a metric would depend on the attributes of a log event without a type. A typed port is explicit and testable.
 - **Count each reason code on the outcome metric, as LOG-24 lists it.** A suggestion with three reason codes would count three times in every sum by status, unlike the report. Two metrics keep both sums right.
