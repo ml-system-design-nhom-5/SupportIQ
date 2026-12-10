@@ -13,7 +13,6 @@ from app.accounts import AccountId
 from app.platform import InvalidRequestError
 from app.pseudonymization import contains_placeholder
 from app.suggestions import (
-    Analysis,
     SentDraftJudgment,
     Suggestion,
     SuggestionId,
@@ -313,14 +312,12 @@ def _sent_judgment(
 
 def _warning_ids(suggestion: Suggestion | None) -> frozenset[str]:
     # The warnings that the workspace shows: those of the analysis part, from the analysis
-    # call or, when that call failed, from the draft response, and the warning of the deferred
-    # judgment of the draft (ADR-0045). Two calls may name their warnings differently, so the
-    # analysis inside the draft response never decides.
+    # call or, when that call failed, from the draft response, with the judge's flag of the
+    # draft, and the warning of the deferred judgment of the draft (ADR-0045). Two calls may name
+    # their warnings differently, so the analysis inside the draft response never decides.
     if suggestion is None:
         return frozenset()
-    warning_ids: set[str] = set()
-    if isinstance(suggestion.analysis, Analysis):
-        warning_ids.update(warning.warning_id for warning in suggestion.analysis.warnings)
+    warning_ids = {warning.warning_id for warning in suggestion.analysis_warnings}
     judgment_warning = None if suggestion.judgment is None else suggestion.judgment.warning
     if judgment_warning is not None:
         warning_ids.add(judgment_warning.warning_id)

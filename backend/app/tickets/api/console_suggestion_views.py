@@ -45,6 +45,7 @@ from app.platform import UnexpectedFailureError
 from app.platform.web import format_optional_timestamp, format_timestamp
 from app.suggestions import (
     AiReasonCode,
+    AiWarning,
     Analysis,
     AnalysisIntent,
     AnalysisState,
@@ -84,7 +85,7 @@ def to_suggestion_view(restored: RestoredSuggestion, views: ConsoleViewMappers) 
     suggestion = restored.suggestion
     return _build_suggestion_view(
         suggestion,
-        _to_analysis_part(suggestion.analysis, views),
+        _to_analysis_part(suggestion, views),
         _to_draft_part(restored, views),
     )
 
@@ -129,7 +130,8 @@ def _build_suggestion_view(
     )
 
 
-def _to_analysis_part(state: AnalysisState, views: ConsoleViewMappers) -> _AnalysisView:
+def _to_analysis_part(suggestion: Suggestion, views: ConsoleViewMappers) -> _AnalysisView:
+    state: AnalysisState = suggestion.analysis
     match state:
         case PendingPart():
             return PendingAnalysisPart(analysis_status="pending")
@@ -139,7 +141,7 @@ def _to_analysis_part(state: AnalysisState, views: ConsoleViewMappers) -> _Analy
                 reason_codes=[ContractAiReasonCode(state.reason_code.value)],
             )
         case Analysis():
-            return _to_ready_analysis(state, views)
+            return _to_ready_analysis(state, suggestion.analysis_warnings, views)
         case CancelledPart():
             # Only a superseded suggestion has cancelled parts, and the workspace shows the
             # current one only.
@@ -148,7 +150,11 @@ def _to_analysis_part(state: AnalysisState, views: ConsoleViewMappers) -> _Analy
             assert_never(state)
 
 
-def _to_ready_analysis(analysis: Analysis, views: ConsoleViewMappers) -> ReadyAnalysisPart:
+def _to_ready_analysis(
+    analysis: Analysis, warnings: tuple[AiWarning, ...], views: ConsoleViewMappers
+) -> ReadyAnalysisPart:
+    # `warnings` are those that staff acknowledge, with the judge's flag of the draft
+    # (`Suggestion.analysis_warnings`).
     return ReadyAnalysisPart(
         analysis_status="ready",
         intent=ConsoleIntent(_to_intent(analysis.intent)),
@@ -169,7 +175,7 @@ def _to_ready_analysis(analysis: Analysis, views: ConsoleViewMappers) -> ReadyAn
                 warning_id=AiItemId(item.warning_id),
                 reason_code=ContractAiReasonCode(item.reason_code.value),
             )
-            for item in analysis.warnings
+            for item in warnings
         ],
         versions=views.to_asset_versions_view(analysis.versions),
         step_latencies=_to_latencies(analysis.step_latencies),

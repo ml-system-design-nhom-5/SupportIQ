@@ -9,6 +9,7 @@ from hypothesis import strategies as st
 from app.accounts import ForbiddenRoleError, SupportRole
 from app.suggestions import (
     AiReasonCode,
+    AiWarning,
     DraftJudgment,
     InvalidTicketStateError,
     JudgmentStatus,
@@ -242,6 +243,28 @@ def test_a_warning_of_the_analysis_inside_the_draft_response_is_not_the_one_show
             suggestion,
             ai_draft_reply(acknowledged_warning_ids=frozenset({"draft-w1"})),
         )
+
+
+def test_the_flag_of_a_draft_judged_in_time_must_be_acknowledged() -> None:
+    # The judge of `createDraft` puts its flag on the analysis that the draft response embeds,
+    # while the analysis part came from `createAnalysis` (runtime LLM evaluator design).
+    draft = build_draft_ready(warning_ids=("w1",))
+    flag = AiWarning("warning-2", AiReasonCode.JUDGE_FLAGGED)
+    embedded = replace(draft.details.analysis, warnings=(*draft.details.analysis.warnings, flag))
+    suggestion = build_suggestion(
+        analysis=build_analysis(warning_ids=("w1",)),
+        draft=replace(draft, details=replace(draft.details, analysis=embedded)),
+    )
+
+    with pytest.raises(WarningsNotAcknowledgedError):
+        validate_reply_body(
+            build_ticket(), suggestion, ai_draft_reply(acknowledged_warning_ids=frozenset({"w1"}))
+        )
+    validate_reply_body(
+        build_ticket(),
+        suggestion,
+        ai_draft_reply(acknowledged_warning_ids=frozenset({"w1", "judgment-flag"})),
+    )
 
 
 def _with_judgment(status: JudgmentStatus) -> Suggestion:

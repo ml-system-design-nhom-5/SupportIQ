@@ -67,12 +67,16 @@ class JudgmentEndCause(StrEnum):
     INPUT_MISSING = "input_missing"
 
 
+# The warning of a `flag` verdict. It also stands for the flag of a draft judged inside
+# `createDraft` when the analysis part came from `createAnalysis` (`Suggestion.analysis_warnings`).
+FLAG_WARNING = AiWarning("judgment-flag", AiReasonCode.JUDGE_FLAGGED)
+
 # The warning of each status that the console shows; `pass` has none (backend contract 1.7.0,
 # `DraftJudgmentView`). The IDs are fixed, so each status has its own.
 _WARNING_BY_STATUS: Mapping[JudgmentStatus, AiWarning] = MappingProxyType(
     {
         JudgmentStatus.PENDING: AiWarning("judgment-pending", AiReasonCode.JUDGE_PENDING),
-        JudgmentStatus.FLAG: AiWarning("judgment-flag", AiReasonCode.JUDGE_FLAGGED),
+        JudgmentStatus.FLAG: FLAG_WARNING,
         JudgmentStatus.FAIL: AiWarning("judgment-fail", AiReasonCode.JUDGE_REJECTED),
         JudgmentStatus.INSUFFICIENT: AiWarning(
             "judgment-insufficient", AiReasonCode.MISSING_INFORMATION
