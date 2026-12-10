@@ -8,7 +8,7 @@
 
 ## Summary
 
-The inbox lists the tickets of one status in a fixed order, so staff cannot find a ticket by its ID, its order, or its customer, and cannot narrow a queue to one intent or one escalation reason. This design adds a search box and two filters to the inbox, and matching optional query parameters to `listConsoleTickets`, and an optional `order_id` to `TicketSummary`, so the inbox shows the order of each ticket. A search for a name ignores case and accents. The contract change is compatible (CON-19): `backend` contract 1.7.0 adds optional parameters and an optional response field only. Permissions do not change: `backend` still refuses staff every status other than `open` (FR-08). The design was approved on 2026-12-10.
+The inbox lists the tickets of one status in a fixed order, so staff cannot find a ticket by its ID, its order, or its customer, and cannot narrow a queue to one intent or one escalation reason. This design adds a search box and two filters to the inbox, and matching optional query parameters to `listConsoleTickets`, and an optional `order_id` to `TicketSummary`, so the inbox shows the order of each ticket. A search for a name ignores case and accents. The contract change is compatible (CON-19): `backend` contract 1.8.0 adds optional parameters and an optional response field only. Permissions do not change: `backend` still refuses staff every status other than `open` (FR-08). The design was approved on 2026-12-10.
 
 ## Goals and non-goals
 
@@ -44,7 +44,7 @@ The inbox lists the tickets of one status in a fixed order, so staff cannot find
 
 | Component | Change |
 |---|---|
-| `contracts/` | Three optional query parameters on `listConsoleTickets`, their `422` cases, examples, and changelog entry 1.7.0 |
+| `contracts/` | Three optional query parameters on `listConsoleTickets`, their `422` cases, examples, and changelog entry 1.8.0 |
 | `backend` | Parses and validates the parameters, adds their conditions to the queue query, and extends the cursor with the Internal filters. The permission check stays first and unchanged |
 | `frontend` | The search box and the filter menu in the inbox header, the empty state of a search, and the parameters on every page request and poll |
 
@@ -75,7 +75,7 @@ The inbox lists the tickets of one status in a fixed order, so staff cannot find
   - `q`: `tickets.ticket_id = :q OR tickets.order_id = :q OR unaccent(customers.display_name) ILIKE unaccent(:pattern) ESCAPE '\'`, with `q` as a bound parameter and the pattern built from escaped `q`. `unaccent` removes diacritics, including the Vietnamese letters, such as "ầ" and "đ"; a test checks the letters of the sample names.
   - `intent`: the label in the `result` of the analysis part of `tickets.current_suggestion_id`, compared with the values as bound parameters.
   - `escalation_reason`: `escalations.staff_reason_codes ?| :codes` on the escalation of the ticket.
-- One migration, `r0007`, runs `CREATE EXTENSION IF NOT EXISTS unaccent` as the owner role. The extension ships with the PostgreSQL 17 image of the local run and is available on Supabase. Its downgrade drops the extension. No table changes and no index: the demo holds hundreds of tickets, and `tickets_by_status` still serves the order. The p95 of the list is measured with and without filters against the [NFR-08](../product/requirements.md#5-quality-requirements) budget; a measured need for an index is a separate change with its own migration.
+- One migration, `r0008`, runs `CREATE EXTENSION IF NOT EXISTS unaccent` as the owner role. The extension ships with the PostgreSQL 17 image of the local run and is available on Supabase. Its downgrade drops the extension. No table changes and no index: the demo holds hundreds of tickets, and `tickets_by_status` still serves the order. The p95 of the list is measured with and without filters against the [NFR-08](../product/requirements.md#5-quality-requirements) budget; a measured need for an index is a separate change with its own migration.
 
 ### Frontend
 
@@ -177,8 +177,8 @@ Staff approval, the absence of automatic sending, and abstention are not touched
 ## Rollout
 
 1. Done on 2026-12-10: this design was approved.
-2. Contract PR: `backend` contract 1.7.0 with the parameters, `order_id` in `TicketSummary`, the examples, and the changelog entry.
-3. `backend` PR: the migration `r0007`, the parsing, the queries, the cursor, `order_id` in the response, and the tests. Before the release, check that the owner role of Supabase may create `unaccent` and that the app role can call it.
+2. Contract PR: `backend` contract 1.8.0 with the parameters, `order_id` in `TicketSummary`, the examples, and the changelog entry.
+3. `backend` PR: the migration `r0008`, the parsing, the queries, the cursor, `order_id` in the response, and the tests. Before the release, check that the owner role of Supabase may create `unaccent` and that the app role can call it.
 4. `frontend` PR: the inbox header, the states, and the tests; the [console UI design](console-ui.md#inbox) gets a revision of 2026-12-10 for the new header row and the order ID.
 5. Rollback: `frontend` stops sending the parameters and ignores `order_id`; the contract change is compatible, so `backend` can keep them. The extension can stay, because nothing else depends on it.
 

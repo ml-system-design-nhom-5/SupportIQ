@@ -104,7 +104,7 @@ async def load_current_suggestion(
 async def restore_suggestion(
     restorer: PseudonymRestorer, suggestion: Suggestion
 ) -> RestoredSuggestion:
-    """Restore the pseudonyms of a suggestion's draft and staff note (ADR-0010).
+    """Restore the pseudonyms of a suggestion's draft and its two staff notes (ADR-0010).
 
     Args:
         restorer: Restores pseudonyms in the caller's transaction.
@@ -116,14 +116,19 @@ async def restore_suggestion(
     draft = suggestion.ready_draft
     segments = () if draft is None else draft.draft.segments
     note = suggestion.staff_note
-    texts = (*(segment.text for segment in segments), *(() if note is None else (note,)))
-    restored = await restorer.restore(MapTicketId(suggestion.ticket_id), texts)
+    judgment_note = None if suggestion.judgment is None else suggestion.judgment.staff_note
+    notes = tuple(text for text in (note, judgment_note) if text is not None)
+    restored = await restorer.restore(
+        MapTicketId(suggestion.ticket_id), (*(segment.text for segment in segments), *notes)
+    )
     segment_texts = restored[: len(segments)]
+    restored_notes = iter(restored[len(segments) :])
     return RestoredSuggestion(
         suggestion=suggestion,
         segment_texts=segment_texts,
         draft_text=_draft_text(draft, segment_texts),
-        staff_note=None if note is None else restored[len(segments)],
+        staff_note=None if note is None else next(restored_notes),
+        judgment_staff_note=None if judgment_note is None else next(restored_notes),
     )
 
 

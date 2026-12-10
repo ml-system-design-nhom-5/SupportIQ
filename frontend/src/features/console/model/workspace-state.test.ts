@@ -8,6 +8,7 @@ import {
   getReplyAreaState,
   getShownDraft,
   getSidebarState,
+  hasPendingJudgment,
   hasPendingPart,
 } from "@/features/console/model/workspace-state";
 import { readOperationExample, withoutMembers } from "@/test/contract-examples";
@@ -162,6 +163,35 @@ describe("hasPendingPart", () => {
 
   it("is true while only the draft is pending", () => {
     expect(hasPendingPart(withParts("draft-ready", { draft: { status: "pending" } }))).toBe(true);
+  });
+});
+
+describe("hasPendingJudgment (ADR-0045)", () => {
+  it.each([
+    ["judgment-pending", true],
+    ["judgment-failed", false],
+    ["draft-ready", false],
+    ["suggestion-pending", false],
+  ])("tells whether the %s example has a pending judgment: %s", (name, isPending) => {
+    expect(hasPendingJudgment(readWorkspace(name))).toBe(isPending);
+  });
+
+  it("blocks no reply: a draft whose judgment is pending has no pending part", () => {
+    expect(hasPendingPart(readWorkspace("judgment-pending"))).toBe(false);
+  });
+});
+
+describe("getSidebarState of a draft with a verdict (ADR-0045)", () => {
+  it("shows the staff note of the AI judge", () => {
+    expect(getSidebarState(readWorkspace("judgment-failed"))).toMatchObject({
+      kind: "analysis",
+      judgmentNote:
+        "Judge flagged this draft for staff review before sending. Issues: The second sentence is not supported by the cited source.",
+    });
+  });
+
+  it("shows no note of the AI judge while it has not checked the draft", () => {
+    expect(getSidebarState(readWorkspace("judgment-pending"))).not.toHaveProperty("judgmentNote");
   });
 });
 

@@ -4,18 +4,25 @@ Every use case checks the role first, in the application layer (SEC-16), and an 
 `403` on every one of them (SEC-41).
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from app.accounts import AccountId, Principal, SupportPrincipal
 from app.commerce import AddressedOrder, Order
 from app.platform import OperationId, TransactionRunner
-from app.suggestions import SuggestionDeveloperDetails, SuggestionId, SuggestionTicketId
+from app.suggestions import (
+    Suggestion,
+    SuggestionDeveloperDetails,
+    SuggestionId,
+    SuggestionTicketId,
+)
 from app.tickets.application.console_ports import (
     ConsolePorts,
     ConsoleStores,
     load_current_suggestion,
     restore_suggestion,
 )
+from app.tickets.application.draft_judgments import load_named_suggestions
 from app.tickets.domain import (
     OTHER_ORDERS_LIMIT,
     ConsoleTicket,
@@ -34,6 +41,8 @@ from app.tickets.domain import (
     TicketSummaryPage,
     TicketWorkspace,
     compute_allowed_actions,
+    describe_proposal_judgment,
+    describe_reply_judgment,
 )
 
 
@@ -153,7 +162,7 @@ class GetConsoleTicket:
             orders = await stores.records.load_addressed_orders(
                 ticket.customer_id, ticket.order_id, OTHER_ORDERS_LIMIT
             )
-            actions = await _load_staff_actions(stores, ticket)
+            actions = await _load_staff_actions(stores, ticket, suggestion)
         order, other_orders = _split_orders(ticket, orders)
         return TicketWorkspace(
             ticket=ticket,
@@ -169,7 +178,9 @@ class GetConsoleTicket:
         )
 
 
-async def _load_staff_actions(stores: ConsoleStores, ticket: ConsoleTicket) -> _StaffActions:
+async def _load_staff_actions(
+    stores: ConsoleStores, ticket: ConsoleTicket, current: Suggestion | None
+) -> _StaffActions:
     # An open ticket has no proposal, escalation, or reply yet (the state machine), so the
     # workspace that the console polls while a part is pending reads none of them.
     if ticket.status is TicketStatus.OPEN:
@@ -178,18 +189,39 @@ async def _load_staff_actions(stores: ConsoleStores, ticket: ConsoleTicket) -> _
     escalation = await stores.escalations.load_escalation(ticket.ticket_id)
     reply = await stores.replies.load_reply(ticket.ticket_id)
     names = await stores.staff.load_display_names(_actors_of(proposal, escalation, reply))
+    named = await load_named_suggestions(stores, current, proposal, reply)
     # The foreign keys to `accounts` make the name of every actor present.
     return _StaffActions(
         proposal=(
-            None if proposal is None else ProposalRecord(proposal, names[proposal.proposed_by])
+            None
+            if proposal is None
+            else ProposalRecord(
+                proposal,
+                names[proposal.proposed_by],
+                describe_proposal_judgment(proposal, _named(named, proposal.request.suggestion_id)),
+            )
         ),
         escalation=(
             None
             if escalation is None
             else EscalationRecord(escalation, names[escalation.escalated_by])
         ),
-        reply=None if reply is None else ReplyRecord(reply, names[reply.sent_by]),
+        reply=(
+            None
+            if reply is None
+            else ReplyRecord(
+                reply,
+                names[reply.sent_by],
+                describe_reply_judgment(reply, proposal, _named(named, reply.suggestion_id)),
+            )
+        ),
     )
+
+
+def _named(
+    suggestions: Mapping[SuggestionId, Suggestion], suggestion_id: SuggestionId | None
+) -> Suggestion | None:
+    return None if suggestion_id is None else suggestions.get(suggestion_id)
 
 
 def _actors_of(

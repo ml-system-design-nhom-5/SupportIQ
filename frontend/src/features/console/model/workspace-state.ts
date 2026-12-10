@@ -7,6 +7,7 @@ import type { AiReasonCodeName, RecommendationName } from "@/design-system";
 import { assertNever, optionalField } from "@/features/backend-requests";
 import type { ReadyAnalysis } from "@/features/console/model/analysis";
 import type { DraftPart, NoDraft, ReadyDraft } from "@/features/console/model/draft";
+import { isJudgmentPending } from "@/features/console/model/draft-judgment";
 import type { ReplyProposal, TicketEscalation } from "@/features/console/model/manager-handoff";
 import type { SentReply, TicketWorkspace } from "@/features/console/model/workspace";
 
@@ -49,6 +50,8 @@ export type SidebarState =
       /** The reason of a draft that failed after the analysis (`llm_unavailable`). */
       readonly draftFailure?: AiReasonCodeName;
       readonly staffNote?: string;
+      /** The staff note of the verdict of a deferred judgment (ADR-0045). */
+      readonly judgmentNote?: string;
     };
 
 /**
@@ -160,7 +163,7 @@ function getDraftReplyState(draft: DraftPart): ReplyAreaState {
  *
  * @param workspace - The ticket.
  * @returns The manual-handling panel, the loading skeleton, "AI unavailable" with the reason, or
- *   the analysis with the recommendation and the staff note.
+ *   the analysis with the recommendation and the staff notes of the draft and of its judgment.
  */
 export function getSidebarState(workspace: TicketWorkspace): SidebarState {
   const suggestion = workspace.suggestion;
@@ -180,6 +183,10 @@ export function getSidebarState(workspace: TicketWorkspace): SidebarState {
     recommendation: getRecommendation(analysis),
     ...(draft.status === "llm_unavailable" ? { draftFailure: getDraftFailure(draft) } : {}),
     ...getStaffNote(draft),
+    ...optionalField(
+      "judgmentNote",
+      draft.status === "draft_ready" ? draft.judgment?.staffNote : undefined,
+    ),
   };
 }
 
@@ -195,6 +202,19 @@ export function hasPendingPart(workspace: TicketWorkspace): boolean {
     suggestion !== undefined &&
     (suggestion.analysis.status === "pending" || suggestion.draft.status === "pending")
   );
+}
+
+/**
+ * Tell whether the AI judge has not checked the ready draft of the current suggestion yet
+ * (ADR-0045). Unlike a pending part, a pending judgment blocks no reply: staff confirm that they
+ * send an unchecked draft.
+ *
+ * @param workspace - The ticket.
+ * @returns True while the judgment of the ready draft is `pending`.
+ */
+export function hasPendingJudgment(workspace: TicketWorkspace): boolean {
+  const draft = workspace.suggestion?.draft;
+  return draft?.status === "draft_ready" && isJudgmentPending(draft.judgment);
 }
 
 /**

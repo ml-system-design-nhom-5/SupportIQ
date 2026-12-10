@@ -254,8 +254,8 @@ flowchart TD
 | Edit draft | The draft is `draft_ready` and `send_reply` or `submit_reply_proposal` is allowed | None | Turns the draft into the editor |
 | Reject draft | Same as Edit draft | None until sending. The reply then uses `basis: rejected_ai_draft` | Shows the staff reason codes as chips. At least one is required ([ADR-0006](../decisions/0006-staff-feedback-and-reason-codes.md)) |
 | Escalate ticket | `escalate` is allowed, also while a part is `pending` | `createEscalation` | Dialog with reason codes (at least one) and a note, required with `other`. The request carries the suggestion that staff saw when they opened the dialog; the dialog closes without an escalation when a new suggestion replaces it or `escalate` is no longer allowed. A manager never gets `escalate`, because only staff call `createEscalation`, so for a manager the button is disabled with "Only staff escalate a ticket. Managers handle escalated tickets." On an `open` ticket in manual handling, where Submit for approval is disabled for a manager too, one line gives the reason for both: "Only staff escalate a ticket or submit a reply for approval." |
-| Send reply | `send_reply` is allowed, no suggestion is running, every warning is acknowledged, the editor is not empty and holds no placeholder | `sendReply` after a confirmation step | UI-17, UI-18, UI-43 |
-| Submit for approval | `submit_reply_proposal` is allowed. For staff, it replaces Send reply when `is_authority_required` is true, also on a ticket that awaits approval, where it stays disabled. It sits in the More menu otherwise, and is a visible button in manual handling | `createReplyProposal` | UI-16 |
+| Send reply | `send_reply` is allowed, no suggestion is running, every warning is acknowledged, the editor is not empty and holds no placeholder | `sendReply` after a confirmation step. While the deferred judgment of the draft is `pending`, the confirmation first says that the AI judge has not checked the draft, and confirming acknowledges `judgment-pending` ([deferred runtime judge design](deferred-runtime-judge.md)) | UI-17, UI-18, UI-43 |
+| Submit for approval | `submit_reply_proposal` is allowed. For staff, it replaces Send reply when `is_authority_required` is true, also on a ticket that awaits approval, where it stays disabled. It sits in the More menu otherwise, and is a visible button in manual handling | `createReplyProposal`, after a confirmation step only while the deferred judgment of the draft is `pending`, which says that the AI judge has not checked the draft | UI-16 |
 | Use this intent | `correct_intent` is allowed, also while a draft is generating | `createSuggestion` with `intent_override` | UI-22, UI-42 |
 | Edit proposal | The caller is a manager, the ticket is `awaiting_approval`, and `send_reply` is allowed | None | Turns the proposal into the editor. Send reply then uses `basis: reply_proposal` with the edited body |
 | Try AI again | `retry_suggestion` is allowed | `createSuggestion` without `intent_override` | Shown only in manual handling after an AI failure ([UI-26](../rules/ui.md#states)) |
@@ -335,7 +335,7 @@ The reminder in manual handling reads: "Refund decision or dispute? Do not decid
 
 ### Dialogs
 
-**Confirm Send reply** ([UI-17](../rules/ui.md#console-interaction)) names the customer, shows the start of the reply, and says that a sent reply cannot be changed.
+**Confirm Send reply** ([UI-17](../rules/ui.md#console-interaction)) names the customer, shows the start of the reply, and says that a sent reply cannot be changed. While the AI judge has not checked the draft, it first says so in a warning; Submit for approval then asks for a confirmation with the same warning ([deferred runtime judge design](deferred-runtime-judge.md)). After the verdict, a warning other than `pass` joins the warning list, a note of the judge follows the staff note, and a reply or proposal sent before the verdict shows "Sent before the AI judge's verdict", with "Needs review" when the verdict was not `pass`.
 
 ![Confirm Send reply](assets/console-ui/dialog-confirm-send.png)
 
@@ -538,7 +538,7 @@ An invalid value stops `frontend` at startup with the name of the setting ([ARCH
 12. Done on 2026-11-15: the project lead approved both revisions of 2026-11-15 and the sentences that they add to [UI-12](../rules/ui.md#visual-semantics) and [UI-15](../rules/ui.md#console-interaction).
 13. For the revision of 2026-12-02: the project lead reviews it and the new text of UI-33 ([Rule change](#rule-change)). PR #79 already puts that text in [the UI rules](../rules/ui.md#layout-and-performance) and builds narrow windows and the Other intent menu; the status of this design changes to Approved when the lead records the approval. A Playwright check fails when an element runs past the window or past its column: it opens a ticket at 1280, 1064, 1024, 900, and 768 px, an open column at 800 px, and Reports and Accounts at 768 px.
 14. For the revision of 2026-12-10: the project lead reviews it. The `frontend` code already builds the keys of the inbox in the design-system `InboxItem`, and Check for new tickets in `InboxPanel`; no contract change is needed.
-15. For the revision of 2026-12-10 for search and filters: the project lead reviews it. `frontend` builds the search row with the design-system `SearchField`, `FilterMenu`, and `InboxMatchBar`, on `backend` contract 1.7.0.
+15. For the revision of 2026-12-10 for search and filters: the project lead reviews it. `frontend` builds the search row with the design-system `SearchField`, `FilterMenu`, and `InboxMatchBar`, on `backend` contract 1.8.0.
 
 ### Rule change
 

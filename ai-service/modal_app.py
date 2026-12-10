@@ -11,9 +11,10 @@ The project lead deploys it from the repository root, with the folder that
   deploying machine never reaches Modal. The checked release folder is added last, with
   `copy=True` (ADR-0018, Deploy, statement 3).
 - The image sets four settings: the manifest path, and the model and its two prices from
-  `deploy/llm-prices.env`. The Gemini API key and the service token come only from the Modal
-  Secret `supportiq-ai-service`, both keys required; this module never names a value, a default,
-  or a stand-in for either (ADR-0030, The Modal function, statement 6).
+  `deploy/llm-prices.env`. The two Gemini API keys, of the drafts and of the judge, and the
+  service token come only from the Modal Secret `supportiq-ai-service`, every key required; this
+  module never names a value, a default, or a stand-in for any of them (ADR-0030, The Modal
+  function, statement 6).
 - The function starts `ai-service serve` as the user `ai-service` of the image, because Modal
   runs every container as root (SEC-29), and returns only once the port accepts a connection.
   A server that exits first, such as on `release.invalid`, fails the container at once.
@@ -43,8 +44,8 @@ import modal
 
 APP_NAME = "supportiq-ai-service"
 SECRET_NAME = "supportiq-ai-service"  # noqa: S105  # the name of the Modal Secret, not a secret
-# The two secrets of ai-service, which only the Modal Secret holds.
-SECRET_KEYS = ("GEMINI_API_KEY", "SERVICE_TOKEN")
+# The three secrets of ai-service, which only the Modal Secret holds.
+SECRET_KEYS = ("GEMINI_API_KEY", "JUDGE_GEMINI_API_KEY", "SERVICE_TOKEN")
 RELEASE_FOLDER_VARIABLE = "SUPPORTIQ_RELEASE_FOLDER"
 RELEASE_IN_IMAGE = "/srv/release"
 MANIFEST_FILE_NAME = "release-manifest.json"

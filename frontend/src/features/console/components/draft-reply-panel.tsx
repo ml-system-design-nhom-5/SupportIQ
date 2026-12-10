@@ -4,9 +4,11 @@
  * the rejected draft, and an empty editor after Reject draft. When a new draft replaced the one
  * that staff worked on, their text stays in the editor and the new draft shows above it, read-only
  * (Errors and guardrails, "The draft was superseded"). Warnings sit at the top, next to the action
- * they block, and each needs an acknowledgement while staff may use the draft (UI-18). AI content
- * carries the `ai` marker (UI-13); text in the editor is staff text. Edit draft moves the focus
- * into the editor, so staff type at once (UI-30).
+ * they block, and each needs an acknowledgement while staff may use the draft (UI-18); the warning
+ * of a verdict of the AI judge is one of them, while a judgment that is still pending shows as a
+ * tag in the header and is confirmed when staff send (ADR-0045). AI content carries the `ai` marker
+ * (UI-13); text in the editor is staff text. Edit draft moves the focus into the editor, so staff
+ * type at once (UI-30).
  */
 import { useEffect } from "react";
 
@@ -31,6 +33,7 @@ import { ReplyActionBar } from "@/features/console/components/reply-action-bar";
 import { ReplyEditorSection } from "@/features/console/components/reply-editor-section";
 import type { ReplyComposer } from "@/features/console/components/use-reply-composer";
 import type { ReadyDraft } from "@/features/console/model/draft";
+import { isJudgmentPending } from "@/features/console/model/draft-judgment";
 import type { SuggestionWarning } from "@/features/console/model/reason-codes";
 import {
   acknowledgeWarning,
@@ -76,7 +79,11 @@ export function DraftReplyPanel({ composer, draft, context }: DraftReplyPanelPro
       label={getDraftPanelTitle(state)}
       {...(isRejected ? {} : { tone: "ai" as const })}
     >
-      <DraftPanelHeader state={state} generatedAt={context.generatedAt} />
+      <DraftPanelHeader
+        state={state}
+        generatedAt={context.generatedAt}
+        isJudgmentPending={isJudgmentPending(draft.judgment)}
+      />
       {isRejected || context.warnings.length === 0 ? null : (
         <DraftWarnings composer={composer} warnings={context.warnings} />
       )}

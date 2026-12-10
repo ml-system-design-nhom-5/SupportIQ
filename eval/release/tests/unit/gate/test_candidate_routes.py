@@ -19,7 +19,13 @@ from app.platform import EventAttributeValue, EventName
 from app.platform.settings import Settings
 from app.release import LoadedRelease
 from app.retrieval import KbDocument
-from app.suggestions import Analysis, DraftOutcome, SuggestionInput
+from app.suggestions import (
+    Analysis,
+    DraftJudgmentInput,
+    DraftJudgmentResult,
+    DraftOutcome,
+    SuggestionInput,
+)
 from fastapi import APIRouter, FastAPI, WebSocket
 from starlette.applications import Starlette
 
@@ -43,6 +49,13 @@ class _NoPipeline:
         raise AssertionError(message)
 
     async def draft(self, request: SuggestionInput, release: LoadedRelease) -> DraftOutcome:
+        del request, release
+        message = "the gate reads the routes and sends no case here"
+        raise AssertionError(message)
+
+    async def judge_draft(
+        self, request: DraftJudgmentInput, release: LoadedRelease
+    ) -> DraftJudgmentResult:
         del request, release
         message = "the gate reads the routes and sends no case here"
         raise AssertionError(message)

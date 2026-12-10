@@ -153,10 +153,14 @@ class DraftReady:
     Attributes:
         details: What every outcome carries.
         draft: The draft.
+        is_judgment_pending: Whether the runtime judge could not evaluate the draft within the
+            budget, so `details.evaluation` is None and `backend` asks for the verdict later
+            with `createDraftJudgment` (ADR-0045); False when the judge evaluated it.
     """
 
     details: OutcomeDetails
     draft: Draft
+    is_judgment_pending: bool = False
 
 
 @dataclass(frozen=True, slots=True)

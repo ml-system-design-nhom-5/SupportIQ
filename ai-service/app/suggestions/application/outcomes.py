@@ -86,6 +86,7 @@ class DraftMeta:
     staff_note: str | None = None
     evaluation: JudgeEvaluation | None = None
     pipeline_trace: PipelineTrace | None = None
+    is_judgment_pending: bool = False
 
 
 EMPTY_DRAFT_META = DraftMeta()
@@ -213,7 +214,9 @@ class OutcomeFactory:
             **_llm_ms(latencies),
             total_ms=latencies.total_ms,
         )
-        return DraftReady(details=details, draft=draft)
+        return DraftReady(
+            details=details, draft=draft, is_judgment_pending=meta.is_judgment_pending
+        )
 
     def details(
         self,

@@ -150,6 +150,26 @@ export const presentationByCompletedDraftStatus: Readonly<
   unknown: unknownStatusPresentation,
 };
 
+/**
+ * The status of the deferred judgment of a draft (`DraftJudgmentStatus` of the contract, ADR-0045;
+ * an unknown value is `pending`): the tag of a draft that the AI judge has not checked yet, and
+ * the verdict on a reply or a proposal that needs review.
+ */
+export const presentationByDraftJudgmentStatus: Readonly<
+  Record<DraftJudgmentStatusName, StatusPresentation>
+> = {
+  pending: { tone: "info", icon: LoaderCircle, label: "AI judge is checking this draft" },
+  pass: { tone: "success", icon: CircleCheck, label: "Passed by the AI judge" },
+  flag: { tone: "warning", icon: TriangleAlert, label: "Flagged by the AI judge" },
+  fail: { tone: "danger", icon: CircleX, label: "Rejected by the AI judge" },
+  insufficient: {
+    tone: "warning",
+    icon: TriangleAlert,
+    label: "AI judge found missing information",
+  },
+  unavailable: { tone: "warning", icon: CircleHelp, label: "Not checked by the AI judge" },
+};
+
 /** Handling modes: console UI design, Status presentations and the ticket header. */
 export const presentationByHandlingMode: Readonly<Record<HandlingModeName, StatusPresentation>> = {
   assisted: { tone: "neutral", icon: Cpu, label: "Assisted", isFact: true },
@@ -230,6 +250,10 @@ export type CompletedDraftStatusName =
   | "llm_unavailable"
   | "unavailable"
   | "unknown";
+
+/** The status of a deferred judgment (`DraftJudgmentStatus`; an unknown value is `pending`). */
+export type DraftJudgmentStatusName =
+  "pending" | "pass" | "flag" | "fail" | "insufficient" | "unavailable";
 
 /** Handling modes (`HandlingMode` of the contract; an unknown value is `manual`). */
 export type HandlingModeName = "assisted" | "manual";

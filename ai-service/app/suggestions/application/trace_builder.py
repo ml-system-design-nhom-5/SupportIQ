@@ -22,12 +22,15 @@ from app.suggestions.domain.trace import (
     StageId,
     StageStatus,
     TraceStage,
+    TraceValue,
 )
 
 JUDGE_PROVIDER = "google"
 _UNAVAILABLE = ReasonCode("llm_unavailable")
 _GROUNDING_FAILED = ReasonCode("grounding_failed")
 _CHECK_FAILURES = frozenset({_GROUNDING_FAILED, ReasonCode("llm_invalid_output")})
+_JUDGMENT_STATUS = "judgment_status"
+_PENDING = "pending"
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +78,8 @@ class TraceContext:
 
     Attributes:
         failure_reason_code: Why the writer or the judge failed, for the stage that failed.
+        is_judgment_pending: Whether the judge could not evaluate the returned draft, so its
+            judgment is deferred (ADR-0045).
     """
 
     analysis: Analysis
@@ -85,6 +90,7 @@ class TraceContext:
     judge: DraftJudge | None = None
     timings: StageTimings | None = None
     failure_reason_code: ReasonCode | None = None
+    is_judgment_pending: bool = False
 
 
 def can_pass_critical_gates(verdict: JudgeVerdict, critical_score_min: float) -> bool:
@@ -175,6 +181,7 @@ class TraceBuilder:
             outputs={
                 "outcome_status": outcome_status,
                 "reason_codes": tuple(str(code) for code in reason_codes),
+                **_pending_judgment(ctx),
             },
         )
         stages = (
@@ -346,6 +353,7 @@ def _judge_not_run(ctx: TraceContext, t: StageTimings) -> tuple[TraceStage, ...]
             "Gemini Judge",
             StageStatus.FAILED,
             t.judge_ms,
+            outputs=_pending_judgment(ctx),
             failure_reason_code=ctx.failure_reason_code,
         )
     else:
@@ -355,3 +363,9 @@ def _judge_not_run(ctx: TraceContext, t: StageTimings) -> tuple[TraceStage, ...]
         _not_run(StageId.CRITICAL_GATES, "Critical gates", SkipReason.NO_EVALUATION_TO_GATE),
         _not_run(StageId.REGENERATION, "Regeneration", SkipReason.NO_REGENERATION_NEEDED),
     )
+
+
+def _pending_judgment(ctx: TraceContext) -> dict[str, TraceValue]:
+    # A deferred judgment is named where the judge failed and in the final decision, so the
+    # trace never shows a returned draft as judged (ADR-0045).
+    return {_JUDGMENT_STATUS: _PENDING} if ctx.is_judgment_pending else {}

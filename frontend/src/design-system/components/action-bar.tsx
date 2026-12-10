@@ -32,7 +32,10 @@ export type ActionMenuItem = {
   readonly description?: string;
   /** True when the action is not available now; the reason line of the bar says why. */
   readonly isDisabled?: boolean;
-  readonly onSelect: () => void;
+  /**
+   * Called with More, where the focus returns when the item opens a dialog that closes (UI-30).
+   */
+  readonly onSelect: (moreButton: HTMLElement) => void;
 };
 
 /** Props of {@link ActionBar}. */
@@ -109,10 +112,12 @@ type MoreMenuProps = {
  */
 function MoreMenu({ items, isDisabled }: MoreMenuProps) {
   const [menuContainer, setMenuContainer] = useState<HTMLSpanElement | null>(null);
+  const [moreButton, setMoreButton] = useState<HTMLButtonElement | null>(null);
   return (
     // Not modal, as in the WAI-ARIA menu button pattern (axe aria-hidden-focus, UI-32).
     <DropdownMenuPrimitive.Root modal={false}>
       <DropdownMenuPrimitive.Trigger
+        ref={setMoreButton}
         aria-label="More actions"
         disabled={isDisabled}
         className={cn(
@@ -132,7 +137,7 @@ function MoreMenu({ items, isDisabled }: MoreMenuProps) {
           className={cn(MENU_CONTENT_CLASSES, "max-w-menu")}
         >
           {items.map((item) => (
-            <MoreMenuItem key={item.label} item={item} />
+            <MoreMenuItem key={item.label} item={item} moreButton={moreButton} />
           ))}
         </DropdownMenuPrimitive.Content>
       </DropdownMenuPrimitive.Portal>
@@ -143,20 +148,26 @@ function MoreMenu({ items, isDisabled }: MoreMenuProps) {
 /** Props of {@link MoreMenuItem}. */
 type MoreMenuItemProps = {
   readonly item: ActionMenuItem;
+  /** More, once it is rendered. */
+  readonly moreButton: HTMLButtonElement | null;
 };
 
 /**
  * Render one item of the More menu: the label, then the description on a second line.
  *
- * @param props - The item.
+ * @param props - The item and More.
  * @returns The menu item, named by its label and its description.
  */
-function MoreMenuItem({ item }: MoreMenuItemProps) {
+function MoreMenuItem({ item, moreButton }: MoreMenuItemProps) {
   return (
     <DropdownMenuPrimitive.Item
       disabled={item.isDisabled ?? false}
       className={cn(MENU_ITEM_CLASSES, "items-start")}
-      onSelect={item.onSelect}
+      onSelect={() => {
+        if (moreButton !== null) {
+          item.onSelect(moreButton);
+        }
+      }}
     >
       <Icon icon={item.icon} />
       <span className="flex min-w-0 flex-col gap-1">

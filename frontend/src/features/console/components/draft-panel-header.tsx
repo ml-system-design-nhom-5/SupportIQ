@@ -2,14 +2,16 @@
  * The header of the reply area with a ready draft, in the mode of the draft (console UI design,
  * States; state-editing.png, state-rejected.png): AI draft with its status and time, Edit draft
  * marked "Started from AI draft", or Draft rejected. Text that staff wrote themselves and kept over
- * a new draft is a Reply, never marked as started from the AI. Draft rejected takes the focus when
- * it replaces Reject draft, which held it (UI-30).
+ * a new draft is a Reply, never marked as started from the AI. While the AI judge has not checked
+ * the draft, every header but Draft rejected carries the tag "AI judge is checking this draft"
+ * (ADR-0045). Draft rejected takes the focus when it replaces Reject draft, which held it (UI-30).
  */
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 
 import {
   PanelHeader,
   presentationByAiStatus,
+  presentationByDraftJudgmentStatus,
   RelativeTime,
   Stack,
   StatusBadge,
@@ -27,27 +29,31 @@ type DraftPanelHeaderProps = {
   readonly state: ComposerState;
   /** When the suggestion started, as an RFC 3339 timestamp. */
   readonly generatedAt: string;
+  /** True while the AI judge has not checked the draft. */
+  readonly isJudgmentPending: boolean;
 };
 
 /**
  * Render the header in the mode of the draft.
  *
- * @param props - What staff composed and when the suggestion started.
+ * @param props - What staff composed, when the suggestion started, and whether the judgment is
+ *   pending.
  * @returns The header.
  */
-export function DraftPanelHeader({ state, generatedAt }: DraftPanelHeaderProps) {
+export function DraftPanelHeader({ state, generatedAt, isJudgmentPending }: DraftPanelHeaderProps) {
+  const judgmentTag = isJudgmentPending ? <PendingJudgmentTag /> : undefined;
   switch (state.draftMode) {
     case "viewing":
-      return <AiDraftHeader generatedAt={generatedAt} />;
+      return <AiDraftHeader generatedAt={generatedAt} judgmentTag={judgmentTag} />;
     case "editing":
-      return <EditDraftHeader />;
+      return <EditDraftHeader judgmentTag={judgmentTag} />;
     case "rejecting":
       return <RejectedDraftHeader />;
     case "keeping":
       return state.keptTextOrigin === "edited_draft" ? (
-        <EditDraftHeader />
+        <EditDraftHeader judgmentTag={judgmentTag} />
       ) : (
-        <PanelHeader level={2} title="Reply" />
+        <PanelHeader level={2} title="Reply" trailing={judgmentTag} />
       );
     default:
       assertNever(state.draftMode);
@@ -76,12 +82,27 @@ export function getDraftPanelTitle(state: ComposerState): string {
 }
 
 /**
+ * Render the tag of a draft that the AI judge has not checked yet.
+ *
+ * @returns The tag "AI judge is checking this draft".
+ */
+function PendingJudgmentTag() {
+  return <StatusBadge presentation={presentationByDraftJudgmentStatus.pending} />;
+}
+
+/**
  * Render the header of the draft read as is.
  *
- * @param props - When the suggestion started.
+ * @param props - When the suggestion started, and the tag of a pending judgment.
  * @returns The header with the status and the time.
  */
-function AiDraftHeader({ generatedAt }: { readonly generatedAt: string }) {
+function AiDraftHeader({
+  generatedAt,
+  judgmentTag,
+}: {
+  readonly generatedAt: string;
+  readonly judgmentTag: ReactNode;
+}) {
   return (
     <PanelHeader
       level={2}
@@ -89,6 +110,7 @@ function AiDraftHeader({ generatedAt }: { readonly generatedAt: string }) {
       trailing={
         <Stack direction="row" gap="2" align="center">
           <StatusBadge presentation={presentationByAiStatus.draft_ready} />
+          {judgmentTag}
           <Text tone="muted">
             Generated <RelativeTime timestamp={generatedAt} />
           </Text>
@@ -101,14 +123,20 @@ function AiDraftHeader({ generatedAt }: { readonly generatedAt: string }) {
 /**
  * Render the header of an edit of an AI draft.
  *
+ * @param props - The tag of a pending judgment.
  * @returns The header marked "Started from AI draft".
  */
-function EditDraftHeader() {
+function EditDraftHeader({ judgmentTag }: { readonly judgmentTag: ReactNode }) {
   return (
     <PanelHeader
       level={2}
       title="Edit draft"
-      trailing={<Tag tone="ai">Started from AI draft</Tag>}
+      trailing={
+        <Stack direction="row" gap="2" align="center">
+          <Tag tone="ai">Started from AI draft</Tag>
+          {judgmentTag}
+        </Stack>
+      }
     />
   );
 }

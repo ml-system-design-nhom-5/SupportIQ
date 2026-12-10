@@ -18,6 +18,7 @@ from app.generated import (
     ConsoleModelIntent,
     ConsoleRouting,
     ConsoleStaffIntent,
+    DraftJudgmentView,
     DraftPart,
     KbDocumentId,
     KbDocumentVersionTag,
@@ -33,6 +34,7 @@ from app.generated import (
 from app.generated import AiReasonCode as ContractAiReasonCode
 from app.generated import ConfidenceBand as ContractConfidenceBand
 from app.generated import DocumentValidity as ContractDocumentValidity
+from app.generated import DraftJudgmentStatus as ContractDraftJudgmentStatus
 from app.generated import IntentLabel as ContractIntentLabel
 from app.generated import RankedDocument as ContractRankedDocument
 from app.generated import RoutingRecommendation as ContractRoutingRecommendation
@@ -43,10 +45,12 @@ from app.platform import UnexpectedFailureError
 from app.platform.web import format_optional_timestamp, format_timestamp
 from app.suggestions import (
     AiReasonCode,
+    AiWarning,
     Analysis,
     AnalysisIntent,
     AnalysisState,
     CancelledPart,
+    DraftJudgment,
     DraftReady,
     DraftState,
     ModelIntent,
@@ -81,7 +85,7 @@ def to_suggestion_view(restored: RestoredSuggestion, views: ConsoleViewMappers) 
     suggestion = restored.suggestion
     return _build_suggestion_view(
         suggestion,
-        _to_analysis_part(suggestion.analysis, views),
+        _to_analysis_part(suggestion, views),
         _to_draft_part(restored, views),
     )
 
@@ -126,7 +130,8 @@ def _build_suggestion_view(
     )
 
 
-def _to_analysis_part(state: AnalysisState, views: ConsoleViewMappers) -> _AnalysisView:
+def _to_analysis_part(suggestion: Suggestion, views: ConsoleViewMappers) -> _AnalysisView:
+    state: AnalysisState = suggestion.analysis
     match state:
         case PendingPart():
             return PendingAnalysisPart(analysis_status="pending")
@@ -136,7 +141,7 @@ def _to_analysis_part(state: AnalysisState, views: ConsoleViewMappers) -> _Analy
                 reason_codes=[ContractAiReasonCode(state.reason_code.value)],
             )
         case Analysis():
-            return _to_ready_analysis(state, views)
+            return _to_ready_analysis(state, suggestion.analysis_warnings, views)
         case CancelledPart():
             # Only a superseded suggestion has cancelled parts, and the workspace shows the
             # current one only.
@@ -145,7 +150,11 @@ def _to_analysis_part(state: AnalysisState, views: ConsoleViewMappers) -> _Analy
             assert_never(state)
 
 
-def _to_ready_analysis(analysis: Analysis, views: ConsoleViewMappers) -> ReadyAnalysisPart:
+def _to_ready_analysis(
+    analysis: Analysis, warnings: tuple[AiWarning, ...], views: ConsoleViewMappers
+) -> ReadyAnalysisPart:
+    # `warnings` are those that staff acknowledge, with the judge's flag of the draft
+    # (`Suggestion.analysis_warnings`).
     return ReadyAnalysisPart(
         analysis_status="ready",
         intent=ConsoleIntent(_to_intent(analysis.intent)),
@@ -166,7 +175,7 @@ def _to_ready_analysis(analysis: Analysis, views: ConsoleViewMappers) -> ReadyAn
                 warning_id=AiItemId(item.warning_id),
                 reason_code=ContractAiReasonCode(item.reason_code.value),
             )
-            for item in analysis.warnings
+            for item in warnings
         ],
         versions=views.to_asset_versions_view(analysis.versions),
         step_latencies=_to_latencies(analysis.step_latencies),
@@ -240,6 +249,30 @@ def _to_ready_draft(
         staff_note=MISSING if restored.staff_note is None else restored.staff_note,
         versions=views.to_asset_versions_view(draft.details.versions),
         step_latencies=_to_latencies(draft.details.step_latencies),
+        judgment=(
+            MISSING
+            if restored.suggestion.judgment is None
+            else _to_judgment(restored.suggestion.judgment, restored.judgment_staff_note)
+        ),
+    )
+
+
+def _to_judgment(judgment: DraftJudgment, staff_note: str | None) -> DraftJudgmentView:
+    # The status that consumers see, its warning, and the restored note of the verdict
+    # (ADR-0045); `cancelled` reads as `unavailable` (`DraftJudgment.shown_status`).
+    warning = judgment.warning
+    return DraftJudgmentView(
+        status=ContractDraftJudgmentStatus(judgment.shown_status.value),
+        warning=(
+            MISSING
+            if warning is None
+            else ContractWarning(
+                warning_id=AiItemId(warning.warning_id),
+                reason_code=ContractAiReasonCode(warning.reason_code.value),
+            )
+        ),
+        staff_note=MISSING if staff_note is None else staff_note,
+        completed_at=format_optional_timestamp(judgment.completed_at),
     )
 
 

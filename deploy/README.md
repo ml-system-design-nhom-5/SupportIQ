@@ -30,7 +30,7 @@ Keep each password in a keychain or a password manager. Never type it on a comma
    1. At sign-up, choose Singapore (`ap-southeast-1`) if the free tier offers it, and record the answer in [Open questions](#open-questions). A stack cannot move to another region ([ADR-0016, Context](../docs/decisions/0016-hosting-on-free-tiers.md#context)).
    2. In the stack, open OpenTelemetry, then Configure. Keep the OTLP endpoint and the Instance ID, and generate a token there ([Grafana: Send data with OTLP](https://grafana.com/docs/grafana-cloud/send-data/otlp/send-data-otlp/) and [Grafana: Grafana Alloy](https://grafana.com/docs/opentelemetry/collector/grafana-alloy/), read on 2026-11-29). This token is for `backend` only. The access policy of the token needs the scopes `traces:write`, `metrics:write`, and `logs:write`, and no other ([SEC-13](../docs/rules/security-and-privacy.md#secrets); [Grafana: Access policies](https://grafana.com/docs/grafana-cloud/security-and-account-management/authentication-and-permissions/access-policies/)).
    3. Once the running deploy of `backend` has the setting `TELEMETRY_EXPORTER`, set `TELEMETRY_EXPORTER` to `otlp`, `OTLP_ENDPOINT` to the OTLP endpoint of the stack without a signal path, and `OTLP_AUTHORIZATION_HEADER` on Render ([Render settings](#render-settings)), and save them with "Save and deploy": "Render deploys your service's existing build with the new environment variables" ([Render: Environment variables](https://render.com/docs/configure-environment-variables), read on 2026-11-30). No other commit is deployed, so no commit skips its checks ([ADR-0035](../docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md), statement 3). Leave `OTLP_EXPORT_TIMEOUT_MS` and `OTLP_METRIC_EXPORT_INTERVAL_MS` unset, so their defaults apply: at most 10,000 ms for each export, and one data point per metric series every 60,000 ms. Delete `TRACE_EXPORTER` and `OTLP_TRACES_ENDPOINT` if they are still set: `backend` no longer reads them.
-   4. In Grafana, create the folder SupportIQ. Import each of the six files of [`observability/dashboards/`](observability/dashboards/) into it, in the Import page of Dashboards. Each file keeps its fixed UID, so every link to it stays valid ([telemetry design, Dashboards](../docs/design/telemetry-export-and-dashboards.md#dashboards), statement 3). The variables Metrics, Logs, and Traces of each dashboard choose a data source by its type: check that each names the Prometheus, Loki, or Tempo data source of the stack. A dashboard changed in Grafana is exported and committed ([LOG-26](../docs/rules/logging-and-observability.md#dashboards)).
+   4. In Grafana, create the folder SupportIQ. Import each of the six files of [`observability/dashboards/`](observability/dashboards/) into it, in the Import page of Dashboards. Each file keeps its fixed UID, so every link to it stays valid ([telemetry design, Dashboards](../docs/design/telemetry-export-and-dashboards.md#dashboards), statement 3). The variables Metrics, Logs, and Traces of each dashboard choose a data source by its type, and a regex keeps only the stack's own one, `grafanacloud-<stack>-prom`, `-logs`, or `-traces`, because Grafana Cloud adds other data sources of the same types, such as the Loki data source of the alert state history; `dashboards-check` checks the regex. Check that each variable names the stack's own data source. After a dashboard file changes in git, import it again into the same folder, with the same UID. A dashboard changed in Grafana is exported and committed ([LOG-26](../docs/rules/logging-and-observability.md#dashboards)).
    5. Set System overview as the home dashboard of the organization, in its default preferences.
    6. Set the three Grafana links of the [Cloudflare Pages settings](#cloudflare-pages-settings) with the Grafana URL of the stack, and deploy `frontend` again, as that section says.
    7. Send one request through the Pages Function, and check in Grafana Cloud one trace, one log line, and one metric of `backend`, the home dashboard, and each Grafana link of dev mode: the row of the [first-deploy checklist](#first-deploy-checklist).
@@ -78,6 +78,8 @@ GRANT CREATE ON SCHEMA public TO supportiq_owner;
 ## One-off commands against Supabase
 
 Set the settings in the environment of the command, not in `backend/.env`: `DATABASE_TLS=verify-full`, `DATABASE_URL_OWNER`, and the dummy values of the job `deploy-migrate` in [`deploy.yml`](../.github/workflows/deploy.yml) for the rest. `backend reset` against the running service needs `DATABASE_LOCK_TIMEOUT_MS=30000`: with the default 3,000 ms it failed on 2026-11-26.
+
+**After the seed file changes**, for example when `SEED_FILE` of [`seed_commands.py`](../backend/app/composition_root/seed_commands.py) named `synthetic-dev-only-v2.json` ([ADR-0040](../docs/decisions/0040-shared-order-file-as-the-source-of-the-commerce-seed.md)), the hosted database keeps the old seed: a deploy runs only the migrations, and `backend seed` loads only into empty tables. To load the new seed, run `uv run backend reset --yes` in `backend/` with the settings above, the four `SEED_PASSWORD_*` settings, and `DATABASE_LOCK_TIMEOUT_MS=30000`, once the deploy that brings the new seed file has passed its checks. `backend reset` empties every `backend` table first: tickets, replies, the audit log, reply ratings, judgments, and the accounts that an admin created. Tell the team before you run it. The demo accounts get the passwords of the four `SEED_PASSWORD_*` settings.
 
 ## Supabase logs with the Data API off
 
@@ -155,12 +157,18 @@ The app `supportiq-ai` of the trial stays until the whole flow works on `support
    - in AI Studio, the Projects page shows a paid tier (Tier 1, Tier 2, or Tier 3), not Free, in the column "Billing Tier" for the key's project; or the API keys page shows "Paid" under "Plan";
    - a project on the Free tier gets billing through the button "Set up billing" in that column;
    - record "paid tier checked" with the date in [Runs by hand](#runs-by-hand), step 5. Never record the key or a part of it.
-4. **Modal Secret.** Create the Secret `supportiq-ai-service` with the two keys `GEMINI_API_KEY` and `SERVICE_TOKEN`. The app reads only this Secret and requires both keys; it never sets a value, a default, or a stand-in. The same Secret also takes three optional keys of the telemetry export, `TELEMETRY_EXPORTER`, `OTLP_ENDPOINT`, and `OTLP_AUTHORIZATION_HEADER`, which are added only when the export of `ai-service` is turned on ([Setup order](#setup-order), step 9.8); without them `ai-service` exports nothing. Choose one of two ways. Neither writes a value to a file or to the shell history.
+
+   Create a second key, the key of the runtime judge, the same way, in **another** Google Cloud project with an active billing account. Gemini counts its rate limits per project, not per key, so a second key in the same project shares the limit of the drafts ([ADR-0044](../docs/decisions/0044-a-gemini-api-key-of-its-own-for-the-runtime-judge.md)). `ai-service` refuses to start when the two keys are equal.
+4. **Modal Secret.** Create the Secret `supportiq-ai-service` with the three keys `GEMINI_API_KEY`, `JUDGE_GEMINI_API_KEY`, and `SERVICE_TOKEN`. The app reads only this Secret and requires every key; it never sets a value, a default, or a stand-in. The same Secret also takes three optional keys of the telemetry export, `TELEMETRY_EXPORTER`, `OTLP_ENDPOINT`, and `OTLP_AUTHORIZATION_HEADER`, which are added only when the export of `ai-service` is turned on ([Setup order](#setup-order), step 9.8); without them `ai-service` exports nothing. Choose one of two ways. Neither writes a value to a file or to the shell history.
    - **In the Modal dashboard** ([Modal: Secrets](https://modal.com/docs/guide/secrets)). Paste each value into its field. Make the service token with `openssl rand -hex 32 | pbcopy`, which copies it without showing it on macOS; on Linux, pipe it into `xclip -selection clipboard` instead.
-   - **With the command line**, in `ai-service/`. The shell expands both values, so the history holds only their names. While `modal secret create` runs, its arguments hold the values, so `ps` on that machine shows them for that time.
+   - **With the command line**, in `ai-service/`. The shell expands the values, so the history holds only their names. While `modal secret create` runs, its arguments hold the values, so `ps` on that machine shows them for that time.
 
      ```bash
      read -rs GEMINI_API_KEY
+     ```
+
+     ```bash
+     read -rs JUDGE_GEMINI_API_KEY
      ```
 
      ```bash
@@ -168,13 +176,13 @@ The app `supportiq-ai` of the trial stays until the whole flow works on `support
      ```
 
      ```bash
-     uv run --locked --group deploy modal secret create supportiq-ai-service GEMINI_API_KEY="$GEMINI_API_KEY" SERVICE_TOKEN="$SERVICE_TOKEN"
+     uv run --locked --group deploy modal secret create supportiq-ai-service GEMINI_API_KEY="$GEMINI_API_KEY" JUDGE_GEMINI_API_KEY="$JUDGE_GEMINI_API_KEY" SERVICE_TOKEN="$SERVICE_TOKEN"
      ```
 
      Copy the service token for Render with `printf '%s' "$SERVICE_TOKEN" | pbcopy` on macOS, or into `xclip -selection clipboard` on Linux, then:
 
      ```bash
-     unset GEMINI_API_KEY SERVICE_TOKEN
+     unset GEMINI_API_KEY JUDGE_GEMINI_API_KEY SERVICE_TOKEN
      ```
 
 5. **Render.** Paste the same service token into the Render setting `AI_SERVICE_TOKEN` ([Render settings](#render-settings)). On the first setup, the Render service does not exist yet: keep the token for [Setup order](#setup-order), step 4.

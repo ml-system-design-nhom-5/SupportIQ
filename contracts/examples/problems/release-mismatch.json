@@ -1,0 +1,10 @@
+{
+  "summary": "The draft belongs to another release",
+  "value": {
+    "type": "urn:supportiq:problem:invalid-request",
+    "title": "Invalid request",
+    "status": 422,
+    "detail": "The release_id is not the release that ai-service serves.",
+    "trace_id": "c80319c0af7651916cd43dd8448eb211"
+  }
+}

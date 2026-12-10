@@ -4,7 +4,7 @@ All notable changes to the contracts in this folder. The format follows [Keep a 
 
 ## `backend.openapi.yaml`
 
-### [1.7.0] - 2026-12-10
+### [1.8.0] - 2026-12-10
 
 Adds the search and the filters of the console inbox and the order of each ticket in a queue, from the [inbox search and filters design](../docs/design/inbox-search-and-filters.md). The change is compatible (CON-19): three new optional query parameters and a new optional field in a response.
 
@@ -19,6 +19,25 @@ Adds the search and the filters of the console inbox and the order of each ticke
 #### Changed
 
 - `InvalidConsoleListRequest` and the description of `Cursor` cover the new parameters: a cursor sent with other `intent` or `escalation_reason` values returns `422`, and with another `q` the page holds the matching tickets after its position.
+- `info.description` names version 1.8.0.
+
+### [1.7.0] - 2026-12-04
+
+Adds the deferred judgment of a draft of [ADR-0045](../docs/decisions/0045-deferred-runtime-judge.md) and the [deferred runtime judge design](../docs/design/deferred-runtime-judge.md). The change is compatible (CON-19): new optional response fields and new enum values in responses, which consumers map to an unspecified reason (CON-22).
+
+#### Added
+
+- `judgment` in `ReadyDraftPart`, with the schemas `DraftJudgmentView` and `DraftJudgmentStatus`: the status of a deferred judgment, the warning to acknowledge for every status except `pass`, the staff note of the verdict, and when the judgment ended.
+- `judgment_status` in `SuggestionProgressEvent`. The suggestion progress stream stays open while a judgment is `pending`.
+- `judge_pending` and `judge_unavailable` in `AiReasonCode`, set only by `backend`.
+- `draft_judgment` in `ConsoleReplyView` and `ReplyProposalView`, with the schema `SentDraftJudgment`: whether the draft was sent or proposed before its verdict, and whether it needs review.
+- The examples `getConsoleTicket/judgment-pending.json`, `getConsoleTicket/judgment-failed.json`, `getSuggestionEvents/judgment-pending.json`, and `getSuggestionDeveloperDetails/judged-later.json`.
+
+#### Changed
+
+- `sendReply` and `createReplyProposal`: `acknowledged_warning_ids` names the warning of the judgment too; a `pending` judgment is no `pending` part.
+- `SuggestionDeveloperDetails.evaluation`: for a draft whose judgment was deferred, the evaluation of that judgment once its verdict is final.
+- `info.description` names version 1.7.0.
 
 ### [1.6.0] - 2026-12-02
 
@@ -156,6 +175,21 @@ Contract PR 2. The first version of the `frontend` ↔ `backend` contract, for t
 - An example file for every outcome of every operation, in `examples/<operationId>/` and, for the shared error responses, in `examples/problems/`.
 
 ## `ai-service.openapi.yaml`
+
+### [1.2.0] - 2026-12-04
+
+Adds the deferred judgment of [ADR-0045](../docs/decisions/0045-deferred-runtime-judge.md). The change is compatible (CON-19): a new optional response field and a new operation.
+
+#### Added
+
+- `judgment_status` in `DraftReadyOutcome`: `pending` when the draft passed the placeholder and grounding checks but the runtime judge could not finish within the budget; absent or `completed` as before.
+- `createDraftJudgment` (`POST /v1/draft-judgments`), with the schemas `DraftJudgmentRequest`, `JudgedDraft`, `JudgedDraftSegment`, and `DraftJudgment` and the responses `InvalidDraftJudgmentRequest` (`422`, a release mismatch included) and `JudgeUnavailable` (`503`).
+- The examples `createDraft/judgment-pending.json`, `createDraftJudgment/pass.json`, `createDraftJudgment/fail.json`, `problems/release-mismatch.json`, and `problems/judge-unavailable.json`.
+
+#### Changed
+
+- `AiServiceReasonCode` excludes `judge_pending` and `judge_unavailable`, which only `backend` sets.
+- `info.description` names version 1.2.0 and the timeout of `createDraftJudgment`.
 
 ### [1.1.0] - 2026-12-02
 

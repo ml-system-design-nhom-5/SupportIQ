@@ -1,7 +1,7 @@
 """Install `unaccent`, so the console search matches a name without its accents.
 
-Revision ID: 0007
-Revises: 0006
+Revision ID: 0008
+Revises: 0007
 
 The search of `listConsoleTickets` matches the customer's display name ignoring case and
 accents, for example "tran" matches "Trần" (inbox search and filters design). The extension
@@ -11,8 +11,8 @@ functions through the default privileges of PUBLIC. The downgrade removes it.
 
 from alembic import op
 
-revision = "0007"
-down_revision: str | None = "0006"
+revision = "0008"
+down_revision: str | None = "0007"
 branch_labels: str | None = None
 depends_on: str | None = None
 
