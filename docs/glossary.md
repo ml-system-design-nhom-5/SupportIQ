@@ -1,6 +1,6 @@
 # Glossary
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-03
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-10
 
 The canonical meaning of every domain term. Code, contracts, docs, and UI use these terms exactly. Add a term here in the same PR that introduces it.
 
@@ -19,6 +19,7 @@ The canonical meaning of every domain term. Code, contracts, docs, and UI use th
 | Component | One of `frontend`, `backend`, or `ai-service` ([ADR-0001](decisions/0001-system-architecture.md)). | — |
 | Contract | The versioned API or data agreement between components, stored in `contracts/`. | — |
 | Customer | A simulated shopper who uses `/shop`. | user (ambiguous) |
+| Deferred judgment | A verdict that `backend` asks `ai-service` for after the draft reached staff, because the runtime judge could not start, or failed technically, within `createDraft`. Until the verdict arrives, the draft carries the warning `judge_pending`, and staff confirm in a dialog before they send it. On only when `JUDGE_DEFERRAL_ENABLED` is true ([ADR-0045](decisions/0045-deferred-runtime-judge.md)). | — |
 | Design token | A named visual value (color role, spacing step, type size) that every UI element must use instead of a literal ([ADR-0008](decisions/0008-ui-design-system.md)). | — |
 | Dev mode | A display preference that adds developer details, such as the trace ID and the versions in use, to the screens of `staff`, `manager`, and `admin`. An environment setting makes it available, and each user switches it on or off for themselves. It never changes permissions, and customers never get it ([UI-35](rules/ui.md#developer-views)). | debug mode, developer screen |
 | Draft | An AI-proposed reply for the customer, made of segments with citations. Never sent automatically. | answer, response |
@@ -59,6 +60,7 @@ The canonical meaning of every domain term. Code, contracts, docs, and UI use th
 | Report | The figures that managers see for a period (FR-10), computed by `backend` from its own records, never from telemetry. Defined in the [contracts v1 design](design/contracts-v1.md#reports-fr-10). | dashboard (dashboards are telemetry views for developers) |
 | Routing configuration | The versioned thresholds and lists that turn the intent distribution and evidence into a routing recommendation: τ, δ, the rerank weight λ, the list of sensitive intents, and the sensitive-term list. Part of the release manifest. | routing table (older wording) |
 | Routing recommendation | The proposal from `ai-service` for a ticket: draft, abstain, or escalate. | — |
+| Runtime judge | The LLM call of `ai-service` that checks each draft that passed the placeholder and grounding checks, with factual grounding and policy compliance as critical criteria, and returns a verdict. It uses a Gemini API key of its own ([ADR-0044](decisions/0044-a-gemini-api-key-of-its-own-for-the-runtime-judge.md)). Staff see it as "AI judge". Defined in the [runtime LLM evaluator design](design/runtime-llm-evaluator.md). | quality check |
 | Scenario day | The day that the seeded commerce data describes, 2026-10-21 in shop time (UTC+7): every past event of the seed happens before noon of that day, and every estimate of a parcel on its way falls after noon. Decided in [ADR-0040](decisions/0040-shared-order-file-as-the-source-of-the-commerce-seed.md). | — |
 | Sensitive intent | An intent, such as `request_refund`, that sets the authority requirement when it has a significant probability, even if it is not first ([ADR-0005](decisions/0005-intent-independent-retrieval.md), statement 5). Listed in the routing configuration. | — |
 | Service token | The Secret bearer token that `backend` sends to `ai-service` on every call except the health checks, so that no other client can use `ai-service` ([contracts v1 design](design/contracts-v1.md#common-elements)). It has nothing to do with placeholders. | API key (reserved for the LLM provider key) |
@@ -67,6 +69,7 @@ The canonical meaning of every domain term. Code, contracts, docs, and UI use th
 | Staff note | AI-written text for staff only, such as why escalation is recommended or what information is missing. Never sent to the customer. | — |
 | Suggestion | Everything the AI produced for a ticket in one run, as recorded by `backend`: an analysis and, when available, a draft or a staff note. A new run supersedes the previous suggestion. | — |
 | Suggestion job | The queued unit of work in `backend` that runs one suggestion, claimed by one worker at a time under a lease ([ADR-0011](decisions/0011-deployment-and-runtime-topology.md#suggestion-job-queue)). | task |
+| Verdict | The result of the runtime judge for one draft: `pass`, `flag` (adds the warning `judge_flagged`), `fail` (adds `judge_rejected`), or `insufficient` (adds `missing_information`). A deferred judgment can also end `unavailable`, without a verdict ([deferred runtime judge design](design/deferred-runtime-judge.md)). | score (a verdict holds scores) |
 | Wake request | One `GET /health/live` that `frontend` sends straight to the Render origin of `backend`, without a cookie, so that a stopped free instance starts. Defined in the [backend wake-up design](design/backend-wake-up.md). | ping, keep-alive (a keep-alive monitor is separate) |
 | Warning | A condition that allows a draft but needs staff attention, identified by a `warning_id` and a reason code. Staff must acknowledge every warning before sending a reply based on the draft. | — |
 | `synthetic-dev-only` | Label for development data that does not come from the approved source. Never used as policy or in evaluation reports. | — |

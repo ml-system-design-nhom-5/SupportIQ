@@ -12,6 +12,7 @@ from typing import NewType, assert_never
 from app.accounts import AccountId
 from app.platform import TraceId
 from app.suggestions.domain.ai_results import (
+    AiWarning,
     Analysis,
     DraftOutcome,
     DraftReady,
@@ -25,7 +26,7 @@ from app.suggestions.domain.errors import (
     NothingToRetryError,
     SuggestionPendingError,
 )
-from app.suggestions.domain.judgments import DraftJudgment
+from app.suggestions.domain.judgments import FLAG_WARNING, DraftJudgment
 from app.suggestions.domain.labels import AiReasonCode, IntentLabel
 
 # A suggestion, as a canonical UUID text. Internal.
@@ -153,6 +154,24 @@ class Suggestion:
     def ready_draft(self) -> DraftReady | None:
         """Return the draft outcome when its draft is ready."""
         return self.draft if isinstance(self.draft, DraftReady) else None
+
+    @property
+    def analysis_warnings(self) -> tuple[AiWarning, ...]:
+        """Return the warnings of the ready analysis that staff acknowledge; none without one.
+
+        The judge of `createDraft` adds `judge_flagged` only to the analysis that the draft
+        response embeds (runtime LLM evaluator design). When the analysis part came from
+        `createAnalysis`, that embedded analysis is not the part, so the flag of a ready draft
+        is added here, with the ID of a deferred `flag` verdict.
+        """
+        if not isinstance(self.analysis, Analysis):
+            return ()
+        warnings = self.analysis.warnings
+        if _has_flag(warnings) or self.ready_draft is None:
+            return warnings
+        if not _has_flag(self.ready_draft.details.analysis.warnings):
+            return warnings
+        return (*warnings, FLAG_WARNING)
 
     @property
     def kb_version(self) -> str | None:
@@ -285,3 +304,7 @@ def _is_ai_service_unavailable(state: AnalysisState | DraftState) -> bool:
         isinstance(state, UnavailablePart)
         and state.reason_code is AiReasonCode.AI_SERVICE_UNAVAILABLE
     )
+
+
+def _has_flag(warnings: tuple[AiWarning, ...]) -> bool:
+    return any(warning.reason_code is AiReasonCode.JUDGE_FLAGGED for warning in warnings)

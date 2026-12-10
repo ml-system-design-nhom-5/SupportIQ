@@ -18,7 +18,8 @@
       {
         "type": "datasource",
         "name": "metrics",
-        "query": "prometheus"
+        "query": "prometheus",
+        "regex": "/^(?!grafanacloud-)|-prom$/"
       },
       {
         "type": "datasource",
