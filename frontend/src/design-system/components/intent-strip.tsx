@@ -1,11 +1,13 @@
 /**
  * The intent strip (FR-01, UI-22; console UI design, Workspace regions and placement rule 7): the
  * intent that the pipeline used, directly under the customer message, with its confidence and
- * "Predicted", or "Chosen by staff" after a correction, and the next two candidates of the model.
+ * "AI prediction", or "Chosen by staff" after a correction, and the next two candidates of the
+ * model.
  * When staff may correct the intent, "Not right? Use:" turns the candidates into buttons and adds
  * Other intent, a menu of the other intents on Radix DropdownMenu (UI-31), so a correction takes
- * one interaction from where the intent is shown. The strip is AI output, so it carries the `ai`
- * marker (UI-13).
+ * one interaction from where the intent is shown. A predicted intent is AI output, so it carries
+ * the tag "AI prediction" in the `ai` tone, like "AI note" and "AI suggestion" (UI-13); an intent
+ * that staff chose never carries it.
  */
 
 import {
@@ -54,7 +56,7 @@ type IntentStripProps<Value extends string = string> = {
  *
  * @param props - The intent, its confidence, the next candidates, and the correction when staff
  *   may correct the intent.
- * @returns The strip in an `ai` panel.
+ * @returns The strip in a panel.
  */
 export function IntentStrip<Value extends string = string>({
   intentName,
@@ -74,9 +76,7 @@ export function IntentStrip<Value extends string = string>({
           {confidence === undefined ? (
             <Tag tone="neutral">Chosen by staff</Tag>
           ) : (
-            <Tag tone="ai" isFact>
-              Predicted
-            </Tag>
+            <Tag tone="ai">AI prediction</Tag>
           )}
         </p>
         {correction === undefined ? (

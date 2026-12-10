@@ -235,4 +235,12 @@ describe("OrderPage, failures", () => {
       await screen.findByRole("heading", { level: 1, name: "This order could not be loaded" }),
     ).toBeVisible();
   });
+
+  it("keeps the name of the order in the browser tab when the order could not be loaded", async () => {
+    openOrder({ kind: "network_error" });
+
+    await screen.findByRole("heading", { level: 1, name: "This order could not be loaded" });
+
+    expect(document.title).toBe("Order ORD-20931 · Demo Shop");
+  });
 });

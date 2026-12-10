@@ -3,7 +3,7 @@
 - **Status:** In review
 - **Owner:** frontend engineer
 - **Reviewers:** backend engineer, ML engineer, RAG engineer, contracts gatekeeper
-- **Last reviewed:** 2026-12-03
+- **Last reviewed:** 2026-12-10
 - **Related:** [Requirements](../product/requirements.md) (FR-01, FR-04 to FR-07, FR-10, NFR-08, NFR-11, ESC-01 to ESC-05), [ADR-0006](../decisions/0006-staff-feedback-and-reason-codes.md), [ADR-0008](../decisions/0008-ui-design-system.md), [ADR-0009](../decisions/0009-demo-accounts-and-cookie-sessions.md), [ADR-0010](../decisions/0010-pseudonymization-and-egress-control.md), [ADR-0012](../decisions/0012-roles-v1.md), [ADR-0014](../decisions/0014-citations-to-order-context.md), [ADR-0015](../decisions/0015-account-creation-and-password-changes.md), [ADR-0019](../decisions/0019-one-label-for-text-in-the-placeholder-syntax.md), [ADR-0022](../decisions/0022-server-sent-events-for-suggestion-progress.md), [contracts v1 design](contracts-v1.md) (revision 2), [backend ticket workflow design](backend-ticket-workflow.md), [account management design](account-management.md), [UI rules](../rules/ui.md)
 
 ## Summary
@@ -134,7 +134,7 @@ Proposed in the revision of 2026-12-02. The columns need 1064 px with the inbox 
 | Authority banner | "Authority required": the AI output is supporting information; a manager decides and sends the reply | `is_authority_required` | UI-19 |
 | Customer message | The message as written, with its time | `message` | [SEC-22](../rules/security-and-privacy.md#input-and-output-handling) (plain text) |
 | Order chip | The order ID and the order, shipment, and refund status. A popover holds the rest. "No order attached" when absent | `order`, `other_orders` | UI-31 (popover from the Radix primitives) |
-| Intent strip | Predicted intent with band and percentage; the next two candidates; Other intent. After a correction: the chosen intent, marked Chosen by staff, and Other intent | `suggestion` → analysis `intent`, `alternatives`, `intent_override` | FR-01, UI-14, UI-22, UI-42 |
+| Intent strip | Predicted intent with band and percentage, marked AI prediction ([visual refresh design](visual-refresh.md)); the next two candidates; Other intent. After a correction: the chosen intent, marked Chosen by staff, and Other intent | `suggestion` → analysis `intent`, `alternatives`, `intent_override` | FR-01, UI-14, UI-22, UI-42 |
 | Reply area | Warnings with acknowledgement, the AI draft with citation markers, the editor, and the action bar. For a manager: the staff proposal next to the AI draft, with what staff noted under the proposal text; or the escalation, above the draft panel when a draft is ready | `suggestion` draft and `warnings`, `proposal`, `escalation`, `reply`, `allowed_actions` | UI-16 to UI-20, UI-41, UI-43 |
 | AI recommendation | The recommendation and its reason codes | `suggestion` → analysis `routing` | UI-13 |
 | For staff only | The staff note, marked as AI text | `suggestion.staff_note` | UI-13, UI-21 |

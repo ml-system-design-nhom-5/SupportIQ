@@ -3,7 +3,7 @@
 - **Status:** Approved
 - **Owner:** frontend engineer
 - **Reviewers:** project lead, backend engineer, ML engineer
-- **Last reviewed:** 2026-12-08
+- **Last reviewed:** 2026-12-10
 - **Related:** [ADR-0008](../decisions/0008-ui-design-system.md), [console UI design](console-ui.md) (in review), [shop UI design](shop-ui.md) (in review), [admin UI design](admin-ui.md), [account management design](account-management.md), [UI rules](../rules/ui.md), [requirements](../product/requirements.md) (FR-10, ASM-04)
 
 ## Summary
@@ -123,12 +123,13 @@ The team compared two palettes on every screen: "Ink" (ink-blue primary, warm ne
 | Recommendations "Reply with a draft", "Choose an intent", "Handle manually", "Recommend escalation" | `ai-presentations.ts` | Sparkles | Light bulb (`Lightbulb`) |
 
 - AI panels lose the tinted `ai` border. Their label, such as "AI draft", and the `ai` role of their status keep them marked (UI-13).
+- The intent strip has no AI status, so a predicted intent carries the tag "AI prediction" in the `ai` role, as the recommendation carries "AI suggestion" and the staff note "AI note" (UI-13). It replaces the tag "Predicted". An intent that staff chose keeps "Chosen by staff" and no `ai` tag.
 - Panel headings lose their icon.
 
 #### Tags instead of pills
 
 - A status presentation is a square tag: `radius-md`, no border, a subtle fill of its role, 12 px text with a 24 px line height, the icon, and 4 px between icon and label.
-- Facts that are not a status to act on, "Assisted", "Predicted", "In effect", and "Not requested", keep their icon and label but lose the fill, in `text-muted`. They keep their presentation in every place they appear (UI-12).
+- Facts that are not a status to act on, "Assisted", "In effect", and "Not requested", keep their icon and label but lose the fill, in `text-muted`. They keep their presentation in every place they appear (UI-12).
 
 #### Less text
 

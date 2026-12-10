@@ -164,6 +164,14 @@ describe("SupportPage, failures", () => {
     expect(await findTicketLinks()).toHaveLength(2);
   });
 
+  it("keeps the name of the page in the browser tab when the messages could not be loaded", async () => {
+    openSupport({ kind: "ingress", status: 502 });
+
+    await screen.findByRole("heading", { level: 1, name: "Your messages could not be loaded" });
+
+    expect(document.title).toBe("Support · Demo Shop");
+  });
+
   it("keeps the tickets shown when the next page fails", async () => {
     const { user } = openSupport(exampleAnswer(200, "listShopTickets", "first-page"), {
       kind: "network_error",
