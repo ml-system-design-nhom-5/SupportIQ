@@ -20,8 +20,6 @@
   --fail-bg: #fee2e2;
   --ne: #713f12;
   --ne-bg: #fef3c7;
-  --upd: #5b21b6;
-  --upd-bg: #f3ecff;
 }
 * { box-sizing: border-box; }
 body {
@@ -80,13 +78,6 @@ pre code { background: none; padding: 0; }
 }
 .tldr h3 { margin: 0 0 6px; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); }
 .tldr ul { margin: 0; }
-.upd {
-  display: inline-block; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.03em;
-  color: var(--upd); background: var(--upd-bg); border: 1px solid #c4b0f0; border-radius: 999px;
-  padding: 1px 10px; margin-right: 6px; vertical-align: 1px;
-}
-.updbox { border: 2px dashed #a78bdb; background: #fbf8ff; border-radius: 8px; padding: 10px 14px; margin: 0 0 16px; }
-.updbox ul { margin: 6px 0 0; }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 12px; }
 .card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; background: #fff; }
 .card h3 { margin-top: 0; }
@@ -174,6 +165,7 @@ footer.snap { margin: 32px 0 0; padding-top: 12px; border-top: 1px solid var(--l
 <nav class="menu" aria-label="Sections">
   <p class="brand">SupportIQ</p>
   <p class="brand-sub">Team overview, one section per screen</p>
+  <p class="brand-sub">Vietnamese copy for the team: <a href="overview-vi.html" lang="vi">overview-vi.html</a>.</p>
   <ol>
     <li><a href="#what"><span class="n">1</span><span>What SupportIQ is</span></a></li>
     <li><a href="#system"><span class="n">2</span><span>The system at a glance</span></a></li>
@@ -359,7 +351,6 @@ footer.snap { margin: 32px 0 0; padding-top: 12px; border-top: 1px solid var(--l
 <tr><td><code>ai-service</code></td><td>Intent classification, retrieval, routing recommendation, drafts with citations, runtime judge. Serves one release manifest at a time.</td><td>Send anything to a customer, perform a transaction, read the data of <code>backend</code></td></tr>
 <tr><td><code>contracts/</code></td><td>Both OpenAPI contracts, examples, changelog, mocks. A boundary change starts here.</td><td>—</td></tr>
 </tbody></table></div>
-<div class="updbox"><span class="upd">Being updated</span> A visual refresh of <code>frontend</code> is on a branch that is not merged into <code>main</code>. This page describes <code>main</code>.</div>
 <div class="readmore">Read more:
 <ul>
   <li><a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/decisions/0001-system-architecture.md">ADR-0001: system architecture</a></li>
@@ -378,7 +369,7 @@ footer.snap { margin: 32px 0 0; padding-top: 12px; border-top: 1px solid var(--l
   <ul>
     <li>The customer creates a ticket and never waits for the AI: <code>backend</code> queues a suggestion job.</li>
     <li><code>backend</code> pseudonymizes the message, <code>ai-service</code> returns an analysis and a draft, and only a staff action sends the reply.</li>
-    <li>Abstention and every failure end in manual handling. No failure changes the ticket state.</li>
+    <li>Abstention and failures end in manual handling, except a judge that cannot finish on the first draft: its verdict comes later. No failure changes the ticket state.</li>
   </ul>
 </div>
 <figure class="diagram">
@@ -438,16 +429,16 @@ footer.snap { margin: 32px 0 0; padding-top: 12px; border-top: 1px solid var(--l
   <li><strong>Staff decision:</strong> <code>backend</code> derives it from the reply. The same text as the draft is approve, changed text is edit, a rejected draft is reject, and an escalation is escalate.</li>
   <li><strong>Retry:</strong> after <code>ai_service_unavailable</code> or <code>llm_unavailable</code>, opening the ticket or "Try AI again" runs a new suggestion. After <code>pseudonymization_failed</code> there is no retry.</li>
   <li><strong>Low confidence:</strong> no draft until staff confirm or correct the intent with an intent override.</li>
-  <li><strong>Warnings:</strong> staff acknowledge every warning before they send a reply based on the draft.</li>
+  <li><strong>Warnings:</strong> staff acknowledge every warning before they send a reply based on the draft, <code>judge_flagged</code> included.</li>
+  <li><strong>Finding tickets:</strong> staff search the inbox by ticket ID, order ID, or customer name, accents ignored, and filter it by intent; managers can also filter escalated and closed tickets by reason code. Check for new tickets reloads the inbox, and Check for replies does the same for a customer in <code>/shop</code>.</li>
 </ul>
-<div class="updbox"><span class="upd">Being updated</span> A fix for the <code>judge_flagged</code> warning that a judge raises in time: staff will have to acknowledge it before they send.</div>
 <div class="readmore">Read more:
 <ul>
   <li><a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/design/contracts-v1.md">Contracts v1 design: ticket and suggestion lifecycles</a></li>
   <li><a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/design/backend-ticket-workflow.md">backend ticket workflow design</a></li>
   <li><a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/design/console-ui.md">Console UI design</a></li>
 </ul></div>
-<p class="sources">Sources: docs/design/contracts-v1.md, docs/design/backend-ticket-workflow.md, docs/design/console-ui.md, docs/decisions/0022-server-sent-events-for-suggestion-progress.md, docs/decisions/0041-star-ratings-of-support-replies.md.</p>
+<p class="sources">Sources: docs/design/contracts-v1.md, docs/design/backend-ticket-workflow.md, docs/design/console-ui.md, docs/design/inbox-search-and-filters.md, docs/design/shop-ui.md, docs/design/deferred-runtime-judge.md, docs/decisions/0022-server-sent-events-for-suggestion-progress.md, docs/decisions/0041-star-ratings-of-support-replies.md.</p>
 <nav class="pn" aria-label="Previous and next section"><a href="#system">← Previous: The system at a glance</a><a href="#ai">Next: The AI pipeline →</a></nav>
 </section>
 
@@ -533,14 +524,8 @@ footer.snap { margin: 32px 0 0; padding-top: 12px; border-top: 1px solid var(--l
   <li><strong>After the gate:</strong> the served pipeline also runs text normalization and a label prior that applies only when the top-1 probability is below 0.70 (ADR-0043). The scores are not calibrated, although FR-01 asks for a calibrated confidence.</li>
   <li><strong>Sensitive intents:</strong> <code>cancel_order</code>, <code>request_refund</code>, <code>return_product</code>, <code>payment_issue</code>. The sensitive-term list covers suspected fraud, legal claims, transaction disputes, and policy exceptions. A signal only adds the authority requirement and never blocks a draft.</li>
   <li><strong>Citations:</strong> a KB document version with its snippet, or an order context field by name, never its value.</li>
-  <li><strong>Deferred judgment:</strong> when the judge cannot run on the first draft, the draft arrives with judgment pending and <code>backend</code> asks for the verdict later. Staff must acknowledge a <code>judge_pending</code> warning to send. It is off by default in <code>ai-service</code> and on in the local run.</li>
+  <li><strong>Deferred judgment:</strong> when the judge cannot run on the first draft, the draft arrives with judgment pending and <code>backend</code> asks for the verdict later. Staff must acknowledge a <code>judge_pending</code> warning to send. It is off by default in <code>ai-service</code>, and on in the local run and on Modal.</li>
 </ul>
-<div class="updbox"><span class="upd">Being updated</span>
-<ul>
-  <li>Staff will have to acknowledge an in-time <code>judge_flagged</code> warning.</li>
-  <li>Frontend fixes for the deferred judgment.</li>
-  <li>Deferred judgment on Modal: switched on at today's redeploy (see Deploy and monitoring).</li>
-</ul></div>
 <div class="readmore">Read more:
 <ul>
   <li><a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/ai-service/README.md">ai-service README</a></li>
@@ -548,7 +533,7 @@ footer.snap { margin: 32px 0 0; padding-top: 12px; border-top: 1px solid var(--l
   <li><a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/features/window-voting.md">Window Voting</a></li>
   <li><a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/decisions/0038-ai-service-changes-with-the-fit3-v19-release.md">ADR-0038: runtime judge</a> · <a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/decisions/0045-deferred-runtime-judge.md">ADR-0045: deferred judgment</a></li>
 </ul></div>
-<p class="sources">Sources: ai-service/README.md, docs/features/window-voting.md, docs/decisions/0005, 0025, 0036, 0038, 0043, 0044, 0045, docs/design/runtime-llm-evaluator.md, docs/design/deferred-runtime-judge.md, ai-service/routing/main-untuned-v2/routing.json, eval/releases/release-2026-12-02-01/release-manifest.json.</p>
+<p class="sources">Sources: ai-service/README.md, docs/features/window-voting.md, docs/decisions/0005, 0025, 0036, 0038, 0043, 0044, 0045, docs/design/runtime-llm-evaluator.md, docs/design/deferred-runtime-judge.md, ai-service/routing/main-untuned-v2/routing.json, eval/releases/release-2026-12-02-01/release-manifest.json, deploy/local/compose.yaml; the deferred judgment on Modal was confirmed by the team lead on 2026-12-11.</p>
 <nav class="pn" aria-label="Previous and next section"><a href="#ticket">← Previous: One ticket, end to end</a><a href="#guardrails">Next: Guardrails →</a></nav>
 </section>
 
@@ -644,7 +629,7 @@ footer.snap { margin: 32px 0 0; padding-top: 12px; border-top: 1px solid var(--l
 <div class="scroll">
 <svg class="dg wide" viewBox="0 0 960 380" role="img" aria-labelledby="d6t d6d">
   <title id="d6t">From data sources to a release</title>
-  <desc id="d6d">Bitext trains the intent model fit3-v19; its response column is never used. KB v2.1 goes through KB ingestion into the KB, the mapping, and the retrieval index. Prompts and the routing configuration are versioned files. These six assets go into the release manifest, which is packed into a release archive on GitHub Releases; the pinned file names the release that ai-service serves. The shared order file feeds seed v2, which backend loads into PostgreSQL.</desc>
+  <desc id="d6d">Bitext trains the intent model fit3-v19; its response column is never used. KB v2.1 goes through KB ingestion into the KB and the document-to-intent mapping. Prompts, the routing configuration, and the index configuration with its BGE encoder are versioned files; ai-service builds the retrieval index from the KB at startup. These six assets go into the release manifest, which is packed into a release archive on GitHub Releases; the pinned file names the release that ai-service serves. The shared order file feeds seed v2, which backend loads into PostgreSQL.</desc>
   <rect class="box" x="10" y="15" width="220" height="90" rx="10"/>
   <text x="24" y="40" class="b">Bitext</text>
   <text x="24" y="61" class="sm">44,884 rows, 46 intents</text>
@@ -654,8 +639,8 @@ footer.snap { margin: 32px 0 0; padding-top: 12px; border-top: 1px solid var(--l
   <text x="24" y="152" class="b">KB v2.1</text>
   <text x="24" y="174" class="sm">14 policy documents</text>
   <rect class="box" x="10" y="215" width="220" height="60" rx="10"/>
-  <text x="24" y="240" class="b">Prompts, routing</text>
-  <text x="24" y="260" class="sm">configuration</text>
+  <text x="24" y="240" class="b">Prompts, routing,</text>
+  <text x="24" y="260" class="sm">index configuration</text>
   <rect class="box" x="10" y="295" width="220" height="70" rx="10"/>
   <text x="24" y="320" class="b">Shared order file</text>
   <text x="24" y="340" class="sm">data/knowledge/</text>
@@ -667,8 +652,8 @@ footer.snap { margin: 32px 0 0; padding-top: 12px; border-top: 1px solid var(--l
   <line class="ln" x1="230" y1="160" x2="268" y2="160" marker-end="url(#ah)"/>
   <rect class="box-a" x="270" y="115" width="200" height="90" rx="10"/>
   <text x="284" y="140" class="b">KB ingestion</text>
-  <text x="284" y="162" class="sm">KB, document-to-intent</text>
-  <text x="284" y="180" class="sm">mapping, retrieval index</text>
+  <text x="284" y="162" class="sm">KB and document-to-intent</text>
+  <text x="284" y="180" class="sm">mapping</text>
   <line class="ln" x1="230" y1="330" x2="268" y2="330" marker-end="url(#ah)"/>
   <rect class="box-a" x="270" y="295" width="200" height="70" rx="10"/>
   <text x="284" y="320" class="b">Seed v2</text>
@@ -700,19 +685,18 @@ footer.snap { margin: 32px 0 0; padding-top: 12px; border-top: 1px solid var(--l
 </figure>
 <ul>
   <li><strong>DATA-01:</strong> Bitext is used only to train and evaluate the intent classifier. Its <code>response</code> column is never policy, KB content, a few-shot example, or ground truth for drafts.</li>
-  <li><strong>KB v2.1:</strong> a version is in effect when <code>effective_start_at</code> ≤ <code>as_of</code> &lt; <code>effective_end_at</code>. Two versions in effect with the same policy key are a conflict, never resolved silently. Every v2.1 version ends on 2026-12-31.</li>
-  <li><strong>Seed v2:</strong> 9 accounts, 86 customers, 15 products, 106 orders, 78 shipments, and 30 refunds, on the scenario day 2026-10-21 (shop time, UTC+7).</li>
+  <li><strong>KB v2.1:</strong> a version is in effect when <code>effective_start_at</code> ≤ <code>as_of</code> &lt; <code>effective_end_at</code>. Two versions in effect with the same policy key and different content are a conflict, never resolved silently. Every v2.1 version ends on 2026-12-31.</li>
+  <li><strong>Seed v2:</strong> 9 accounts, 86 customers, 15 products, 106 orders, 78 shipments, and 30 refunds, on the scenario day 2026-10-21 (shop time, UTC+7). Production runs on seed v2.</li>
   <li><strong>Frozen sets:</strong> the test set is fixed once with a seed. Splits and test sets are never edited after results are seen (DATA-23), and test data never reaches training, tuning, or prompts (DATA-25).</li>
   <li><strong>Releases:</strong> a release archive is never packed by hand, replaced, or deleted. The download checks it against the release manifest in git.</li>
 </ul>
-<div class="updbox"><span class="upd">Being updated</span> Production is moving to seed v2.</div>
 <div class="readmore">Read more:
 <ul>
   <li><a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/rules/data-and-ml.md">Data and ML rules</a></li>
   <li><a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/data/raw/kb/v2.1/README.md">KB v2.1 README</a></li>
   <li><a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/backend/seed/README.md">Seed README</a> · <a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/decisions/0030-release-archives-and-the-modal-function-of-ai-service.md">ADR-0030: release archives</a></li>
 </ul></div>
-<p class="sources">Sources: docs/rules/data-and-ml.md, docs/product/requirements.md, data/raw/kb/v2.1/README.md, backend/seed/README.md, docs/decisions/0030, 0040, eval/releases/pinned-release.txt, eval/releases/release-2026-12-02-01/release-manifest.json.</p>
+<p class="sources">Sources: docs/rules/data-and-ml.md, docs/product/requirements.md, data/raw/kb/v2.1/README.md, backend/seed/README.md, eval/release/README.md, ai-service/README.md, docs/decisions/0030, 0040, eval/releases/pinned-release.txt, eval/releases/release-2026-12-02-01/release-manifest.json; seed v2 in production was confirmed by the team lead on 2026-12-11.</p>
 <nav class="pn" aria-label="Previous and next section"><a href="#guardrails">← Previous: Guardrails</a><a href="#evaluation">Next: Evaluation →</a></nav>
 </section>
 
@@ -860,20 +844,15 @@ footer.snap { margin: 32px 0 0; padding-top: 12px; border-top: 1px solid var(--l
   <li><strong>Auto-deploy:</strong> a push to <code>main</code> runs the <code>backend</code> checks, then the migrations. Render deploys only after every check passed. Merges go one at a time.</li>
   <li><strong>Dashboards</strong> (folder SupportIQ): System overview (home), AI pipeline, Staff outcomes, Ticket trace, Backend, ai-service. Dev mode links to them.</li>
   <li><strong>Cost:</strong> hosting is 0 USD while every part stays on a free plan (ADR-0016); Modal runs within the Starter credit, with its spend limit set to $0 on 2026-11-26. The Gemini keys are in projects with billing, on a paid tier.</li>
+  <li><strong>Modal:</strong> <code>ai-service</code> runs with the judge's own Gemini key and the deferred judgment on. The share of deferred drafts, and of replies sent before a verdict other than pass, is not measured yet (ADR-0045).</li>
 </ul>
-<div class="updbox"><span class="upd">Being updated</span>
-<ul>
-  <li>Modal redeploy of <code>ai-service</code> with the judge key, with the deferred judgment switched on.</li>
-  <li>Metrics of the deferred judgment.</li>
-  <li>Production moving to seed v2.</li>
-</ul></div>
 <div class="readmore">Read more:
 <ul>
   <li><a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/deploy/README.md">deploy README</a></li>
   <li><a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/decisions/0016-hosting-on-free-tiers.md">ADR-0016: hosting on free tiers</a> · <a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/decisions/0035-automatic-deploy-after-a-merge-into-main.md">ADR-0035: automatic deploy</a></li>
   <li><a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/design/telemetry-export-and-dashboards.md">Telemetry export and dashboards design</a></li>
 </ul></div>
-<p class="sources">Sources: deploy/README.md, docs/decisions/0016, 0018, 0034, 0035, 0039, docs/design/telemetry-export-and-dashboards.md, docs/design/backend-wake-up.md; the status of the Grafana Cloud export was confirmed by the team lead on 2026-12-10.</p>
+<p class="sources">Sources: deploy/README.md, docs/decisions/0016, 0018, 0034, 0035, 0039, docs/design/telemetry-export-and-dashboards.md, docs/design/backend-wake-up.md, docs/decisions/0044, 0045; the status of the Grafana Cloud export was confirmed by the team lead on 2026-12-10, and the Modal deploy and seed v2 in production on 2026-12-11.</p>
 <nav class="pn" aria-label="Previous and next section"><a href="#evaluation">← Previous: Evaluation</a><a href="#local">Next: Run it locally →</a></nav>
 </section>
 
@@ -1096,16 +1075,16 @@ deploy/local/local-run.sh set-key               # replace the Gemini keys</code>
 <details class="qa"><summary>Can the confidence be trusted?</summary><div class="a"><p>Not fully: the model reports uncalibrated scores, although FR-01 asks for a calibrated confidence. Routing is cautious: with a top-1 probability below 0.70 or a gap below 0.10, there is no draft until staff confirm the intent. <a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/ai-service/README.md#known-limits">ai-service known limits</a></p></div></details>
 <details class="qa"><summary>Why is retrieval independent of the intent?</summary><div class="a"><p>If retrieval filtered by the predicted intent, one wrong intent would break every later step. Retrieval reads the message content; the intent only reranks, and a disagreement becomes a warning. <a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/decisions/0005-intent-independent-retrieval.md">ADR-0005</a></p></div></details>
 <details class="qa"><summary>How is it evaluated?</summary><div class="a"><p>Each release passes the offline evaluation gate: <code>release-2026-12-02-01</code> passed 41 of 41 escalation cases and 77 of 77 guardrail tests. The system evaluation of the NFRs gives 3 pass, 4 fail, and 2 not evaluated. <a href="#evaluation">Section 7</a> · <a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/eval/README.md">eval README</a></p></div></details>
-<details class="qa"><summary>What does it cost?</summary><div class="a"><p>Cloudflare Pages, Render, and Supabase are on free plans, and Modal runs within its Starter credit, with the spend limit set to $0 on 2026-11-26. Gemini calls use keys on a paid tier, and the average cost per request (NFR-10) is not measured. <a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/decisions/0016-hosting-on-free-tiers.md">ADR-0016</a></p></div></details>
+<details class="qa"><summary>What does it cost?</summary><div class="a"><p>Cloudflare Pages, Render, and Supabase are on free plans, and Modal runs within its Starter credit, with the spend limit set to $0 on 2026-11-26. Gemini calls use keys on a paid tier. The manager report shows the LLM cost per suggestion (NFR-10); the system-eval leaves it out (ADR-0042). <a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/decisions/0016-hosting-on-free-tiers.md">ADR-0016</a></p></div></details>
 <details class="qa"><summary>Why these hosts?</summary><div class="a"><p>Free plans and the Modal Starter credit cover the hosting (ADR-0016, ADR-0018). <code>ai-service</code> runs on Modal because the model with torch ran out of memory on the Render free plan: about 550 MB against a 512 MB limit. <a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/decisions/0018-hosting-of-ai-service-on-modal.md">ADR-0018</a></p></div></details>
 <details class="qa"><summary>Is the Bitext <code>response</code> column used anywhere?</summary><div class="a"><p>No. Bitext only trains and evaluates the intent classifier. Its <code>response</code> column is never policy, KB content, an example, or ground truth (DATA-01). <a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/rules/data-and-ml.md#sources-and-acceptable-use">Data and ML rules</a></p></div></details>
-<details class="qa"><summary>What are the current limits?</summary><div class="a"><p>NFR-01, NFR-02, NFR-03, and NFR-08 fail; NFR-04 and NFR-11 are not evaluated. <code>ai-service</code> does not send telemetry to Grafana Cloud yet. The routing values are untuned, and every KB v2.1 version ends on 2026-12-31. <a href="#evaluation">Section 7</a></p></div></details>
+<details class="qa"><summary>What are the current limits?</summary><div class="a"><p>NFR-01, NFR-02, NFR-03, and NFR-08 fail; NFR-04 and NFR-11 are not evaluated. <code>ai-service</code> does not send telemetry to Grafana Cloud yet, and the share of deferred drafts is not measured. The routing values are untuned, and every KB v2.1 version ends on 2026-12-31. <a href="#evaluation">Section 7</a></p></div></details>
 <details class="qa"><summary>What would you improve next?</summary><div class="a"><p>Run the two-grader round for NFR-04 and a timed study of at least 30 tickets for NFR-11. Measure NFR-01 and NFR-02 again on data not used to choose the normalization and the label prior. Add the <code>ai-service</code> telemetry export (ADR-0039) and a KB version after 2026-12-31. <a href="https://github.com/ml-system-design-nhom-5/SupportIQ/blob/main/docs/decisions/0039-telemetry-export-from-ai-service.md">ADR-0039</a></p></div></details>
-<p class="sources">Sources: docs/product/requirements.md, docs/design/contracts-v1.md, docs/decisions/0005, 0010, 0016, 0018, 0038, 0039, docs/rules/data-and-ml.md, ai-service/README.md, deploy/README.md, data/raw/kb/v2.1/README.md, system-eval run by the ML teammate.</p>
+<p class="sources">Sources: docs/product/requirements.md, docs/design/contracts-v1.md, docs/decisions/0005, 0010, 0016, 0018, 0038, 0039, 0042, docs/rules/data-and-ml.md, ai-service/README.md, deploy/README.md, data/raw/kb/v2.1/README.md, system-eval run by the ML teammate.</p>
 <nav class="pn" aria-label="Previous and next section"><a href="#terms">← Previous: Key terms</a><span></span></nav>
 </section>
 
-<footer class="snap">Snapshot of main at 25407f63, 2026-12-10. Source of truth: the linked files.</footer>
+<footer class="snap">Snapshot of main at bbb87bdc, 2026-12-11. Source of truth: the linked files.</footer>
 </main>
 </div>
 <script>
