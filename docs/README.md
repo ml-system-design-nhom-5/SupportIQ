@@ -1,6 +1,6 @@
 # Documentation handbook
 
-> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-11-30
+> **Status:** Active · **Owner:** team · **Last reviewed:** 2026-12-11
 
 This handbook tells you where each document lives and how to write it. It applies to every contributor, human or AI agent. A change is not done until its documentation is correct.
 
@@ -18,6 +18,9 @@ This handbook tells you where each document lives and how to write it. It applie
 |---|---|---|
 | [`README.md`](../README.md) | Project entry point: what, why, status, where to go next | team |
 | [`docs/overview.md`](overview.md) | The whole system on one page, for new members and presentations, each point linked to its source | team |
+| [`docs/overview.html`](overview.html) | The visual version of docs/overview.md, one section per screen, for the team and presentations | team |
+| [`docs/overview-vi.html`](overview-vi.html) | The Vietnamese copy of docs/overview.html for the team. The English page is the source of truth | team |
+| [`docs/presentation/`](presentation/SupportIQ-presentation-v2.pptx) | The presentation decks with English slides, each with its Vietnamese copy (`-vi`); every deck has Vietnamese speaker notes. Version 2, `SupportIQ-presentation-v2.pptx`, is shorter and adds results from the group report; version 1, `SupportIQ-presentation.pptx`, follows docs/overview.html | team |
 | [`docs/product/`](product/requirements.md) | Requirements and scope | team |
 | [`docs/decisions/`](decisions/README.md) | Architecture decision records (ADRs): why we chose what we chose | team |
 | [`docs/design/`](design/contracts-v1.md) | Design docs: how a feature will work, written before code | feature owner |
@@ -56,6 +59,7 @@ The keywords MUST, MUST NOT, SHOULD, SHOULD NOT, and MAY are used as defined in 
 ### Language and tone
 
 - Docs, code comments, commit messages, and identifiers MUST be in English (US spelling).
+- Exception: a Vietnamese copy for the team MAY sit next to its English document, with `-vi` before the extension, such as `overview-vi.html`, and the speaker notes of the presentation deck MAY be in Vietnamese. English stays the default: the English document is the source of truth and changes first.
 - Use plain language: short sentences, active voice, present tense.
 - Lead with the conclusion. Background and details come after.
 - Write steps in the imperative mood ("Run the tests"), one action per step.

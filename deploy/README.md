@@ -11,7 +11,7 @@ This guide holds no real value: no URL, project reference, token, or password. E
 | PostgreSQL | Supabase, one free project |
 | `ai-service` | Modal |
 | Keep-alive | UptimeRobot |
-| Telemetry | Grafana Cloud, not set up yet |
+| Telemetry | Grafana Cloud: `backend` exports; the export of `ai-service` is not turned on yet ([Setup order](#setup-order), step 9.8) |
 
 Keep each password in a keychain or a password manager. Never type it on a command line, and never paste output that holds one into a chat or a file ([SEC-09](../docs/rules/security-and-privacy.md#secrets), [SEC-34](../docs/rules/security-and-privacy.md#incidents)).
 
