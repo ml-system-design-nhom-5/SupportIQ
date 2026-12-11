@@ -100,18 +100,21 @@ export function InboxLayout({ inbox, inboxColumn, aiDetailsColumn, children }: I
     }
   };
   // The panel shows the fitted state; only a change that staff make reaches the preference.
-  const { panelRef, reportLayout } = useColumnPanel({
-    width: inboxColumn.width,
-    isCollapsed: fitted.inbox.isCollapsed,
-    onChange: (column) => {
-      if (fitted.inbox.isCollapsedForWidth && !column.isCollapsed) {
-        setOpenedWhileNarrow("inbox");
-      } else {
-        inboxColumn.onChange(column);
-      }
+  const { panelRef, reportLayout, reportResize, isRail } = useColumnPanel(
+    {
+      width: inboxColumn.width,
+      isCollapsed: fitted.inbox.isCollapsed,
+      onChange: (column) => {
+        if (fitted.inbox.isCollapsedForWidth && !column.isCollapsed) {
+          setOpenedWhileNarrow("inbox");
+        } else {
+          inboxColumn.onChange(column);
+        }
+      },
     },
-  });
-  const { columnRef, openButtonRef } = useRailFocus(fitted.inbox.isCollapsed);
+    inboxSizes.minWidth,
+  );
+  const { columnRef, openButtonRef } = useRailFocus(isRail);
   // The library ignores a collapse that leaves its layout too narrow for every lower limit, which
   // a window that just got narrower has, so the ticket asks only for the room of the ticket with
   // both rails. The inbox splitter stops in time instead: the inbox may take only the room that
@@ -136,15 +139,24 @@ export function InboxLayout({ inbox, inboxColumn, aiDetailsColumn, children }: I
           id="inbox"
           panelRef={panelRef}
           defaultSize={inboxColumn.isCollapsed ? railWidth : inboxColumn.width}
-          minSize={inboxSizes.minWidth}
-          maxSize={inboxMaxWidth}
+          // A rail that the window forces has the one size of a rail, so the library never draws
+          // it wider in a window without room for the open inbox; a rail that staff chose keeps
+          // the limits of the open inbox, so the splitter can drag it open (console UI design,
+          // Narrow windows, Column controls).
+          minSize={fitted.inbox.isCollapsedForWidth ? railWidth : inboxSizes.minWidth}
+          maxSize={fitted.inbox.isCollapsedForWidth ? railWidth : inboxMaxWidth}
+          onResize={reportResize}
           collapsible
           collapsedSize={railWidth}
           groupResizeBehavior="preserve-pixel-size"
-          className="flex flex-col border-r border-border bg-surface"
+          // `relative`: the library gives each panel `overflow: auto`, and an absolutely
+          // positioned descendant, such as `sr-only` text, stays inside a column only when the
+          // column is its containing block. Otherwise it makes the page taller, and the whole
+          // console scrolls away under the window (UI-33).
+          className="relative flex flex-col border-r border-border bg-surface"
         >
           <nav ref={columnRef} aria-label="Inbox" className="flex min-h-0 flex-1 flex-col">
-            {fitted.inbox.isCollapsed ? (
+            {isRail ? (
               <ColumnRail
                 openLabel="Open inbox"
                 openIcon={PanelLeftOpen}
@@ -157,11 +169,21 @@ export function InboxLayout({ inbox, inboxColumn, aiDetailsColumn, children }: I
             )}
           </nav>
         </Panel>
-        <ColumnSeparator label="Resize inbox" />
+        <ColumnSeparator
+          label="Resize inbox"
+          onKeyDown={(event) => {
+            // The library opens a rail with Enter only when the window has room for the open
+            // inbox; the console opens it in every window. Enter on an open inbox stays with the
+            // library, which collapses it (console UI design, Column controls, Narrow windows).
+            if (event.key === "Enter" && isRail) {
+              openInbox();
+            }
+          }}
+        />
         <Panel
           id="ticket"
           minSize={TICKET_BASE_MIN_WIDTH + railWidth}
-          className="flex min-w-0 flex-col"
+          className="relative flex min-w-0 flex-col"
         >
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <ConsoleColumnsContext value={columnsFit}>{children}</ConsoleColumnsContext>
