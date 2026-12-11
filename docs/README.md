@@ -20,7 +20,7 @@ This handbook tells you where each document lives and how to write it. It applie
 | [`docs/overview.md`](overview.md) | The whole system on one page, for new members and presentations, each point linked to its source | team |
 | [`docs/overview.html`](overview.html) | The visual version of docs/overview.md, one section per screen, for the team and presentations | team |
 | [`docs/overview-vi.html`](overview-vi.html) | The Vietnamese copy of docs/overview.html for the team. The English page is the source of truth | team |
-| [`docs/presentation/`](presentation/SupportIQ-presentation.pptx) | The presentation deck, built from docs/overview.html, with English slides, and its Vietnamese copy `SupportIQ-presentation-vi.pptx`. Both have Vietnamese speaker notes | team |
+| [`docs/presentation/`](presentation/SupportIQ-presentation-v2.pptx) | The presentation decks with English slides, each with its Vietnamese copy (`-vi`); every deck has Vietnamese speaker notes. Version 2, `SupportIQ-presentation-v2.pptx`, is shorter and adds results from the group report; version 1, `SupportIQ-presentation.pptx`, follows docs/overview.html | team |
 | [`docs/product/`](product/requirements.md) | Requirements and scope | team |
 | [`docs/decisions/`](decisions/README.md) | Architecture decision records (ADRs): why we chose what we chose | team |
 | [`docs/design/`](design/contracts-v1.md) | Design docs: how a feature will work, written before code | feature owner |
