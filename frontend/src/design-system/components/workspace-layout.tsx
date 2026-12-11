@@ -66,18 +66,21 @@ export function WorkspaceLayout({
     }
   };
   // The panel shows the fitted state; only a change that staff make reaches the preference.
-  const { panelRef, reportLayout } = useColumnPanel({
-    width: sidebarColumn.width,
-    isCollapsed,
-    onChange: (column) => {
-      if (isCollapsedForWidth && !column.isCollapsed) {
-        columnsFit?.openWhileNarrow("aiDetails");
-      } else {
-        sidebarColumn.onChange(column);
-      }
+  const { panelRef, reportLayout, reportResize, isRail } = useColumnPanel(
+    {
+      width: sidebarColumn.width,
+      isCollapsed,
+      onChange: (column) => {
+        if (isCollapsedForWidth && !column.isCollapsed) {
+          columnsFit?.openWhileNarrow("aiDetails");
+        } else {
+          sidebarColumn.onChange(column);
+        }
+      },
     },
-  });
-  const { columnRef, openButtonRef } = useRailFocus(isCollapsed);
+    aiDetails.minWidth,
+  );
+  const { columnRef, openButtonRef } = useRailFocus(isRail);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {header}
@@ -88,7 +91,10 @@ export function WorkspaceLayout({
         <Panel
           id="middle"
           minSize={consoleColumnSizes.middleMinWidth}
-          className="flex min-w-0 flex-col gap-4 overflow-y-auto"
+          // `relative` on every column that scrolls: an absolutely positioned descendant, such as
+          // `sr-only` text, then scrolls and clips with its column instead of making the page
+          // taller (UI-33).
+          className="relative flex min-w-0 flex-col gap-4 overflow-y-auto"
         >
           {main}
         </Panel>
@@ -98,7 +104,7 @@ export function WorkspaceLayout({
             // The library collapses only the column before a splitter; Enter here is for the AI
             // sidebar after it (console UI design, Column controls).
             if (event.key === "Enter") {
-              setIsCollapsed(!isCollapsed);
+              setIsCollapsed(!isRail);
             }
           }}
         />
@@ -106,19 +112,24 @@ export function WorkspaceLayout({
           id="ai-details"
           panelRef={panelRef}
           defaultSize={isCollapsed ? railWidth : sidebarColumn.width}
-          minSize={aiDetails.minWidth}
-          maxSize={aiDetails.maxWidth}
+          // A rail that the window forces has the one size of a rail, so the library never draws
+          // it wider in a window without room for AI details; a rail that staff chose keeps the
+          // limits of AI details, so the splitter can drag it open (console UI design, Narrow
+          // windows, Column controls).
+          minSize={isCollapsedForWidth ? railWidth : aiDetails.minWidth}
+          maxSize={isCollapsedForWidth ? railWidth : aiDetails.maxWidth}
+          onResize={reportResize}
           collapsible
           collapsedSize={railWidth}
           groupResizeBehavior="preserve-pixel-size"
-          className="flex flex-col"
+          className="relative flex flex-col"
         >
           <section
             ref={columnRef}
             aria-label="AI details"
-            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto"
+            className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto"
           >
-            {isCollapsed ? (
+            {isRail ? (
               <ColumnRail
                 openLabel="Open AI details"
                 openIcon={PanelRightOpen}

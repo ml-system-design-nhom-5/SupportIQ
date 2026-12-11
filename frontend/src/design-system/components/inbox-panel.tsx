@@ -60,7 +60,8 @@ export function InboxPanel({
           <div className="flex w-full items-center gap-2">{searchRow}</div>
         )}
       </div>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
+      {/* `relative`: `sr-only` text of a ticket scrolls with the list, not the page (UI-33). */}
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
     </div>
   );
 }
